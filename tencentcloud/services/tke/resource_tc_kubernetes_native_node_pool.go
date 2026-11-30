@@ -567,6 +567,51 @@ func ResourceTencentCloudKubernetesNativeNodePool() *schema.Resource {
 							Computed:    true,
 							Description: "Custom image ID.",
 						},
+						"registry": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							MaxItems:    1,
+							Description: "Customize the containerd image registry of the native node pool (only effective for containerd). It will be ignored if the node pool is not using containerd.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"mirrors": {
+										Type:        schema.TypeList,
+										Optional:    true,
+										Description: "List of image mirror sites, rendering an independent hosts.toml for each registry.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"registry": {
+													Type:        schema.TypeString,
+													Required:    true,
+													Description: "Source registry, such as `docker.io` or `registry.k8s.io`.",
+												},
+												"endpoints": {
+													Type:        schema.TypeList,
+													Required:    true,
+													Description: "List of image mirror endpoints, written to hosts.toml in order.",
+													Elem: &schema.Schema{
+														Type: schema.TypeString,
+													},
+												},
+												"override_path": {
+													Type:        schema.TypeBool,
+													Optional:    true,
+													Description: "Whether to write override_path in hosts.toml. When it is true, the mirror endpoints path no longer appends the namespace suffix.",
+												},
+											},
+										},
+									},
+									"insecure_registries": {
+										Type:        schema.TypeList,
+										Optional:    true,
+										Description: "Insecure image registries (skip certificate verification).",
+										Elem: &schema.Schema{
+											Type: schema.TypeString,
+										},
+									},
+								},
+							},
+						},
 					},
 				},
 			},
@@ -949,6 +994,39 @@ func resourceTencentCloudKubernetesNativeNodePoolCreate(d *schema.ResourceData, 
 		}
 		if v, ok := nativeMap["custom_image"]; ok {
 			createNativeNodePoolParam.CustomImage = helper.String(v.(string))
+		}
+		if registryMap, ok := helper.ConvertInterfacesHeadToMap(nativeMap["registry"]); ok {
+			registryConfig := tke2.RegistryConfig{}
+			if v, ok := registryMap["mirrors"]; ok {
+				for _, item := range v.([]interface{}) {
+					mirrorsMap := item.(map[string]interface{})
+					registryMirror := tke2.RegistryMirror{}
+					if v, ok := mirrorsMap["registry"]; ok {
+						registryMirror.Registry = helper.String(v.(string))
+					}
+					if v, ok := mirrorsMap["endpoints"]; ok {
+						endpointsSet := v.([]interface{})
+						for i := range endpointsSet {
+							if endpoints, ok := endpointsSet[i].(string); ok {
+								registryMirror.Endpoints = append(registryMirror.Endpoints, helper.String(endpoints))
+							}
+						}
+					}
+					if v, ok := mirrorsMap["override_path"]; ok {
+						registryMirror.OverridePath = helper.Bool(v.(bool))
+					}
+					registryConfig.Mirrors = append(registryConfig.Mirrors, &registryMirror)
+				}
+			}
+			if v, ok := registryMap["insecure_registries"]; ok {
+				insecureRegistriesSet := v.([]interface{})
+				for i := range insecureRegistriesSet {
+					if insecureRegistries, ok := insecureRegistriesSet[i].(string); ok {
+						registryConfig.InsecureRegistries = append(registryConfig.InsecureRegistries, helper.String(insecureRegistries))
+					}
+				}
+			}
+			createNativeNodePoolParam.Registry = &registryConfig
 		}
 		request.Native = &createNativeNodePoolParam
 	}
@@ -1788,6 +1866,39 @@ func resourceTencentCloudKubernetesNativeNodePoolUpdate(d *schema.ResourceData, 
 			}
 			if v, ok := nativeMap["custom_image"]; ok {
 				updateNativeNodePoolParam.CustomImage = helper.String(v.(string))
+			}
+			if registryMap, ok := helper.ConvertInterfacesHeadToMap(nativeMap["registry"]); ok {
+				registryConfig := tke2.RegistryConfig{}
+				if v, ok := registryMap["mirrors"]; ok {
+					for _, item := range v.([]interface{}) {
+						mirrorsMap := item.(map[string]interface{})
+						registryMirror := tke2.RegistryMirror{}
+						if v, ok := mirrorsMap["registry"]; ok {
+							registryMirror.Registry = helper.String(v.(string))
+						}
+						if v, ok := mirrorsMap["endpoints"]; ok {
+							endpointsSet := v.([]interface{})
+							for i := range endpointsSet {
+								if endpoints, ok := endpointsSet[i].(string); ok {
+									registryMirror.Endpoints = append(registryMirror.Endpoints, helper.String(endpoints))
+								}
+							}
+						}
+						if v, ok := mirrorsMap["override_path"]; ok {
+							registryMirror.OverridePath = helper.Bool(v.(bool))
+						}
+						registryConfig.Mirrors = append(registryConfig.Mirrors, &registryMirror)
+					}
+				}
+				if v, ok := registryMap["insecure_registries"]; ok {
+					insecureRegistriesSet := v.([]interface{})
+					for i := range insecureRegistriesSet {
+						if insecureRegistries, ok := insecureRegistriesSet[i].(string); ok {
+							registryConfig.InsecureRegistries = append(registryConfig.InsecureRegistries, helper.String(insecureRegistries))
+						}
+					}
+				}
+				updateNativeNodePoolParam.Registry = &registryConfig
 			}
 			request.Native = &updateNativeNodePoolParam
 		}
