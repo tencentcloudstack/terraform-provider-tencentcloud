@@ -169,10 +169,10 @@ resource "tencentcloud_cdwdoris_instance" "example" {
 
 The following arguments are supported:
 
-* `be_spec` - (Required, List) BE specifications.
+* `be_spec` - (Required, List) BE specifications. Note: `spec_name` and `count` are mutable after creation. Changing `spec_name` calls `ScaleUpInstance` (product docs 102606) to modify the node specification; when `count` increases, `ScaleOutInstance` (product docs 102607) is called with `InstanceId`, `Type=BE`, `NodeCount` and `HaType`; when `count` decreases, `ReduceInstance` (product docs 109429) is called for scale-in. The `del_hosts` field is only valid on scale-in: if `del_hosts` is set, the specified node IPs are removed directly; otherwise `DescribeInstanceNodes` (product docs 102616) is called to fetch node IPs and the nodes exceeding the new `count` are removed.
 * `charge_properties` - (Required, List) Payment type.
 * `doris_user_pwd` - (Required, String) Database password.
-* `fe_spec` - (Required, List) FE specifications.
+* `fe_spec` - (Required, List) FE specifications. Note: `spec_name` and `count` are mutable after creation. Changing `spec_name` calls `ScaleUpInstance` (product docs 102606) to modify the node specification; when `count` increases, `ScaleOutInstance` (product docs 102607) is called with `InstanceId`, `Type=FE`, `NodeCount` and `HaType`; when `count` decreases, `ReduceInstance` (product docs 109429) is called for scale-in. The `del_hosts` field is only valid on scale-in: if `del_hosts` is set, the specified node IPs are removed directly; otherwise `DescribeInstanceNodes` (product docs 102616) is called to fetch node IPs and the nodes exceeding the new `count` are removed.
 * `ha_flag` - (Required, Bool) Whether it is highly available.
 * `instance_name` - (Required, String) Instance name.
 * `product_version` - (Required, String) Product version number.
@@ -192,9 +192,10 @@ The following arguments are supported:
 
 The `be_spec` object supports the following:
 
-* `count` - (Required, Int) Quantities.
+* `count` - (Required, Int) Quantities. Mutable after creation: increase triggers `ScaleOutInstance`, decrease triggers `ReduceInstance` scale-in.
 * `disk_size` - (Required, Int) Cloud disk size.
-* `spec_name` - (Required, String) Specification name.
+* `spec_name` - (Required, String) Specification name. Mutable after creation, modified by `ScaleUpInstance` (product docs 102606).
+* `del_hosts` - (Optional, List) Node IP list to delete on scale-in, only valid when `count` decreases. If set, the specified nodes are removed directly by `ReduceInstance`; if not set, `DescribeInstanceNodes` is called to fetch node IPs and the nodes exceeding the new `count` are removed. Note: This field may return null, indicating that no valid values can be obtained.
 
 The `charge_properties` object supports the following:
 
@@ -205,9 +206,10 @@ The `charge_properties` object supports the following:
 
 The `fe_spec` object supports the following:
 
-* `count` - (Required, Int) Quantities.
+* `count` - (Required, Int) Quantities. Mutable after creation: increase triggers `ScaleOutInstance`, decrease triggers `ReduceInstance` scale-in.
 * `disk_size` - (Required, Int) Cloud disk size.
-* `spec_name` - (Required, String) Specification name.
+* `spec_name` - (Required, String) Specification name. Mutable after creation, modified by `ScaleUpInstance` (product docs 102606).
+* `del_hosts` - (Optional, List) Node IP list to delete on scale-in, only valid when `count` decreases. If set, the specified nodes are removed directly by `ReduceInstance`; if not set, `DescribeInstanceNodes` is called to fetch node IPs and the nodes exceeding the new `count` are removed. Note: This field may return null, indicating that no valid values can be obtained.
 
 The `tags` object supports the following:
 
@@ -247,10 +249,14 @@ This resource interacts with the following TencentCloud APIs:
   - [DescribeInstance](https://www.tencentcloud.com/search/?wd=DescribeInstance&type=document&lang=en)
   - [DescribeWorkloadGroup](https://www.tencentcloud.com/search/?wd=DescribeWorkloadGroup&type=document&lang=en)
 * Update:
+  - [DescribeInstanceNodes](https://www.tencentcloud.com/search/?wd=DescribeInstanceNodes&type=document&lang=en)
   - [DescribeInstanceState](https://www.tencentcloud.com/search/?wd=DescribeInstanceState&type=document&lang=en)
   - [ModifyInstance](https://www.tencentcloud.com/search/?wd=ModifyInstance&type=document&lang=en)
   - [ModifySecurityGroups](https://www.tencentcloud.com/search/?wd=ModifySecurityGroups&type=document&lang=en)
   - [ModifyWorkloadGroupStatus](https://www.tencentcloud.com/search/?wd=ModifyWorkloadGroupStatus&type=document&lang=en)
+  - [ReduceInstance](https://www.tencentcloud.com/search/?wd=ReduceInstance&type=document&lang=en)
+  - [ScaleOutInstance](https://www.tencentcloud.com/search/?wd=ScaleOutInstance&type=document&lang=en)
+  - [ScaleUpInstance](https://www.tencentcloud.com/search/?wd=ScaleUpInstance&type=document&lang=en)
 * Delete:
   - [DescribeInstanceState](https://www.tencentcloud.com/search/?wd=DescribeInstanceState&type=document&lang=en)
   - [DescribeInstances](https://www.tencentcloud.com/search/?wd=DescribeInstances&type=document&lang=en)
