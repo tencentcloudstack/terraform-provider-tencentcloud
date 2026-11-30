@@ -62,6 +62,10 @@ Resource
 tencentcloud_ags_sandbox_tool
 tencentcloud_ags_sandbox_instance
 
+Application Load Balancer(alb)
+Resource
+tencentcloud_alb_load_balancer
+
 Anti-DDoS(antiddos)
 Data Source
 tencentcloud_antiddos_basic_device_status
