@@ -519,3 +519,57 @@ func TestAlbLoadBalancerDeleteSuccess(t *testing.T) {
 		t.Errorf("delete request load_balancer_ids = %v, want [%q]", captured.LoadBalancerIds, albLoadBalancerTestId)
 	}
 }
+
+// TestAlbLoadBalancerReadKeepsUnsetNestedFieldsNull is a regression test for
+// the flatten logic: when the cloud omits an optional nested field that was
+// never configured, Read must keep it null in state. Synthesizing an empty
+// object/list ("was null, but now {}"/"[]") breaks the post-apply consistency
+// check.
+func TestAlbLoadBalancerReadKeepsUnsetNestedFieldsNull(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbLoadBalancerTestContext(t)
+	albClient := albLoadBalancerPatchClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(albClient, "DescribeLoadBalancerDetail", func(req *albv20251030.DescribeLoadBalancerDetailRequest) (*albv20251030.DescribeLoadBalancerDetailResponse, error) {
+		detail := albLoadBalancerTestDetail(albLoadBalancerTestName)
+		// The cloud omits these optional fields.
+		detail.LoadBalancerBillingConfig = &albv20251030.LoadBalancerBillingConfig{ChargeType: albLoadBalancerStr("POSTPAID_BY_HOUR")}
+		detail.DeletionProtection = nil
+		detail.Tags = nil
+		return &albv20251030.DescribeLoadBalancerDetailResponse{Response: &albv20251030.DescribeLoadBalancerDetailResponseParams{
+			LoadBalancerDetail: detail,
+			RequestId:          albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := albLoadBalancerTestModel()
+	// Simulate a configuration where these optional fields were never set.
+	model.DeleteProtection = types.ObjectNull(map[string]attr.Type{
+		"deletion_protection_enabled": types.BoolType,
+		"reason":                      types.StringType,
+	})
+	model.Tags = types.ListNull(types.ObjectType{AttrTypes: map[string]attr.Type{
+		"tag_key":   types.StringType,
+		"tag_value": types.StringType,
+	}})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svaclb.AlbLoadBalancerResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if !got.DeleteProtection.IsNull() {
+		t.Errorf("delete_protection = %v, want null when cloud omitted it and it was never configured", got.DeleteProtection)
+	}
+	if !got.Tags.IsNull() {
+		t.Errorf("tags = %v, want null when cloud omitted it and it was never configured", got.Tags)
+	}
+}

@@ -558,8 +558,15 @@ func flattenAlbLoadBalancerBillingConfig(ctx context.Context, config *albv202510
 		}
 	}
 
+	// The cloud may omit the object. Keep the previously configured value, or
+	// null when none was configured, instead of synthesizing an empty object
+	// ("was null, but now {}" is an inconsistent-result-after-apply error).
 	if config == nil {
-		config = &albv20251030.LoadBalancerBillingConfig{}
+		if prev.IsNull() || prev.IsUnknown() {
+			return types.ObjectNull(albLoadBalancerBillingConfigAttrTypes())
+		}
+
+		return prev
 	}
 
 	merged := AlbLoadBalancerBillingConfigModel{
@@ -603,8 +610,14 @@ func flattenAlbLoadBalancerDeleteProtection(ctx context.Context, config *albv202
 		}
 	}
 
+	// The cloud may omit the object. Keep the previously configured value, or
+	// null when none was configured, instead of synthesizing an empty object.
 	if config == nil {
-		config = &albv20251030.DeletionProtectionConfig{}
+		if prev.IsNull() || prev.IsUnknown() {
+			return types.ObjectNull(albLoadBalancerDeleteProtectionAttrTypes())
+		}
+
+		return prev
 	}
 
 	merged := AlbLoadBalancerDeleteProtectionModel{
@@ -650,6 +663,21 @@ func flattenAlbLoadBalancerZoneMappings(ctx context.Context, clouds []*albv20251
 		}
 	}
 
+	// The cloud may omit the list. Do not turn a never-configured (null)
+	// attribute into an empty list: that breaks the post-apply consistency
+	// check. Keep prev when set, return null otherwise.
+	zoneMappingType := types.ObjectType{AttrTypes: albLoadBalancerZoneMappingAttrTypes()}
+	if clouds == nil {
+		if prev.IsNull() || prev.IsUnknown() {
+			return types.ListNull(zoneMappingType)
+		}
+
+		return prev
+	}
+	if len(clouds) == 0 && (prev.IsNull() || prev.IsUnknown()) {
+		return types.ListNull(zoneMappingType)
+	}
+
 	count := len(clouds)
 	if len(previous) > count {
 		count = len(previous)
@@ -673,7 +701,7 @@ func flattenAlbLoadBalancerZoneMappings(ctx context.Context, clouds []*albv20251
 		merged = append(merged, item)
 	}
 
-	result, listDiags := types.ListValueFrom(ctx, types.ObjectType{AttrTypes: albLoadBalancerZoneMappingAttrTypes()}, merged)
+	result, listDiags := types.ListValueFrom(ctx, zoneMappingType, merged)
 	diags.Append(listDiags...)
 	return result
 }
@@ -704,8 +732,14 @@ func flattenAlbLoadBalancerAddress(ctx context.Context, address *albv20251030.Lo
 		}
 	}
 
+	// The cloud may omit the object. Keep the previously configured value, or
+	// null when none was configured, instead of synthesizing an empty object.
 	if address == nil {
-		address = &albv20251030.LoadBalancerAddress{}
+		if prev.IsNull() || prev.IsUnknown() {
+			return types.ObjectNull(albLoadBalancerAddressAttrTypes())
+		}
+
+		return prev
 	}
 
 	merged := AlbLoadBalancerAddressModel{
@@ -750,6 +784,20 @@ func flattenAlbLoadBalancerIpAddresses(ctx context.Context, clouds []*albv202510
 		}
 	}
 
+	// The cloud may omit the list. Do not turn a never-configured (null)
+	// attribute into an empty list.
+	ipAddressType := types.ObjectType{AttrTypes: albLoadBalancerIpAddressAttrTypes()}
+	if clouds == nil {
+		if prev.IsNull() || prev.IsUnknown() {
+			return types.ListNull(ipAddressType)
+		}
+
+		return prev
+	}
+	if len(clouds) == 0 && (prev.IsNull() || prev.IsUnknown()) {
+		return types.ListNull(ipAddressType)
+	}
+
 	count := len(clouds)
 	if len(previous) > count {
 		count = len(previous)
@@ -771,7 +819,7 @@ func flattenAlbLoadBalancerIpAddresses(ctx context.Context, clouds []*albv202510
 		merged = append(merged, item)
 	}
 
-	result, listDiags := types.ListValueFrom(ctx, types.ObjectType{AttrTypes: albLoadBalancerIpAddressAttrTypes()}, merged)
+	result, listDiags := types.ListValueFrom(ctx, ipAddressType, merged)
 	diags.Append(listDiags...)
 	return result
 }
@@ -807,6 +855,20 @@ func flattenAlbLoadBalancerTags(ctx context.Context, clouds []*albv20251030.TagI
 		}
 	}
 
+	// The cloud may omit the list. Do not turn a never-configured (null)
+	// attribute into an empty list.
+	tagType := types.ObjectType{AttrTypes: albLoadBalancerTagAttrTypes()}
+	if clouds == nil {
+		if prev.IsNull() || prev.IsUnknown() {
+			return types.ListNull(tagType)
+		}
+
+		return prev
+	}
+	if len(clouds) == 0 && (prev.IsNull() || prev.IsUnknown()) {
+		return types.ListNull(tagType)
+	}
+
 	count := len(clouds)
 	if len(previous) > count {
 		count = len(previous)
@@ -828,7 +890,7 @@ func flattenAlbLoadBalancerTags(ctx context.Context, clouds []*albv20251030.TagI
 		merged = append(merged, item)
 	}
 
-	result, listDiags := types.ListValueFrom(ctx, types.ObjectType{AttrTypes: albLoadBalancerTagAttrTypes()}, merged)
+	result, listDiags := types.ListValueFrom(ctx, tagType, merged)
 	diags.Append(listDiags...)
 	return result
 }
