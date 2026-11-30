@@ -530,6 +530,121 @@ func TestAccCdwdorisInstance_ReadEncryptFromCoreSummary(t *testing.T) {
 	assert.Equal(t, 1, d.Get("encrypt"))
 }
 
+func TestAccCdwdorisInstance_ReadEip(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	// Mock CdwdorisService.DescribeCdwdorisInstanceById - with Eip returned
+	patches.ApplyMethodFunc(&cdwdoris.CdwdorisService{}, "DescribeCdwdorisInstanceById", func(_ context.Context, instanceId string) (*cdwdorisv20211228.InstanceInfo, error) {
+		assert.Equal(t, "cdwdoris-eip-123", instanceId)
+		return &cdwdorisv20211228.InstanceInfo{
+			InstanceId:   ptrStringCdwdoris("cdwdoris-eip-123"),
+			InstanceName: ptrStringCdwdoris("tf-example"),
+			Version:      ptrStringCdwdoris("2.1"),
+			Zone:         ptrStringCdwdoris("ap-guangzhou-6"),
+			VpcId:        ptrStringCdwdoris("vpc-test"),
+			SubnetId:     ptrStringCdwdoris("subnet-test"),
+			HA:           ptrStringCdwdoris("true"),
+			HaType:       ptrInt64Cdwdoris(1),
+			Eip:          ptrStringCdwdoris("10.0.0.1"),
+		}, nil
+	})
+
+	// Mock CdwdorisService.DescribeCdwdorisWorkloadGroupsById for Read
+	patches.ApplyMethodFunc(&cdwdoris.CdwdorisService{}, "DescribeCdwdorisWorkloadGroupsById", func(_ context.Context, instanceId string) (*cdwdorisv20211228.DescribeWorkloadGroupResponseParams, error) {
+		return &cdwdorisv20211228.DescribeWorkloadGroupResponseParams{
+			Status: ptrStringCdwdoris("close"),
+		}, nil
+	})
+
+	meta := newMockMetaCdwdoris()
+	res := cdwdoris.ResourceTencentCloudCdwdorisInstance()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"zone":                  "ap-guangzhou-6",
+		"ha_flag":               true,
+		"ha_type":               1,
+		"case_sensitive":        0,
+		"enable_multi_zones":    false,
+		"workload_group_status": "close",
+		"fe_spec": []interface{}{
+			map[string]interface{}{
+				"spec_name": "S_4_16_P",
+				"count":     3,
+				"disk_size": 200,
+			},
+		},
+		"be_spec": []interface{}{
+			map[string]interface{}{
+				"spec_name": "S_4_16_P",
+				"count":     3,
+				"disk_size": 200,
+			},
+		},
+	})
+	d.SetId("cdwdoris-eip-123")
+
+	err := res.Read(d, meta)
+	assert.NoError(t, err)
+	assert.Equal(t, "10.0.0.1", d.Get("eip"))
+}
+
+func TestAccCdwdorisInstance_ReadEipNilResponse(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	// Mock CdwdorisService.DescribeCdwdorisInstanceById - Eip nil (not assigned)
+	patches.ApplyMethodFunc(&cdwdoris.CdwdorisService{}, "DescribeCdwdorisInstanceById", func(_ context.Context, instanceId string) (*cdwdorisv20211228.InstanceInfo, error) {
+		assert.Equal(t, "cdwdoris-eip-nil-123", instanceId)
+		return &cdwdorisv20211228.InstanceInfo{
+			InstanceId:   ptrStringCdwdoris("cdwdoris-eip-nil-123"),
+			InstanceName: ptrStringCdwdoris("tf-example"),
+			Version:      ptrStringCdwdoris("2.1"),
+			Zone:         ptrStringCdwdoris("ap-guangzhou-6"),
+			VpcId:        ptrStringCdwdoris("vpc-test"),
+			SubnetId:     ptrStringCdwdoris("subnet-test"),
+			HA:           ptrStringCdwdoris("true"),
+			HaType:       ptrInt64Cdwdoris(1),
+		}, nil
+	})
+
+	// Mock CdwdorisService.DescribeCdwdorisWorkloadGroupsById for Read
+	patches.ApplyMethodFunc(&cdwdoris.CdwdorisService{}, "DescribeCdwdorisWorkloadGroupsById", func(_ context.Context, instanceId string) (*cdwdorisv20211228.DescribeWorkloadGroupResponseParams, error) {
+		return &cdwdorisv20211228.DescribeWorkloadGroupResponseParams{
+			Status: ptrStringCdwdoris("close"),
+		}, nil
+	})
+
+	meta := newMockMetaCdwdoris()
+	res := cdwdoris.ResourceTencentCloudCdwdorisInstance()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"zone":                  "ap-guangzhou-6",
+		"ha_flag":               true,
+		"ha_type":               1,
+		"case_sensitive":        0,
+		"enable_multi_zones":    false,
+		"workload_group_status": "close",
+		"fe_spec": []interface{}{
+			map[string]interface{}{
+				"spec_name": "S_4_16_P",
+				"count":     3,
+				"disk_size": 200,
+			},
+		},
+		"be_spec": []interface{}{
+			map[string]interface{}{
+				"spec_name": "S_4_16_P",
+				"count":     3,
+				"disk_size": 200,
+			},
+		},
+	})
+	d.SetId("cdwdoris-eip-nil-123")
+
+	err := res.Read(d, meta)
+	assert.NoError(t, err)
+	assert.Equal(t, "", d.Get("eip"))
+}
+
 func TestAccCdwdorisInstance_UpdateDiskEncryptError(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()

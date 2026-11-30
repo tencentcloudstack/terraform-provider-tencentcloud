@@ -217,6 +217,12 @@ func ResourceTencentCloudCdwdorisInstance() *schema.Resource {
 				Computed:    true,
 				Description: "Disk encryption. Immutable after creation. `0` - disable, `1` - enable. Default is `0`.",
 			},
+			"eip": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Elastic network interface address. Note: This field may return null, indicating that no valid values can be obtained.",
+			},
 			"security_group_ids": {
 				Type:        schema.TypeList,
 				Optional:    true,
@@ -612,6 +618,10 @@ func resourceTencentCloudCdwdorisInstanceRead(d *schema.ResourceData, meta inter
 
 	if diskEncrypt != nil {
 		_ = d.Set("disk_encrypt", diskEncrypt)
+	}
+
+	if respData.Eip != nil {
+		_ = d.Set("eip", respData.Eip)
 	}
 
 	if respData.HA != nil {
