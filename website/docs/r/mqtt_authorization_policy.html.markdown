@@ -28,6 +28,7 @@ resource "tencentcloud_mqtt_authorization_policy" "example" {
   client_id      = "client"
   ip             = "192.168.1.1"
   remark         = "policy remark."
+  resource_items = ["home/#", "path/#"]
 }
 ```
 
@@ -66,6 +67,7 @@ The following arguments are supported:
 * `client_id` - (Optional, String) Condition - Client ID, supports regular expressions.
 * `ip` - (Optional, String) Condition - Client IP address, supports IP or CIDR.
 * `remark` - (Optional, String) Remarks, up to 128 characters.
+* `resource_items` - (Optional, List: [`String`]) Authorization resources, supports function expressions.
 * `resources` - (Optional, String) Resources, requiring matching subscriptions.
 * `username` - (Optional, String) Condition - Username.
 
