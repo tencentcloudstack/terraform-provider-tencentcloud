@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	clsv20201016 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cls/v20201016"
@@ -35,19 +36,19 @@ func ResourceTencentCloudClsCloudProductLogTask() *schema.Resource {
 			"assumer_name": {
 				Type:        schema.TypeString,
 				Required:    true,
-				Description: "Cloud product identification, Values: CDS, CWP, CDB, TDSQL-C, MongoDB, TDStore, DCDB, MariaDB, PostgreSQL, BH, APIS.",
+				Description: "Cloud product identifier. Supported products: `APIS`, `BH`, `CDB`, `CDS`, `CFS`, `CLB`, `CSIP`, `CWP`, `DCDB`, `DNSPod`, `EMR`, `HTTPDNS`, `KHL`, `llmsgw`, `MariaDB`, `MDP`, `MongoDB`, `PostgreSQL`, `TCSS`, `TDSQL-C`, `TDStore`, `TencentDB-Redis`, `TEO`, `TokenHub`, `TSE`.",
 			},
 
 			"log_type": {
 				Type:        schema.TypeString,
 				Required:    true,
-				Description: "Log type, Values: CDS-AUDIT, CDS-RISK, CDB-AUDIT, TDSQL-C-AUDIT, MongoDB-AUDIT, MongoDB-SlowLog, MongoDB-ErrorLog, TDMYSQL-SLOW, DCDB-AUDIT, DCDB-SLOW, DCDB-ERROR, MariaDB-AUDIT, MariaDB-SLOW, MariaDB-ERROR, PostgreSQL-SLOW, PostgreSQL-ERROR, PostgreSQL-AUDIT, BH-FILELOG, BH-COMMANDLOG, APIS-ACCESS.",
+				Description: "Log type. The supported log types for each cloud product (`assumer_name`) are as follows:\n- `APIS`: `APIS-ACCESS`\n- `BH`: `BH-COMMANDLOG`, `BH-FILELOG`\n- `CDB`: `CDB-AUDIT`\n- `CDS`: `CDS-AUDIT`, `CDS-RISK`\n- `CFS`: `CFS-AUDIT`\n- `CLB`: `CMR-SPEND`\n- `CSIP`: `CSIP`\n- `CWP`: `CWP`\n- `DCDB`: `DCDB-AUDIT`, `DCDB-ERROR`, `DCDB-SLOW`\n- `DNSPod`: `DNSPod-RESOLVELOG`\n- `EMR`: `EMR-OPERATION`\n- `HTTPDNS`: `HTTPDNS-RESOLVELOG`\n- `MariaDB`: `MariaDB-AUDIT`, `MariaDB-ERROR`, `MariaDB-SLOW`\n- `MDP`: `MDP-SSAI`\n- `MongoDB`: `MongoDB-AUDIT`, `MongoDB-ErrorLog`, `MongoDB-OperationLog`, `MongoDB-SlowLog`\n- `PostgreSQL`: `PostgreSQL-AUDIT`, `PostgreSQL-ERROR`, `PostgreSQL-SLOW`\n- `TCSS`: `TCSS`\n- `TDSQL-C`: `TDSQL-C-AUDIT`\n- `TDStore`: `TDMYSQL-SLOW`\n- `TencentDB-Redis`: `Redis-AUDIT`, `Redis-ERROR`, `Redis-SLOW`\n- `TEO`: `TEO-INEFERENCE`\n- `llmsgw`: `llmsgw-mcp-security-alarm`.",
 			},
 
 			"cloud_product_region": {
 				Type:        schema.TypeString,
 				Required:    true,
-				Description: "Cloud product region. There are differences in the input format of different log types in different regions. Please refer to the following example:\n- CDS(all log type): ap-guangzhou\n- CDB-AUDIT: gz\n- TDSQL-C-AUDIT: gz\n- MongoDB-AUDIT: gz\n- MongoDB-SlowLog: ap-guangzhou\n- MongoDB-ErrorLog: ap-guangzhou\n- TDMYSQL-SLOW: gz\n- DCDB(all log type): gz\n- MariaDB(all log type): gz\n- PostgreSQL(all log type): gz\n- BH(all log type): overseas-polaris(Domestic sites overseas)/fsi-polaris(Domestic sites finance)/general-polaris(Domestic sites)/intl-sg-prod(International sites)\n- APIS(all log type): gz.",
+				Description: "Cloud product region. The input format varies by log type:\n- Short region code (e.g., `gz`, `sh`, `bj`): applies to APIS (all log types), CDB-AUDIT, TDSQL-C-AUDIT, TDMYSQL-SLOW, DCDB (all log types), MariaDB (all log types), PostgreSQL (all log types), MongoDB-AUDIT (note: different from SlowLog/ErrorLog/OperationLog), TencentDB-Redis (all log types), EMR-OPERATION.\n- Long region code (e.g., `ap-guangzhou`, `ap-shanghai`, `ap-singapore`): applies to CDS (all log types), MongoDB-SlowLog, MongoDB-ErrorLog, MongoDB-OperationLog, DNSPod-RESOLVELOG, HTTPDNS-RESOLVELOG, MDP-SSAI, CFS-AUDIT, TEO-INEFERENCE, TokenHub-ActivityLog, TokenHub-AuditLog, llmsgw-mcp-security-alarm, CSIP, TCSS, TSE, CWP, KHL.\n- BH Polaris name: applies to BH (all log types), values: `overseas-polaris` (Hong Kong and other overseas regions), `fsi-polaris` (finance zone), `general-polaris` (general zone), `intl-sg-prod` (international site).",
 			},
 
 			"cls_region": {
@@ -80,30 +81,10 @@ func ResourceTencentCloudClsCloudProductLogTask() *schema.Resource {
 				Description: "Log theme ID.",
 			},
 
-			"tags": {
-				Type:     schema.TypeList,
-				Optional: true,
-				MaxItems: 10,
-				Elem: &schema.Resource{
-					Schema: map[string]*schema.Schema{
-						"key": {
-							Type:        schema.TypeString,
-							Required:    true,
-							Description: "Tag key.",
-						},
-						"value": {
-							Type:        schema.TypeString,
-							Required:    true,
-							Description: "Tag value.",
-						},
-					},
-				},
-				Description: "Tag description list. Up to 10 tag key-value pairs are supported, and a resource can only be bound to the same tag key once. Tags are bound to the associated log topic.",
-			},
-
 			"topic_config": {
 				Type:     schema.TypeList,
 				Optional: true,
+				ForceNew: true,
 				MaxItems: 1,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
@@ -120,7 +101,7 @@ func ResourceTencentCloudClsCloudProductLogTask() *schema.Resource {
 						"auto_split": {
 							Type:        schema.TypeBool,
 							Optional:    true,
-							Description: "Whether to enable automatic splitting. Default is true.",
+							Description: "Whether to enable automatic splitting. Default is true. Unset means following the API default; explicitly set `false` to disable it.",
 						},
 						"max_split_partitions": {
 							Type:        schema.TypeInt,
@@ -240,7 +221,7 @@ func ResourceTencentCloudClsCloudProductLogTask() *schema.Resource {
 						},
 					},
 				},
-				Description: "Log topic information. When a cloud product log delivery task is created with `topic_name`, a log topic with these attributes will be created.",
+				Description: "Log topic information. When a cloud product log delivery task is created with `topic_name`, a log topic with these attributes will be created. Note: this parameter takes effect only at creation time; the API does not support modifying or querying it, so any change to it will force the task to be recreated.",
 			},
 		},
 	}
@@ -302,16 +283,6 @@ func resourceTencentCloudClsCloudProductLogTaskCreate(d *schema.ResourceData, me
 		request.Extend = helper.String(v.(string))
 	}
 
-	if tagsList, ok := d.GetOk("tags"); ok {
-		for _, tagItem := range tagsList.([]interface{}) {
-			tagMap := tagItem.(map[string]interface{})
-			request.Tags = append(request.Tags, &clsv20201016.Tag{
-				Key:   helper.String(tagMap["key"].(string)),
-				Value: helper.String(tagMap["value"].(string)),
-			})
-		}
-	}
-
 	if topicConfigList, ok := d.GetOk("topic_config"); ok {
 		for _, topicConfigItem := range topicConfigList.([]interface{}) {
 			topicConfigMap := topicConfigItem.(map[string]interface{})
@@ -321,21 +292,24 @@ func resourceTencentCloudClsCloudProductLogTaskCreate(d *schema.ResourceData, me
 				topicConfig.Encryption = helper.Uint64(uint64(v.(int)))
 			}
 
-			if v, ok := topicConfigMap["partition_count"]; ok {
+			if v, ok := topicConfigMap["partition_count"]; ok && v.(int) != 0 {
 				topicConfig.PartitionCount = helper.Int64(int64(v.(int)))
 			}
 
-			if v, ok := topicConfigMap["auto_split"]; ok {
-				topicConfig.AutoSplit = helper.Bool(v.(bool))
+			// `auto_split` API default is true, so only send it when the user
+			// explicitly declared it in the config; the flattened state map
+			// cannot distinguish unset from false.
+			if isAutoSplitDeclared(d) {
+				topicConfig.AutoSplit = helper.Bool(topicConfigMap["auto_split"].(bool))
 			}
 
-			if v, ok := topicConfigMap["max_split_partitions"]; ok {
+			if v, ok := topicConfigMap["max_split_partitions"]; ok && v.(int) != 0 {
 				topicConfig.MaxSplitPartitions = helper.Int64(int64(v.(int)))
 			}
 			if v, ok := topicConfigMap["storage_type"]; ok {
 				topicConfig.StorageType = helper.String(v.(string))
 			}
-			if v, ok := topicConfigMap["period"]; ok {
+			if v, ok := topicConfigMap["period"]; ok && v.(int) != 0 {
 				topicConfig.Period = helper.Int64(int64(v.(int)))
 			}
 			if v, ok := topicConfigMap["hot_period"]; ok {
@@ -659,4 +633,26 @@ func resourceTencentCloudClsCloudProductLogTaskDelete(d *schema.ResourceData, me
 
 	_ = response2
 	return nil
+}
+
+// isAutoSplitDeclared checks the raw config to tell whether the user
+// explicitly set `auto_split` inside `topic_config`. It returns false when
+// `auto_split` is omitted (the API default `true` applies) or when the raw
+// config is unavailable (e.g. older Terraform CLI), in which case the API
+// default is followed as well.
+func isAutoSplitDeclared(d *schema.ResourceData) bool {
+	rawConfig := d.GetRawConfig()
+	if rawConfig.IsNull() || !rawConfig.Type().IsObjectType() {
+		return false
+	}
+	topicConfigList := rawConfig.GetAttr("topic_config")
+	if topicConfigList.IsNull() || !topicConfigList.Type().IsListType() || topicConfigList.LengthInt() == 0 {
+		return false
+	}
+	first := topicConfigList.Index(cty.NumberIntVal(0))
+	if first.IsNull() || !first.Type().IsObjectType() {
+		return false
+	}
+	autoSplit := first.GetAttr("auto_split")
+	return !autoSplit.IsNull()
 }
