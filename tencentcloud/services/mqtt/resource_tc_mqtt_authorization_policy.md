@@ -17,6 +17,7 @@ resource "tencentcloud_mqtt_authorization_policy" "example" {
   client_id      = "client"
   ip             = "192.168.1.1"
   remark         = "policy remark."
+  resource_items = ["home/#", "path/#"]
 }
 ```
 
