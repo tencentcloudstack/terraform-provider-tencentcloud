@@ -309,6 +309,66 @@ func (c *Client) CreateAuthorizationPolicyWithContext(ctx context.Context, reque
     return
 }
 
+func NewCreateBlockRuleRequest() (request *CreateBlockRuleRequest) {
+    request = &CreateBlockRuleRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("mqtt", APIVersion, "CreateBlockRule")
+    
+    
+    return
+}
+
+func NewCreateBlockRuleResponse() (response *CreateBlockRuleResponse) {
+    response = &CreateBlockRuleResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// CreateBlockRule
+// 创建封禁规则
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
+//  LIMITEXCEEDED_TOPICNUM = "LimitExceeded.TopicNum"
+//  OPERATIONDENIED = "OperationDenied"
+//  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
+//  UNSUPPORTEDOPERATION_RESOURCEALREADYEXISTS = "UnsupportedOperation.ResourceAlreadyExists"
+func (c *Client) CreateBlockRule(request *CreateBlockRuleRequest) (response *CreateBlockRuleResponse, err error) {
+    return c.CreateBlockRuleWithContext(context.Background(), request)
+}
+
+// CreateBlockRule
+// 创建封禁规则
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
+//  LIMITEXCEEDED_TOPICNUM = "LimitExceeded.TopicNum"
+//  OPERATIONDENIED = "OperationDenied"
+//  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
+//  UNSUPPORTEDOPERATION_RESOURCEALREADYEXISTS = "UnsupportedOperation.ResourceAlreadyExists"
+func (c *Client) CreateBlockRuleWithContext(ctx context.Context, request *CreateBlockRuleRequest) (response *CreateBlockRuleResponse, err error) {
+    if request == nil {
+        request = NewCreateBlockRuleRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "mqtt", APIVersion, "CreateBlockRule")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("CreateBlockRule require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewCreateBlockRuleResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewCreateDeviceIdentityRequest() (request *CreateDeviceIdentityRequest) {
     request = &CreateDeviceIdentityRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -1029,6 +1089,56 @@ func (c *Client) DeleteAuthorizationPolicyWithContext(ctx context.Context, reque
     return
 }
 
+func NewDeleteBlockRuleRequest() (request *DeleteBlockRuleRequest) {
+    request = &DeleteBlockRuleRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("mqtt", APIVersion, "DeleteBlockRule")
+    
+    
+    return
+}
+
+func NewDeleteBlockRuleResponse() (response *DeleteBlockRuleResponse) {
+    response = &DeleteBlockRuleResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DeleteBlockRule
+// 删除封禁规则
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+func (c *Client) DeleteBlockRule(request *DeleteBlockRuleRequest) (response *DeleteBlockRuleResponse, err error) {
+    return c.DeleteBlockRuleWithContext(context.Background(), request)
+}
+
+// DeleteBlockRule
+// 删除封禁规则
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+func (c *Client) DeleteBlockRuleWithContext(ctx context.Context, request *DeleteBlockRuleRequest) (response *DeleteBlockRuleResponse, err error) {
+    if request == nil {
+        request = NewDeleteBlockRuleRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "mqtt", APIVersion, "DeleteBlockRule")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DeleteBlockRule require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDeleteBlockRuleResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewDeleteCaCertificateRequest() (request *DeleteCaCertificateRequest) {
     request = &DeleteCaCertificateRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -1321,6 +1431,7 @@ func NewDeleteInstanceResponse() (response *DeleteInstanceResponse) {
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
+//  FAILEDOPERATION_DELETEPROTECT = "FailedOperation.DeleteProtect"
 //  RESOURCEINUSE = "ResourceInUse"
 //  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
 func (c *Client) DeleteInstance(request *DeleteInstanceRequest) (response *DeleteInstanceResponse, err error) {
@@ -1332,6 +1443,7 @@ func (c *Client) DeleteInstance(request *DeleteInstanceRequest) (response *Delet
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
+//  FAILEDOPERATION_DELETEPROTECT = "FailedOperation.DeleteProtect"
 //  RESOURCEINUSE = "ResourceInUse"
 //  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
 func (c *Client) DeleteInstanceWithContext(ctx context.Context, request *DeleteInstanceRequest) (response *DeleteInstanceResponse, err error) {
@@ -1611,6 +1723,58 @@ func (c *Client) DescribeAuthorizationPoliciesWithContext(ctx context.Context, r
     return
 }
 
+func NewDescribeBlockRuleListRequest() (request *DescribeBlockRuleListRequest) {
+    request = &DescribeBlockRuleListRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("mqtt", APIVersion, "DescribeBlockRuleList")
+    
+    
+    return
+}
+
+func NewDescribeBlockRuleListResponse() (response *DescribeBlockRuleListResponse) {
+    response = &DescribeBlockRuleListResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeBlockRuleList
+// 封禁规则列表
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
+//  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
+func (c *Client) DescribeBlockRuleList(request *DescribeBlockRuleListRequest) (response *DescribeBlockRuleListResponse, err error) {
+    return c.DescribeBlockRuleListWithContext(context.Background(), request)
+}
+
+// DescribeBlockRuleList
+// 封禁规则列表
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
+//  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
+func (c *Client) DescribeBlockRuleListWithContext(ctx context.Context, request *DescribeBlockRuleListRequest) (response *DescribeBlockRuleListResponse, err error) {
+    if request == nil {
+        request = NewDescribeBlockRuleListRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "mqtt", APIVersion, "DescribeBlockRuleList")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeBlockRuleList require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeBlockRuleListResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewDescribeCaCertificateRequest() (request *DescribeCaCertificateRequest) {
     request = &DescribeCaCertificateRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -1634,6 +1798,7 @@ func NewDescribeCaCertificateResponse() (response *DescribeCaCertificateResponse
 // 查询Ca证书详情接口
 //
 // 可能返回的错误码:
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
 //  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
 func (c *Client) DescribeCaCertificate(request *DescribeCaCertificateRequest) (response *DescribeCaCertificateResponse, err error) {
     return c.DescribeCaCertificateWithContext(context.Background(), request)
@@ -1643,6 +1808,7 @@ func (c *Client) DescribeCaCertificate(request *DescribeCaCertificateRequest) (r
 // 查询Ca证书详情接口
 //
 // 可能返回的错误码:
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
 //  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
 func (c *Client) DescribeCaCertificateWithContext(ctx context.Context, request *DescribeCaCertificateRequest) (response *DescribeCaCertificateResponse, err error) {
     if request == nil {
@@ -1684,6 +1850,7 @@ func NewDescribeCaCertificatesResponse() (response *DescribeCaCertificatesRespon
 // 查询集群下的ca证书信息
 //
 // 可能返回的错误码:
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
 //  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
 func (c *Client) DescribeCaCertificates(request *DescribeCaCertificatesRequest) (response *DescribeCaCertificatesResponse, err error) {
     return c.DescribeCaCertificatesWithContext(context.Background(), request)
@@ -1693,6 +1860,7 @@ func (c *Client) DescribeCaCertificates(request *DescribeCaCertificatesRequest) 
 // 查询集群下的ca证书信息
 //
 // 可能返回的错误码:
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
 //  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
 func (c *Client) DescribeCaCertificatesWithContext(ctx context.Context, request *DescribeCaCertificatesRequest) (response *DescribeCaCertificatesResponse, err error) {
     if request == nil {
@@ -1707,6 +1875,56 @@ func (c *Client) DescribeCaCertificatesWithContext(ctx context.Context, request 
     request.SetContext(ctx)
     
     response = NewDescribeCaCertificatesResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDescribeClientEventsRequest() (request *DescribeClientEventsRequest) {
+    request = &DescribeClientEventsRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("mqtt", APIVersion, "DescribeClientEvents")
+    
+    
+    return
+}
+
+func NewDescribeClientEventsResponse() (response *DescribeClientEventsResponse) {
+    response = &DescribeClientEventsResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeClientEvents
+// 查询轨迹
+//
+// 可能返回的错误码:
+//  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
+func (c *Client) DescribeClientEvents(request *DescribeClientEventsRequest) (response *DescribeClientEventsResponse, err error) {
+    return c.DescribeClientEventsWithContext(context.Background(), request)
+}
+
+// DescribeClientEvents
+// 查询轨迹
+//
+// 可能返回的错误码:
+//  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
+func (c *Client) DescribeClientEventsWithContext(ctx context.Context, request *DescribeClientEventsRequest) (response *DescribeClientEventsResponse, err error) {
+    if request == nil {
+        request = NewDescribeClientEventsRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "mqtt", APIVersion, "DescribeClientEvents")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeClientEvents require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeClientEventsResponse()
     err = c.Send(request, response)
     return
 }
@@ -1811,6 +2029,56 @@ func (c *Client) DescribeDeviceCertificateWithContext(ctx context.Context, reque
     return
 }
 
+func NewDescribeDeviceCertificateBackupHistoryRequest() (request *DescribeDeviceCertificateBackupHistoryRequest) {
+    request = &DescribeDeviceCertificateBackupHistoryRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("mqtt", APIVersion, "DescribeDeviceCertificateBackupHistory")
+    
+    
+    return
+}
+
+func NewDescribeDeviceCertificateBackupHistoryResponse() (response *DescribeDeviceCertificateBackupHistoryResponse) {
+    response = &DescribeDeviceCertificateBackupHistoryResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeDeviceCertificateBackupHistory
+// 跨集群灾备场景下查询设备证书同步记录
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
+func (c *Client) DescribeDeviceCertificateBackupHistory(request *DescribeDeviceCertificateBackupHistoryRequest) (response *DescribeDeviceCertificateBackupHistoryResponse, err error) {
+    return c.DescribeDeviceCertificateBackupHistoryWithContext(context.Background(), request)
+}
+
+// DescribeDeviceCertificateBackupHistory
+// 跨集群灾备场景下查询设备证书同步记录
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
+func (c *Client) DescribeDeviceCertificateBackupHistoryWithContext(ctx context.Context, request *DescribeDeviceCertificateBackupHistoryRequest) (response *DescribeDeviceCertificateBackupHistoryResponse, err error) {
+    if request == nil {
+        request = NewDescribeDeviceCertificateBackupHistoryRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "mqtt", APIVersion, "DescribeDeviceCertificateBackupHistory")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeDeviceCertificateBackupHistory require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeDeviceCertificateBackupHistoryResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewDescribeDeviceCertificatesRequest() (request *DescribeDeviceCertificatesRequest) {
     request = &DescribeDeviceCertificatesRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -1834,7 +2102,7 @@ func NewDescribeDeviceCertificatesResponse() (response *DescribeDeviceCertificat
 // 分页查询设备证书
 //
 // 可能返回的错误码:
-//  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
 func (c *Client) DescribeDeviceCertificates(request *DescribeDeviceCertificatesRequest) (response *DescribeDeviceCertificatesResponse, err error) {
     return c.DescribeDeviceCertificatesWithContext(context.Background(), request)
 }
@@ -1843,7 +2111,7 @@ func (c *Client) DescribeDeviceCertificates(request *DescribeDeviceCertificatesR
 // 分页查询设备证书
 //
 // 可能返回的错误码:
-//  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
 func (c *Client) DescribeDeviceCertificatesWithContext(ctx context.Context, request *DescribeDeviceCertificatesRequest) (response *DescribeDeviceCertificatesResponse, err error) {
     if request == nil {
         request = NewDescribeDeviceCertificatesRequest()
@@ -1963,6 +2231,56 @@ func (c *Client) DescribeDeviceIdentityWithContext(ctx context.Context, request 
     return
 }
 
+func NewDescribeDeviceIdentityBackupHistoryRequest() (request *DescribeDeviceIdentityBackupHistoryRequest) {
+    request = &DescribeDeviceIdentityBackupHistoryRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("mqtt", APIVersion, "DescribeDeviceIdentityBackupHistory")
+    
+    
+    return
+}
+
+func NewDescribeDeviceIdentityBackupHistoryResponse() (response *DescribeDeviceIdentityBackupHistoryResponse) {
+    response = &DescribeDeviceIdentityBackupHistoryResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeDeviceIdentityBackupHistory
+// 跨集群容灾场景下查询设备标识同步记录
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
+func (c *Client) DescribeDeviceIdentityBackupHistory(request *DescribeDeviceIdentityBackupHistoryRequest) (response *DescribeDeviceIdentityBackupHistoryResponse, err error) {
+    return c.DescribeDeviceIdentityBackupHistoryWithContext(context.Background(), request)
+}
+
+// DescribeDeviceIdentityBackupHistory
+// 跨集群容灾场景下查询设备标识同步记录
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
+func (c *Client) DescribeDeviceIdentityBackupHistoryWithContext(ctx context.Context, request *DescribeDeviceIdentityBackupHistoryRequest) (response *DescribeDeviceIdentityBackupHistoryResponse, err error) {
+    if request == nil {
+        request = NewDescribeDeviceIdentityBackupHistoryRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "mqtt", APIVersion, "DescribeDeviceIdentityBackupHistory")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeDeviceIdentityBackupHistory require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeDeviceIdentityBackupHistoryResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewDescribeInsPublicEndpointsRequest() (request *DescribeInsPublicEndpointsRequest) {
     request = &DescribeInsPublicEndpointsRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -1987,7 +2305,6 @@ func NewDescribeInsPublicEndpointsResponse() (response *DescribeInsPublicEndpoin
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
-//  RESOURCENOTFOUND = "ResourceNotFound"
 func (c *Client) DescribeInsPublicEndpoints(request *DescribeInsPublicEndpointsRequest) (response *DescribeInsPublicEndpointsResponse, err error) {
     return c.DescribeInsPublicEndpointsWithContext(context.Background(), request)
 }
@@ -1997,7 +2314,6 @@ func (c *Client) DescribeInsPublicEndpoints(request *DescribeInsPublicEndpointsR
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
-//  RESOURCENOTFOUND = "ResourceNotFound"
 func (c *Client) DescribeInsPublicEndpointsWithContext(ctx context.Context, request *DescribeInsPublicEndpointsRequest) (response *DescribeInsPublicEndpointsResponse, err error) {
     if request == nil {
         request = NewDescribeInsPublicEndpointsRequest()
@@ -2039,7 +2355,6 @@ func NewDescribeInsVPCEndpointsResponse() (response *DescribeInsVPCEndpointsResp
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
-//  RESOURCENOTFOUND = "ResourceNotFound"
 func (c *Client) DescribeInsVPCEndpoints(request *DescribeInsVPCEndpointsRequest) (response *DescribeInsVPCEndpointsResponse, err error) {
     return c.DescribeInsVPCEndpointsWithContext(context.Background(), request)
 }
@@ -2049,7 +2364,6 @@ func (c *Client) DescribeInsVPCEndpoints(request *DescribeInsVPCEndpointsRequest
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
-//  RESOURCENOTFOUND = "ResourceNotFound"
 func (c *Client) DescribeInsVPCEndpointsWithContext(ctx context.Context, request *DescribeInsVPCEndpointsRequest) (response *DescribeInsVPCEndpointsResponse, err error) {
     if request == nil {
         request = NewDescribeInsVPCEndpointsRequest()
@@ -2885,6 +3199,58 @@ func (c *Client) DescribeUserListWithContext(ctx context.Context, request *Descr
     return
 }
 
+func NewDescribeWillMessageRequest() (request *DescribeWillMessageRequest) {
+    request = &DescribeWillMessageRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("mqtt", APIVersion, "DescribeWillMessage")
+    
+    
+    return
+}
+
+func NewDescribeWillMessageResponse() (response *DescribeWillMessageResponse) {
+    response = &DescribeWillMessageResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeWillMessage
+// 遗嘱消息查询
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) DescribeWillMessage(request *DescribeWillMessageRequest) (response *DescribeWillMessageResponse, err error) {
+    return c.DescribeWillMessageWithContext(context.Background(), request)
+}
+
+// DescribeWillMessage
+// 遗嘱消息查询
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_INSTANCENOTREADY = "FailedOperation.InstanceNotReady"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) DescribeWillMessageWithContext(ctx context.Context, request *DescribeWillMessageRequest) (response *DescribeWillMessageResponse, err error) {
+    if request == nil {
+        request = NewDescribeWillMessageRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "mqtt", APIVersion, "DescribeWillMessage")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeWillMessage require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeWillMessageResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewKickOutClientRequest() (request *KickOutClientRequest) {
     request = &KickOutClientRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -2985,6 +3351,58 @@ func (c *Client) ModifyAuthorizationPolicyWithContext(ctx context.Context, reque
     request.SetContext(ctx)
     
     response = NewModifyAuthorizationPolicyResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewModifyBlockRuleRequest() (request *ModifyBlockRuleRequest) {
+    request = &ModifyBlockRuleRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("mqtt", APIVersion, "ModifyBlockRule")
+    
+    
+    return
+}
+
+func NewModifyBlockRuleResponse() (response *ModifyBlockRuleResponse) {
+    response = &ModifyBlockRuleResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// ModifyBlockRule
+// 修改封禁规则
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+//  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
+func (c *Client) ModifyBlockRule(request *ModifyBlockRuleRequest) (response *ModifyBlockRuleResponse, err error) {
+    return c.ModifyBlockRuleWithContext(context.Background(), request)
+}
+
+// ModifyBlockRule
+// 修改封禁规则
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+//  RESOURCENOTFOUND_INSTANCE = "ResourceNotFound.Instance"
+func (c *Client) ModifyBlockRuleWithContext(ctx context.Context, request *ModifyBlockRuleRequest) (response *ModifyBlockRuleResponse, err error) {
+    if request == nil {
+        request = NewModifyBlockRuleRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "mqtt", APIVersion, "ModifyBlockRule")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("ModifyBlockRule require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewModifyBlockRuleResponse()
     err = c.Send(request, response)
     return
 }
@@ -3637,7 +4055,7 @@ func NewRegisterCaCertificateResponse() (response *RegisterCaCertificateResponse
 }
 
 // RegisterCaCertificate
-// 注册CA证书（仅一机一证场景支持），可参考 [自定义 X.509 证书实现 “一机一证”](https://cloud.tencent.com/document/product/1778/114817)
+// 注册CA证书（仅一机一证场景支持）
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION_CERTIFICATEVERIFICATIONFAILED = "FailedOperation.CertificateVerificationFailed"
@@ -3650,7 +4068,7 @@ func (c *Client) RegisterCaCertificate(request *RegisterCaCertificateRequest) (r
 }
 
 // RegisterCaCertificate
-// 注册CA证书（仅一机一证场景支持），可参考 [自定义 X.509 证书实现 “一机一证”](https://cloud.tencent.com/document/product/1778/114817)
+// 注册CA证书（仅一机一证场景支持）
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION_CERTIFICATEVERIFICATIONFAILED = "FailedOperation.CertificateVerificationFailed"
