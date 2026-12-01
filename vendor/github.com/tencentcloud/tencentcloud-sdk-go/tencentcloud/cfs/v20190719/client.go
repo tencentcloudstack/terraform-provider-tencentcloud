@@ -109,6 +109,64 @@ func (c *Client) ApplyPathLifecyclePolicyWithContext(ctx context.Context, reques
     return
 }
 
+func NewBindAccessCertRequest() (request *BindAccessCertRequest) {
+    request = &BindAccessCertRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("cfs", APIVersion, "BindAccessCert")
+    
+    
+    return
+}
+
+func NewBindAccessCertResponse() (response *BindAccessCertResponse) {
+    response = &BindAccessCertResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// BindAccessCert
+// 绑定访问凭证
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETERVALUE_CERTTYPENOTMATCH = "InvalidParameterValue.CertTypeNotMatch"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_CERTOPERATIONNOTPERMITTED = "UnsupportedOperation.CertOperationNotPermitted"
+//  UNSUPPORTEDOPERATION_FSALREADYBINDOTHERCERT = "UnsupportedOperation.FsAlreadyBindOtherCert"
+func (c *Client) BindAccessCert(request *BindAccessCertRequest) (response *BindAccessCertResponse, err error) {
+    return c.BindAccessCertWithContext(context.Background(), request)
+}
+
+// BindAccessCert
+// 绑定访问凭证
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETERVALUE_CERTTYPENOTMATCH = "InvalidParameterValue.CertTypeNotMatch"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_CERTOPERATIONNOTPERMITTED = "UnsupportedOperation.CertOperationNotPermitted"
+//  UNSUPPORTEDOPERATION_FSALREADYBINDOTHERCERT = "UnsupportedOperation.FsAlreadyBindOtherCert"
+func (c *Client) BindAccessCertWithContext(ctx context.Context, request *BindAccessCertRequest) (response *BindAccessCertResponse, err error) {
+    if request == nil {
+        request = NewBindAccessCertRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "cfs", APIVersion, "BindAccessCert")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("BindAccessCert require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewBindAccessCertResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewBindAutoSnapshotPolicyRequest() (request *BindAutoSnapshotPolicyRequest) {
     request = &BindAutoSnapshotPolicyRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -249,6 +307,66 @@ func (c *Client) CreateAccessCertWithContext(ctx context.Context, request *Creat
     request.SetContext(ctx)
     
     response = NewCreateAccessCertResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewCreateAutoDeletePolicyRequest() (request *CreateAutoDeletePolicyRequest) {
+    request = &CreateAutoDeletePolicyRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("cfs", APIVersion, "CreateAutoDeletePolicy")
+    
+    
+    return
+}
+
+func NewCreateAutoDeletePolicyResponse() (response *CreateAutoDeletePolicyResponse) {
+    response = &CreateAutoDeletePolicyResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// CreateAutoDeletePolicy
+// 为指定 CFS 文件系统创建一条数据自动删除策略
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_AUTODELETEPOLICYALREADYEXIST = "FailedOperation.AutoDeletePolicyAlreadyExist"
+//  INVALIDPARAMETER_AUTODELETEPATHINVALID = "InvalidParameter.AutoDeletePathInvalid"
+//  INVALIDPARAMETER_AUTODELETEPATHPREFIXINVALID = "InvalidParameter.AutoDeletePathPrefixInvalid"
+//  INVALIDPARAMETERVALUE_AUTODELETEPATHCOUNTEXCEED = "InvalidParameterValue.AutoDeletePathCountExceed"
+//  INVALIDPARAMETERVALUE_AUTODELETEPATHNESTED = "InvalidParameterValue.AutoDeletePathNested"
+//  UNSUPPORTEDOPERATION_AUTODELETEFSTYPENOTSUPPORTED = "UnsupportedOperation.AutoDeleteFsTypeNotSupported"
+func (c *Client) CreateAutoDeletePolicy(request *CreateAutoDeletePolicyRequest) (response *CreateAutoDeletePolicyResponse, err error) {
+    return c.CreateAutoDeletePolicyWithContext(context.Background(), request)
+}
+
+// CreateAutoDeletePolicy
+// 为指定 CFS 文件系统创建一条数据自动删除策略
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_AUTODELETEPOLICYALREADYEXIST = "FailedOperation.AutoDeletePolicyAlreadyExist"
+//  INVALIDPARAMETER_AUTODELETEPATHINVALID = "InvalidParameter.AutoDeletePathInvalid"
+//  INVALIDPARAMETER_AUTODELETEPATHPREFIXINVALID = "InvalidParameter.AutoDeletePathPrefixInvalid"
+//  INVALIDPARAMETERVALUE_AUTODELETEPATHCOUNTEXCEED = "InvalidParameterValue.AutoDeletePathCountExceed"
+//  INVALIDPARAMETERVALUE_AUTODELETEPATHNESTED = "InvalidParameterValue.AutoDeletePathNested"
+//  UNSUPPORTEDOPERATION_AUTODELETEFSTYPENOTSUPPORTED = "UnsupportedOperation.AutoDeleteFsTypeNotSupported"
+func (c *Client) CreateAutoDeletePolicyWithContext(ctx context.Context, request *CreateAutoDeletePolicyRequest) (response *CreateAutoDeletePolicyResponse, err error) {
+    if request == nil {
+        request = NewCreateAutoDeletePolicyRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "cfs", APIVersion, "CreateAutoDeletePolicy")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("CreateAutoDeletePolicy require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewCreateAutoDeletePolicyResponse()
     err = c.Send(request, response)
     return
 }
@@ -1153,6 +1271,114 @@ func (c *Client) CreateMigrationTaskWithContext(ctx context.Context, request *Cr
     return
 }
 
+func NewDeleteAccessCertRequest() (request *DeleteAccessCertRequest) {
+    request = &DeleteAccessCertRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("cfs", APIVersion, "DeleteAccessCert")
+    
+    
+    return
+}
+
+func NewDeleteAccessCertResponse() (response *DeleteAccessCertResponse) {
+    response = &DeleteAccessCertResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DeleteAccessCert
+// 删除访问凭证
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  RESOURCEINUSE = "ResourceInUse"
+func (c *Client) DeleteAccessCert(request *DeleteAccessCertRequest) (response *DeleteAccessCertResponse, err error) {
+    return c.DeleteAccessCertWithContext(context.Background(), request)
+}
+
+// DeleteAccessCert
+// 删除访问凭证
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  RESOURCEINUSE = "ResourceInUse"
+func (c *Client) DeleteAccessCertWithContext(ctx context.Context, request *DeleteAccessCertRequest) (response *DeleteAccessCertResponse, err error) {
+    if request == nil {
+        request = NewDeleteAccessCertRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "cfs", APIVersion, "DeleteAccessCert")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DeleteAccessCert require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDeleteAccessCertResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDeleteAutoDeletePolicyRequest() (request *DeleteAutoDeletePolicyRequest) {
+    request = &DeleteAutoDeletePolicyRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("cfs", APIVersion, "DeleteAutoDeletePolicy")
+    
+    
+    return
+}
+
+func NewDeleteAutoDeletePolicyResponse() (response *DeleteAutoDeletePolicyResponse) {
+    response = &DeleteAutoDeletePolicyResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DeleteAutoDeletePolicy
+// 删除指定自动删除策略
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_AUTODELETEPOLICYPROCESSING = "FailedOperation.AutoDeletePolicyProcessing"
+//  RESOURCENOTFOUND_AUTODELETEPOLICYNOTEXIST = "ResourceNotFound.AutoDeletePolicyNotExist"
+func (c *Client) DeleteAutoDeletePolicy(request *DeleteAutoDeletePolicyRequest) (response *DeleteAutoDeletePolicyResponse, err error) {
+    return c.DeleteAutoDeletePolicyWithContext(context.Background(), request)
+}
+
+// DeleteAutoDeletePolicy
+// 删除指定自动删除策略
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_AUTODELETEPOLICYPROCESSING = "FailedOperation.AutoDeletePolicyProcessing"
+//  RESOURCENOTFOUND_AUTODELETEPOLICYNOTEXIST = "ResourceNotFound.AutoDeletePolicyNotExist"
+func (c *Client) DeleteAutoDeletePolicyWithContext(ctx context.Context, request *DeleteAutoDeletePolicyRequest) (response *DeleteAutoDeletePolicyResponse, err error) {
+    if request == nil {
+        request = NewDeleteAutoDeletePolicyRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "cfs", APIVersion, "DeleteAutoDeletePolicy")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DeleteAutoDeletePolicy require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDeleteAutoDeletePolicyResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewDeleteAutoSnapshotPolicyRequest() (request *DeleteAutoSnapshotPolicyRequest) {
     request = &DeleteAutoSnapshotPolicyRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -1821,6 +2047,106 @@ func (c *Client) DeleteUserQuotaWithContext(ctx context.Context, request *Delete
     request.SetContext(ctx)
     
     response = NewDeleteUserQuotaResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDescribeAccessCertsRequest() (request *DescribeAccessCertsRequest) {
+    request = &DescribeAccessCertsRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("cfs", APIVersion, "DescribeAccessCerts")
+    
+    
+    return
+}
+
+func NewDescribeAccessCertsResponse() (response *DescribeAccessCertsResponse) {
+    response = &DescribeAccessCertsResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeAccessCerts
+// 查询访问凭证列表
+//
+// 可能返回的错误码:
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) DescribeAccessCerts(request *DescribeAccessCertsRequest) (response *DescribeAccessCertsResponse, err error) {
+    return c.DescribeAccessCertsWithContext(context.Background(), request)
+}
+
+// DescribeAccessCerts
+// 查询访问凭证列表
+//
+// 可能返回的错误码:
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) DescribeAccessCertsWithContext(ctx context.Context, request *DescribeAccessCertsRequest) (response *DescribeAccessCertsResponse, err error) {
+    if request == nil {
+        request = NewDescribeAccessCertsRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "cfs", APIVersion, "DescribeAccessCerts")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeAccessCerts require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeAccessCertsResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDescribeAutoDeletePoliciesRequest() (request *DescribeAutoDeletePoliciesRequest) {
+    request = &DescribeAutoDeletePoliciesRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("cfs", APIVersion, "DescribeAutoDeletePolicies")
+    
+    
+    return
+}
+
+func NewDescribeAutoDeletePoliciesResponse() (response *DescribeAutoDeletePoliciesResponse) {
+    response = &DescribeAutoDeletePoliciesResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeAutoDeletePolicies
+// 查询数据自动删除策略列表
+//
+// 可能返回的错误码:
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) DescribeAutoDeletePolicies(request *DescribeAutoDeletePoliciesRequest) (response *DescribeAutoDeletePoliciesResponse, err error) {
+    return c.DescribeAutoDeletePoliciesWithContext(context.Background(), request)
+}
+
+// DescribeAutoDeletePolicies
+// 查询数据自动删除策略列表
+//
+// 可能返回的错误码:
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) DescribeAutoDeletePoliciesWithContext(ctx context.Context, request *DescribeAutoDeletePoliciesRequest) (response *DescribeAutoDeletePoliciesResponse, err error) {
+    if request == nil {
+        request = NewDescribeAutoDeletePoliciesRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "cfs", APIVersion, "DescribeAutoDeletePolicies")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeAutoDeletePolicies require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeAutoDeletePoliciesResponse()
     err = c.Send(request, response)
     return
 }
@@ -3005,6 +3331,124 @@ func (c *Client) DoDirectoryOperationWithContext(ctx context.Context, request *D
     return
 }
 
+func NewDownloadAccessCertRequest() (request *DownloadAccessCertRequest) {
+    request = &DownloadAccessCertRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("cfs", APIVersion, "DownloadAccessCert")
+    
+    
+    return
+}
+
+func NewDownloadAccessCertResponse() (response *DownloadAccessCertResponse) {
+    response = &DownloadAccessCertResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DownloadAccessCert
+// 下载访问凭证
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETERVALUE_QUOTAUSERTYPEERROR = "InvalidParameterValue.QuotaUserTypeError"
+//  RESOURCENOTFOUND_FILESYSTEMNOTFOUND = "ResourceNotFound.FileSystemNotFound"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) DownloadAccessCert(request *DownloadAccessCertRequest) (response *DownloadAccessCertResponse, err error) {
+    return c.DownloadAccessCertWithContext(context.Background(), request)
+}
+
+// DownloadAccessCert
+// 下载访问凭证
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETERVALUE_QUOTAUSERTYPEERROR = "InvalidParameterValue.QuotaUserTypeError"
+//  RESOURCENOTFOUND_FILESYSTEMNOTFOUND = "ResourceNotFound.FileSystemNotFound"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) DownloadAccessCertWithContext(ctx context.Context, request *DownloadAccessCertRequest) (response *DownloadAccessCertResponse, err error) {
+    if request == nil {
+        request = NewDownloadAccessCertRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "cfs", APIVersion, "DownloadAccessCert")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DownloadAccessCert require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDownloadAccessCertResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewModifyAutoDeletePolicyRequest() (request *ModifyAutoDeletePolicyRequest) {
+    request = &ModifyAutoDeletePolicyRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("cfs", APIVersion, "ModifyAutoDeletePolicy")
+    
+    
+    return
+}
+
+func NewModifyAutoDeletePolicyResponse() (response *ModifyAutoDeletePolicyResponse) {
+    response = &ModifyAutoDeletePolicyResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// ModifyAutoDeletePolicy
+// 修改自动删除策略名称或清理路径
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_AUTODELETEPOLICYDISABLED = "FailedOperation.AutoDeletePolicyDisabled"
+//  FAILEDOPERATION_AUTODELETEPOLICYENABLED = "FailedOperation.AutoDeletePolicyEnabled"
+//  FAILEDOPERATION_AUTODELETEPOLICYPROCESSING = "FailedOperation.AutoDeletePolicyProcessing"
+//  INVALIDPARAMETER_AUTODELETEPATHINVALID = "InvalidParameter.AutoDeletePathInvalid"
+//  INVALIDPARAMETER_AUTODELETEPATHPREFIXINVALID = "InvalidParameter.AutoDeletePathPrefixInvalid"
+//  INVALIDPARAMETERVALUE_AUTODELETEPATHCOUNTEXCEED = "InvalidParameterValue.AutoDeletePathCountExceed"
+//  INVALIDPARAMETERVALUE_AUTODELETEPATHNESTED = "InvalidParameterValue.AutoDeletePathNested"
+//  RESOURCENOTFOUND_AUTODELETEPOLICYNOTEXIST = "ResourceNotFound.AutoDeletePolicyNotExist"
+func (c *Client) ModifyAutoDeletePolicy(request *ModifyAutoDeletePolicyRequest) (response *ModifyAutoDeletePolicyResponse, err error) {
+    return c.ModifyAutoDeletePolicyWithContext(context.Background(), request)
+}
+
+// ModifyAutoDeletePolicy
+// 修改自动删除策略名称或清理路径
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_AUTODELETEPOLICYDISABLED = "FailedOperation.AutoDeletePolicyDisabled"
+//  FAILEDOPERATION_AUTODELETEPOLICYENABLED = "FailedOperation.AutoDeletePolicyEnabled"
+//  FAILEDOPERATION_AUTODELETEPOLICYPROCESSING = "FailedOperation.AutoDeletePolicyProcessing"
+//  INVALIDPARAMETER_AUTODELETEPATHINVALID = "InvalidParameter.AutoDeletePathInvalid"
+//  INVALIDPARAMETER_AUTODELETEPATHPREFIXINVALID = "InvalidParameter.AutoDeletePathPrefixInvalid"
+//  INVALIDPARAMETERVALUE_AUTODELETEPATHCOUNTEXCEED = "InvalidParameterValue.AutoDeletePathCountExceed"
+//  INVALIDPARAMETERVALUE_AUTODELETEPATHNESTED = "InvalidParameterValue.AutoDeletePathNested"
+//  RESOURCENOTFOUND_AUTODELETEPOLICYNOTEXIST = "ResourceNotFound.AutoDeletePolicyNotExist"
+func (c *Client) ModifyAutoDeletePolicyWithContext(ctx context.Context, request *ModifyAutoDeletePolicyRequest) (response *ModifyAutoDeletePolicyResponse, err error) {
+    if request == nil {
+        request = NewModifyAutoDeletePolicyRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "cfs", APIVersion, "ModifyAutoDeletePolicy")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("ModifyAutoDeletePolicy require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewModifyAutoDeletePolicyResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewModifyDataFlowRequest() (request *ModifyDataFlowRequest) {
     request = &ModifyDataFlowRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -3693,6 +4137,58 @@ func (c *Client) StopMigrationTaskWithContext(ctx context.Context, request *Stop
     return
 }
 
+func NewUnbindAccessCertRequest() (request *UnbindAccessCertRequest) {
+    request = &UnbindAccessCertRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("cfs", APIVersion, "UnbindAccessCert")
+    
+    
+    return
+}
+
+func NewUnbindAccessCertResponse() (response *UnbindAccessCertResponse) {
+    response = &UnbindAccessCertResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// UnbindAccessCert
+// 解绑访问凭证
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETERVALUE_CERTTYPENOTMATCH = "InvalidParameterValue.CertTypeNotMatch"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) UnbindAccessCert(request *UnbindAccessCertRequest) (response *UnbindAccessCertResponse, err error) {
+    return c.UnbindAccessCertWithContext(context.Background(), request)
+}
+
+// UnbindAccessCert
+// 解绑访问凭证
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETERVALUE_CERTTYPENOTMATCH = "InvalidParameterValue.CertTypeNotMatch"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) UnbindAccessCertWithContext(ctx context.Context, request *UnbindAccessCertRequest) (response *UnbindAccessCertResponse, err error) {
+    if request == nil {
+        request = NewUnbindAccessCertRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "cfs", APIVersion, "UnbindAccessCert")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("UnbindAccessCert require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewUnbindAccessCertResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewUnbindAutoSnapshotPolicyRequest() (request *UnbindAutoSnapshotPolicyRequest) {
     request = &UnbindAutoSnapshotPolicyRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -3757,6 +4253,74 @@ func (c *Client) UnbindAutoSnapshotPolicyWithContext(ctx context.Context, reques
     request.SetContext(ctx)
     
     response = NewUnbindAutoSnapshotPolicyResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewUpdateAccessCertRequest() (request *UpdateAccessCertRequest) {
+    request = &UpdateAccessCertRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("cfs", APIVersion, "UpdateAccessCert")
+    
+    
+    return
+}
+
+func NewUpdateAccessCertResponse() (response *UpdateAccessCertResponse) {
+    response = &UpdateAccessCertResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// UpdateAccessCert
+// 更新访问凭证描述信息
+//
+// 可能返回的错误码:
+//  AUTHFAILURE_UNAUTHORIZEDOPERATION = "AuthFailure.UnauthorizedOperation"
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETER_AUTOPOLICYNOTFOUND = "InvalidParameter.AutoPolicyNotFound"
+//  INVALIDPARAMETER_INVALIDSNAPPOLICYSTATUS = "InvalidParameter.InvalidSnapPolicyStatus"
+//  INVALIDPARAMETERVALUE_INVALIDFILESYSTEMID = "InvalidParameterValue.InvalidFileSystemId"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+//  RESOURCENOTFOUND_FILESYSTEMNOTFOUND = "ResourceNotFound.FileSystemNotFound"
+//  UNSUPPORTEDOPERATION_OUTOFSERVICE = "UnsupportedOperation.OutOfService"
+//  UNSUPPORTEDOPERATION_UNVERIFIEDUSER = "UnsupportedOperation.UnverifiedUser"
+func (c *Client) UpdateAccessCert(request *UpdateAccessCertRequest) (response *UpdateAccessCertResponse, err error) {
+    return c.UpdateAccessCertWithContext(context.Background(), request)
+}
+
+// UpdateAccessCert
+// 更新访问凭证描述信息
+//
+// 可能返回的错误码:
+//  AUTHFAILURE_UNAUTHORIZEDOPERATION = "AuthFailure.UnauthorizedOperation"
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETER_AUTOPOLICYNOTFOUND = "InvalidParameter.AutoPolicyNotFound"
+//  INVALIDPARAMETER_INVALIDSNAPPOLICYSTATUS = "InvalidParameter.InvalidSnapPolicyStatus"
+//  INVALIDPARAMETERVALUE_INVALIDFILESYSTEMID = "InvalidParameterValue.InvalidFileSystemId"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+//  RESOURCENOTFOUND_FILESYSTEMNOTFOUND = "ResourceNotFound.FileSystemNotFound"
+//  UNSUPPORTEDOPERATION_OUTOFSERVICE = "UnsupportedOperation.OutOfService"
+//  UNSUPPORTEDOPERATION_UNVERIFIEDUSER = "UnsupportedOperation.UnverifiedUser"
+func (c *Client) UpdateAccessCertWithContext(ctx context.Context, request *UpdateAccessCertRequest) (response *UpdateAccessCertResponse, err error) {
+    if request == nil {
+        request = NewUpdateAccessCertRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "cfs", APIVersion, "UpdateAccessCert")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("UpdateAccessCert require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewUpdateAccessCertResponse()
     err = c.Send(request, response)
     return
 }

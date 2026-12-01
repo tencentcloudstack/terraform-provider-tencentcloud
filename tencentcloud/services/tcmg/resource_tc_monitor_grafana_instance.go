@@ -104,6 +104,13 @@ func ResourceTencentCloudMonitorGrafanaInstance() *schema.Resource {
 				Description: "Grafana public address.",
 			},
 
+			"docker_image": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Custom docker image of the Grafana instance. The value should be obtained from the `Version` field in the response of the `monitor:DescribeGrafanaVersions` API.",
+			},
+
 			"auto_voucher": {
 				Optional:    true,
 				Type:        schema.TypeBool,
@@ -158,6 +165,10 @@ func resourceTencentCloudMonitorGrafanaInstanceCreate(d *schema.ResourceData, me
 
 	if v, ok := d.GetOkExists("auto_voucher"); ok {
 		request.AutoVoucher = helper.Bool(v.(bool))
+	}
+
+	if v, ok := d.GetOk("docker_image"); ok {
+		request.DockerImage = helper.String(v.(string))
 	}
 
 	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
@@ -281,6 +292,10 @@ func resourceTencentCloudMonitorGrafanaInstanceRead(d *schema.ResourceData, meta
 		_ = d.Set("internal_url", grafanaInstance.InternalUrl)
 	}
 
+	if grafanaInstance.Version != nil {
+		_ = d.Set("docker_image", grafanaInstance.Version)
+	}
+
 	if grafanaInstance.InstanceStatus != nil {
 		_ = d.Set("instance_status", grafanaInstance.InstanceStatus)
 	}
@@ -306,7 +321,7 @@ func resourceTencentCloudMonitorGrafanaInstanceUpdate(d *schema.ResourceData, me
 		instanceId = d.Id()
 	)
 
-	immutableArgs := []string{"vpc_id", "subnet_ids", "grafana_init_password", "auto_voucher"}
+	immutableArgs := []string{"vpc_id", "subnet_ids", "grafana_init_password", "auto_voucher", "docker_image"}
 	for _, v := range immutableArgs {
 		if d.HasChange(v) {
 			return fmt.Errorf("argument `%s` cannot be changed", v)

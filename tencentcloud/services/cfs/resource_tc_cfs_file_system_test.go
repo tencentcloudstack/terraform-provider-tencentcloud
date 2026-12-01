@@ -137,6 +137,44 @@ func TestAccTencentCloudCfsFileSystemResource_Encrypted(t *testing.T) {
 	})
 }
 
+func TestAccTencentCloudCfsFileSystemResource_KmsKeyId(t *testing.T) {
+	t.Parallel()
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { tcacctest.AccPreCheck(t) },
+		Providers:    tcacctest.AccProviders,
+		CheckDestroy: testAccCheckCfsFileSystemDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCfsFileSystemKmsKeyId,
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckCfsFileSystemExists("tencentcloud_cfs_file_system.foo"),
+					resource.TestCheckResourceAttr("tencentcloud_cfs_file_system.foo", "encrypted", "true"),
+					resource.TestCheckResourceAttrSet("tencentcloud_cfs_file_system.foo", "kms_key_id"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccTencentCloudCfsFileSystemResource_KmsKeyIdEmpty(t *testing.T) {
+	t.Parallel()
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { tcacctest.AccPreCheck(t) },
+		Providers:    tcacctest.AccProviders,
+		CheckDestroy: testAccCheckCfsFileSystemDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCfsFileSystem,
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckCfsFileSystemExists("tencentcloud_cfs_file_system.foo"),
+					resource.TestCheckResourceAttr("tencentcloud_cfs_file_system.foo", "encrypted", "false"),
+					resource.TestCheckResourceAttr("tencentcloud_cfs_file_system.foo", "kms_key_id", ""),
+				),
+			},
+		},
+	})
+}
+
 func testAccCheckCfsFileSystemDestroy(s *terraform.State) error {
 	logId := tccommon.GetLogId(tccommon.ContextNil)
 	ctx := context.WithValue(context.TODO(), tccommon.LogIdKey, logId)
@@ -245,6 +283,37 @@ resource "tencentcloud_cfs_file_system" "foo" {
   subnet_id = tencentcloud_subnet.subnet.id
   storage_type = "SD"
   encrypted = true
+}
+`
+
+const testAccCfsFileSystemKmsKeyId = DefaultCfsAccessGroup + `
+resource "tencentcloud_vpc" "vpc" {
+  name       = "test-cfs-vpc-kms"
+  cidr_block = "10.2.0.0/16"
+}
+
+resource "tencentcloud_subnet" "subnet" {
+  vpc_id            = tencentcloud_vpc.vpc.id
+  name              = "test-cfs-subnet-kms"
+  cidr_block        = "10.2.11.0/24"
+  availability_zone = "ap-guangzhou-3"
+}
+
+resource "tencentcloud_kms_key" "foo" {
+  alias = "test-cfs-kms-key"
+  description = "key for cfs encryption test"
+}
+
+resource "tencentcloud_cfs_file_system" "foo" {
+  name = "test_cfs_file_system_kms"
+  availability_zone = "ap-guangzhou-3"
+  access_group_id = local.cfs_access_group_id
+  protocol = "NFS"
+  vpc_id = tencentcloud_vpc.vpc.id
+  subnet_id = tencentcloud_subnet.subnet.id
+  storage_type = "SD"
+  encrypted = true
+  kms_key_id = tencentcloud_kms_key.foo.id
 }
 `
 
