@@ -27,11 +27,6 @@ resource "tencentcloud_cls_cloud_product_log_task" "example" {
   logset_name          = "tf-example"
   topic_name           = "tf-example"
 
-  tags {
-    key   = "createdBy"
-    value = "terraform"
-  }
-
   topic_config {
     partition_count = 2
     storage_type    = "hot"
