@@ -1,0 +1,3 @@
+```release-note:new-data-source
+tencentcloud_csip_check_view_risks
+```

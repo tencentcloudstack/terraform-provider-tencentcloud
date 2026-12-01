@@ -83,6 +83,27 @@ func ResourceTencentCloudBhResource() *schema.Resource {
 				Description: "Auto-renewal.",
 			},
 
+			"ioa_resource": {
+				Type:        schema.TypeInt,
+				Optional:    true,
+				Computed:    true,
+				Description: "Zero trust bastion host feature package. 0: not enabled; 1: paid edition (includes 20 users / 10Mbps bandwidth).",
+			},
+
+			"package_ioa_user_count": {
+				Type:        schema.TypeInt,
+				Optional:    true,
+				Computed:    true,
+				Description: "Zero trust user extension package, 1 package = 20 users. Value range: [0, 999].",
+			},
+
+			"package_ioa_bandwidth": {
+				Type:        schema.TypeInt,
+				Optional:    true,
+				Computed:    true,
+				Description: "Zero trust bandwidth extension package, 1 package = 4Mbps bandwidth. Value range: [0, 509].",
+			},
+
 			"deploy_zone": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -231,6 +252,18 @@ func resourceTencentCloudBhResourceCreate(d *schema.ResourceData, meta interface
 
 	if v, ok := d.GetOkExists("share_clb"); ok {
 		request.ShareClb = helper.IntUint64(v.(int))
+	}
+
+	if v, ok := d.GetOkExists("ioa_resource"); ok {
+		request.IOAResource = helper.IntUint64(v.(int))
+	}
+
+	if v, ok := d.GetOkExists("package_ioa_user_count"); ok {
+		request.PackageIOAUserCount = helper.IntUint64(v.(int))
+	}
+
+	if v, ok := d.GetOkExists("package_ioa_bandwidth"); ok {
+		request.PackageIOABandwidth = helper.IntUint64(v.(int))
 	}
 
 	reqErr := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
@@ -417,6 +450,18 @@ func resourceTencentCloudBhResourceRead(d *schema.ResourceData, meta interface{}
 		_ = d.Set("auto_renew_flag", respData.RenewFlag)
 	}
 
+	if respData.IOAResource != nil {
+		_ = d.Set("ioa_resource", respData.IOAResource)
+	}
+
+	if respData.PackageIOAUserCount != nil {
+		_ = d.Set("package_ioa_user_count", respData.PackageIOAUserCount)
+	}
+
+	if respData.PackageIOABandwidth != nil {
+		_ = d.Set("package_ioa_bandwidth", respData.PackageIOABandwidth)
+	}
+
 	if respData.Zone != nil {
 		_ = d.Set("deploy_zone", respData.Zone)
 	}
@@ -479,7 +524,7 @@ func resourceTencentCloudBhResourceUpdate(d *schema.ResourceData, meta interface
 	)
 
 	needChange := false
-	mutableArgs := []string{"resource_edition", "resource_node", "auto_renew_flag"}
+	mutableArgs := []string{"resource_edition", "resource_node", "auto_renew_flag", "ioa_resource", "package_ioa_user_count", "package_ioa_bandwidth"}
 	for _, v := range mutableArgs {
 		if d.HasChange(v) {
 			needChange = true
@@ -499,6 +544,18 @@ func resourceTencentCloudBhResourceUpdate(d *schema.ResourceData, meta interface
 
 		if v, ok := d.GetOkExists("auto_renew_flag"); ok {
 			request.AutoRenewFlag = helper.IntInt64(v.(int))
+		}
+
+		if v, ok := d.GetOkExists("ioa_resource"); ok {
+			request.IOAResource = helper.IntUint64(v.(int))
+		}
+
+		if v, ok := d.GetOkExists("package_ioa_user_count"); ok {
+			request.PackageIOAUserCount = helper.IntUint64(v.(int))
+		}
+
+		if v, ok := d.GetOkExists("package_ioa_bandwidth"); ok {
+			request.PackageIOABandwidth = helper.IntUint64(v.(int))
 		}
 
 		request.ResourceId = helper.String(resourceId)

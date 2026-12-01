@@ -34,6 +34,6 @@ The following arguments are supported:
 This action invokes the following TencentCloud APIs:
 
 * Invoke:
-  - [CreateService](https://www.tencentcloud.com/search/?wd=CreateService&type=document&lang=en)
+  - [CreateService](https://www.tencentcloud.com/document/api/1078/86709)
   - [GetServiceStatus](https://www.tencentcloud.com/document/api/1078/38648)
 
