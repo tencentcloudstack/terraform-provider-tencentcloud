@@ -321,7 +321,7 @@ func resourceTencentCloudMonitorGrafanaInstanceUpdate(d *schema.ResourceData, me
 		instanceId = d.Id()
 	)
 
-	immutableArgs := []string{"vpc_id", "subnet_ids", "grafana_init_password", "auto_voucher"}
+	immutableArgs := []string{"vpc_id", "subnet_ids", "grafana_init_password", "auto_voucher", "docker_image"}
 	for _, v := range immutableArgs {
 		if d.HasChange(v) {
 			return fmt.Errorf("argument `%s` cannot be changed", v)
@@ -350,26 +350,6 @@ func resourceTencentCloudMonitorGrafanaInstanceUpdate(d *schema.ResourceData, me
 		if err != nil {
 			return err
 		}
-	}
-
-	if d.HasChange("vpc_id") {
-		return fmt.Errorf("`vpc_id` do not support change now.")
-	}
-
-	if d.HasChange("subnet_ids") {
-		return fmt.Errorf("`subnet_ids` do not support change now.")
-	}
-
-	if d.HasChange("grafana_init_password") {
-		return fmt.Errorf("`grafana_init_password` do not support change now.")
-	}
-
-	if d.HasChange("docker_image") {
-		return fmt.Errorf("`docker_image` do not support change now.")
-	}
-
-	if d.HasChange("auto_voucher") {
-		return fmt.Errorf("`auto_voucher` do not support change now.")
 	}
 
 	if d.HasChange("enable_internet") {
