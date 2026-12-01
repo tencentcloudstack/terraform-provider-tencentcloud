@@ -163,6 +163,7 @@ This resource interacts with the following TencentCloud APIs:
 * Read:
   - [DescribeCloudProductLogTasks](https://www.tencentcloud.com/document/api/614/80566)
   - [DescribeLogsets](https://www.tencentcloud.com/document/api/614/42778)
+  - [DescribeTopics](https://www.tencentcloud.com/document/api/614/42783)
 * Update: [ModifyCloudProductLogCollection](https://www.tencentcloud.com/document/api/614/80565)
 * Delete:
   - [DeleteCloudProductLogCollection](https://www.tencentcloud.com/document/api/614/80567)
