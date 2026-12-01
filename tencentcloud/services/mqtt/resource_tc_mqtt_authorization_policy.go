@@ -107,6 +107,7 @@ func ResourceTencentCloudMqttAuthorizationPolicy() *schema.Resource {
 			"resource_items": {
 				Type:        schema.TypeList,
 				Optional:    true,
+				Computed:    true,
 				Description: "Authorization resources, supports function expressions.",
 				Elem:        &schema.Schema{Type: schema.TypeString},
 			},
