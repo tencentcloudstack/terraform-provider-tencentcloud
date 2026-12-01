@@ -1,5 +1,5 @@
 ---
-subcategory: "Provider Meta"
+subcategory: "Cloud Access Management(CAM)"
 layout: "tencentcloud"
 page_title: "TencentCloud: tencentcloud_cam_update_password_rule_config"
 sidebar_current: "docs-tencentcloud-resource-cam_update_password_rule_config"
@@ -21,7 +21,7 @@ This is a singleton, account-wide configuration resource built on the terraform-
 
 ```hcl
 resource "tencentcloud_cam_update_password_rule_config" "example" {
-  rules {
+  rules = {
     minimum_length                   = 8
     must_contain                     = "Aa1!"
     force_password_change            = 0

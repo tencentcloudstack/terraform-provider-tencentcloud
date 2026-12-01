@@ -1,4 +1,4 @@
-Provides a resource to create a TDSQL-C for MySQL (tdmysql) database instance.
+Provides a resource to create a TDSQL Boundless(tdmysql) database instance.
 
 Example Usage
 
@@ -57,7 +57,7 @@ resource "tencentcloud_tdmysql_db_instance" "example" {
 
 Import
  
-TDSQL-C for MySQL database instance can be imported using the id, e.g.
+TDSQL Boundless(tdmysql) database instance can be imported using the id, e.g.
 
 ```
 terraform import tencentcloud_tdmysql_db_instance.example tdsql3-gpyfw59om6

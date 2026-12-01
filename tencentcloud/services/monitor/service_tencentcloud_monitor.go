@@ -768,7 +768,7 @@ func (me *MonitorService) DescribeMonitorGrafanaInstance(ctx context.Context, in
 	}()
 	request.InstanceIds = []*string{&instanceId}
 	request.Offset = helper.IntInt64(0)
-	request.Limit = helper.IntInt64(10)
+	request.Limit = helper.IntInt64(100)
 
 	response, err := me.client.UseMonitorClient().DescribeGrafanaInstances(request)
 	if err != nil {
@@ -790,9 +790,7 @@ func (me *MonitorService) DescribeMonitorGrafanaInstance(ctx context.Context, in
 
 func (me *MonitorService) DeleteMonitorGrafanaInstanceById(ctx context.Context, instanceId string) (errRet error) {
 	logId := tccommon.GetLogId(ctx)
-
 	request := monitor.NewDeleteGrafanaInstanceRequest()
-
 	request.InstanceIDs = []*string{&instanceId}
 
 	defer func() {
@@ -802,23 +800,25 @@ func (me *MonitorService) DeleteMonitorGrafanaInstanceById(ctx context.Context, 
 		}
 	}()
 
-	ratelimit.Check(request.GetAction())
-	response, err := me.client.UseMonitorClient().DeleteGrafanaInstance(request)
-	if err != nil {
-		errRet = err
-		return err
-	}
-	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
-		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, err := me.client.UseMonitorClient().DeleteGrafanaInstance(request)
+		if err != nil {
+			return tccommon.RetryError(err)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+		}
+
+		return nil
+	})
 
 	return
 }
 
 func (me *MonitorService) CleanGrafanaInstanceById(ctx context.Context, instanceId string) (errRet error) {
 	logId := tccommon.GetLogId(ctx)
-
 	request := monitor.NewCleanGrafanaInstanceRequest()
-
 	request.InstanceId = &instanceId
 
 	defer func() {
@@ -828,14 +828,18 @@ func (me *MonitorService) CleanGrafanaInstanceById(ctx context.Context, instance
 		}
 	}()
 
-	ratelimit.Check(request.GetAction())
-	response, err := me.client.UseMonitorClient().CleanGrafanaInstance(request)
-	if err != nil {
-		errRet = err
-		return err
-	}
-	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
-		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, err := me.client.UseMonitorClient().CleanGrafanaInstance(request)
+		if err != nil {
+			return tccommon.RetryError(err)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+		}
+
+		return nil
+	})
 
 	return
 }
@@ -3071,6 +3075,240 @@ func (me *MonitorService) DescribeExternalClusterRegisterCommandById(ctx context
 	if response.Response.Command != nil {
 		command = response.Response.Command
 	}
+
+	return
+}
+
+func (me *MonitorService) DescribeExtMetric(ctx context.Context, request *monitorv20230616.DescribeExtMetricRequest) (response *monitorv20230616.DescribeExtMetricResponse, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseMonitorV20230616Client().DescribeExtMetricWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e, tccommon.InternalError)
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	return
+}
+
+// DescribeExtNamespace queries ext namespaces via monitor v20230616.
+func (me *MonitorService) DescribeExtNamespace(ctx context.Context) (names []*string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	request := monitorv20230616.NewDescribeExtNamespaceRequest()
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *monitorv20230616.DescribeExtNamespaceResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseMonitorV20230616Client().DescribeExtNamespaceWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e, tccommon.InternalError)
+		}
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeExtNamespace failed, Response is nil"))
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	names = response.Response.ExtNamespaceList
+	return
+}
+
+func (me *MonitorService) CreateDispenseExternalRule(ctx context.Context, request *monitorv20230616.CreateDispenseExternalRuleRequest) (ruleId int64, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *monitorv20230616.CreateDispenseExternalRuleResponse
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+
+		var e error
+		response, e = me.client.UseMonitorV20230616Client().CreateDispenseExternalRule(request)
+		if e != nil {
+			return tccommon.RetryError(e, tccommon.InternalError)
+		}
+		return nil
+	})
+	if errRet != nil {
+		return
+	}
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	if response == nil || response.Response == nil || response.Response.RuleId == nil {
+		errRet = fmt.Errorf("CreateDispenseExternalRule returned an empty response or an empty rule id")
+		return
+	}
+	ruleId = *response.Response.RuleId
+
+	return
+}
+
+func (me *MonitorService) DescribeDispenseRegions(ctx context.Context) (regions []*monitorv20230616.DispenseRegion, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, "DescribeDispenseRegion", "", errRet.Error())
+		}
+	}()
+
+	request := monitorv20230616.NewDescribeDispenseRegionRequest()
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+
+		response, e := me.client.UseMonitorV20230616Client().DescribeDispenseRegionWithContext(ctx, request)
+		if e != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), e.Error())
+			return tccommon.RetryError(e)
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+		if response == nil || response.Response == nil {
+			e = fmt.Errorf("DescribeDispenseRegion returned an empty response")
+			return tccommon.RetryError(e)
+		}
+		regions = response.Response.RegionList
+		return nil
+	})
+
+	return
+}
+
+func (me *MonitorService) DescribeDispenseExternalRuleById(ctx context.Context, ruleId int64) (rule *monitorv20230616.Rule, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, "DescribeDispenseExternalRule", "", errRet.Error())
+		}
+	}()
+
+	request := monitorv20230616.NewDescribeDispenseExternalRuleRequest()
+	request.RuleId = helper.Int64(ruleId)
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseMonitorV20230616Client().DescribeDispenseExternalRule(request)
+		if e != nil {
+			return tccommon.RetryError(e, tccommon.InternalError)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, "DescribeDispenseExternalRule", request.ToJsonString(), response.ToJsonString())
+		}
+
+		if response.Response == nil {
+			return nil
+		}
+
+		rule = response.Response.Rule
+		return nil
+	})
+
+	return
+}
+
+func (me *MonitorService) ModifyDispenseExternalRule(ctx context.Context, request *monitorv20230616.ModifyDispenseExternalRuleRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		_, e := me.client.UseMonitorV20230616Client().ModifyDispenseExternalRule(request)
+		if e != nil {
+			return tccommon.RetryError(e, tccommon.InternalError)
+		}
+
+		return nil
+	})
+
+	return
+}
+
+func (me *MonitorService) ModifyDispenseExternalRuleStatus(ctx context.Context, ruleId int64, status int64) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, ruleId[%d], status[%d], reason[%s]\n", logId, "ModifyDispenseExternalRuleStatus", ruleId, status, errRet.Error())
+		}
+	}()
+
+	request := monitorv20230616.NewModifyDispenseExternalRuleStatusRequest()
+	request.RuleIdList = []*int64{helper.Int64(ruleId)}
+	request.Status = helper.Int64(status)
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		_, e := me.client.UseMonitorV20230616Client().ModifyDispenseExternalRuleStatus(request)
+		if e != nil {
+			return tccommon.RetryError(e, tccommon.InternalError)
+		}
+
+		return nil
+	})
+
+	return
+}
+
+func (me *MonitorService) DeleteDispenseExternalRule(ctx context.Context, ruleId int64) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, "DeleteDispenseExternalRule", "", errRet.Error())
+		}
+	}()
+
+	request := monitorv20230616.NewDeleteDispenseExternalRuleRequest()
+	request.RuleIdList = []*int64{helper.Int64(ruleId)}
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		_, e := me.client.UseMonitorV20230616Client().DeleteDispenseExternalRule(request)
+		if e != nil {
+			return tccommon.RetryError(e, tccommon.InternalError)
+		}
+
+		return nil
+	})
 
 	return
 }

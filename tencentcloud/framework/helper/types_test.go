@@ -1,8 +1,10 @@
 package helper
 
 import (
+	"context"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -191,11 +193,11 @@ func TestStringValueOrPrev(t *testing.T) {
 }
 
 func TestInt64ValueOrPrev(t *testing.T) {
-	cloud := uint64(2)
+	cloud := int64(2)
 
 	cases := []struct {
 		name string
-		in   *uint64
+		in   *int64
 		prev types.Int64
 		want types.Int64
 	}{
@@ -213,4 +215,110 @@ func TestInt64ValueOrPrev(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestInt64ValueFromUintOrPrev(t *testing.T) {
+	cloud := uint64(2)
+
+	cases := []struct {
+		name string
+		in   *uint64
+		prev types.Int64
+		want types.Int64
+	}{
+		{"cloud wins", &cloud, types.Int64Value(1), types.Int64Value(2)},
+		{"nil keeps prev", nil, types.Int64Value(1), types.Int64Value(1)},
+		{"nil and null prev becomes null", nil, types.Int64Null(), types.Int64Null()},
+		{"unknown prev becomes null", nil, types.Int64Unknown(), types.Int64Null()},
+	}
+
+	for _, c := range cases {
+		c := c
+		t.Run(c.name, func(t *testing.T) {
+			if got := Int64ValueFromUintOrPrev(c.in, c.prev); !got.Equal(c.want) {
+				t.Fatalf("got %s, want %s", got, c.want)
+			}
+		})
+	}
+}
+
+func TestBoolValueOrPrev(t *testing.T) {
+	cloud := true
+
+	cases := []struct {
+		name string
+		in   *bool
+		prev types.Bool
+		want types.Bool
+	}{
+		{"cloud wins", &cloud, types.BoolValue(false), types.BoolValue(true)},
+		{"nil keeps prev", nil, types.BoolValue(false), types.BoolValue(false)},
+		{"nil and null prev becomes null", nil, types.BoolNull(), types.BoolNull()},
+		{"unknown prev becomes null", nil, types.BoolUnknown(), types.BoolNull()},
+	}
+
+	for _, c := range cases {
+		c := c
+		t.Run(c.name, func(t *testing.T) {
+			if got := BoolValueOrPrev(c.in, c.prev); !got.Equal(c.want) {
+				t.Fatalf("got %s, want %s", got, c.want)
+			}
+		})
+	}
+}
+
+func TestStringOrEmpty(t *testing.T) {
+	if got := StringOrEmpty(nil); got != "" {
+		t.Fatalf("nil should yield empty, got %q", got)
+	}
+	if got := StringOrEmpty(String("x")); got != "x" {
+		t.Fatalf("got %q, want %q", got, "x")
+	}
+}
+
+func TestListFromStrings(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("values become a string list", func(t *testing.T) {
+		var diags diag.Diagnostics
+		got := ListFromStrings(ctx, []string{"a", "b"}, &diags)
+		if diags.HasError() {
+			t.Fatalf("unexpected diagnostics: %v", diags)
+		}
+		if got.IsNull() {
+			t.Fatal("list must not be null")
+		}
+		var out []string
+		if d := got.ElementsAs(ctx, &out, false); d.HasError() {
+			t.Fatalf("unexpected diagnostics: %v", d)
+		}
+		if len(out) != 2 || out[0] != "a" || out[1] != "b" {
+			t.Fatalf("got %v, want [a b]", out)
+		}
+	})
+
+	t.Run("empty slice yields an empty list, not null", func(t *testing.T) {
+		var diags diag.Diagnostics
+		got := ListFromStrings(ctx, []string{}, &diags)
+		if diags.HasError() {
+			t.Fatalf("unexpected diagnostics: %v", diags)
+		}
+		if got.IsNull() {
+			t.Fatal("empty slice must produce an EMPTY list, not null")
+		}
+		if len(got.Elements()) != 0 {
+			t.Fatalf("got %d elements, want 0", len(got.Elements()))
+		}
+	})
+
+	t.Run("nil slice yields an empty list, not null", func(t *testing.T) {
+		var diags diag.Diagnostics
+		got := ListFromStrings(ctx, nil, &diags)
+		if diags.HasError() {
+			t.Fatalf("unexpected diagnostics: %v", diags)
+		}
+		if got.IsNull() {
+			t.Fatal("nil slice must produce an EMPTY list, not null")
+		}
+	})
 }

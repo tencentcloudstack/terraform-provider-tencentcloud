@@ -84,6 +84,7 @@ import (
 	kms "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/kms/v20190118"
 	lighthouse "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/lighthouse/v20200324"
 	css "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/live/v20180801"
+	makers "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/makers/v20261113"
 	mariadb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/mariadb/v20170312"
 	mongodb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/mongodb/v20190725"
 	monitor "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/monitor/v20180724"
@@ -151,6 +152,7 @@ type TencentCloudClient struct {
 
 	cosConn               *s3.S3
 	tencentCosConn        *cos.Client
+	tencentCosVectorConn  *cos.Client
 	mysqlConn             *cdb.Client
 	redisConn             *redis.Client
 	asConn                *as.Client
@@ -164,6 +166,7 @@ type TencentCloudClient struct {
 	dcConn                *dc.Client
 	tagConn               *tag.Client
 	mongodbConn           *mongodb.Client
+	makersConn            *makers.Client
 	tkev20180525Conn      *tkev20180525.Client
 	tdmqConn              *tdmq.Client
 	tcrConn               *tcr.Client
@@ -467,6 +470,37 @@ func (me *TencentCloudClient) UseTencentCosCdcClient(bucket string, cdcId string
 	return me.tencentCosConn
 }
 
+// UseTencentCosVectorClient returns the tencent cloud own cos client wired to
+// the vector bucket service endpoint (vectors.<region>.coslake.com), used by
+// the Vector API family (Create/Get/DeleteVectorBucket, ...).
+func (me *TencentCloudClient) UseTencentCosVectorClient() *cos.Client {
+	if me.tencentCosVectorConn != nil {
+		return me.tencentCosVectorConn
+	}
+
+	u, err := cos.NewVectorURL(me.Region, true)
+	if err != nil {
+		log.Printf("[CRITAL] build cos vector client url failed, region:[%s], reason:[%s]\n", me.Region, err.Error())
+	}
+
+	baseUrl := &cos.BaseURL{
+		VectorURL: u,
+	}
+
+	me.tencentCosVectorConn = cos.NewClient(baseUrl, &http.Client{
+		Timeout: 100 * time.Second,
+		Transport: &cos.AuthorizationTransport{
+			SecretID:     me.Credential.SecretId,
+			SecretKey:    me.Credential.SecretKey,
+			SessionToken: me.Credential.Token,
+		},
+	})
+	// Mark every COS request with the provider identity, e.g. "Terraform-1.83.41".
+	me.tencentCosVectorConn.UserAgent = fmt.Sprintf("Terraform-%s", GetReqClientVersion())
+
+	return me.tencentCosVectorConn
+}
+
 // UseMysqlClient returns mysql(cdb) client for service
 func (me *TencentCloudClient) UseMysqlClient(iacExtInfo ...IacExtInfo) *cdb.Client {
 	var logRoundTripper LogRoundTripper
@@ -618,6 +652,18 @@ func (me *TencentCloudClient) UseMongodbClient(iacExtInfo ...IacExtInfo) *mongod
 	me.mongodbConn.WithHttpTransport(&logRoundTripper)
 
 	return me.mongodbConn
+}
+
+// UseMakersClient returns makers client for service
+func (me *TencentCloudClient) UseMakersClient() *makers.Client {
+	if me.makersConn != nil {
+		return me.makersConn
+	}
+
+	cpf := me.NewClientProfile(300)
+	me.makersConn, _ = makers.NewClient(me.Credential, me.Region, cpf)
+
+	return me.makersConn
 }
 
 // UseClbClient returns clb client for service

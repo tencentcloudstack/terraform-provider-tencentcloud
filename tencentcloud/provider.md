@@ -55,8 +55,12 @@ Resource
 tencentcloud_project
 
 Agent Sandbox(ags)
+Data Source
+tencentcloud_ags_sandbox_instances
+
 Resource
 tencentcloud_ags_sandbox_tool
+tencentcloud_ags_sandbox_instance
 
 Anti-DDoS(antiddos)
 Data Source
@@ -69,6 +73,9 @@ tencentcloud_antiddos_ddos_block_records
 
 Resource
 tencentcloud_antiddos_bgp_instance
+
+Action
+tencentcloud_antiddos_unblock_resources
 
 Anti-DDoS(DayuV2)
 Data Source
@@ -98,6 +105,7 @@ tencentcloud_antiddos_packet_filter_config
 tencentcloud_antiddos_port_acl_config
 tencentcloud_antiddos_cc_black_white_ip
 tencentcloud_antiddos_cc_precision_policy
+tencentcloud_dayu_l4_rule_v2
 
 Anti-DDoS(Dayu)
 Data Source
@@ -272,6 +280,7 @@ tencentcloud_cam_sub_accounts
 tencentcloud_cam_accounts
 tencentcloud_cam_role_detail
 tencentcloud_cam_policy_detail
+tencentcloud_cam_list_attached_user_policy
 
 Resource
 tencentcloud_cam_role
@@ -298,6 +307,7 @@ tencentcloud_cam_set_policy_version_config
 tencentcloud_cam_user_permission_boundary_attachment
 tencentcloud_cam_role_permission_boundary_attachment
 tencentcloud_cam_message_receiver
+tencentcloud_cam_update_password_rule_config
 
 Customer Identity and Access Management(CIAM)
 Resource
@@ -374,6 +384,7 @@ tencentcloud_cfs_auto_snapshot_policy
 tencentcloud_cfs_auto_snapshot_policy_attachment
 tencentcloud_cfs_snapshot
 tencentcloud_cfs_sign_up_cfs_service
+tencentcloud_cfs_user_quota
 
 Container Cluster(tke)
 Data Source
@@ -444,6 +455,8 @@ tencentcloud_cos_buckets
 tencentcloud_cos_batchs
 tencentcloud_cos_bucket_inventorys
 tencentcloud_cos_bucket_multipart_uploads
+tencentcloud_cos_vector_buckets
+tencentcloud_cos_vector_indexes
 
 Resource
 tencentcloud_cos_bucket
@@ -459,6 +472,9 @@ tencentcloud_cos_object_copy_operation
 tencentcloud_cos_object_restore_operation
 tencentcloud_cos_bucket_generate_inventory_immediately_operation
 tencentcloud_cos_object_download_operation
+tencentcloud_cos_vector_bucket
+tencentcloud_cos_vector_bucket_policy
+tencentcloud_cos_vector_index
 
 Cloud Virtual Machine(CVM)
 Data Source
@@ -513,6 +529,10 @@ tencentcloud_cvm_sync_image
 tencentcloud_cvm_export_images
 tencentcloud_cvm_image_share_permission
 tencentcloud_cvm_action_timer
+tencentcloud_cvm_import_image
+tencentcloud_cvm_modify_instance_disk_type
+tencentcloud_cvm_program_fpga_image
+tencentcloud_cvm_renew_host
 
 TDSQL-C MySQL(CynosDB)
 Data Source
@@ -539,6 +559,7 @@ tencentcloud_cynosdb_zone
 tencentcloud_cynosdb_instance_slow_queries
 tencentcloud_cynosdb_proxy_node
 tencentcloud_cynosdb_proxy_version
+tencentcloud_cynosdb_backup_download_url
 
 Resource
 tencentcloud_cynosdb_cluster_resource_packages_attachment
@@ -572,6 +593,7 @@ tencentcloud_cynosdb_cluster_transparent_encrypt
 tencentcloud_cynosdb_audit_service
 tencentcloud_cynosdb_cls_delivery
 tencentcloud_cynosdb_libra_db_instance
+tencentcloud_cynosdb_resource_package
 
 Direct Connect(DC)
 Data Source
@@ -808,6 +830,10 @@ tencentcloud_mongodb_readonly_instance
 tencentcloud_mongodb_audit_log_file
 tencentcloud_mongodb_audit_service
 tencentcloud_mongodb_scale_up_db_instance_cpu
+tencentcloud_mongodb_instance_backup_download_task
+
+Action
+tencentcloud_mongodb_restore_db_instance
 
 TencentDB for MySQL(cdb)
 Data Source
@@ -838,6 +864,7 @@ tencentcloud_mysql_databases
 tencentcloud_mysql_error_log
 tencentcloud_mysql_project_security_group
 tencentcloud_mysql_ro_min_scale
+tencentcloud_mysql_proxy_custom
 
 Resource
 tencentcloud_mysql_instance
@@ -883,16 +910,21 @@ tencentcloud_mysql_cls_log_attachment
 tencentcloud_cdb_start_cpu_expand
 tencentcloud_mysql_audit_service
 tencentcloud_mysql_clone_instance
+tencentcloud_mysql_db_import_job_operation
+tencentcloud_mysql_switch_proxy
 
 Cloud Monitor(Monitor)
 Data Source
 tencentcloud_monitor_policy_conditions
 tencentcloud_monitor_data
+tencentcloud_monitor_dispense_region
 tencentcloud_monitor_product_event
 tencentcloud_monitor_binding_objects
 tencentcloud_monitor_policy_groups
 tencentcloud_monitor_product_namespace
 tencentcloud_monitor_alarm_notices
+tencentcloud_monitor_ext_metric
+tencentcloud_monitor_ext_namespace
 tencentcloud_monitor_alarm_history
 tencentcloud_monitor_alarm_metric
 tencentcloud_monitor_alarm_policy
@@ -904,6 +936,7 @@ tencentcloud_monitor_alarm_all_namespaces
 tencentcloud_monitor_alarm_monitor_type
 tencentcloud_monitor_external_cluster_register_command
 tencentcloud_monitor_notice_content_tmpls
+tencentcloud_monitor_statistic_data
 
 Resource
 tencentcloud_monitor_binding_object
@@ -914,6 +947,7 @@ tencentcloud_monitor_alarm_notice
 tencentcloud_monitor_alarm_policy_set_default
 tencentcloud_monitor_notice_content_tmpl
 tencentcloud_monitor_external_cluster
+tencentcloud_monitor_dispense_external_rule
 
 Managed Service for Prometheus(TMP)
 Data Source
@@ -1014,6 +1048,7 @@ tencentcloud_postgresql_time_window
 tencentcloud_postgres_audit_service
 tencentcloud_postgres_audit_log_file
 tencentcloud_postgresql_database
+tencentcloud_postgresql_account_privileges_operation
 
 TencentDB for Redis(crs)
 Data Source
@@ -1054,6 +1089,9 @@ tencentcloud_redis_log_delivery
 tencentcloud_redis_audit_log
 tencentcloud_redis_instance_password_policy_config
 tencentcloud_redis_backup_encrypt
+
+Action
+tencentcloud_redis_valkey_module
 
 Serverless Cloud Function(SCF)
 Data Source
@@ -1111,6 +1149,9 @@ tencentcloud_sqlserver_upload_backup_info
 tencentcloud_sqlserver_upload_incremental_info
 tencentcloud_sqlserver_query_xevent
 tencentcloud_sqlserver_ins_attribute
+tencentcloud_sqlserver_backups
+tencentcloud_sqlserver_collation_time_zone
+tencentcloud_sqlserver_desc_ha_log
 
 Resource
 tencentcloud_sqlserver_instance
@@ -1150,6 +1191,8 @@ tencentcloud_sqlserver_database_tde
 tencentcloud_sqlserver_general_cloud_ro_instance
 tencentcloud_sqlserver_wan_ip_config
 tencentcloud_sqlserver_db_instance_ssl_config
+tencentcloud_sqlserver_config_instance_security_groups
+tencentcloud_sqlserver_instance_ssl
 
 SSL Certificates(ssl)
 Data Source
@@ -1185,7 +1228,6 @@ tencentcloud_ssl_update_certificate_instance_operation
 tencentcloud_ssl_update_certificate_record_retry_operation
 tencentcloud_ssl_update_certificate_record_rollback_operation
 tencentcloud_ssl_upload_revoke_letter_operation
-tencentcloud_ssl_upload_certificate_instance
 tencentcloud_ssl_complete_certificate_operation
 tencentcloud_ssl_check_certificate_chain_operation
 tencentcloud_ssl_deploy_certificate_instance_operation
@@ -1193,6 +1235,9 @@ tencentcloud_ssl_deploy_certificate_record_retry_operation
 tencentcloud_ssl_deploy_certificate_record_rollback_operation
 tencentcloud_ssl_download_certificate_operation
 tencentcloud_ssl_check_certificate_domain_verification_operation
+
+Action
+tencentcloud_ssl_upload_certificate_instance
 
 Secrets Manager(SSM)
 Data Source
@@ -1284,6 +1329,7 @@ tencentcloud_vod_watermark_template
 tencentcloud_vod_event_config
 tencentcloud_vod_aigc_api_token
 tencentcloud_vod_aigc_quota
+tencentcloud_vod_super_player_config
 
 Oceanus
 Data Source
@@ -1310,6 +1356,7 @@ tencentcloud_oceanus_trigger_job_savepoint
 tencentcloud_oceanus_resource
 tencentcloud_oceanus_resource_config
 tencentcloud_oceanus_work_space
+tencentcloud_oceanus_cluster
 
 Virtual Private Cloud(VPC)
 Data Source
@@ -1418,6 +1465,10 @@ tencentcloud_vpc_route_policy
 tencentcloud_vpc_route_policy_entries
 tencentcloud_vpc_route_policy_association
 tencentcloud_vpc_replace_routes_with_route_policy_config
+tencentcloud_security_group_rule
+tencentcloud_vpc_classic_link_attachment
+tencentcloud_vpc_dhcp_associate_address
+tencentcloud_vpc_network_acl_quintuple
 
 Private Link(PLS)
 Resource
@@ -1501,6 +1552,7 @@ tencentcloud_dnspod_record_line_list
 tencentcloud_dnspod_record_list
 tencentcloud_dnspod_record_type
 tencentcloud_subdomain_validate_status
+tencentcloud_dnspod_domain_instances
 
 PrivateDNS
 Resource
@@ -1613,6 +1665,7 @@ tencentcloud_tem_application_service
 
 TencentCloud EdgeOne(TEO)
 Data Source
+tencentcloud_teo_available_origin_acl_family
 tencentcloud_teo_zone_available_plans
 tencentcloud_teo_rule_engine_settings
 tencentcloud_teo_zones
@@ -1692,13 +1745,18 @@ tencentcloud_teo_domain_shared_cname_attachment
 tencentcloud_teo_edge_kv
 tencentcloud_teo_edge_kv_namespace
 tencentcloud_teo_dns_records_status
+tencentcloud_teo_application_proxy
+tencentcloud_teo_plan
 
 Action
+tencentcloud_teo_apply_free_certificate
+tencentcloud_teo_plan_for_zone
 tencentcloud_teo_confirm_origin_acl_update
 
 TencentCloud ServiceMesh(TCM)
 Data Source
 tencentcloud_tcm_mesh
+
 Resource
 tencentcloud_tcm_mesh
 tencentcloud_tcm_cluster_attachment
@@ -1728,6 +1786,7 @@ tencentcloud_ses_black_list_delete
 Security Token Service(STS)
 Data Source
 tencentcloud_sts_caller_identity
+
 Resource
 tencentcloud_sts_assume_role_operation
 
@@ -1768,6 +1827,7 @@ tencentcloud_dcdb_activate_hour_instance_operation
 tencentcloud_dcdb_isolate_hour_instance_operation
 tencentcloud_dcdb_flush_binlog_operation
 tencentcloud_dcdb_switch_db_instance_ha_operation
+tencentcloud_dcdb_db_instance
 
 Short Message Service(SMS)
 Resource
@@ -1812,6 +1872,7 @@ tencentcloud_mariadb_renewal_price
 tencentcloud_mariadb_sale_info
 tencentcloud_mariadb_slow_logs
 tencentcloud_mariadb_upgrade_price
+tencentcloud_mariadb_instance_node_info
 
 Resource
 tencentcloud_mariadb_dedicatedcluster_db_instance
@@ -1830,6 +1891,7 @@ tencentcloud_mariadb_switch_ha
 tencentcloud_mariadb_restart_instance
 tencentcloud_mariadb_renew_instance
 tencentcloud_mariadb_instance_config
+tencentcloud_mariadb_encrypt_attributes
 
 Real User Monitoring(RUM)
 Data Source
@@ -1855,6 +1917,10 @@ tencentcloud_rum_static_resource
 tencentcloud_rum_static_url
 tencentcloud_rum_web_vitals_page
 tencentcloud_rum_log_export_list
+tencentcloud_rum_log_export
+tencentcloud_rum_log_list
+tencentcloud_rum_log_stats_log_list
+tencentcloud_rum_taw_area
 
 Resource
 tencentcloud_rum_project
@@ -1863,6 +1929,7 @@ tencentcloud_rum_whitelist
 tencentcloud_rum_offline_log_config_attachment
 tencentcloud_rum_instance_status_config
 tencentcloud_rum_project_status_config
+tencentcloud_rum_release_file
 
 Cloud Streaming Services(CSS)
 Resource
@@ -1892,6 +1959,7 @@ tencentcloud_css_stream_monitor
 tencentcloud_css_start_stream_monitor
 tencentcloud_css_pull_stream_task_restart
 tencentcloud_css_origin_stream_info
+tencentcloud_css_record_template
 
 Data Source
 tencentcloud_css_domains
@@ -1904,6 +1972,7 @@ tencentcloud_css_time_shift_record_detail
 tencentcloud_css_time_shift_stream_list
 tencentcloud_css_watermarks
 tencentcloud_css_xp2p_detail_info_list
+tencentcloud_css_deliver_log_down_list
 
 Performance Testing Service(PTS)
 Data Source
@@ -1928,6 +1997,7 @@ tencentcloud_tat_invoker
 tencentcloud_tat_invoker_records
 tencentcloud_tat_agent
 tencentcloud_tat_invocation_task
+
 Resource
 tencentcloud_tat_command
 tencentcloud_tat_invoker
@@ -2004,13 +2074,23 @@ TDSQL-C for PostgreSQL(TDCPG)
 Data Source
 tencentcloud_tdcpg_clusters
 tencentcloud_tdcpg_instances
+
 Resource
 tencentcloud_tdcpg_cluster
 tencentcloud_tdcpg_instance
 
-TDSQL-C for MySQL(tdmysql)
+TDSQL Boundless(tdmysql)
+Data Source
+tencentcloud_tdmysql_sale_info
+tencentcloud_tdmysql_db_engines
+tencentcloud_tdmysql_specs
+
 Resource
 tencentcloud_tdmysql_db_instance
+tencentcloud_tdmysql_dbs_backup
+tencentcloud_tdmysql_dbs_backup_policy_config
+tencentcloud_tdmysql_user
+tencentcloud_tdmysql_user_privilege_config
 
 TencentDB for DBbrain(dbbrain)
 Data Source
@@ -2082,6 +2162,7 @@ tencentcloud_tdmq_rocketmq_role
 tencentcloud_tdmq_rocketmq_group
 tencentcloud_tdmq_rocketmq_messages
 tencentcloud_trocket_rocketmq_instances
+tencentcloud_tdmq_vip_instance
 
 Resource
 tencentcloud_tdmq_rocketmq_cluster
@@ -2102,6 +2183,10 @@ Resource
 tencentcloud_tdmq_rabbitmq_user
 tencentcloud_tdmq_rabbitmq_user_permission
 tencentcloud_tdmq_rabbitmq_virtual_host
+tencentcloud_tdmq_rabbitmq_vip_instance
+
+Data Source
+tencentcloud_tdmq_rabbitmq_node_list
 tencentcloud_tdmq_rabbitmq_vip_instance
 
 Cloud Infinite(CI)
@@ -2195,6 +2280,7 @@ tencentcloud_tsf_release_api_group
 tencentcloud_tsf_operate_container_group
 tencentcloud_tsf_operate_group
 tencentcloud_tsf_unit_namespace
+tencentcloud_tsf_repository
 
 Media Processing Service(MPS)
 Data Source
@@ -2319,6 +2405,7 @@ tencentcloud_clickhouse_xml_config
 Tag
 Data Source
 tencentcloud_tag_keys
+
 Resource
 tencentcloud_tag
 tencentcloud_tag_attachment
@@ -2332,6 +2419,7 @@ tencentcloud_eb_platform_event_names
 tencentcloud_eb_platform_event_patterns
 tencentcloud_eb_platform_products
 tencentcloud_eb_plateform_event_template
+tencentcloud_eb_search
 
 Resource
 tencentcloud_eb_event_transform
@@ -2392,6 +2480,13 @@ tencentcloud_dlc_standard_engine_resource_group_config_info
 tencentcloud_dlc_datasource_house_attachment
 tencentcloud_dlc_attach_user_policy_attachment
 tencentcloud_dlc_meta_database
+tencentcloud_dlc_attach_user_policy_operation
+tencentcloud_dlc_attach_work_group_policy_operation
+tencentcloud_dlc_detach_user_policy_operation
+tencentcloud_dlc_detach_work_group_policy_operation
+
+Action
+tencentcloud_dlc_initialize_tc_lake
 
 Web Application Firewall(WAF)
 Data Source
@@ -2511,6 +2606,7 @@ tencentcloud_wedata_quality_rule_group_exec_results
 tencentcloud_wedata_quality_rule_templates
 tencentcloud_wedata_workflow_max_permission
 tencentcloud_wedata_code_max_permission
+tencentcloud_wedata_ops_async_job
 
 Resource
 tencentcloud_wedata_submit_task_operation
@@ -2556,6 +2652,8 @@ tencentcloud_wedata_rerun_trigger_workflow_run_async
 tencentcloud_wedata_authorize_data_source
 tencentcloud_wedata_workflow_permissions
 tencentcloud_wedata_data_backfill_plan
+tencentcloud_wedata_code_permissions
+tencentcloud_wedata_data_source
 
 Cloud Firewall(CFW)
 Data Source
@@ -2594,6 +2692,7 @@ Data Source
 tencentcloud_bh_account_groups
 tencentcloud_bh_source_types
 tencentcloud_bh_devices
+
 Resource
 tencentcloud_bh_acl
 tencentcloud_bh_bind_device_account_kubeconfig
@@ -2665,6 +2764,9 @@ tencentcloud_cdwpg_restart_instance
 tencentcloud_cdwpg_userhba
 
 CSIP
+Data Source
+tencentcloud_csip_check_view_risks
+
 Resource
 tencentcloud_csip_risk_center
 
@@ -2684,6 +2786,7 @@ CdwDoris
 Data Source
 tencentcloud_cdwdoris_instance_nodes
 tencentcloud_cdwdoris_instances
+
 Resource
 tencentcloud_cdwdoris_instance
 tencentcloud_cdwdoris_workload_group
@@ -2691,6 +2794,7 @@ tencentcloud_cdwdoris_workload_group
 ControlCenter
 Data Source
 tencentcloud_controlcenter_account_factory_baseline_items
+
 Resource
 tencentcloud_batch_apply_account_baselines
 tencentcloud_controlcenter_account_factory_baseline_config
@@ -2705,6 +2809,7 @@ tencentcloud_mqtt_registration_code
 tencentcloud_mqtt_instances
 tencentcloud_mqtt_instance_detail
 tencentcloud_mqtt_topics
+
 Resource
 tencentcloud_mqtt_instance
 tencentcloud_mqtt_instance_public_endpoint
@@ -2722,6 +2827,7 @@ Billing
 Data Source
 tencentcloud_billing_bill_detail
 tencentcloud_billing_budget_operation_log
+
 Resource
 tencentcloud_billing_allocation_tag
 tencentcloud_billing_budget
@@ -2741,6 +2847,7 @@ tencentcloud_igtm_detectors
 tencentcloud_igtm_strategy_list
 tencentcloud_igtm_instance_package_list
 tencentcloud_igtm_detect_task_package_list
+
 Resource
 tencentcloud_igtm_instance
 tencentcloud_igtm_address_pool
@@ -2752,6 +2859,8 @@ tencentcloud_igtm_package_task
 Identity and Access Management Open APIs(IOA)
 Resource
 tencentcloud_ioa_company_directory_config
+tencentcloud_ioa_delivery_server
+tencentcloud_ioa_delivery_strategy
 
 Database Dedicated Cluster(DBDC)
 Data Source
@@ -2815,6 +2924,8 @@ tencentcloud_config_update_aggregate_config_deliver
 tencentcloud_config_recorder_config
 tencentcloud_config_aggregator
 tencentcloud_config_aggregate_compliance_pack
+tencentcloud_config_alarm_policy
+tencentcloud_config_rule
 
 GS
 Data Source
@@ -2848,5 +2959,15 @@ tencentcloud_fwm_security_group_rule
 tencentcloud_fwm_nat_acl_rule
 tencentcloud_fwm_vpc_acl_rule
 
+Web & Agents Development Platform(Makers)
 Action
-tencentcloud_fwm_dispatch_strategy
+tencentcloud_makers_deployment
+
+Data Source
+tencentcloud_makers_deployment_log
+tencentcloud_makers_deployments
+
+Resource
+tencentcloud_makers_project
+tencentcloud_makers_project_envs
+tencentcloud_makers_zone_custom_domain

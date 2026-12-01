@@ -1,0 +1,201 @@
+// TEMPLATE: framework data-source skeleton — codegen type "datasource".
+// Golden source: tencentcloud/services/makers/data_source_tc_makers_deployments.go
+// (query data source with filters and computed list output).
+//
+// Location: tencentcloud/services/<product>/data_source_tc_<name>.go
+// Factory naming: New<Product><Name>DataSource.
+//
+// Decision points:
+//   - single-result (query by id) vs list-result (query set): single-result
+//     exposes one computed object; list-result exposes the response key
+//     directly (e.g. Tables -> `tables`) — NEVER invent keys like `xxx_list`
+//   - which query inputs map to request filters / ids
+//   - pagination: when the SDK request has Offset/Limit fields, the SERVICE
+//     method itself carries the for-loop paging — this file just calls it
+//     once and gets the full list. NEVER expose offset/limit (or any paging
+//     knob) as user-facing schema attributes.
+//   - the total count from the API is an implementation detail of the
+//     paging loop — NEVER expose total_count/xxx_count as a schema attribute
+//   - the state id is ALWAYS a random token (the JSON resource_id is the
+//     fixed literal fwHelper.BuildToken()): set it at the end of a successful
+//     Read via config.Id = types.StringValue(fwHelper.BuildToken())
+
+package demo
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	demov20230101 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/demo/v20230101"
+
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/fw"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
+)
+
+var _ datasource.DataSourceWithConfigure = &DemoWidgetsDataSource{}
+
+// NewDemoWidgetsDataSource is the factory referenced by
+// tencentcloud/framework/registry.go to register this data source.
+func NewDemoWidgetsDataSource() datasource.DataSource {
+	return &DemoWidgetsDataSource{}
+}
+
+// DemoWidgetsDataSource implements datasource.DataSource for
+// tencentcloud_demo_widgets.
+type DemoWidgetsDataSource struct {
+	fw.DataSourceWithConfigure
+}
+
+// DemoWidgetsDataSourceModel maps the schema attributes.
+type DemoWidgetsDataSourceModel struct {
+	Id        types.String `tfsdk:"id"`
+	Name      types.String `tfsdk:"name"`
+	WidgetIds types.List   `tfsdk:"widget_ids"`
+	WidgetSet types.List   `tfsdk:"widget_set"`
+}
+
+// DemoWidgetItemModel is the element type of widget_set.
+type DemoWidgetItemModel struct {
+	WidgetId types.String `tfsdk:"widget_id"`
+	Name     types.String `tfsdk:"name"`
+	Status   types.String `tfsdk:"status"`
+	CreateOn types.String `tfsdk:"create_on"`
+}
+
+// DemoWidgetItemAttrTypes is the object type of the widget_set elements.
+var DemoWidgetItemAttrTypes = map[string]attr.Type{
+	"widget_id": types.StringType,
+	"name":      types.StringType,
+	"status":    types.StringType,
+	"create_on": types.StringType,
+}
+
+func (d *DemoWidgetsDataSource) Metadata(_ context.Context, _ datasource.MetadataRequest, resp *datasource.MetadataResponse) {
+	resp.TypeName = "tencentcloud_demo_widgets"
+}
+
+func (d *DemoWidgetsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
+	// TEMPLATE: every attribute Description below is a PLACEHOLDER — in
+	// generated code it is the faithful professional EN translation of the
+	// IACP CapiParam.Document field description (HTML stripped). NO
+	// embellishment, NO extra wording, NO fixing of metadata mistakes: stay
+	// consistent with the IACP metadata even when it is wrong (see
+	// conventions.md section 2).
+	resp.Schema = schema.Schema{
+		Description: "Use this data source to query the list of Demo widgets.",
+		Attributes: map[string]schema.Attribute{
+			// TEMPLATE: the id carries no cloud meaning — it is a random
+			// token generated at read time (see the end of Read).
+			"id": schema.StringAttribute{
+				Computed:    true,
+				Description: "ID of the data source, a random token.",
+			},
+			// ---- Query inputs ----
+			"name": schema.StringAttribute{
+				Optional:    true,
+				Description: "Name of the widget to query.",
+			},
+			"widget_ids": schema.ListAttribute{
+				Optional:    true,
+				ElementType: types.StringType,
+				Description: "List of widget IDs to query.",
+			},
+			// ---- Query outputs: Computed ----
+			// TEMPLATE: outputs carry the RESOURCE data only — never a
+			// total_count / xxx_count aggregate, never paging knobs.
+			"widget_set": schema.ListNestedAttribute{
+				Computed:    true,
+				Description: "Widget list.",
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"widget_id": schema.StringAttribute{
+							Computed:    true,
+							Description: "Widget ID.",
+						},
+						"name": schema.StringAttribute{
+							Computed:    true,
+							Description: "Name of the widget.",
+						},
+						"status": schema.StringAttribute{
+							Computed:    true,
+							Description: "Status of the widget.",
+						},
+						"create_on": schema.StringAttribute{
+							Computed:    true,
+							Description: "Creation time.",
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+// Read queries the cloud API and writes the result into resp.State.
+func (d *DemoWidgetsDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
+	var config DemoWidgetsDataSourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	describeWidgetsRequest := demov20230101.NewDescribeWidgetsRequest()
+	if !config.Name.IsNull() && !config.Name.IsUnknown() {
+		describeWidgetsRequest.Name = config.Name.ValueStringPointer()
+	}
+
+	// TEMPLATE: an optional list filter that the SDK takes as []*string —
+	// fwHelper.PointersFromList[string] (null/unknown -> nil, i.e. no filter).
+	describeWidgetsRequest.WidgetIds = fwHelper.PointersFromList[string](ctx, config.WidgetIds, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	service := NewDemoService(d.Client())
+
+	// TEMPLATE: when the API pages, the service method internally loops
+	// (Offset/Limit) and returns the full list — this file never loops by
+	// itself and never surfaces the total count.
+	widgets, err := service.DescribeWidgets(ctx, describeWidgetsRequest)
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Error querying Demo widgets",
+			fmt.Sprintf("DescribeWidgets failed: %v", err),
+		)
+
+		return
+	}
+
+	// An empty result is a genuinely empty list, not a failure.
+	items := make([]DemoWidgetItemModel, 0, len(widgets))
+	for _, item := range widgets {
+		if item == nil {
+			continue
+		}
+
+		items = append(items, DemoWidgetItemModel{
+			WidgetId: types.StringPointerValue(item.WidgetId),
+			Name:     types.StringPointerValue(item.Name),
+			Status:   types.StringPointerValue(item.Status),
+			CreateOn: types.StringPointerValue(item.CreateOn),
+		})
+	}
+
+	list, diags := types.ListValueFrom(ctx, types.ObjectType{AttrTypes: DemoWidgetItemAttrTypes}, items)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	config.WidgetSet = list
+
+	// The state id is a random token (JSON resource_id = fwHelper.BuildToken()).
+	config.Id = types.StringValue(fwHelper.BuildToken())
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &config)...)
+}
