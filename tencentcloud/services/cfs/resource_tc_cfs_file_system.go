@@ -122,6 +122,7 @@ func ResourceTencentCloudCfsFileSystem() *schema.Resource {
 			"kms_key_id": {
 				Type:        schema.TypeString,
 				Optional:    true,
+				ForceNew:    true,
 				Computed:    true,
 				Description: "ID of the KMS key used for encryption. Required only when a general-purpose file system is encrypted. The general-purpose file system encryption is a whitelist feature and is not supported in all regions. To use it, please submit a ticket for application.",
 			},
@@ -337,7 +338,7 @@ func resourceTencentCloudCfsFileSystemUpdate(d *schema.ResourceData, meta interf
 		client: meta.(tccommon.ProviderMeta).GetAPIV3Conn(),
 	}
 
-	immutableArgs := []string{"ccn_id", "cidr_block", "net_interface", "encrypted"}
+	immutableArgs := []string{"ccn_id", "cidr_block", "net_interface", "encrypted", "kms_key_id"}
 
 	for _, v := range immutableArgs {
 		if d.HasChange(v) {
