@@ -15,9 +15,9 @@
 package v20230616
 
 import (
-    tcerr "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
-    tchttp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/http"
-    "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/json"
+	tcerr "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
+	tchttp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/http"
+	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/json"
 )
 
 type AIWorkbenchSREDigitalTwinTask struct {
@@ -278,14 +278,14 @@ type CancelAIWorkbenchChatRequestParams struct {
 
 type CancelAIWorkbenchChatRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>会话id</p>
 	SessionId *string `json:"SessionId,omitnil,omitempty" name:"SessionId"`
 }
 
 func (r *CancelAIWorkbenchChatRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -314,8 +314,8 @@ type CancelAIWorkbenchChatResponse struct {
 }
 
 func (r *CancelAIWorkbenchChatResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -435,7 +435,7 @@ type CreateAIWorkbenchAgentRequestParams struct {
 
 type CreateAIWorkbenchAgentRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>Agent 名称</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
@@ -471,8 +471,8 @@ type CreateAIWorkbenchAgentRequest struct {
 }
 
 func (r *CreateAIWorkbenchAgentRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -515,8 +515,8 @@ type CreateAIWorkbenchAgentResponse struct {
 }
 
 func (r *CreateAIWorkbenchAgentResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -572,7 +572,7 @@ type CreateAIWorkbenchTaskRequestParams struct {
 
 type CreateAIWorkbenchTaskRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>任务名称</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
@@ -617,8 +617,8 @@ type CreateAIWorkbenchTaskRequest struct {
 }
 
 func (r *CreateAIWorkbenchTaskRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -664,8 +664,8 @@ type CreateAIWorkbenchTaskResponse struct {
 }
 
 func (r *CreateAIWorkbenchTaskResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -700,7 +700,7 @@ type CreateDispenseExternalRuleRequestParams struct {
 
 type CreateDispenseExternalRuleRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// 规则名称
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
@@ -724,8 +724,8 @@ type CreateDispenseExternalRuleRequest struct {
 }
 
 func (r *CreateDispenseExternalRuleRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -763,8 +763,8 @@ type CreateDispenseExternalRuleResponse struct {
 }
 
 func (r *CreateDispenseExternalRuleResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -790,7 +790,7 @@ type CreateNoticeContentTmplRequestParams struct {
 
 type CreateNoticeContentTmplRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>模板名称</p>
 	TmplName *string `json:"TmplName,omitnil,omitempty" name:"TmplName"`
 
@@ -805,8 +805,8 @@ type CreateNoticeContentTmplRequest struct {
 }
 
 func (r *CreateNoticeContentTmplRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -841,8 +841,8 @@ type CreateNoticeContentTmplResponse struct {
 }
 
 func (r *CreateNoticeContentTmplResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -859,14 +859,14 @@ type DeleteAIWorkbenchAgentRequestParams struct {
 
 type DeleteAIWorkbenchAgentRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>Agent ID</p>
 	AgentId *string `json:"AgentId,omitnil,omitempty" name:"AgentId"`
 }
 
 func (r *DeleteAIWorkbenchAgentRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -895,8 +895,8 @@ type DeleteAIWorkbenchAgentResponse struct {
 }
 
 func (r *DeleteAIWorkbenchAgentResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -913,14 +913,14 @@ type DeleteAIWorkbenchTaskRequestParams struct {
 
 type DeleteAIWorkbenchTaskRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>任务 ID</p>
 	TaskId *string `json:"TaskId,omitnil,omitempty" name:"TaskId"`
 }
 
 func (r *DeleteAIWorkbenchTaskRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -949,8 +949,8 @@ type DeleteAIWorkbenchTaskResponse struct {
 }
 
 func (r *DeleteAIWorkbenchTaskResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -967,14 +967,14 @@ type DeleteDispenseExternalRuleRequestParams struct {
 
 type DeleteDispenseExternalRuleRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// 需要删除的规则Id
 	RuleIdList []*int64 `json:"RuleIdList,omitnil,omitempty" name:"RuleIdList"`
 }
 
 func (r *DeleteDispenseExternalRuleRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1003,8 +1003,8 @@ type DeleteDispenseExternalRuleResponse struct {
 }
 
 func (r *DeleteDispenseExternalRuleResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1021,14 +1021,14 @@ type DeleteNoticeContentTmplsRequestParams struct {
 
 type DeleteNoticeContentTmplsRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>要删除的模板id</p>
 	TmplIDs []*string `json:"TmplIDs,omitnil,omitempty" name:"TmplIDs"`
 }
 
 func (r *DeleteNoticeContentTmplsRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1057,8 +1057,8 @@ type DeleteNoticeContentTmplsResponse struct {
 }
 
 func (r *DeleteNoticeContentTmplsResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1075,14 +1075,14 @@ type DescribeAIWorkbenchAgentRequestParams struct {
 
 type DescribeAIWorkbenchAgentRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>Agent ID</p>
 	AgentId *string `json:"AgentId,omitnil,omitempty" name:"AgentId"`
 }
 
 func (r *DescribeAIWorkbenchAgentRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1115,8 +1115,8 @@ type DescribeAIWorkbenchAgentResponse struct {
 }
 
 func (r *DescribeAIWorkbenchAgentResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1136,7 +1136,7 @@ type DescribeAIWorkbenchArtifactRequestParams struct {
 
 type DescribeAIWorkbenchArtifactRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>产物 ID</p>
 	ArtifactId *string `json:"ArtifactId,omitnil,omitempty" name:"ArtifactId"`
 
@@ -1145,8 +1145,8 @@ type DescribeAIWorkbenchArtifactRequest struct {
 }
 
 func (r *DescribeAIWorkbenchArtifactRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1187,8 +1187,8 @@ type DescribeAIWorkbenchArtifactResponse struct {
 }
 
 func (r *DescribeAIWorkbenchArtifactResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1205,14 +1205,14 @@ type DescribeAIWorkbenchExecutionRequestParams struct {
 
 type DescribeAIWorkbenchExecutionRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>执行 ID</p>
 	ExecutionId *string `json:"ExecutionId,omitnil,omitempty" name:"ExecutionId"`
 }
 
 func (r *DescribeAIWorkbenchExecutionRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1245,8 +1245,8 @@ type DescribeAIWorkbenchExecutionResponse struct {
 }
 
 func (r *DescribeAIWorkbenchExecutionResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1269,7 +1269,7 @@ type DescribeAIWorkbenchSREDigitalTwinTaskListRequestParams struct {
 
 type DescribeAIWorkbenchSREDigitalTwinTaskListRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// 数字分身ID
 	TwinID *uint64 `json:"TwinID,omitnil,omitempty" name:"TwinID"`
 
@@ -1281,8 +1281,8 @@ type DescribeAIWorkbenchSREDigitalTwinTaskListRequest struct {
 }
 
 func (r *DescribeAIWorkbenchSREDigitalTwinTaskListRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1319,8 +1319,8 @@ type DescribeAIWorkbenchSREDigitalTwinTaskListResponse struct {
 }
 
 func (r *DescribeAIWorkbenchSREDigitalTwinTaskListResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1337,14 +1337,14 @@ type DescribeAIWorkbenchSREDigitalTwinWorkLogDetailRequestParams struct {
 
 type DescribeAIWorkbenchSREDigitalTwinWorkLogDetailRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// 工作日志ID
 	WorkLogID *int64 `json:"WorkLogID,omitnil,omitempty" name:"WorkLogID"`
 }
 
 func (r *DescribeAIWorkbenchSREDigitalTwinWorkLogDetailRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1379,8 +1379,8 @@ type DescribeAIWorkbenchSREDigitalTwinWorkLogDetailResponse struct {
 }
 
 func (r *DescribeAIWorkbenchSREDigitalTwinWorkLogDetailResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1403,7 +1403,7 @@ type DescribeAIWorkbenchSREDigitalTwinWorkLogListRequestParams struct {
 
 type DescribeAIWorkbenchSREDigitalTwinWorkLogListRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// 数字分身ID
 	TwinID *uint64 `json:"TwinID,omitnil,omitempty" name:"TwinID"`
 
@@ -1415,8 +1415,8 @@ type DescribeAIWorkbenchSREDigitalTwinWorkLogListRequest struct {
 }
 
 func (r *DescribeAIWorkbenchSREDigitalTwinWorkLogListRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1453,8 +1453,8 @@ type DescribeAIWorkbenchSREDigitalTwinWorkLogListResponse struct {
 }
 
 func (r *DescribeAIWorkbenchSREDigitalTwinWorkLogListResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1471,14 +1471,14 @@ type DescribeAIWorkbenchSessionRequestParams struct {
 
 type DescribeAIWorkbenchSessionRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>会话 ID</p>
 	SessionId *string `json:"SessionId,omitnil,omitempty" name:"SessionId"`
 }
 
 func (r *DescribeAIWorkbenchSessionRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1511,8 +1511,8 @@ type DescribeAIWorkbenchSessionResponse struct {
 }
 
 func (r *DescribeAIWorkbenchSessionResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1529,14 +1529,14 @@ type DescribeAIWorkbenchSkillRequestParams struct {
 
 type DescribeAIWorkbenchSkillRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>技能 ID</p>
 	SkillId *string `json:"SkillId,omitnil,omitempty" name:"SkillId"`
 }
 
 func (r *DescribeAIWorkbenchSkillRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1569,8 +1569,8 @@ type DescribeAIWorkbenchSkillResponse struct {
 }
 
 func (r *DescribeAIWorkbenchSkillResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1617,7 +1617,7 @@ type DescribeAlarmNotifyHistoriesRequestParams struct {
 
 type DescribeAlarmNotifyHistoriesRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>监控类型</p>
 	MonitorType *string `json:"MonitorType,omitnil,omitempty" name:"MonitorType"`
 
@@ -1653,8 +1653,8 @@ type DescribeAlarmNotifyHistoriesRequest struct {
 }
 
 func (r *DescribeAlarmNotifyHistoriesRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1699,8 +1699,8 @@ type DescribeAlarmNotifyHistoriesResponse struct {
 }
 
 func (r *DescribeAlarmNotifyHistoriesResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1726,7 +1726,7 @@ type DescribeDispenseExternalRuleListRequestParams struct {
 
 type DescribeDispenseExternalRuleListRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// 页数
 	Page *uint64 `json:"Page,omitnil,omitempty" name:"Page"`
 
@@ -1741,8 +1741,8 @@ type DescribeDispenseExternalRuleListRequest struct {
 }
 
 func (r *DescribeDispenseExternalRuleListRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1782,8 +1782,8 @@ type DescribeDispenseExternalRuleListResponse struct {
 }
 
 func (r *DescribeDispenseExternalRuleListResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1800,14 +1800,14 @@ type DescribeDispenseExternalRuleRequestParams struct {
 
 type DescribeDispenseExternalRuleRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// 规则id
 	RuleId *int64 `json:"RuleId,omitnil,omitempty" name:"RuleId"`
 }
 
 func (r *DescribeDispenseExternalRuleRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1839,8 +1839,8 @@ type DescribeDispenseExternalRuleResponse struct {
 }
 
 func (r *DescribeDispenseExternalRuleResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1851,17 +1851,15 @@ func (r *DescribeDispenseExternalRuleResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeDispenseRegionRequestParams struct {
-
 }
 
 type DescribeDispenseRegionRequest struct {
 	*tchttp.BaseRequest
-	
 }
 
 func (r *DescribeDispenseRegionRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1871,7 +1869,7 @@ func (r *DescribeDispenseRegionRequest) FromJsonString(s string) error {
 	if err := json.Unmarshal([]byte(s), &f); err != nil {
 		return err
 	}
-	
+
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeDispenseRegionRequest has unknown keys!", "")
 	}
@@ -1893,8 +1891,8 @@ type DescribeDispenseRegionResponse struct {
 }
 
 func (r *DescribeDispenseRegionResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1911,14 +1909,14 @@ type DescribeExtMetricRequestParams struct {
 
 type DescribeExtMetricRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// 对外命名空间
 	ExtNamespace *string `json:"ExtNamespace,omitnil,omitempty" name:"ExtNamespace"`
 }
 
 func (r *DescribeExtMetricRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1950,8 +1948,8 @@ type DescribeExtMetricResponse struct {
 }
 
 func (r *DescribeExtMetricResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1962,17 +1960,15 @@ func (r *DescribeExtMetricResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeExtNamespaceRequestParams struct {
-
 }
 
 type DescribeExtNamespaceRequest struct {
 	*tchttp.BaseRequest
-	
 }
 
 func (r *DescribeExtNamespaceRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -1982,7 +1978,7 @@ func (r *DescribeExtNamespaceRequest) FromJsonString(s string) error {
 	if err := json.Unmarshal([]byte(s), &f); err != nil {
 		return err
 	}
-	
+
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeExtNamespaceRequest has unknown keys!", "")
 	}
@@ -2004,8 +2000,8 @@ type DescribeExtNamespaceResponse struct {
 }
 
 func (r *DescribeExtNamespaceResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2025,7 +2021,7 @@ type DescribeKafkaRequestParams struct {
 
 type DescribeKafkaRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// kafka地址
 	Brokers *string `json:"Brokers,omitnil,omitempty" name:"Brokers"`
 
@@ -2034,8 +2030,8 @@ type DescribeKafkaRequest struct {
 }
 
 func (r *DescribeKafkaRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2068,8 +2064,8 @@ type DescribeKafkaResponse struct {
 }
 
 func (r *DescribeKafkaResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2104,7 +2100,7 @@ type DescribeNoticeContentTmplRequestParams struct {
 
 type DescribeNoticeContentTmplRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// 分页数
 	PageNumber *uint64 `json:"PageNumber,omitnil,omitempty" name:"PageNumber"`
 
@@ -2128,8 +2124,8 @@ type DescribeNoticeContentTmplRequest struct {
 }
 
 func (r *DescribeNoticeContentTmplRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2180,8 +2176,8 @@ type DescribeNoticeContentTmplResponse struct {
 }
 
 func (r *DescribeNoticeContentTmplResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2364,7 +2360,7 @@ type GetAIWorkbenchArtifactDownloadURLRequestParams struct {
 
 type GetAIWorkbenchArtifactDownloadURLRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>会话ID</p>
 	SessionId *string `json:"SessionId,omitnil,omitempty" name:"SessionId"`
 
@@ -2373,8 +2369,8 @@ type GetAIWorkbenchArtifactDownloadURLRequest struct {
 }
 
 func (r *GetAIWorkbenchArtifactDownloadURLRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2412,8 +2408,8 @@ type GetAIWorkbenchArtifactDownloadURLResponse struct {
 }
 
 func (r *GetAIWorkbenchArtifactDownloadURLResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2487,7 +2483,7 @@ type ListAIWorkbenchAgentsRequestParams struct {
 
 type ListAIWorkbenchAgentsRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>每页数量</p>
 	PerPage *int64 `json:"PerPage,omitnil,omitempty" name:"PerPage"`
 
@@ -2511,8 +2507,8 @@ type ListAIWorkbenchAgentsRequest struct {
 }
 
 func (r *ListAIWorkbenchAgentsRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2555,8 +2551,8 @@ type ListAIWorkbenchAgentsResponse struct {
 }
 
 func (r *ListAIWorkbenchAgentsResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2591,7 +2587,7 @@ type ListAIWorkbenchArtifactsRequestParams struct {
 
 type ListAIWorkbenchArtifactsRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>每页数量</p>
 	PerPage *int64 `json:"PerPage,omitnil,omitempty" name:"PerPage"`
 
@@ -2615,8 +2611,8 @@ type ListAIWorkbenchArtifactsRequest struct {
 }
 
 func (r *ListAIWorkbenchArtifactsRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2659,8 +2655,8 @@ type ListAIWorkbenchArtifactsResponse struct {
 }
 
 func (r *ListAIWorkbenchArtifactsResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2701,7 +2697,7 @@ type ListAIWorkbenchExecutionsRequestParams struct {
 
 type ListAIWorkbenchExecutionsRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>每页数量</p>
 	PerPage *int64 `json:"PerPage,omitnil,omitempty" name:"PerPage"`
 
@@ -2731,8 +2727,8 @@ type ListAIWorkbenchExecutionsRequest struct {
 }
 
 func (r *ListAIWorkbenchExecutionsRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2777,8 +2773,8 @@ type ListAIWorkbenchExecutionsResponse struct {
 }
 
 func (r *ListAIWorkbenchExecutionsResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2813,7 +2809,7 @@ type ListAIWorkbenchMCPsRequestParams struct {
 
 type ListAIWorkbenchMCPsRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>每页数量</p>
 	PerPage *int64 `json:"PerPage,omitnil,omitempty" name:"PerPage"`
 
@@ -2837,8 +2833,8 @@ type ListAIWorkbenchMCPsRequest struct {
 }
 
 func (r *ListAIWorkbenchMCPsRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2881,8 +2877,8 @@ type ListAIWorkbenchMCPsResponse struct {
 }
 
 func (r *ListAIWorkbenchMCPsResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2908,7 +2904,7 @@ type ListAIWorkbenchMessagesRequestParams struct {
 
 type ListAIWorkbenchMessagesRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>会话 ID</p>
 	SessionId *string `json:"SessionId,omitnil,omitempty" name:"SessionId"`
 
@@ -2923,8 +2919,8 @@ type ListAIWorkbenchMessagesRequest struct {
 }
 
 func (r *ListAIWorkbenchMessagesRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2967,8 +2963,8 @@ type ListAIWorkbenchMessagesResponse struct {
 }
 
 func (r *ListAIWorkbenchMessagesResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -2988,7 +2984,7 @@ type ListAIWorkbenchResourceInstancesRequestParams struct {
 
 type ListAIWorkbenchResourceInstancesRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>资源地图 ID</p>
 	ResourceMapId *string `json:"ResourceMapId,omitnil,omitempty" name:"ResourceMapId"`
 
@@ -2997,8 +2993,8 @@ type ListAIWorkbenchResourceInstancesRequest struct {
 }
 
 func (r *ListAIWorkbenchResourceInstancesRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3036,8 +3032,8 @@ type ListAIWorkbenchResourceInstancesResponse struct {
 }
 
 func (r *ListAIWorkbenchResourceInstancesResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3060,7 +3056,7 @@ type ListAIWorkbenchResourceMapsRequestParams struct {
 
 type ListAIWorkbenchResourceMapsRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>每页数量</p>
 	PerPage *int64 `json:"PerPage,omitnil,omitempty" name:"PerPage"`
 
@@ -3072,8 +3068,8 @@ type ListAIWorkbenchResourceMapsRequest struct {
 }
 
 func (r *ListAIWorkbenchResourceMapsRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3112,8 +3108,8 @@ type ListAIWorkbenchResourceMapsResponse struct {
 }
 
 func (r *ListAIWorkbenchResourceMapsResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3142,7 +3138,7 @@ type ListAIWorkbenchSessionsRequestParams struct {
 
 type ListAIWorkbenchSessionsRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>每页数量</p>
 	PerPage *int64 `json:"PerPage,omitnil,omitempty" name:"PerPage"`
 
@@ -3160,8 +3156,8 @@ type ListAIWorkbenchSessionsRequest struct {
 }
 
 func (r *ListAIWorkbenchSessionsRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3202,8 +3198,8 @@ type ListAIWorkbenchSessionsResponse struct {
 }
 
 func (r *ListAIWorkbenchSessionsResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3235,7 +3231,7 @@ type ListAIWorkbenchSkillsRequestParams struct {
 
 type ListAIWorkbenchSkillsRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>每页数量</p>
 	PerPage *int64 `json:"PerPage,omitnil,omitempty" name:"PerPage"`
 
@@ -3256,8 +3252,8 @@ type ListAIWorkbenchSkillsRequest struct {
 }
 
 func (r *ListAIWorkbenchSkillsRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3299,8 +3295,8 @@ type ListAIWorkbenchSkillsResponse struct {
 }
 
 func (r *ListAIWorkbenchSkillsResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3335,7 +3331,7 @@ type ListAIWorkbenchTasksRequestParams struct {
 
 type ListAIWorkbenchTasksRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>每页数量</p>
 	PerPage *int64 `json:"PerPage,omitnil,omitempty" name:"PerPage"`
 
@@ -3359,8 +3355,8 @@ type ListAIWorkbenchTasksRequest struct {
 }
 
 func (r *ListAIWorkbenchTasksRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3403,8 +3399,8 @@ type ListAIWorkbenchTasksResponse struct {
 }
 
 func (r *ListAIWorkbenchTasksResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3513,7 +3509,7 @@ type ModifyDispenseExternalRuleRequestParams struct {
 
 type ModifyDispenseExternalRuleRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// 规则名称
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
@@ -3540,8 +3536,8 @@ type ModifyDispenseExternalRuleRequest struct {
 }
 
 func (r *ModifyDispenseExternalRuleRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3577,8 +3573,8 @@ type ModifyDispenseExternalRuleResponse struct {
 }
 
 func (r *ModifyDispenseExternalRuleResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3598,7 +3594,7 @@ type ModifyDispenseExternalRuleStatusRequestParams struct {
 
 type ModifyDispenseExternalRuleStatusRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// 规则id列表
 	RuleIdList []*int64 `json:"RuleIdList,omitnil,omitempty" name:"RuleIdList"`
 
@@ -3607,8 +3603,8 @@ type ModifyDispenseExternalRuleStatusRequest struct {
 }
 
 func (r *ModifyDispenseExternalRuleStatusRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3638,8 +3634,8 @@ type ModifyDispenseExternalRuleStatusResponse struct {
 }
 
 func (r *ModifyDispenseExternalRuleStatusResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3662,7 +3658,7 @@ type ModifyNoticeContentTmplRequestParams struct {
 
 type ModifyNoticeContentTmplRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// 模板名称
 	TmplName *string `json:"TmplName,omitnil,omitempty" name:"TmplName"`
 
@@ -3674,8 +3670,8 @@ type ModifyNoticeContentTmplRequest struct {
 }
 
 func (r *ModifyNoticeContentTmplRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -3706,8 +3702,8 @@ type ModifyNoticeContentTmplResponse struct {
 }
 
 func (r *ModifyNoticeContentTmplResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -4268,14 +4264,14 @@ type TriggerAIWorkbenchSREDigitalTwinTaskRequestParams struct {
 
 type TriggerAIWorkbenchSREDigitalTwinTaskRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// 数字分身任务ID
 	TaskID *int64 `json:"TaskID,omitnil,omitempty" name:"TaskID"`
 }
 
 func (r *TriggerAIWorkbenchSREDigitalTwinTaskRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -4310,8 +4306,8 @@ type TriggerAIWorkbenchSREDigitalTwinTaskResponse struct {
 }
 
 func (r *TriggerAIWorkbenchSREDigitalTwinTaskResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -4337,7 +4333,7 @@ type TriggerAIWorkbenchTaskRequestParams struct {
 
 type TriggerAIWorkbenchTaskRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>任务 ID</p>
 	TaskId *string `json:"TaskId,omitnil,omitempty" name:"TaskId"`
 
@@ -4352,8 +4348,8 @@ type TriggerAIWorkbenchTaskRequest struct {
 }
 
 func (r *TriggerAIWorkbenchTaskRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -4397,8 +4393,8 @@ type TriggerAIWorkbenchTaskResponse struct {
 }
 
 func (r *TriggerAIWorkbenchTaskResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -4453,7 +4449,7 @@ type UpdateAIWorkbenchAgentRequestParams struct {
 
 type UpdateAIWorkbenchAgentRequest struct {
 	*tchttp.BaseRequest
-	
+
 	// <p>Agent ID</p>
 	AgentId *string `json:"AgentId,omitnil,omitempty" name:"AgentId"`
 
@@ -4492,8 +4488,8 @@ type UpdateAIWorkbenchAgentRequest struct {
 }
 
 func (r *UpdateAIWorkbenchAgentRequest) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
@@ -4537,8 +4533,8 @@ type UpdateAIWorkbenchAgentResponse struct {
 }
 
 func (r *UpdateAIWorkbenchAgentResponse) ToJsonString() string {
-    b, _ := json.Marshal(r)
-    return string(b)
+	b, _ := json.Marshal(r)
+	return string(b)
 }
 
 // FromJsonString It is highly **NOT** recommended to use this function
