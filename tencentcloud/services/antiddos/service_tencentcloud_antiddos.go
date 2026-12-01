@@ -2673,3 +2673,173 @@ func (me *AntiddosService) DescribeAntiddosDDoSBlockRecordsByFilter(ctx context.
 
 	return
 }
+
+// CreateProtection creates an Anti-DDoS protection instance and returns its id.
+func (me *AntiddosService) CreateProtection(ctx context.Context, request *antiddosv20250903.CreateProtectionRequest) (protectionId string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *antiddosv20250903.CreateProtectionResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAntiddosV20250903Client().CreateProtection(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create protection failed, Response is nil"))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response.Response.ProtectionId == nil {
+		errRet = fmt.Errorf("api %s returns empty protection id", request.GetAction())
+		return
+	}
+
+	protectionId = *response.Response.ProtectionId
+	return
+}
+
+// DescribeProtections queries protection instances. The describe API carries
+// pagination fields, so the paging loop is built in: a unique-id filter
+// terminates after the first round while a full query keeps paging.
+func (me *AntiddosService) DescribeProtections(ctx context.Context, request *antiddosv20250903.DescribeProtectionsRequest) (protections []*antiddosv20250903.ProtectionInfo, errRet error) {
+	var (
+		logId  = tccommon.GetLogId(ctx)
+		offset = int64(0)
+		limit  = int64(100)
+	)
+
+	protections = make([]*antiddosv20250903.ProtectionInfo, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		var response *antiddosv20250903.DescribeProtectionsResponse
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseAntiddosV20250903Client().DescribeProtections(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe protections failed, Response is nil"))
+			}
+
+			response = result
+			return nil
+		})
+
+		if err != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), err.Error())
+			errRet = err
+			return
+		}
+
+		if len(response.Response.Protections) < 1 {
+			break
+		}
+
+		protections = append(protections, response.Response.Protections...)
+
+		if len(response.Response.Protections) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// ModifyProtection modifies an Anti-DDoS protection instance.
+func (me *AntiddosService) ModifyProtection(ctx context.Context, request *antiddosv20250903.ModifyProtectionRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAntiddosV20250903Client().ModifyProtection(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify protection failed, Response is nil"))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	return
+}
+
+// DeleteProtection deletes an Anti-DDoS protection instance.
+func (me *AntiddosService) DeleteProtection(ctx context.Context, request *antiddosv20250903.DeleteProtectionRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAntiddosV20250903Client().DeleteProtection(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete protection failed, Response is nil"))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	return
+}
