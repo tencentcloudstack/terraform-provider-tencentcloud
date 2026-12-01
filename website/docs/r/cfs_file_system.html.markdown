@@ -16,7 +16,7 @@ Provides a resource to create a cloud file system(CFS).
 ### Standard Nfs CFS
 
 ```hcl
-resource "tencentcloud_cfs_file_system" "foo" {
+resource "tencentcloud_cfs_file_system" "example" {
   name              = "test_file_system"
   availability_zone = "ap-guangzhou-3"
   access_group_id   = "pgroup-7nx89k7l"
@@ -29,7 +29,7 @@ resource "tencentcloud_cfs_file_system" "foo" {
 ### Encrypted Nfs CFS
 
 ```hcl
-resource "tencentcloud_cfs_file_system" "foo" {
+resource "tencentcloud_cfs_file_system" "example" {
   name              = "test_file_system"
   availability_zone = "ap-guangzhou-3"
   access_group_id   = "pgroup-7nx89k7l"
@@ -40,10 +40,30 @@ resource "tencentcloud_cfs_file_system" "foo" {
 }
 ```
 
+### Encrypted Nfs CFS with KMS Key
+
+```hcl
+resource "tencentcloud_kms_key" "example" {
+  alias       = "test-cfs-kms-key"
+  description = "key for cfs encryption"
+}
+
+resource "tencentcloud_cfs_file_system" "example" {
+  name              = "test_file_system"
+  availability_zone = "ap-guangzhou-3"
+  access_group_id   = "pgroup-7nx89k7l"
+  protocol          = "NFS"
+  vpc_id            = "vpc-ah9fbkap"
+  subnet_id         = "subnet-9mu2t9iw"
+  encrypted         = true
+  kms_key_id        = tencentcloud_kms_key.example.id
+}
+```
+
 ### High-Performance Nfs CFS
 
 ```hcl
-resource "tencentcloud_cfs_file_system" "foo" {
+resource "tencentcloud_cfs_file_system" "example" {
   name              = "test_file_system"
   availability_zone = "ap-guangzhou-6"
   access_group_id   = "pgroup-drwt29od"
@@ -57,7 +77,7 @@ resource "tencentcloud_cfs_file_system" "foo" {
 ### Standard Turbo CFS
 
 ```hcl
-resource "tencentcloud_cfs_file_system" "foo" {
+resource "tencentcloud_cfs_file_system" "example" {
   name              = "test_file_system"
   net_interface     = "CCN"
   availability_zone = "ap-guangzhou-6"
@@ -78,7 +98,7 @@ resource "tencentcloud_cfs_file_system" "foo" {
 ### High-Performance Turbo CFS
 
 ```hcl
-resource "tencentcloud_cfs_file_system" "foo" {
+resource "tencentcloud_cfs_file_system" "example" {
   name              = "test_file_system"
   net_interface     = "CCN"
   availability_zone = "ap-guangzhou-6"
@@ -106,6 +126,7 @@ The following arguments are supported:
 * `ccn_id` - (Optional, String) CCN instance ID (required if the network type is CCN).
 * `cidr_block` - (Optional, String) CCN IP range used by the CFS (required if the network type is CCN), which cannot conflict with other IP ranges bound in CCN.
 * `encrypted` - (Optional, Bool, ForceNew) Indicates whether the cfs_file_system is encrypted. true means encrypted, false means not encrypted. Modifying this parameter will trigger a rebuild.
+* `kms_key_id` - (Optional, String, ForceNew) ID of the KMS key used for encryption. Required only when a general-purpose file system is encrypted. The general-purpose file system encryption is a whitelist feature and is not supported in all regions. To use it, please submit a ticket for application.
 * `mount_ip` - (Optional, String, ForceNew) IP of mount point.
 * `name` - (Optional, String) Name of a file system.
 * `net_interface` - (Optional, String) Network type, Default `VPC`. Valid values: `VPC` and `CCN`. Select `VPC` for a Standard or High-Performance file system, and `CCN` for a Standard Turbo or High-Performance Turbo one.
@@ -154,6 +175,6 @@ This resource interacts with the following TencentCloud APIs:
 Cloud file system can be imported using the id, e.g.
 
 ```
-$ terraform import tencentcloud_cfs_file_system.foo cfs-6hgquxmj
+terraform import tencentcloud_cfs_file_system.example cfs-6hgquxmj
 ```
 
