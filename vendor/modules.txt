@@ -1223,7 +1223,7 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/advisor/v20200721
 # github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ags v1.3.209
 ## explicit; go 1.14
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ags/v20250920
-# github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos v1.3.131
+# github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos v1.3.222
 ## explicit; go 1.14
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos/v20200309
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos/v20250903
