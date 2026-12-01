@@ -110,6 +110,7 @@ require (
 
 require (
 	github.com/agiledragon/gomonkey/v2 v2.14.0
+	github.com/hashicorp/go-cty v1.5.0
 	github.com/hashicorp/go-uuid v1.0.3
 	github.com/hashicorp/terraform-plugin-framework v1.19.0
 	github.com/hashicorp/terraform-plugin-framework-timeouts v0.7.0
@@ -133,7 +134,7 @@ require (
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/igtm v1.3.29
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ioa v1.3.202
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/makers v1.3.213
-	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/mqtt v1.3.104
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/mqtt v1.3.218
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/oceanus v1.3.214
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/region v1.3.40
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tcss v1.1.50
@@ -231,7 +232,6 @@ require (
 	github.com/gostaticanalysis/forcetypeassert v0.1.0 // indirect
 	github.com/gostaticanalysis/nilerr v0.1.1 // indirect
 	github.com/hashicorp/go-checkpoint v0.5.0 // indirect
-	github.com/hashicorp/go-cty v1.5.0 // indirect
 	github.com/hashicorp/go-getter v1.4.0 // indirect
 	github.com/hashicorp/go-hclog v1.6.3 // indirect
 	github.com/hashicorp/go-plugin v1.7.0 // indirect
