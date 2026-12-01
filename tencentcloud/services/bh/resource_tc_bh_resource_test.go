@@ -102,10 +102,6 @@ func ptrUint64BhRes(i uint64) *uint64 {
 	return &i
 }
 
-func ptrInt64BhRes(i int64) *int64 {
-	return &i
-}
-
 // buildBhResourceData builds a *schema.ResourceData with the given old state
 // (key->string) and new raw config (key->interface{}) so that d.HasChange
 // returns true for fields that differ between old and new.
