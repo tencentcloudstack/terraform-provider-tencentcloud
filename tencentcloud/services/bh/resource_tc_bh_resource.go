@@ -86,18 +86,21 @@ func ResourceTencentCloudBhResource() *schema.Resource {
 			"ioa_resource": {
 				Type:        schema.TypeInt,
 				Optional:    true,
+				Computed:    true,
 				Description: "Zero trust bastion host feature package. 0: not enabled; 1: paid edition (includes 20 users / 10Mbps bandwidth).",
 			},
 
 			"package_ioa_user_count": {
 				Type:        schema.TypeInt,
 				Optional:    true,
+				Computed:    true,
 				Description: "Zero trust user extension package, 1 package = 20 users. Value range: [0, 999].",
 			},
 
 			"package_ioa_bandwidth": {
 				Type:        schema.TypeInt,
 				Optional:    true,
+				Computed:    true,
 				Description: "Zero trust bandwidth extension package, 1 package = 4Mbps bandwidth. Value range: [0, 509].",
 			},
 
