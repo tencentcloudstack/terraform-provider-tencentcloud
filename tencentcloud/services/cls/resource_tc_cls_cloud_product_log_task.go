@@ -81,6 +81,13 @@ func ResourceTencentCloudClsCloudProductLogTask() *schema.Resource {
 				Description: "Log theme ID.",
 			},
 
+			"extend": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Log configuration extension information, generally used to store additional log delivery configurations.",
+			},
+
 			"topic_config": {
 				Type:     schema.TypeList,
 				Optional: true,

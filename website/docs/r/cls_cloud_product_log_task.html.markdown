@@ -82,6 +82,7 @@ The following arguments are supported:
 - `TencentDB-Redis`: `Redis-AUDIT`, `Redis-ERROR`, `Redis-SLOW`
 - `TEO`: `TEO-INEFERENCE`
 - `llmsgw`: `llmsgw-mcp-security-alarm`.
+* `extend` - (Optional, String) Log configuration extension information, generally used to store additional log delivery configurations.
 * `logset_name` - (Optional, String) Log set name, it will be automatically created.
 * `topic_config` - (Optional, List, ForceNew) Log topic information. When a cloud product log delivery task is created with `topic_name`, a log topic with these attributes will be created. Note: this parameter takes effect only at creation time; the API does not support modifying or querying it, so any change to it will force the task to be recreated.
 * `topic_name` - (Optional, String) The name of the log topic, it will be automatically created.
