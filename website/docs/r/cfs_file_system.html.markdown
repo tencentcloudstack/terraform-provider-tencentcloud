@@ -40,6 +40,26 @@ resource "tencentcloud_cfs_file_system" "foo" {
 }
 ```
 
+### Encrypted Nfs CFS with KMS Key
+
+```hcl
+resource "tencentcloud_kms_key" "foo" {
+  alias       = "test-cfs-kms-key"
+  description = "key for cfs encryption"
+}
+
+resource "tencentcloud_cfs_file_system" "foo" {
+  name              = "test_file_system"
+  availability_zone = "ap-guangzhou-3"
+  access_group_id   = "pgroup-7nx89k7l"
+  protocol          = "NFS"
+  vpc_id            = "vpc-ah9fbkap"
+  subnet_id         = "subnet-9mu2t9iw"
+  encrypted         = true
+  kms_key_id        = tencentcloud_kms_key.foo.id
+}
+```
+
 ### High-Performance Nfs CFS
 
 ```hcl
@@ -106,6 +126,7 @@ The following arguments are supported:
 * `ccn_id` - (Optional, String) CCN instance ID (required if the network type is CCN).
 * `cidr_block` - (Optional, String) CCN IP range used by the CFS (required if the network type is CCN), which cannot conflict with other IP ranges bound in CCN.
 * `encrypted` - (Optional, Bool, ForceNew) Indicates whether the cfs_file_system is encrypted. true means encrypted, false means not encrypted. Modifying this parameter will trigger a rebuild.
+* `kms_key_id` - (Optional, String) ID of the KMS key used for encryption. Required only when a general-purpose file system is encrypted. The general-purpose file system encryption is a whitelist feature and is not supported in all regions. To use it, please submit a ticket for application.
 * `mount_ip` - (Optional, String, ForceNew) IP of mount point.
 * `name` - (Optional, String) Name of a file system.
 * `net_interface` - (Optional, String) Network type, Default `VPC`. Valid values: `VPC` and `CCN`. Select `VPC` for a Standard or High-Performance file system, and `CCN` for a Standard Turbo or High-Performance Turbo one.
@@ -122,6 +143,7 @@ In addition to all arguments above, the following attributes are exported:
 * `id` - ID of the resource.
 * `create_time` - Create time of the file system.
 * `fs_id` - Mount root-directory.
+* `kms_key_id` - ID of the KMS key used for file system encryption.
 
 ## Timeouts
 

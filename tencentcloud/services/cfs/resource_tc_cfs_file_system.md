@@ -29,6 +29,26 @@ resource "tencentcloud_cfs_file_system" "foo" {
 }
 ```
 
+Encrypted Nfs CFS with KMS Key
+
+```hcl
+resource "tencentcloud_kms_key" "foo" {
+  alias       = "test-cfs-kms-key"
+  description = "key for cfs encryption"
+}
+
+resource "tencentcloud_cfs_file_system" "foo" {
+  name              = "test_file_system"
+  availability_zone = "ap-guangzhou-3"
+  access_group_id   = "pgroup-7nx89k7l"
+  protocol          = "NFS"
+  vpc_id            = "vpc-ah9fbkap"
+  subnet_id         = "subnet-9mu2t9iw"
+  encrypted         = true
+  kms_key_id        = tencentcloud_kms_key.foo.id
+}
+```
+
 High-Performance Nfs CFS
 
 ```hcl
@@ -54,8 +74,8 @@ resource "tencentcloud_cfs_file_system" "foo" {
   protocol          = "TURBO"
   storage_type      = "TB"
   capacity          = 20480
-  ccn_id             = "ccn-39lqkygf"
-  cidr_block         = "11.0.0.0/24"
+  ccn_id            = "ccn-39lqkygf"
+  cidr_block        = "11.0.0.0/24"
 
   timeouts {
     create = "30m"
@@ -75,8 +95,8 @@ resource "tencentcloud_cfs_file_system" "foo" {
   protocol          = "TURBO"
   storage_type      = "TP"
   capacity          = 10240
-  ccn_id             = "ccn-39lqkygf"
-  cidr_block         = "11.0.0.0/24"
+  ccn_id            = "ccn-39lqkygf"
+  cidr_block        = "11.0.0.0/24"
 
   timeouts {
     create = "30m"

@@ -119,6 +119,12 @@ func ResourceTencentCloudCfsFileSystem() *schema.Resource {
 				Computed:    true,
 				Description: "Indicates whether the cfs_file_system is encrypted. true means encrypted, false means not encrypted. Modifying this parameter will trigger a rebuild.",
 			},
+			"kms_key_id": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "ID of the KMS key used for encryption. Required only when a general-purpose file system is encrypted. The general-purpose file system encryption is a whitelist feature and is not supported in all regions. To use it, please submit a ticket for application.",
+			},
 			// computed
 			"create_time": {
 				Type:        schema.TypeString,
@@ -183,6 +189,10 @@ func resourceTencentCloudCfsFileSystemCreate(d *schema.ResourceData, meta interf
 
 	if v, ok := d.GetOkExists("encrypted"); ok {
 		request.Encrypted = helper.Bool(v.(bool))
+	}
+
+	if v, ok := d.GetOk("kms_key_id"); ok {
+		request.KmsKeyId = helper.String(v.(string))
 	}
 
 	fsId := ""
@@ -277,6 +287,9 @@ func resourceTencentCloudCfsFileSystemRead(d *schema.ResourceData, meta interfac
 	_ = d.Set("capacity", fileSystem.SizeLimit)
 	if fileSystem.Encrypted != nil {
 		_ = d.Set("encrypted", *fileSystem.Encrypted)
+	}
+	if fileSystem.KmsKeyId != nil {
+		_ = d.Set("kms_key_id", fileSystem.KmsKeyId)
 	}
 
 	var mountTarget *cfs.MountInfo
