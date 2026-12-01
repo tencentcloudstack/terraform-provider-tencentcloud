@@ -129,6 +129,7 @@ func ResourceTencentCloudClsCloudProductLogTaskV2() *schema.Resource {
 			"topic_config": {
 				Type:        schema.TypeList,
 				Optional:    true,
+				ForceNew:    true,
 				MaxItems:    1,
 				Description: "Log topic information. When creating a cloud product log task with `topic_name` specified, a log topic with these attributes will be created.",
 				Elem: &schema.Resource{
@@ -578,116 +579,6 @@ func resourceTencentCloudClsCloudProductLogTaskV2Read(d *schema.ResourceData, me
 		}
 	}
 
-	if respData.Tasks[0].TopicId != nil {
-		_ = d.Set("topic_id", respData.Tasks[0].TopicId)
-		info, err := service.DescribeClsTopicById(ctx, *respData.Tasks[0].TopicId, nil)
-		if err != nil {
-			return err
-		}
-
-		if info != nil {
-			if info.TopicName != nil {
-				_ = d.Set("topic_name", info.TopicName)
-			}
-
-			if len(d.Get("topic_config").([]interface{})) > 0 {
-				topicConfigMap := map[string]interface{}{}
-				if info.PartitionCount != nil {
-					topicConfigMap["partition_count"] = int(*info.PartitionCount)
-				}
-
-				if info.AutoSplit != nil {
-					topicConfigMap["auto_split"] = *info.AutoSplit
-				}
-
-				if info.MaxSplitPartitions != nil {
-					topicConfigMap["max_split_partitions"] = int(*info.MaxSplitPartitions)
-				}
-
-				if info.StorageType != nil {
-					topicConfigMap["storage_type"] = *info.StorageType
-				}
-
-				if info.Period != nil {
-					topicConfigMap["period"] = int(*info.Period)
-				}
-
-				if info.HotPeriod != nil {
-					topicConfigMap["hot_period"] = int(*info.HotPeriod)
-				}
-
-				if info.BillingMode != nil {
-					topicConfigMap["billing_mode"] = int(*info.BillingMode)
-				}
-
-				if info.Describes != nil {
-					topicConfigMap["describes"] = *info.Describes
-				}
-
-				if info.IsSourceFrom != nil {
-					topicConfigMap["is_source_from"] = *info.IsSourceFrom
-				}
-
-				if info.IsWebTracking != nil {
-					topicConfigMap["is_web_tracking"] = *info.IsWebTracking
-				}
-
-				if info.CustomKmsInfo != nil {
-					customKmsInfoMap := map[string]interface{}{}
-					if info.CustomKmsInfo.KmsRegion != nil {
-						customKmsInfoMap["kms_region"] = *info.CustomKmsInfo.KmsRegion
-					}
-
-					if info.CustomKmsInfo.KmsKeyId != nil {
-						customKmsInfoMap["kms_key_id"] = *info.CustomKmsInfo.KmsKeyId
-					}
-
-					topicConfigMap["custom_kms_info"] = []interface{}{customKmsInfoMap}
-				}
-
-				if info.Extends != nil && info.Extends.AnonymousAccess != nil {
-					extendsMap := map[string]interface{}{}
-					anonymousAccessMap := map[string]interface{}{}
-					if info.Extends.AnonymousAccess.Operations != nil {
-						operationList := make([]interface{}, 0, len(info.Extends.AnonymousAccess.Operations))
-						for _, v := range info.Extends.AnonymousAccess.Operations {
-							operationList = append(operationList, *v)
-						}
-
-						anonymousAccessMap["operations"] = operationList
-					}
-
-					if info.Extends.AnonymousAccess.Conditions != nil {
-						conditionList := []interface{}{}
-						for _, v := range info.Extends.AnonymousAccess.Conditions {
-							conditionMap := map[string]interface{}{}
-							if v.Attributes != nil {
-								conditionMap["attributes"] = *v.Attributes
-							}
-
-							if v.Rule != nil {
-								conditionMap["rule"] = int(*v.Rule)
-							}
-
-							if v.ConditionValue != nil {
-								conditionMap["condition_value"] = *v.ConditionValue
-							}
-
-							conditionList = append(conditionList, conditionMap)
-						}
-
-						anonymousAccessMap["conditions"] = conditionList
-					}
-
-					extendsMap["anonymous_access"] = []interface{}{anonymousAccessMap}
-					topicConfigMap["extends"] = []interface{}{extendsMap}
-				}
-
-				_ = d.Set("topic_config", []interface{}{topicConfigMap})
-			}
-		}
-	}
-
 	if v, ok := d.GetOkExists("force_delete"); ok {
 		deleteForce = v.(bool)
 	}
@@ -724,131 +615,11 @@ func resourceTencentCloudClsCloudProductLogTaskV2Update(d *schema.ResourceData, 
 	cloudProductRegion := idSplit[3]
 
 	needChange := false
-	mutableArgs := []string{"extend", "tags", "topic_config"}
+	mutableArgs := []string{"extend", "tags"}
 	for _, v := range mutableArgs {
 		if d.HasChange(v) {
 			needChange = true
 			break
-		}
-	}
-
-	if d.HasChange("topic_config") {
-		topicConfigList := d.Get("topic_config").([]interface{})
-		if len(topicConfigList) > 0 {
-			topicConfigMap := topicConfigList[0].(map[string]interface{})
-			request := clsv20201016.NewModifyTopicRequest()
-			request.TopicId = helper.String(d.Get("topic_id").(string))
-			if v, ok := topicConfigMap["encryption"]; ok {
-				request.Encryption = helper.IntUint64(v.(int))
-			}
-
-			if v, ok := topicConfigMap["partition_count"]; ok {
-				request.PartitionCount = helper.IntUint64(v.(int))
-			}
-
-			if v, ok := topicConfigMap["auto_split"]; ok {
-				request.AutoSplit = helper.Bool(v.(bool))
-			}
-
-			if v, ok := topicConfigMap["max_split_partitions"]; ok {
-				request.MaxSplitPartitions = helper.IntInt64(v.(int))
-			}
-
-			if v, ok := topicConfigMap["storage_type"]; ok {
-				request.StorageType = helper.String(v.(string))
-			}
-
-			if v, ok := topicConfigMap["period"]; ok {
-				request.Period = helper.IntInt64(v.(int))
-			}
-
-			if v, ok := topicConfigMap["hot_period"]; ok {
-				request.HotPeriod = helper.IntUint64(v.(int))
-			}
-
-			if v, ok := topicConfigMap["billing_mode"]; ok {
-				request.BillingMode = helper.IntUint64(v.(int))
-			}
-
-			if v, ok := topicConfigMap["describes"]; ok {
-				request.Describes = helper.String(v.(string))
-			}
-
-			if v, ok := topicConfigMap["is_source_from"]; ok {
-				request.IsSourceFrom = helper.Bool(v.(bool))
-			}
-
-			if v, ok := topicConfigMap["is_web_tracking"]; ok {
-				request.IsWebTracking = helper.Bool(v.(bool))
-			}
-
-			if customKmsInfoList, ok := topicConfigMap["custom_kms_info"].([]interface{}); ok && len(customKmsInfoList) > 0 {
-				customKmsInfoMap := customKmsInfoList[0].(map[string]interface{})
-				customKmsInfo := clsv20201016.CustomKmsInfo{}
-				if v, ok := customKmsInfoMap["kms_region"]; ok {
-					customKmsInfo.KmsRegion = helper.String(v.(string))
-				}
-
-				if v, ok := customKmsInfoMap["kms_key_id"]; ok {
-					customKmsInfo.KmsKeyId = helper.String(v.(string))
-				}
-
-				request.CustomKmsInfo = &customKmsInfo
-			}
-
-			if extendsList, ok := topicConfigMap["extends"].([]interface{}); ok && len(extendsList) > 0 {
-				extendsMap := extendsList[0].(map[string]interface{})
-				topicExtendInfo := clsv20201016.TopicExtendInfo{}
-				if anonymousAccessList, ok := extendsMap["anonymous_access"].([]interface{}); ok && len(anonymousAccessList) > 0 {
-					anonymousAccessMap := anonymousAccessList[0].(map[string]interface{})
-					anonymousInfo := clsv20201016.AnonymousInfo{}
-					if v, ok := anonymousAccessMap["operations"]; ok {
-						for _, operation := range v.([]interface{}) {
-							anonymousInfo.Operations = append(anonymousInfo.Operations, helper.String(operation.(string)))
-						}
-					}
-
-					if v, ok := anonymousAccessMap["conditions"]; ok {
-						for _, condition := range v.([]interface{}) {
-							conditionMap := condition.(map[string]interface{})
-							conditionInfo := clsv20201016.ConditionInfo{}
-							if cv, ok := conditionMap["attributes"]; ok {
-								conditionInfo.Attributes = helper.String(cv.(string))
-							}
-
-							if cv, ok := conditionMap["rule"]; ok {
-								conditionInfo.Rule = helper.IntUint64(cv.(int))
-							}
-
-							if cv, ok := conditionMap["condition_value"]; ok {
-								conditionInfo.ConditionValue = helper.String(cv.(string))
-							}
-
-							anonymousInfo.Conditions = append(anonymousInfo.Conditions, &conditionInfo)
-						}
-					}
-
-					topicExtendInfo.AnonymousAccess = &anonymousInfo
-				}
-
-				request.Extends = &topicExtendInfo
-			}
-
-			err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
-				result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseClsV20201016Client().ModifyTopicWithContext(ctx, request)
-				if e != nil {
-					return tccommon.RetryError(e)
-				} else {
-					log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
-				}
-
-				return nil
-			})
-
-			if err != nil {
-				log.Printf("[CRITAL]%s update cls cloud product log task topic config failed, reason:%+v", logId, err)
-				return err
-			}
 		}
 	}
 

@@ -105,7 +105,7 @@ The following arguments are supported:
 * `logset_id` - (Optional, String, ForceNew) Log set ID. Obtain it via the DescribeLogsets API.
 * `logset_name` - (Optional, String, ForceNew) Log set name, required when `logset_id` is not specified. If the log set does not exist, it will be created automatically.
 * `tags` - (Optional, Map) Tag description list. Up to 10 tag key-value pairs are supported, and each tag key can only be bound to the same resource once. Tags are bound to the associated log topic.
-* `topic_config` - (Optional, List) Log topic information. When creating a cloud product log task with `topic_name` specified, a log topic with these attributes will be created.
+* `topic_config` - (Optional, List, ForceNew) Log topic information. When creating a cloud product log task with `topic_name` specified, a log topic with these attributes will be created.
 * `topic_id` - (Optional, String, ForceNew) Log topic ID. Obtain it via the DescribeTopics API.
 * `topic_name` - (Optional, String, ForceNew) Log topic name, required when `topic_id` is not specified. If the log topic does not exist, it will be created automatically.
 
@@ -163,10 +163,7 @@ This resource interacts with the following TencentCloud APIs:
 * Read:
   - [DescribeCloudProductLogTasks](https://www.tencentcloud.com/document/api/614/80566)
   - [DescribeLogsets](https://www.tencentcloud.com/document/api/614/42778)
-  - [DescribeTopics](https://www.tencentcloud.com/document/api/614/42783)
-* Update:
-  - [ModifyCloudProductLogCollection](https://www.tencentcloud.com/document/api/614/80565)
-  - [ModifyTopic](https://www.tencentcloud.com/document/api/614/42782)
+* Update: [ModifyCloudProductLogCollection](https://www.tencentcloud.com/document/api/614/80565)
 * Delete:
   - [DeleteCloudProductLogCollection](https://www.tencentcloud.com/document/api/614/80567)
   - [DeleteLogset](https://www.tencentcloud.com/document/api/614/42779)
