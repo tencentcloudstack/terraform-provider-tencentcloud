@@ -22,6 +22,7 @@ type CsipService struct {
 }
 
 const csipCheckViewRisksPageSize = uint64(100)
+const csipRiskDetailListPageSize = uint64(100)
 
 // DescribeCheckViewRisks queries the cloud asset configuration risks under the
 // check item view. The API pages (Offset/Limit), so this method carries the
@@ -94,6 +95,71 @@ func (me *CsipService) DescribeCheckViewRisks(ctx context.Context, request *csip
 		}
 
 		if uint64(len(response.Response.CheckViewRiskList)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// DescribeRiskDetailList queries the cloud configuration risk details under
+// the asset view. The API pages (Offset/Limit), so this method carries the
+// paging loop internally and returns the complete list; the TotalCount is an
+// internal paging detail and never part of the return value.
+func (me *CsipService) DescribeRiskDetailList(ctx context.Context, request *csip.DescribeRiskDetailListRequest) (
+	assetRiskDetailList []*csip.RiskDetailItem,
+	errRet error,
+) {
+	logId := tccommon.GetLogId(ctx)
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var (
+		offset uint64 = 0
+		limit  uint64 = csipRiskDetailListPageSize
+	)
+
+	assetRiskDetailList = make([]*csip.RiskDetailItem, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		var response *csip.DescribeRiskDetailListResponse
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseCsipClient().DescribeRiskDetailList(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+			response = result
+			return nil
+		})
+		if err != nil {
+			errRet = err
+			return
+		}
+		if response == nil || response.Response == nil {
+			errRet = fmt.Errorf("DescribeRiskDetailList returned an empty response")
+			return
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+		assetRiskDetailList = append(assetRiskDetailList, response.Response.AssetRiskDetailList...)
+
+		if len(response.Response.AssetRiskDetailList) < 1 {
+			break
+		}
+
+		if uint64(len(response.Response.AssetRiskDetailList)) < limit {
 			break
 		}
 
