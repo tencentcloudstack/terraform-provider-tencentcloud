@@ -966,7 +966,7 @@ func (me *CosService) GetBucketAccleration(ctx context.Context, bucket string, c
 
 	if err != nil {
 		awsError, ok := err.(awserr.Error)
-		if ok && awsError.Code() == "NoSuchAccelerateConfiguration" {
+		if ok && (awsError.Code() == "NoSuchAccelerateConfiguration" || awsError.Code() == "NotImplemented") {
 			return
 		}
 		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
