@@ -566,6 +566,38 @@ func TestAlbLoadBalancerReadDetectsSecurityGroupDrift(t *testing.T) {
 	}
 }
 
+// TestAlbLoadBalancerReadNormalizesAddressType verifies that the read-back
+// address type of DescribeLoadBalancerDetail (which documents the
+// `Internet/Public` form) is stored in the form the write APIs accept, so it
+// does not produce a permanent address_type diff.
+func TestAlbLoadBalancerReadNormalizesAddressType(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbLoadBalancerTestContext(t)
+	albClient := patchAlbLoadBalancerSdkClient(patches, ctx.client)
+
+	detail := albLoadBalancerTestDetail()
+	detail.AddressType = albLoadBalancerStr("Internet/Public")
+	stubAlbLoadBalancerDetail(patches, albClient, detail)
+
+	model := albLoadBalancerTestModel()
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svallb.AlbLoadBalancerResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.AddressType.ValueString() != albLoadBalancerTestAddressType {
+		t.Errorf("address_type = %q, want the normalized %q", got.AddressType.ValueString(), albLoadBalancerTestAddressType)
+	}
+}
+
 // TestAlbLoadBalancerReadNotFound verifies that a confirmed absent load
 // balancer is dropped from state.
 func TestAlbLoadBalancerReadNotFound(t *testing.T) {

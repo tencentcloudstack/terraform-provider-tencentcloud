@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
@@ -163,9 +164,11 @@ func (r *AlbLoadBalancerResource) Schema(ctx context.Context, _ resource.SchemaR
 			},
 			"address_ip_version": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "IP address version. Valid values: `IPv4` and `IPv6`. Changing it forces recreation.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
+					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
 			"deletion_protection": schema.SingleNestedAttribute{
@@ -736,6 +739,26 @@ func newAlbLoadBalancerDetailRequest(loadBalancerId string) *albv20251030.Descri
 	return request
 }
 
+// normalizeAlbLoadBalancerAddressType maps the address type reported by
+// DescribeLoadBalancerDetail onto the value the write APIs accept.
+// DescribeLoadBalancerDetail documents the read-back forms `Internet/Public`
+// and `Intranet/Internal` while CreateLoadBalancer and
+// ModifyLoadBalancerAddressType only accept `Internet` and `Intranet`, so the
+// "/Public" and "/Internal" suffix is stripped before the value is written to
+// state. Real drift (public vs private) stays visible.
+func normalizeAlbLoadBalancerAddressType(addressType *string) *string {
+	if addressType == nil {
+		return nil
+	}
+
+	value := *addressType
+	if index := strings.Index(value, "/"); index >= 0 {
+		value = value[:index]
+	}
+
+	return &value
+}
+
 // applyAlbLoadBalancerCloudValues merges the cloud answer into a model that is
 // about to be persisted after an apply. Attributes whose plan value is already
 // known keep that value verbatim (the plan-equality invariant of the apply
@@ -754,7 +777,7 @@ func applyAlbLoadBalancerCloudValues(ctx context.Context, m *AlbLoadBalancerReso
 	}
 
 	if m.AddressType.IsUnknown() {
-		m.AddressType = fwHelper.StringPointerValueOrNull(detail.AddressType)
+		m.AddressType = fwHelper.StringPointerValueOrNull(normalizeAlbLoadBalancerAddressType(detail.AddressType))
 	}
 
 	if m.AddressIpVersion.IsUnknown() {
@@ -794,7 +817,7 @@ func refreshAlbLoadBalancerModel(ctx context.Context, m *AlbLoadBalancerResource
 		m.Id = types.StringValue(*detail.LoadBalancerId)
 	}
 
-	m.AddressType = fwHelper.StringValueOrPrev(detail.AddressType, m.AddressType)
+	m.AddressType = fwHelper.StringValueOrPrev(normalizeAlbLoadBalancerAddressType(detail.AddressType), m.AddressType)
 	m.AddressIpVersion = fwHelper.StringValueOrPrev(detail.AddressIpVersion, m.AddressIpVersion)
 	m.LoadBalancerName = fwHelper.StringValueOrPrev(detail.LoadBalancerName, m.LoadBalancerName)
 	m.VpcId = fwHelper.StringValueOrPrev(detail.VpcId, m.VpcId)
