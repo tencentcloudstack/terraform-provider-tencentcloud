@@ -118,6 +118,7 @@ require (
 	github.com/hashicorp/terraform-plugin-mux v0.23.1
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/advisor v1.3.37
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ags v1.3.209
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb v1.3.218
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/bdrc v1.3.169
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/bh v1.3.220
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/billing v1.3.39
