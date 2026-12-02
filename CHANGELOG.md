@@ -1,3 +1,23 @@
+## 1.83.47(December 02, 2026)
+
+FEATURES:
+
+* **New Data Source:** `tencentcloud_csip_check_view_risks` ([#4702](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4702))
+
+ENHANCEMENTS:
+
+* resource/tencentcloud_bh_resource: add new params ([#4722](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4722))
+* resource/tencentcloud_cfs_file_system: add new params ([#4723](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4723))
+* resource/tencentcloud_cls_cloud_product_log_task: support tags and topic_config params ([#4718](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4718))
+* resource/tencentcloud_cls_cloud_product_log_task_v2: add new params ([#4720](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4720))
+* resource/tencentcloud_cos_bucket: optimize code lodic for error info ([#4734](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4734))
+* resource/tencentcloud_cos_bucket: optimize code logic for `acl_body` ([#4731](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4731))
+* resource/tencentcloud_kubernetes_native_node_pool: add new params ([#4721](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4721))
+* resource/tencentcloud_monitor_grafana_instance: update ([#4664](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4664))
+* resource/tencentcloud_mqtt_authorization_policy: add new params ([#4724](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4724))
+* resource/tencentcloud_tag: optimize code logic for page limit ([#4732](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4732))
+* resource/tencentcloud_teo_rule_engine: optimize code logic ([#4733](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4733))
+
 ## 1.83.46(November‌ 27, 2026)
 
 FEATURES:
