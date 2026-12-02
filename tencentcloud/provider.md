@@ -386,6 +386,10 @@ tencentcloud_cfs_snapshot
 tencentcloud_cfs_sign_up_cfs_service
 tencentcloud_cfs_user_quota
 
+Application Load Balancer(alb)
+Resource
+tencentcloud_alb_target_group
+
 Container Cluster(tke)
 Data Source
 tencentcloud_container_cluster_instances
