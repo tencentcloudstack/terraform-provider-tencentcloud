@@ -78,6 +78,7 @@ var resourcesMap = map[string]func() resource.Resource{
 // dataSourcesMap maps every framework data source type name to its factory.
 var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_csip_check_view_risks":                  csip.NewCsipCheckViewRisksDataSource,
+	"tencentcloud_csip_custom_risk_rules":                  csip.NewCsipCustomRiskRulesDataSource,
 	"tencentcloud_config_list_aggregate_compliance_packs": config.NewConfigListAggregateCompliancePacksDataSource,
 	"tencentcloud_cos_vector_buckets":                     cos.NewCosVectorBucketsDataSource,
 	"tencentcloud_cos_vector_indexes":                     cos.NewCosVectorIndexesDataSource,
