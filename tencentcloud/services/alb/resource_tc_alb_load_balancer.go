@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
@@ -101,7 +102,7 @@ type AlbLoadBalancerResourceModel struct {
 	LoadBalancerName          types.String           `tfsdk:"load_balancer_name"`
 	Tags                      types.Set              `tfsdk:"tags"`
 	ModificationProtection    types.Object           `tfsdk:"modification_protection"`
-	SecurityGroupIds          types.Set              `tfsdk:"security_group_ids"`
+	SecurityGroupIds          types.List             `tfsdk:"security_group_ids"`
 }
 
 func (r *AlbLoadBalancerResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -149,7 +150,7 @@ func (r *AlbLoadBalancerResource) Schema(ctx context.Context, _ resource.SchemaR
 			},
 			"zone_mappings": schema.SetNestedAttribute{
 				Required:    true,
-				Description: "List of availability zone and private network subnet mappings. Up to 10 availability zones are supported. If the current region supports 2 or more availability zones, at least 2 availability zones must be added.",
+				Description: "List of availability zone and private network subnet mappings. Up to 10 availability zones are supported. If the current region supports 2 or more availability zones, at least 2 availability zones must be added. No API can change the availability zones of an existing instance, so changing this attribute forces recreation.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"subnet_id": schema.StringAttribute{
@@ -161,6 +162,9 @@ func (r *AlbLoadBalancerResource) Schema(ctx context.Context, _ resource.SchemaR
 							Description: "ID of the availability zone. Up to 10 availability zones are supported. If the current region supports 2 or more availability zones, at least 2 availability zones must be added. The information of an availability zone ID can be obtained through the DescribeZones API. Note: this field may return null, indicating that no valid value can be obtained.",
 						},
 					},
+				},
+				PlanModifiers: []planmodifier.Set{
+					setplanmodifier.RequiresReplace(),
 				},
 			},
 			"address_ip_version": schema.StringAttribute{
@@ -256,13 +260,13 @@ func (r *AlbLoadBalancerResource) Schema(ctx context.Context, _ resource.SchemaR
 					objectplanmodifier.UseStateForUnknown(),
 				},
 			},
-			"security_group_ids": schema.SetAttribute{
+			"security_group_ids": schema.ListAttribute{
 				Optional:    true,
 				Computed:    true,
 				ElementType: types.StringType,
-				Description: "IDs of the security groups bound to the application load balancer instance. Changed in place through SetLoadBalancerSecurityGroups.",
-				PlanModifiers: []planmodifier.Set{
-					setplanmodifier.UseStateForUnknown(),
+				Description: "IDs of the security groups bound to the application load balancer instance. The order is significant: security groups are matched from top to bottom by priority, so this is an ordered list. Changed in place through SetLoadBalancerSecurityGroups.",
+				PlanModifiers: []planmodifier.List{
+					listplanmodifier.UseStateForUnknown(),
 				},
 			},
 		},
@@ -428,7 +432,7 @@ func (r *AlbLoadBalancerResource) Create(ctx context.Context, req resource.Creat
 	}
 
 	if !plan.SecurityGroupIds.IsNull() && !plan.SecurityGroupIds.IsUnknown() {
-		securityGroups := fwHelper.PointersFromSet[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
+		securityGroups := fwHelper.PointersFromList[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
 		if resp.Diagnostics.HasError() {
 			return
 		}
@@ -575,8 +579,11 @@ func (r *AlbLoadBalancerResource) Update(ctx context.Context, req resource.Updat
 		}
 	}
 
-	addressTypeChanged := !plan.AddressType.Equal(state.AddressType) ||
-		!plan.ZoneMappings.Equal(state.ZoneMappings)
+	// Only the network address type is updatable here. ModifyLoadBalancerAddressType
+	// takes the zone mappings as an accompanying parameter of that switch, and no
+	// ALB API can change the availability zones of an existing instance, so
+	// zone_mappings carries RequiresReplace and is not part of this guard.
+	addressTypeChanged := !plan.AddressType.Equal(state.AddressType)
 	if addressTypeChanged {
 		timeout, timeoutDiags := plan.Timeouts.Update(ctx, defaultAlbLoadBalancerAsyncTimeout)
 		resp.Diagnostics.Append(timeoutDiags...)
@@ -587,7 +594,10 @@ func (r *AlbLoadBalancerResource) Update(ctx context.Context, req resource.Updat
 		modifyLoadBalancerAddressTypeRequest := albv20251030.NewModifyLoadBalancerAddressTypeRequest()
 		modifyLoadBalancerAddressTypeRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
 		modifyLoadBalancerAddressTypeRequest.AddressType = plan.AddressType.ValueStringPointer()
-		modifyLoadBalancerAddressTypeRequest.ZoneMappings = expandAlbLoadBalancerZoneMappings(ctx, plan.ZoneMappings, &resp.Diagnostics)
+		// zone_mappings is only sent when it changed through the (replace-only)
+		// attribute; a pure address type switch reuses the current state value so
+		// the request keeps addressing the same subnets.
+		modifyLoadBalancerAddressTypeRequest.ZoneMappings = expandAlbLoadBalancerZoneMappings(ctx, state.ZoneMappings, &resp.Diagnostics)
 		if resp.Diagnostics.HasError() {
 			return
 		}
@@ -667,7 +677,7 @@ func (r *AlbLoadBalancerResource) Update(ctx context.Context, req resource.Updat
 			return
 		}
 
-		securityGroups := fwHelper.PointersFromSet[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
+		securityGroups := fwHelper.PointersFromList[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
 		if resp.Diagnostics.HasError() {
 			return
 		}
@@ -828,7 +838,7 @@ func applyAlbLoadBalancerCloudValues(ctx context.Context, m *AlbLoadBalancerReso
 	}
 
 	if m.SecurityGroupIds.IsUnknown() {
-		m.SecurityGroupIds = fwHelper.SetFromPointers(ctx, types.StringType, detail.SecurityGroupIds, &diags)
+		m.SecurityGroupIds = fwHelper.ListFromPointers(ctx, types.StringType, detail.SecurityGroupIds, &diags)
 	}
 
 	m.DeletionProtection = applyAlbLoadBalancerDeletionProtection(ctx, m.DeletionProtection, detail.DeletionProtection, &diags)
@@ -860,7 +870,7 @@ func refreshAlbLoadBalancerModel(ctx context.Context, m *AlbLoadBalancerResource
 	m.LoadBalancerBillingConfig = flattenAlbLoadBalancerBillingConfig(detail.LoadBalancerBillingConfig, m.LoadBalancerBillingConfig, &diags)
 	m.ZoneMappings = flattenAlbLoadBalancerZoneMappings(ctx, detail.ZoneMappings, m.ZoneMappings, &diags)
 	m.Tags = flattenAlbLoadBalancerTags(ctx, detail.Tags, m.Tags, &diags)
-	m.SecurityGroupIds = fwHelper.SetFromPointersOrPrev(ctx, types.StringType, detail.SecurityGroupIds, m.SecurityGroupIds, &diags)
+	m.SecurityGroupIds = fwHelper.ListFromPointersOrPrev(ctx, types.StringType, detail.SecurityGroupIds, m.SecurityGroupIds, &diags)
 	m.DeletionProtection = flattenAlbLoadBalancerDeletionProtection(detail.DeletionProtection, m.DeletionProtection, &diags)
 	m.ModificationProtection = flattenAlbLoadBalancerModificationProtection(detail.ModificationProtection, m.ModificationProtection, &diags)
 
@@ -880,7 +890,7 @@ func normalizeAlbLoadBalancerComputedUnknowns(m *AlbLoadBalancerResourceModel) {
 	}
 
 	if m.SecurityGroupIds.IsUnknown() {
-		m.SecurityGroupIds = types.SetNull(types.StringType)
+		m.SecurityGroupIds = types.ListNull(types.StringType)
 	}
 }
 

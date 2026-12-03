@@ -3,6 +3,7 @@ package alb_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/agiledragon/gomonkey/v2"
@@ -165,7 +166,7 @@ func albLoadBalancerTestModel() svallb.AlbLoadBalancerResourceModel {
 		LoadBalancerName:          types.StringValue(albLoadBalancerTestName),
 		Tags:                      albLoadBalancerTestTags(),
 		ModificationProtection:    albLoadBalancerTestModificationProtection(),
-		SecurityGroupIds:          types.SetValueMust(types.StringType, []attr.Value{types.StringValue(albLoadBalancerTestSecurityGroup)}),
+		SecurityGroupIds:          types.ListValueMust(types.StringType, []attr.Value{types.StringValue(albLoadBalancerTestSecurityGroup)}),
 		Timeouts: resourcetimeouts.Value{Object: types.ObjectValueMust(
 			albLoadBalancerTestTimeoutsAttrTypes(),
 			map[string]attr.Value{
@@ -793,7 +794,7 @@ func TestAlbLoadBalancerUpdateSecurityGroups(t *testing.T) {
 	stubAlbLoadBalancerDetail(patches, albClient, drifted)
 
 	plannedModel := albLoadBalancerTestModel()
-	plannedModel.SecurityGroupIds = types.SetValueMust(types.StringType, []attr.Value{types.StringValue(albLoadBalancerTestDriftedSgId)})
+	plannedModel.SecurityGroupIds = types.ListValueMust(types.StringType, []attr.Value{types.StringValue(albLoadBalancerTestDriftedSgId)})
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, albLoadBalancerTestModel())
@@ -1006,7 +1007,7 @@ func TestAlbLoadBalancerCreateSkipsEmptySecurityGroups(t *testing.T) {
 	stubAlbLoadBalancerDetail(patches, albClient, noSecurityGroups)
 
 	model := albLoadBalancerTestModel()
-	model.SecurityGroupIds = types.SetValueMust(types.StringType, []attr.Value{})
+	model.SecurityGroupIds = types.ListValueMust(types.StringType, []attr.Value{})
 
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
@@ -1042,7 +1043,7 @@ func TestAlbLoadBalancerUpdateRejectsEmptySecurityGroups(t *testing.T) {
 	stubAlbLoadBalancerDetail(patches, albClient, albLoadBalancerTestDetail())
 
 	plannedModel := albLoadBalancerTestModel()
-	plannedModel.SecurityGroupIds = types.SetValueMust(types.StringType, []attr.Value{})
+	plannedModel.SecurityGroupIds = types.ListValueMust(types.StringType, []attr.Value{})
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, albLoadBalancerTestModel())
@@ -1334,5 +1335,139 @@ func TestAlbLoadBalancerRejectsEmptyReasonInConfig(t *testing.T) {
 		if okResponse.Diagnostics.HasError() {
 			t.Errorf("%s rejected a valid non-empty value: %v", name, okResponse.Diagnostics.Errors())
 		}
+	}
+}
+
+// TestAlbLoadBalancerZoneMappingsForceReplace verifies that zone_mappings
+// carries RequiresReplace: no ALB API can change the availability zones of an
+// existing instance, so a change must recreate instead of being sent to
+// ModifyLoadBalancerAddressType (which only switches the network type).
+func TestAlbLoadBalancerZoneMappingsForceReplace(t *testing.T) {
+	ctx := newAlbLoadBalancerTestContext(t)
+
+	attribute, ok := ctx.schema.Attributes["zone_mappings"].(schema.SetNestedAttribute)
+	if !ok {
+		t.Fatal("zone_mappings is not a SetNestedAttribute")
+	}
+
+	if len(attribute.PlanModifiers) == 0 {
+		t.Fatal("zone_mappings carries no plan modifier")
+	}
+
+	// The plan modifier interface exposes its intent through Description; a
+	// RequiresReplace modifier is the only one that announces a recreation.
+	requiresReplace := false
+	for _, modifier := range attribute.PlanModifiers {
+		if strings.Contains(modifier.Description(context.Background()), "destroy and recreate") {
+			requiresReplace = true
+			break
+		}
+	}
+	if !requiresReplace {
+		t.Error("zone_mappings has no RequiresReplace plan modifier")
+	}
+}
+
+// TestAlbLoadBalancerAddressTypeUpdateReusesStateZoneMappings verifies that an
+// address type switch forwards the CURRENT zone mappings (from state) rather
+// than any (replace-only) planned difference, so the request keeps addressing
+// the same subnets.
+func TestAlbLoadBalancerAddressTypeUpdateReusesStateZoneMappings(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbLoadBalancerTestContext(t)
+	albClient := patchAlbLoadBalancerSdkClient(patches, ctx.client)
+
+	var captured *albv20251030.ModifyLoadBalancerAddressTypeRequest
+	patches.ApplyMethodFunc(albClient, "ModifyLoadBalancerAddressTypeWithContext", func(_ context.Context, req *albv20251030.ModifyLoadBalancerAddressTypeRequest) (*albv20251030.ModifyLoadBalancerAddressTypeResponse, error) {
+		captured = req
+
+		return &albv20251030.ModifyLoadBalancerAddressTypeResponse{Response: &albv20251030.ModifyLoadBalancerAddressTypeResponseParams{
+			RequestId: albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+
+	intranet := albLoadBalancerTestDetail()
+	intranet.AddressType = albLoadBalancerStr("Intranet")
+	stubAlbLoadBalancerDetail(patches, albClient, intranet)
+
+	plannedModel := albLoadBalancerTestModel()
+	plannedModel.AddressType = types.StringValue("Intranet")
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, albLoadBalancerTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, albLoadBalancerTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("ModifyLoadBalancerAddressType request is nil")
+	}
+	if len(captured.ZoneMappings) != 1 || captured.ZoneMappings[0].SubnetId == nil ||
+		*captured.ZoneMappings[0].SubnetId != albLoadBalancerTestSubnetId {
+		t.Errorf("address type request zone_mappings = %v, want the state subnet %q", captured.ZoneMappings, albLoadBalancerTestSubnetId)
+	}
+}
+
+// TestAlbLoadBalancerSecurityGroupIdsIsOrderedList verifies that
+// security_group_ids is an ordered list: security groups are matched from top
+// to bottom by priority, so a Set would lose the declared order.
+func TestAlbLoadBalancerSecurityGroupIdsIsOrderedList(t *testing.T) {
+	ctx := newAlbLoadBalancerTestContext(t)
+
+	if _, ok := ctx.schema.Attributes["security_group_ids"].(schema.ListAttribute); !ok {
+		t.Fatalf("security_group_ids is not a ListAttribute (got %T)", ctx.schema.Attributes["security_group_ids"])
+	}
+
+	// The order declared by the practitioner must reach the API unchanged.
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	albClient := patchAlbLoadBalancerSdkClient(patches, ctx.client)
+
+	var captured *albv20251030.SetLoadBalancerSecurityGroupsRequest
+	patches.ApplyMethodFunc(albClient, "SetLoadBalancerSecurityGroupsWithContext", func(_ context.Context, req *albv20251030.SetLoadBalancerSecurityGroupsRequest) (*albv20251030.SetLoadBalancerSecurityGroupsResponse, error) {
+		captured = req
+
+		return &albv20251030.SetLoadBalancerSecurityGroupsResponse{Response: &albv20251030.SetLoadBalancerSecurityGroupsResponseParams{
+			RequestId: albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+
+	second := "sg-second"
+	ordered := albLoadBalancerTestDetail()
+	ordered.SecurityGroupIds = []*string{albLoadBalancerStr(albLoadBalancerTestSecurityGroup), albLoadBalancerStr(second)}
+	stubAlbLoadBalancerDetail(patches, albClient, ordered)
+
+	plannedModel := albLoadBalancerTestModel()
+	plannedModel.SecurityGroupIds = types.ListValueMust(types.StringType, []attr.Value{
+		types.StringValue(albLoadBalancerTestSecurityGroup),
+		types.StringValue(second),
+	})
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, albLoadBalancerTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, albLoadBalancerTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("SetLoadBalancerSecurityGroups request is nil")
+	}
+	if len(captured.SecurityGroups) != 2 ||
+		captured.SecurityGroups[0] == nil || *captured.SecurityGroups[0] != albLoadBalancerTestSecurityGroup ||
+		captured.SecurityGroups[1] == nil || *captured.SecurityGroups[1] != second {
+		t.Errorf("security groups request = %v, want the declared order [%q %q]", captured.SecurityGroups, albLoadBalancerTestSecurityGroup, second)
 	}
 }

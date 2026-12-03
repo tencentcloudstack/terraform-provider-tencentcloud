@@ -77,13 +77,13 @@ The following arguments are supported:
 * `address_type` - (Required, String) Address type of the application load balancer. Valid values: `Internet` (the load balancer has a public IP address and the DNS domain name resolves to the public IP, so it can be accessed from the public network) and `Intranet` (the load balancer only has a private IP address and the DNS domain name resolves to the private IP, so it can only be accessed from the internal network of the VPC where the load balancer resides). Changed in place through ModifyLoadBalancerAddressType.
 * `load_balancer_billing_config` - (Required, Object) Billing configuration of the application load balancer instance.
 * `vpc_id` - (Required, String) ID of the private network. Changing it forces recreation.
-* `zone_mappings` - (Required, Set) List of availability zone and private network subnet mappings. Up to 10 availability zones are supported. If the current region supports 2 or more availability zones, at least 2 availability zones must be added.
+* `zone_mappings` - (Required, Set) List of availability zone and private network subnet mappings. Up to 10 availability zones are supported. If the current region supports 2 or more availability zones, at least 2 availability zones must be added. No API can change the availability zones of an existing instance, so changing this attribute forces recreation.
 * `address_ip_version` - (Optional, String) IP address version. Valid values: `IPv4` and `IPv6`. Changing it forces recreation.
 * `deletion_protection` - (Optional, Object) Deletion protection configuration.
 * `internet_address_type` - (Optional, String) EIP address type. Valid values: `EIP` (regular elastic public IP), `AntiDDoSEIP` (Anti-DDoS EIP), `AnycastEIP` (accelerated EIP), `HighQualityEIP` (premium IP, only supported in Singapore and Chinese Hong Kong) and `ResidentialEIP` (native IP). It defaults to `EIP` when not passed. Changing it forces recreation.
 * `load_balancer_name` - (Optional, String) Name of the application load balancer instance. Length: 1~80 characters. It may contain Chinese characters, letters, digits, hyphens (-), slashes (/), periods (.) and underscores (_). Changed in place through ModifyLoadBalancerAttributes.
 * `modification_protection` - (Optional, Object) Modification protection settings. Changed in place through ModifyLoadBalancerModificationProtection.
-* `security_group_ids` - (Optional, Set) IDs of the security groups bound to the application load balancer instance. Changed in place through SetLoadBalancerSecurityGroups.
+* `security_group_ids` - (Optional, List) IDs of the security groups bound to the application load balancer instance. The order is significant: security groups are matched from top to bottom by priority, so this is an ordered list. Changed in place through SetLoadBalancerSecurityGroups.
 * `tags` - (Optional, Set) Tags. Changing them forces recreation.
 * `timeouts` - (Optional, Object) The timeouts block allows you to specify the timeout for the create/update/delete operations.
 
