@@ -2958,6 +2958,7 @@ tencentcloud_fwm_edge_acl_rule
 tencentcloud_fwm_security_group_rule
 tencentcloud_fwm_nat_acl_rule
 tencentcloud_fwm_vpc_acl_rule
+tencentcloud_fwm_strategy_order_config
 
 Web & Agents Development Platform(Makers)
 Action

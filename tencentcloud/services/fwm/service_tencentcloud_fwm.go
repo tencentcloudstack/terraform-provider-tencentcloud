@@ -758,3 +758,87 @@ func (me *FwmService) WaitFwmStrategyDispatchComplete(ctx context.Context, produ
 		time.Sleep(pollInterval)
 	}
 }
+
+// ModifyFwmStrategy updates the receiver accounts and priority order of a
+// strategy (framework reference resource tencentcloud_fwm_strategy_order_config).
+// The caller builds the request; this method only performs the retried call.
+func (me *FwmService) ModifyFwmStrategy(ctx context.Context, request *fwmv20250611.ModifyStrategyRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseFwmV20250611Client().ModifyStrategy(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify fwm strategy failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify fwm strategy failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DescribeFwmStrategies queries strategies with the caller-built filter and
+// returns the FULL list with built-in paging. "No match in the list" is the
+// structural not-found signal; no error-code special-casing.
+func (me *FwmService) DescribeFwmStrategies(ctx context.Context, request *fwmv20250611.DescribeStrategiesRequest) (strategies []*fwmv20250611.StrategyResp, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *fwmv20250611.DescribeStrategiesResponse
+		offset   = int64(0)
+		limit    = int64(20)
+	)
+
+	// The named result is initialised here (NOT in the var block above): a
+	// named result and a body-level var of the same name do not compile.
+	strategies = make([]*fwmv20250611.StrategyResp, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseFwmV20250611Client().DescribeStrategies(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe fwm strategies failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe fwm strategies failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Strategies) < 1 {
+			break
+		}
+
+		strategies = append(strategies, response.Response.Strategies...)
+
+		if len(response.Response.Strategies) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}

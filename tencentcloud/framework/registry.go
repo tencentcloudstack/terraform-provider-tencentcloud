@@ -39,6 +39,7 @@ import (
 	crs "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/crs"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/csip"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/dlc"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/fwm"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ioa"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/kms"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/makers"
@@ -61,6 +62,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_cos_vector_bucket":                cos.NewCosVectorBucketResource,
 	"tencentcloud_cos_vector_bucket_policy":         cos.NewCosVectorBucketPolicyResource,
 	"tencentcloud_cos_vector_index":                 cos.NewCosVectorIndexResource,
+	"tencentcloud_fwm_strategy_order_config":        fwm.NewFwmStrategyOrderConfigResource,
 	"tencentcloud_ioa_delivery_server":              ioa.NewIoaDeliveryServerResource,
 	"tencentcloud_ioa_delivery_strategy":            ioa.NewIoaDeliveryStrategyResource,
 	"tencentcloud_monitor_dispense_external_rule":   monitor.NewMonitorDispenseExternalRuleResource,
