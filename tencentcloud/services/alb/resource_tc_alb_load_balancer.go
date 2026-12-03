@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	albv20251030 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
@@ -185,6 +186,9 @@ func (r *AlbLoadBalancerResource) Schema(ctx context.Context, _ resource.SchemaR
 						Optional:    true,
 						Computed:    true,
 						Description: "Reason description for enabling deletion protection. Length: 1~255 characters. It must be composed of Chinese and harmless strings, and may contain Chinese characters, letters, digits, hyphens (-), slashes (/), periods (.) and underscores (_).",
+						Validators: []validator.String{
+							albLoadBalancerNonEmptyReasonValidator{},
+						},
 					},
 				},
 				PlanModifiers: []planmodifier.Object{
@@ -243,6 +247,9 @@ func (r *AlbLoadBalancerResource) Schema(ctx context.Context, _ resource.SchemaR
 						Optional:    true,
 						Computed:    true,
 						Description: "Reason description for enabling modification protection. Length: 1~255 characters. It must be composed of Chinese and harmless strings, and may contain Chinese characters, letters, digits, hyphens (-), slashes (/), periods (.) and underscores (_).",
+						Validators: []validator.String{
+							albLoadBalancerNonEmptyReasonValidator{},
+						},
 					},
 				},
 				PlanModifiers: []planmodifier.Object{
@@ -397,7 +404,9 @@ func (r *AlbLoadBalancerResource) Create(ctx context.Context, req resource.Creat
 		}
 
 		modifyLoadBalancerModificationProtectionRequest.ModificationProtectionEnabled = fwHelper.BoolPointerFromValue(protection.ModificationProtectionEnabled)
-		modifyLoadBalancerModificationProtectionRequest.Reason = fwHelper.StringPointerFromValue(protection.Reason)
+		// The API requires 1~255 characters: an empty reason is not sent so the
+		// cloud keeps the current one instead of rejecting the request.
+		modifyLoadBalancerModificationProtectionRequest.Reason = albLoadBalancerReasonPointer(protection.Reason)
 
 		if err := service.ModifyLoadBalancerModificationProtection(ctx, modifyLoadBalancerModificationProtectionRequest); err != nil {
 			resp.Diagnostics.AddError(
@@ -626,7 +635,9 @@ func (r *AlbLoadBalancerResource) Update(ctx context.Context, req resource.Updat
 			}
 
 			modifyLoadBalancerModificationProtectionRequest.ModificationProtectionEnabled = fwHelper.BoolPointerFromValue(protection.ModificationProtectionEnabled)
-			modifyLoadBalancerModificationProtectionRequest.Reason = fwHelper.StringPointerFromValue(protection.Reason)
+			// The API requires 1~255 characters: an empty reason is not sent so
+			// the cloud keeps the current one instead of rejecting the request.
+			modifyLoadBalancerModificationProtectionRequest.Reason = albLoadBalancerReasonPointer(protection.Reason)
 		}
 
 		if err := service.ModifyLoadBalancerModificationProtection(ctx, modifyLoadBalancerModificationProtectionRequest); err != nil {
@@ -1037,7 +1048,10 @@ func expandAlbLoadBalancerDeletionProtection(ctx context.Context, v types.Object
 		deletionProtection.DeletionProtectionEnabled = model.DeletionProtectionEnabled.ValueBoolPointer()
 	}
 
-	if !model.Reason.IsNull() && !model.Reason.IsUnknown() {
+	// The API requires 1~255 characters, so an empty string (what a cleared
+	// Optional+Computed attribute resolves to) must not be sent: it would be
+	// rejected by the cloud. Leaving the field unset keeps the current reason.
+	if !model.Reason.IsNull() && !model.Reason.IsUnknown() && model.Reason.ValueString() != "" {
 		deletionProtection.Reason = model.Reason.ValueStringPointer()
 	}
 
@@ -1138,14 +1152,29 @@ func flattenAlbLoadBalancerTags(ctx context.Context, cloud []*albv20251030.TagIn
 // flattenAlbLoadBalancerDeletionProtection converts the cloud answer into the
 // deletion_protection object, keeping the previous value when the cloud omits
 // the object.
+//
+// `reason` is user-configurable, so it is refreshed through the *OrPrev form and
+// its empty-string answer is normalized to null: keeping "" would differ from a
+// configuration that omits the attribute (or clears it) on every plan.
 func flattenAlbLoadBalancerDeletionProtection(cloud *albv20251030.DeletionProtectionConfig, prev types.Object, diags *diag.Diagnostics) types.Object {
 	if cloud == nil {
 		return prev
 	}
 
+	prevReason := types.StringNull()
+	if !prev.IsNull() && !prev.IsUnknown() {
+		var model AlbLoadBalancerDeletionProtectionModel
+		diags.Append(prev.As(context.Background(), &model, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return prev
+		}
+
+		prevReason = model.Reason
+	}
+
 	value, d := types.ObjectValue(albLoadBalancerDeletionProtectionAttrTypes(), map[string]attr.Value{
 		"deletion_protection_enabled": fwHelper.BoolValueOrNull(cloud.DeletionProtectionEnabled),
-		"reason":                      fwHelper.StringPointerValueOrNull(cloud.Reason),
+		"reason":                      albLoadBalancerStringValueOrPrev(cloud.Reason, prevReason),
 	})
 	diags.Append(d...)
 
@@ -1155,19 +1184,90 @@ func flattenAlbLoadBalancerDeletionProtection(cloud *albv20251030.DeletionProtec
 // flattenAlbLoadBalancerModificationProtection converts the cloud answer into
 // the modification_protection object, keeping the previous value when the
 // cloud omits the object.
+//
+// `reason` is user-configurable, so it is refreshed through the *OrPrev form and
+// its empty-string answer is normalized to null: keeping "" would differ from a
+// configuration that omits the attribute (or clears it) on every plan.
 func flattenAlbLoadBalancerModificationProtection(cloud *albv20251030.ModificationProtectionInfo, prev types.Object, diags *diag.Diagnostics) types.Object {
 	if cloud == nil {
 		return prev
 	}
 
+	prevReason := types.StringNull()
+	if !prev.IsNull() && !prev.IsUnknown() {
+		var model AlbLoadBalancerModificationProtectionModel
+		diags.Append(prev.As(context.Background(), &model, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return prev
+		}
+
+		prevReason = model.Reason
+	}
+
 	value, d := types.ObjectValue(albLoadBalancerModificationProtectionAttrTypes(), map[string]attr.Value{
 		"modification_protection_enabled": fwHelper.BoolValueOrNull(cloud.ModificationProtectionEnabled),
 		"operator_uin":                    fwHelper.StringPointerValueOrNull(cloud.OperatorUin),
-		"reason":                          fwHelper.StringPointerValueOrNull(cloud.Reason),
+		"reason":                          albLoadBalancerStringValueOrPrev(cloud.Reason, prevReason),
 	})
 	diags.Append(d...)
 
 	return value
+}
+
+// albLoadBalancerNonEmptyReasonValidator rejects an explicitly empty protection
+// reason at plan time. Both protection APIs document a 1~255 character length,
+// and the provider omits the field when it is empty, so `reason = ""` would
+// otherwise be silently ignored (and never converge).
+type albLoadBalancerNonEmptyReasonValidator struct{}
+
+func (v albLoadBalancerNonEmptyReasonValidator) Description(_ context.Context) string {
+	return "must be at least 1 character long when set"
+}
+
+func (v albLoadBalancerNonEmptyReasonValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v albLoadBalancerNonEmptyReasonValidator) ValidateString(_ context.Context, request validator.StringRequest, response *validator.StringResponse) {
+	if request.ConfigValue.IsNull() || request.ConfigValue.IsUnknown() {
+		return
+	}
+
+	if request.ConfigValue.ValueString() == "" {
+		response.Diagnostics.AddAttributeError(
+			request.Path,
+			"Invalid protection reason",
+			"The reason must be 1~255 characters long. Remove the attribute to keep the current value instead of setting it to an empty string.",
+		)
+	}
+}
+
+// albLoadBalancerReasonPointer converts a user-configurable protection reason
+// into the request pointer. Null/unknown/empty all mean "not provided": the
+// documented length is 1~255 characters, so an empty string would be rejected by
+// the cloud.
+func albLoadBalancerReasonPointer(v types.String) *string {
+	if v.IsNull() || v.IsUnknown() || v.ValueString() == "" {
+		return nil
+	}
+
+	return v.ValueStringPointer()
+}
+
+// albLoadBalancerStringValueOrPrev is StringValueOrPrev with the empty string
+// treated as "the cloud did not report a value": an empty reason is not a
+// business value (the API documents 1~255 characters), so it must not replace
+// the previous state value with "" and create a permanent diff.
+func albLoadBalancerStringValueOrPrev(cloud *string, prev types.String) types.String {
+	if cloud == nil || *cloud == "" {
+		if prev.IsNull() || prev.IsUnknown() {
+			return types.StringNull()
+		}
+
+		return prev
+	}
+
+	return types.StringValue(*cloud)
 }
 
 // applyAlbLoadBalancerDeletionProtection merges the cloud deletion protection
@@ -1206,8 +1306,11 @@ func applyAlbLoadBalancerDeletionProtection(ctx context.Context, plan types.Obje
 	}
 
 	if reason.IsUnknown() {
+		// An empty cloud reason is normalized to null, exactly like the Read
+		// refresh does, so the state never holds "" for this 1~255 character
+		// field.
 		if cloud != nil {
-			reason = fwHelper.StringPointerValueOrNull(cloud.Reason)
+			reason = albLoadBalancerStringValueOrPrev(cloud.Reason, types.StringNull())
 		} else {
 			reason = types.StringNull()
 		}
@@ -1266,8 +1369,11 @@ func applyAlbLoadBalancerModificationProtection(ctx context.Context, plan types.
 	}
 
 	if reason.IsUnknown() {
+		// An empty cloud reason is normalized to null, exactly like the Read
+		// refresh does, so the state never holds "" for this 1~255 character
+		// field.
 		if cloud != nil {
-			reason = fwHelper.StringPointerValueOrNull(cloud.Reason)
+			reason = albLoadBalancerStringValueOrPrev(cloud.Reason, types.StringNull())
 		} else {
 			reason = types.StringNull()
 		}

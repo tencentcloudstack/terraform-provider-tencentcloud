@@ -7,8 +7,10 @@ import (
 
 	"github.com/agiledragon/gomonkey/v2"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
@@ -1149,5 +1151,188 @@ func TestAlbLoadBalancerReadKeepsEmptyBandwidthPackageIdNull(t *testing.T) {
 	}
 	if !billingConfig.BandwidthPackageId.IsNull() {
 		t.Errorf("bandwidth_package_id = %q, want null for an empty cloud answer", billingConfig.BandwidthPackageId.ValueString())
+	}
+}
+
+// TestAlbLoadBalancerReadKeepsReasonWhenCloudAnswersEmpty verifies that an
+// empty protection reason coming from the cloud is normalized to null instead
+// of overwriting the configured value with "": a stored "" would differ from
+// the configuration on every plan and never converge.
+func TestAlbLoadBalancerReadKeepsReasonWhenCloudAnswersEmpty(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbLoadBalancerTestContext(t)
+	albClient := patchAlbLoadBalancerSdkClient(patches, ctx.client)
+
+	detail := albLoadBalancerTestDetail()
+	detail.DeletionProtection = &albv20251030.DeletionProtectionConfig{
+		DeletionProtectionEnabled: albLoadBalancerBool(true),
+		Reason:                    albLoadBalancerStr(""),
+	}
+	detail.ModificationProtection = &albv20251030.ModificationProtectionInfo{
+		ModificationProtectionEnabled: albLoadBalancerBool(true),
+		OperatorUin:                   albLoadBalancerStr(albLoadBalancerTestOperatorUin),
+		Reason:                        albLoadBalancerStr(""),
+	}
+	stubAlbLoadBalancerDetail(patches, albClient, detail)
+
+	model := albLoadBalancerTestModel()
+	model.DeletionProtection = types.ObjectValueMust(albLoadBalancerTestDeletionProtectionAttrTypes(), map[string]attr.Value{
+		"deletion_protection_enabled": types.BoolValue(true),
+		"reason":                      types.StringNull(),
+	})
+	model.ModificationProtection = types.ObjectValueMust(albLoadBalancerTestModificationProtectionAttrTypes(), map[string]attr.Value{
+		"modification_protection_enabled": types.BoolValue(true),
+		"operator_uin":                    types.StringNull(),
+		"reason":                          types.StringNull(),
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svallb.AlbLoadBalancerResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	var deletionProtection svallb.AlbLoadBalancerDeletionProtectionModel
+	if diags := got.DeletionProtection.As(context.Background(), &deletionProtection, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("failed to read back deletion_protection: %v", diags.Errors())
+	}
+	if !deletionProtection.Reason.IsNull() {
+		t.Errorf("deletion_protection.reason = %q, want null for an empty cloud answer", deletionProtection.Reason.ValueString())
+	}
+
+	var modificationProtection svallb.AlbLoadBalancerModificationProtectionModel
+	if diags := got.ModificationProtection.As(context.Background(), &modificationProtection, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("failed to read back modification_protection: %v", diags.Errors())
+	}
+	if !modificationProtection.Reason.IsNull() {
+		t.Errorf("modification_protection.reason = %q, want null for an empty cloud answer", modificationProtection.Reason.ValueString())
+	}
+}
+
+// TestAlbLoadBalancerUpdateDoesNotSendEmptyReason verifies that a cleared
+// protection reason is not forwarded to the cloud: both APIs document a 1~255
+// character length, so an empty string would be rejected. The field is simply
+// omitted, which keeps the current cloud-side reason.
+func TestAlbLoadBalancerUpdateDoesNotSendEmptyReason(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbLoadBalancerTestContext(t)
+	albClient := patchAlbLoadBalancerSdkClient(patches, ctx.client)
+
+	var capturedAttributes *albv20251030.ModifyLoadBalancerAttributesRequest
+	patches.ApplyMethodFunc(albClient, "ModifyLoadBalancerAttributesWithContext", func(_ context.Context, req *albv20251030.ModifyLoadBalancerAttributesRequest) (*albv20251030.ModifyLoadBalancerAttributesResponse, error) {
+		capturedAttributes = req
+
+		return &albv20251030.ModifyLoadBalancerAttributesResponse{Response: &albv20251030.ModifyLoadBalancerAttributesResponseParams{
+			RequestId: albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+
+	var capturedProtection *albv20251030.ModifyLoadBalancerModificationProtectionRequest
+	patches.ApplyMethodFunc(albClient, "ModifyLoadBalancerModificationProtectionWithContext", func(_ context.Context, req *albv20251030.ModifyLoadBalancerModificationProtectionRequest) (*albv20251030.ModifyLoadBalancerModificationProtectionResponse, error) {
+		capturedProtection = req
+
+		return &albv20251030.ModifyLoadBalancerModificationProtectionResponse{Response: &albv20251030.ModifyLoadBalancerModificationProtectionResponseParams{
+			RequestId: albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+
+	stubAlbLoadBalancerDetail(patches, albClient, albLoadBalancerTestDetail())
+
+	plannedModel := albLoadBalancerTestModel()
+	plannedModel.DeletionProtection = types.ObjectValueMust(albLoadBalancerTestDeletionProtectionAttrTypes(), map[string]attr.Value{
+		"deletion_protection_enabled": types.BoolValue(true),
+		"reason":                      types.StringValue(""),
+	})
+	plannedModel.ModificationProtection = types.ObjectValueMust(albLoadBalancerTestModificationProtectionAttrTypes(), map[string]attr.Value{
+		"modification_protection_enabled": types.BoolValue(true),
+		"operator_uin":                    types.StringNull(),
+		"reason":                          types.StringValue(""),
+	})
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, albLoadBalancerTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, albLoadBalancerTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if capturedAttributes == nil {
+		t.Fatal("ModifyLoadBalancerAttributes request is nil")
+	}
+	if capturedAttributes.DeletionProtection == nil {
+		t.Fatal("ModifyLoadBalancerAttributes deletion_protection is nil")
+	}
+	if capturedAttributes.DeletionProtection.Reason != nil {
+		t.Errorf("deletion_protection reason = %q, want the field omitted for an empty value", *capturedAttributes.DeletionProtection.Reason)
+	}
+
+	if capturedProtection == nil {
+		t.Fatal("ModifyLoadBalancerModificationProtection request is nil")
+	}
+	if capturedProtection.Reason != nil {
+		t.Errorf("modification_protection reason = %q, want the field omitted for an empty value", *capturedProtection.Reason)
+	}
+}
+
+// TestAlbLoadBalancerRejectsEmptyReasonInConfig verifies that an explicitly
+// empty protection reason is rejected at validation time: the APIs document a
+// 1~255 character length and the provider omits the field when empty, so
+// accepting it would silently ignore the configuration.
+func TestAlbLoadBalancerRejectsEmptyReasonInConfig(t *testing.T) {
+	ctx := newAlbLoadBalancerTestContext(t)
+
+	deletionProtection, ok := ctx.schema.Attributes["deletion_protection"].(schema.SingleNestedAttribute)
+	if !ok {
+		t.Fatal("deletion_protection is not a SingleNestedAttribute")
+	}
+	modificationProtection, ok := ctx.schema.Attributes["modification_protection"].(schema.SingleNestedAttribute)
+	if !ok {
+		t.Fatal("modification_protection is not a SingleNestedAttribute")
+	}
+
+	reasonPath := path.Root("deletion_protection").AtName("reason")
+	for name, attribute := range map[string]schema.StringAttribute{
+		"deletion_protection.reason":     deletionProtection.Attributes["reason"].(schema.StringAttribute),
+		"modification_protection.reason": modificationProtection.Attributes["reason"].(schema.StringAttribute),
+	} {
+		if len(attribute.Validators) == 0 {
+			t.Fatalf("%s declares no validator", name)
+		}
+
+		response := &validator.StringResponse{}
+		for _, v := range attribute.Validators {
+			v.ValidateString(context.Background(), validator.StringRequest{
+				Path:        reasonPath,
+				ConfigValue: types.StringValue(""),
+			}, response)
+		}
+		if !response.Diagnostics.HasError() {
+			t.Errorf("%s accepted an empty value", name)
+		}
+
+		okResponse := &validator.StringResponse{}
+		for _, v := range attribute.Validators {
+			v.ValidateString(context.Background(), validator.StringRequest{
+				Path:        reasonPath,
+				ConfigValue: types.StringValue("kept for audit"),
+			}, okResponse)
+		}
+		if okResponse.Diagnostics.HasError() {
+			t.Errorf("%s rejected a valid non-empty value: %v", name, okResponse.Diagnostics.Errors())
+		}
 	}
 }
