@@ -419,29 +419,36 @@ func (r *AlbLoadBalancerResource) Create(ctx context.Context, req resource.Creat
 	}
 
 	if !plan.SecurityGroupIds.IsNull() && !plan.SecurityGroupIds.IsUnknown() {
-		setLoadBalancerSecurityGroupsRequest := albv20251030.NewSetLoadBalancerSecurityGroupsRequest()
-		setLoadBalancerSecurityGroupsRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
-		setLoadBalancerSecurityGroupsRequest.SecurityGroups = fwHelper.PointersFromSet[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
+		securityGroups := fwHelper.PointersFromSet[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
 		if resp.Diagnostics.HasError() {
 			return
 		}
 
-		if err := service.SetLoadBalancerSecurityGroups(ctx, setLoadBalancerSecurityGroupsRequest); err != nil {
-			resp.Diagnostics.AddError(
-				"Error setting ALB load balancer security groups",
-				fmt.Sprintf("SetLoadBalancerSecurityGroups failed: %v", err),
-			)
+		// An explicitly empty set means "bind nothing": the create API already
+		// starts without security groups, and SetLoadBalancerSecurityGroups
+		// requires a non-empty list, so the call is skipped instead of sending
+		// an invalid request.
+		if len(securityGroups) > 0 {
+			setLoadBalancerSecurityGroupsRequest := albv20251030.NewSetLoadBalancerSecurityGroupsRequest()
+			setLoadBalancerSecurityGroupsRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+			setLoadBalancerSecurityGroupsRequest.SecurityGroups = securityGroups
 
-			return
-		}
+			if err := service.SetLoadBalancerSecurityGroups(ctx, setLoadBalancerSecurityGroupsRequest); err != nil {
+				resp.Diagnostics.AddError(
+					"Error setting ALB load balancer security groups",
+					fmt.Sprintf("SetLoadBalancerSecurityGroups failed: %v", err),
+				)
 
-		if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
-			resp.Diagnostics.AddError(
-				"Error waiting for ALB load balancer security groups",
-				fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
-			)
+				return
+			}
 
-			return
+			if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
+				resp.Diagnostics.AddError(
+					"Error waiting for ALB load balancer security groups",
+					fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
+				)
+				return
+			}
 		}
 	}
 
@@ -649,12 +656,29 @@ func (r *AlbLoadBalancerResource) Update(ctx context.Context, req resource.Updat
 			return
 		}
 
-		setLoadBalancerSecurityGroupsRequest := albv20251030.NewSetLoadBalancerSecurityGroupsRequest()
-		setLoadBalancerSecurityGroupsRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
-		setLoadBalancerSecurityGroupsRequest.SecurityGroups = fwHelper.PointersFromSet[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
+		securityGroups := fwHelper.PointersFromSet[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
 		if resp.Diagnostics.HasError() {
 			return
 		}
+
+		// SetLoadBalancerSecurityGroups requires a non-empty SecurityGroups
+		// list and the provider omits empty slices from the request body, so
+		// "unbind every security group" cannot be expressed through this API.
+		// Sending the request anyway would drop `SecurityGroups` entirely and
+		// fail (or silently do nothing), so it is reported instead.
+		if len(securityGroups) == 0 {
+			resp.Diagnostics.AddError(
+				"Error updating ALB load balancer security groups",
+				"SetLoadBalancerSecurityGroups requires at least one security group id, so `security_group_ids = []` cannot be applied. "+
+					"Remove the attribute from the configuration to keep the current groups, or provide a non-empty list.",
+			)
+
+			return
+		}
+
+		setLoadBalancerSecurityGroupsRequest := albv20251030.NewSetLoadBalancerSecurityGroupsRequest()
+		setLoadBalancerSecurityGroupsRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+		setLoadBalancerSecurityGroupsRequest.SecurityGroups = securityGroups
 
 		if err := service.SetLoadBalancerSecurityGroups(ctx, setLoadBalancerSecurityGroupsRequest); err != nil {
 			resp.Diagnostics.AddError(
@@ -1022,14 +1046,27 @@ func expandAlbLoadBalancerDeletionProtection(ctx context.Context, v types.Object
 
 // flattenAlbLoadBalancerBillingConfig converts the cloud answer into the model
 // object, keeping the previous value when the cloud omits the object.
+//
+// The API answers the unused `BandwidthPackageId` with an empty string (its
+// pointer is non-nil), which is not a business value: it is normalized to null
+// so a configuration that leaves the field unset is not reported as drift.
+// Keeping the empty string would differ from the null configuration on every
+// plan, and since the whole object is protected by
+// objectplanmodifier.RequiresReplace that difference would force an endless
+// replacement.
 func flattenAlbLoadBalancerBillingConfig(cloud *albv20251030.LoadBalancerBillingConfig, prev types.Object, diags *diag.Diagnostics) types.Object {
 	if cloud == nil {
 		return prev
 	}
 
+	bandwidthPackageId := types.StringNull()
+	if cloud.BandwidthPackageId != nil && *cloud.BandwidthPackageId != "" {
+		bandwidthPackageId = types.StringValue(*cloud.BandwidthPackageId)
+	}
+
 	value, d := types.ObjectValue(albLoadBalancerBillingConfigAttrTypes(), map[string]attr.Value{
 		"charge_type":          fwHelper.StringPointerValueOrNull(cloud.ChargeType),
-		"bandwidth_package_id": fwHelper.StringPointerValueOrNull(cloud.BandwidthPackageId),
+		"bandwidth_package_id": bandwidthPackageId,
 	})
 	diags.Append(d...)
 

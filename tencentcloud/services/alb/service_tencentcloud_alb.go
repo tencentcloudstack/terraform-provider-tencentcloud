@@ -2,12 +2,15 @@ package alb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	albv20251030 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
+	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
@@ -100,7 +103,7 @@ func (me *AlbService) DescribeLoadBalancerDetail(ctx context.Context, request *a
 	logId := tccommon.GetLogId(ctx)
 
 	defer func() {
-		if errRet != nil && errRet != fwHelper.ErrNotFound {
+		if errRet != nil && !errors.Is(errRet, fwHelper.ErrNotFound) {
 			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
 		}
 	}()
@@ -110,6 +113,16 @@ func (me *AlbService) DescribeLoadBalancerDetail(ctx context.Context, request *a
 		ratelimit.Check(request.GetAction())
 		result, e := me.client.UseAlbV20251030Client().DescribeLoadBalancerDetailWithContext(ctx, request)
 		if e != nil {
+			// "The load balancer does not exist" is reported by the cloud as an
+			// API error (ResourceNotFound / ResourceNotFound.LoadBalancer), not
+			// as an empty detail object. It is translated into the shared
+			// ErrNotFound sentinel so Read can drop the resource from state and
+			// the destroy wait can treat it as the terminal state; every other
+			// error keeps its normal retry classification.
+			if isAlbResourceNotFoundError(e) {
+				return resource.NonRetryableError(fwHelper.ErrNotFound)
+			}
+
 			return tccommon.RetryError(e)
 		}
 
@@ -136,6 +149,25 @@ func (me *AlbService) DescribeLoadBalancerDetail(ctx context.Context, request *a
 
 	detail = response.Response.LoadBalancerDetail
 	return
+}
+
+// isAlbResourceNotFoundError reports whether the SDK error means "the
+// addressed resource does not exist". The ALB API documents the generic
+// `ResourceNotFound` code together with its resource-specific sub-codes
+// (`ResourceNotFound.LoadBalancer` and friends), so the whole family is
+// matched by prefix.
+func isAlbResourceNotFoundError(err error) bool {
+	if err == nil {
+		return false
+	}
+
+	var sdkErr *sdkErrors.TencentCloudSDKError
+	if !errors.As(err, &sdkErr) {
+		return false
+	}
+
+	return sdkErr.GetCode() == albv20251030.RESOURCENOTFOUND ||
+		strings.HasPrefix(sdkErr.GetCode(), albv20251030.RESOURCENOTFOUND+".")
 }
 
 // ModifyLoadBalancerAttributes updates the instance name and the deletion
@@ -271,7 +303,7 @@ func (me *AlbService) WaitLoadBalancerDeleted(ctx context.Context, loadBalancerI
 
 			detail, e := me.DescribeLoadBalancerDetail(ctx, request)
 			if e != nil {
-				if e == fwHelper.ErrNotFound {
+				if errors.Is(e, fwHelper.ErrNotFound) {
 					return loadBalancerId, "Deleted", nil
 				}
 

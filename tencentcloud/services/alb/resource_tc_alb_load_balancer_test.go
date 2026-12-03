@@ -13,7 +13,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	albv20251030 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
+	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
@@ -963,5 +965,189 @@ func TestAlbLoadBalancerDeleteApiError(t *testing.T) {
 	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, model)}, &deleteResp)
 	if !deleteResp.Diagnostics.HasError() {
 		t.Fatal("Delete should fail on an API error")
+	}
+}
+
+// TestAlbLoadBalancerCreateSkipsEmptySecurityGroups verifies that an
+// explicitly empty security group set does not produce a
+// SetLoadBalancerSecurityGroups call: the API requires a non-empty list and the
+// created instance already has no security group bound.
+func TestAlbLoadBalancerCreateSkipsEmptySecurityGroups(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbLoadBalancerTestContext(t)
+	albClient := patchAlbLoadBalancerSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(albClient, "CreateLoadBalancerWithContext", func(_ context.Context, req *albv20251030.CreateLoadBalancerRequest) (*albv20251030.CreateLoadBalancerResponse, error) {
+		return &albv20251030.CreateLoadBalancerResponse{Response: &albv20251030.CreateLoadBalancerResponseParams{
+			LoadBalancerId: albLoadBalancerStr(albLoadBalancerTestId),
+			RequestId:      albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+
+	patches.ApplyMethodFunc(albClient, "ModifyLoadBalancerModificationProtectionWithContext", func(_ context.Context, req *albv20251030.ModifyLoadBalancerModificationProtectionRequest) (*albv20251030.ModifyLoadBalancerModificationProtectionResponse, error) {
+		return &albv20251030.ModifyLoadBalancerModificationProtectionResponse{Response: &albv20251030.ModifyLoadBalancerModificationProtectionResponseParams{
+			RequestId: albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+
+	securityGroupCalls := 0
+	patches.ApplyMethodFunc(albClient, "SetLoadBalancerSecurityGroupsWithContext", func(_ context.Context, req *albv20251030.SetLoadBalancerSecurityGroupsRequest) (*albv20251030.SetLoadBalancerSecurityGroupsResponse, error) {
+		securityGroupCalls++
+
+		return nil, fmt.Errorf("the security groups API must not be called for an empty set")
+	})
+
+	noSecurityGroups := albLoadBalancerTestDetail()
+	noSecurityGroups.SecurityGroupIds = []*string{}
+	stubAlbLoadBalancerDetail(patches, albClient, noSecurityGroups)
+
+	model := albLoadBalancerTestModel()
+	model.SecurityGroupIds = types.SetValueMust(types.StringType, []attr.Value{})
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if securityGroupCalls != 0 {
+		t.Errorf("SetLoadBalancerSecurityGroups was called %d time(s) for an empty security group set", securityGroupCalls)
+	}
+}
+
+// TestAlbLoadBalancerUpdateRejectsEmptySecurityGroups verifies that clearing
+// security_group_ids is reported as an error instead of sending a request
+// without the mandatory SecurityGroups field.
+func TestAlbLoadBalancerUpdateRejectsEmptySecurityGroups(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbLoadBalancerTestContext(t)
+	albClient := patchAlbLoadBalancerSdkClient(patches, ctx.client)
+
+	securityGroupCalls := 0
+	patches.ApplyMethodFunc(albClient, "SetLoadBalancerSecurityGroupsWithContext", func(_ context.Context, req *albv20251030.SetLoadBalancerSecurityGroupsRequest) (*albv20251030.SetLoadBalancerSecurityGroupsResponse, error) {
+		securityGroupCalls++
+
+		return &albv20251030.SetLoadBalancerSecurityGroupsResponse{Response: &albv20251030.SetLoadBalancerSecurityGroupsResponseParams{
+			RequestId: albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+
+	stubAlbLoadBalancerDetail(patches, albClient, albLoadBalancerTestDetail())
+
+	plannedModel := albLoadBalancerTestModel()
+	plannedModel.SecurityGroupIds = types.SetValueMust(types.StringType, []attr.Value{})
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, albLoadBalancerTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, albLoadBalancerTestModel()),
+		}, &updateResp)
+	if !updateResp.Diagnostics.HasError() {
+		t.Fatal("Update should fail when security_group_ids is cleared")
+	}
+	if securityGroupCalls != 0 {
+		t.Errorf("SetLoadBalancerSecurityGroups was called %d time(s) for an empty security group set", securityGroupCalls)
+	}
+}
+
+// TestAlbLoadBalancerReadTreatsResourceNotFoundAsGone verifies that the
+// ResourceNotFound API error (the form the cloud actually reports a missing
+// load balancer with) is translated into "not found", so Read removes the
+// resource instead of failing the refresh.
+func TestAlbLoadBalancerReadTreatsResourceNotFoundAsGone(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbLoadBalancerTestContext(t)
+	albClient := patchAlbLoadBalancerSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(albClient, "DescribeLoadBalancerDetailWithContext", func(_ context.Context, req *albv20251030.DescribeLoadBalancerDetailRequest) (*albv20251030.DescribeLoadBalancerDetailResponse, error) {
+		return nil, sdkErrors.NewTencentCloudSDKError(albv20251030.RESOURCENOTFOUND_LOADBALANCER, "the load balancer does not exist", "fake-request-id")
+	})
+
+	model := albLoadBalancerTestModel()
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read should not error when the instance is confirmed gone: %v", readResp.Diagnostics.Errors())
+	}
+	if !readResp.State.Raw.IsNull() {
+		t.Error("state should be removed after the load balancer is confirmed gone")
+	}
+}
+
+// TestAlbLoadBalancerDeleteWaitsThroughResourceNotFound verifies that the
+// destroy wait treats the ResourceNotFound API error as the terminal state, so
+// a deletion never spins until the timeout.
+func TestAlbLoadBalancerDeleteWaitsThroughResourceNotFound(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbLoadBalancerTestContext(t)
+	albClient := patchAlbLoadBalancerSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(albClient, "DeleteLoadBalancersWithContext", func(_ context.Context, req *albv20251030.DeleteLoadBalancersRequest) (*albv20251030.DeleteLoadBalancersResponse, error) {
+		return &albv20251030.DeleteLoadBalancersResponse{Response: &albv20251030.DeleteLoadBalancersResponseParams{
+			RequestId: albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+
+	patches.ApplyMethodFunc(albClient, "DescribeLoadBalancerDetailWithContext", func(_ context.Context, req *albv20251030.DescribeLoadBalancerDetailRequest) (*albv20251030.DescribeLoadBalancerDetailResponse, error) {
+		return nil, sdkErrors.NewTencentCloudSDKError(albv20251030.RESOURCENOTFOUND, "the load balancer does not exist", "fake-request-id")
+	})
+
+	model := albLoadBalancerTestModel()
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, model)}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete should succeed once the instance is gone: %v", deleteResp.Diagnostics.Errors())
+	}
+}
+
+// TestAlbLoadBalancerReadKeepsEmptyBandwidthPackageIdNull verifies that the
+// empty BandwidthPackageId the API answers for an unset shared bandwidth
+// package is normalized to null: keeping "" would differ from the null
+// configuration on every plan and force an endless replacement of the
+// RequiresReplace-protected object.
+func TestAlbLoadBalancerReadKeepsEmptyBandwidthPackageIdNull(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbLoadBalancerTestContext(t)
+	albClient := patchAlbLoadBalancerSdkClient(patches, ctx.client)
+
+	detail := albLoadBalancerTestDetail()
+	detail.LoadBalancerBillingConfig = &albv20251030.LoadBalancerBillingConfig{
+		ChargeType:         albLoadBalancerStr(albLoadBalancerTestChargeType),
+		BandwidthPackageId: albLoadBalancerStr(""),
+	}
+	stubAlbLoadBalancerDetail(patches, albClient, detail)
+
+	model := albLoadBalancerTestModel()
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svallb.AlbLoadBalancerResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	var billingConfig svallb.AlbLoadBalancerBillingConfigModel
+	if diags := got.LoadBalancerBillingConfig.As(context.Background(), &billingConfig, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("failed to read back the billing config: %v", diags.Errors())
+	}
+	if !billingConfig.BandwidthPackageId.IsNull() {
+		t.Errorf("bandwidth_package_id = %q, want null for an empty cloud answer", billingConfig.BandwidthPackageId.ValueString())
 	}
 }
