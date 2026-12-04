@@ -29,11 +29,11 @@ import (
 // patched (patching service methods SIGBUS-crashes on darwin/arm64).
 
 const (
-	fwmStrategyOrderConfigTestStrategyId = "s-12345"
-	fwmStrategyOrderConfigTestGroupId    = "fg-67890"
-	fwmStrategyOrderConfigTestUin        = "100000000001"
-	fwmStrategyOrderConfigTestNickname   = "tf-example"
-	fwmStrategyOrderConfigTestGroupIdIn  = "agf-12345"
+	fwmStrategyOrderConfigTestStrategyId1 = "s-12345"
+	fwmStrategyOrderConfigTestStrategyId2 = "s-67890"
+	fwmStrategyOrderConfigTestStrategyId3 = "s-abcde"
+	fwmStrategyOrderConfigTestStrategyId4 = "s-fghij"
+	fwmStrategyOrderConfigTestProduct     = "cfw"
 )
 
 func fwmStrategyOrderConfigStr(v string) *string { return &v }
@@ -42,35 +42,34 @@ func fwmStrategyOrderConfigInt64(v int64) *int64 { return &v }
 
 func fwmStrategyOrderConfigUint64(v uint64) *uint64 { return &v }
 
-// fwmStrategyOrderConfigTestReceiveAccount builds the cloud-reported
-// receiver entries: one account entry (receiver_type 0) and one account
-// group entry (receiver_type 1, group id carried in Uin).
-func fwmStrategyOrderConfigTestReceiveAccount() []*fwmv20250611.ReceiveAccount {
-	return []*fwmv20250611.ReceiveAccount{
-		{
-			Uin:          fwmStrategyOrderConfigStr(fwmStrategyOrderConfigTestUin),
-			Nickname:     fwmStrategyOrderConfigStr(fwmStrategyOrderConfigTestNickname),
-			ReceiverType: fwmStrategyOrderConfigInt64(0),
-		},
-		{
-			Uin:          fwmStrategyOrderConfigStr(fwmStrategyOrderConfigTestGroupIdIn),
-			ReceiverType: fwmStrategyOrderConfigInt64(1),
-		},
+// fwmStrategyOrderConfigTestIds returns the ordered strategy ids of one exec
+// area used across the tests.
+func fwmStrategyOrderConfigTestIds() []string {
+	return []string{
+		fwmStrategyOrderConfigTestStrategyId1,
+		fwmStrategyOrderConfigTestStrategyId2,
+		fwmStrategyOrderConfigTestStrategyId3,
 	}
 }
 
+// fwmStrategyOrderConfigTestList builds a string list value from ids.
+func fwmStrategyOrderConfigTestList(ids ...string) types.List {
+	values := make([]attr.Value, 0, len(ids))
+	for _, id := range ids {
+		values = append(values, types.StringValue(id))
+	}
+
+	return types.ListValueMust(types.StringType, values)
+}
+
 // fwmStrategyOrderConfigTestModel builds the terraform model used for
-// plan/state. Every unset attribute carries an EXPLICIT TYPED null value —
-// the raw zero value breaks tfsdk Plan/State reflection with "Value
-// Conversion Error".
+// plan/state: a pre list with 3 entries and a post list with 1 entry.
 func fwmStrategyOrderConfigTestModel() svfwm.FwmStrategyOrderConfigResourceModel {
 	return svfwm.FwmStrategyOrderConfigResourceModel{
-		Id:             types.StringValue(fwmStrategyOrderConfigTestStrategyId),
-		StrategyId:     types.StringValue(fwmStrategyOrderConfigTestStrategyId),
-		GroupId:        types.StringValue(fwmStrategyOrderConfigTestGroupId),
-		Sequence:       types.Int64Value(1),
-		ReceiveAccount: types.SetValueMust(types.StringType, []attr.Value{types.StringValue(fwmStrategyOrderConfigTestUin)}),
-		ReceiveGroup:   types.SetValueMust(types.StringType, []attr.Value{types.StringValue(fwmStrategyOrderConfigTestGroupIdIn)}),
+		Id:                 types.StringNull(),
+		Product:            types.StringValue(fwmStrategyOrderConfigTestProduct),
+		PreStrategyIdList:  fwmStrategyOrderConfigTestList(fwmStrategyOrderConfigTestIds()...),
+		PostStrategyIdList: fwmStrategyOrderConfigTestList(fwmStrategyOrderConfigTestStrategyId4),
 	}
 }
 
@@ -83,37 +82,12 @@ func patchFwmStrategyOrderConfigSdkClient(patches *gomonkey.Patches, client *con
 	return fwmClient
 }
 
-// stubFwmStrategyOrderConfigDescribe stubs the DescribeStrategies API with
-// the given strategy (nil = the strategy is gone: the structural not-found).
-func stubFwmStrategyOrderConfigDescribe(patches *gomonkey.Patches, fwmClient *fwmv20250611.Client, strategy *fwmv20250611.StrategyResp) {
-	patches.ApplyMethodFunc(fwmClient, "DescribeStrategies", func(request *fwmv20250611.DescribeStrategiesRequest) (*fwmv20250611.DescribeStrategiesResponse, error) {
-		items := []*fwmv20250611.StrategyResp{}
-		if strategy != nil {
-			items = append(items, strategy)
-		}
-
-		return &fwmv20250611.DescribeStrategiesResponse{Response: &fwmv20250611.DescribeStrategiesResponseParams{
-			TotalCount: fwmStrategyOrderConfigUint64(uint64(len(items))),
-			Strategies: items,
-			RequestId:  fwmStrategyOrderConfigStr("fake-request-id"),
-		}}, nil
-	})
-}
-
-// stubFwmStrategyOrderConfigDescribeApiError stubs the DescribeStrategies API
-// with a transport error.
-func stubFwmStrategyOrderConfigDescribeApiError(patches *gomonkey.Patches, fwmClient *fwmv20250611.Client) {
-	patches.ApplyMethodFunc(fwmClient, "DescribeStrategies", func(request *fwmv20250611.DescribeStrategiesRequest) (*fwmv20250611.DescribeStrategiesResponse, error) {
-		return nil, fmt.Errorf("describe failed")
-	})
-}
-
 // stubFwmStrategyOrderConfigModify stubs the ModifyStrategy API and captures
-// the request.
-func stubFwmStrategyOrderConfigModify(patches *gomonkey.Patches, fwmClient *fwmv20250611.Client, capture **fwmv20250611.ModifyStrategyRequest) {
+// every request in order.
+func stubFwmStrategyOrderConfigModify(patches *gomonkey.Patches, fwmClient *fwmv20250611.Client, capture *[]*fwmv20250611.ModifyStrategyRequest) {
 	patches.ApplyMethodFunc(fwmClient, "ModifyStrategy", func(request *fwmv20250611.ModifyStrategyRequest) (*fwmv20250611.ModifyStrategyResponse, error) {
 		if capture != nil {
-			*capture = request
+			*capture = append(*capture, request)
 		}
 
 		return &fwmv20250611.ModifyStrategyResponse{Response: &fwmv20250611.ModifyStrategyResponseParams{
@@ -127,6 +101,55 @@ func stubFwmStrategyOrderConfigModify(patches *gomonkey.Patches, fwmClient *fwmv
 func stubFwmStrategyOrderConfigModifyApiError(patches *gomonkey.Patches, fwmClient *fwmv20250611.Client) {
 	patches.ApplyMethodFunc(fwmClient, "ModifyStrategy", func(request *fwmv20250611.ModifyStrategyRequest) (*fwmv20250611.ModifyStrategyResponse, error) {
 		return nil, fmt.Errorf("modify failed")
+	})
+}
+
+// stubFwmStrategyOrderConfigDescribeApiError stubs the DescribeStrategies API
+// with a transport error: used to prove the write path never queries.
+func stubFwmStrategyOrderConfigDescribeApiError(patches *gomonkey.Patches, fwmClient *fwmv20250611.Client) {
+	patches.ApplyMethodFunc(fwmClient, "DescribeStrategies", func(request *fwmv20250611.DescribeStrategiesRequest) (*fwmv20250611.DescribeStrategiesResponse, error) {
+		return nil, fmt.Errorf("describe failed")
+	})
+}
+
+// stubFwmStrategyOrderConfigDescribeByArea stubs DescribeStrategies with a
+// per-area answer: the pre area returns the 3 test ids shuffled (Sequence 3,
+// 1, 2 plus one unordered entry to skip); the post area returns its own id.
+// It also records the seen (product, area) query pairs.
+func stubFwmStrategyOrderConfigDescribeByArea(patches *gomonkey.Patches, fwmClient *fwmv20250611.Client, seenQueries *[]string) {
+	patches.ApplyMethodFunc(fwmClient, "DescribeStrategies", func(request *fwmv20250611.DescribeStrategiesRequest) (*fwmv20250611.DescribeStrategiesResponse, error) {
+		area := "unknown"
+		if request.ExecArea != nil {
+			area = *request.ExecArea
+		}
+		if seenQueries != nil {
+			*seenQueries = append(*seenQueries, area+"@"+*request.Product)
+		}
+
+		if area == "pre" {
+			return &fwmv20250611.DescribeStrategiesResponse{Response: &fwmv20250611.DescribeStrategiesResponseParams{
+				TotalCount: fwmStrategyOrderConfigUint64(3),
+				Strategies: []*fwmv20250611.StrategyResp{
+					{StrategyId: fwmStrategyOrderConfigStr(fwmStrategyOrderConfigTestStrategyId3), Sequence: fwmStrategyOrderConfigInt64(3)},
+					{StrategyId: fwmStrategyOrderConfigStr(fwmStrategyOrderConfigTestStrategyId1), Sequence: fwmStrategyOrderConfigInt64(1)},
+					{StrategyId: fwmStrategyOrderConfigStr(fwmStrategyOrderConfigTestStrategyId2), Sequence: fwmStrategyOrderConfigInt64(2)},
+					{StrategyId: fwmStrategyOrderConfigStr("s-no-seq")},
+				},
+				RequestId: fwmStrategyOrderConfigStr("fake-request-id"),
+			}}, nil
+		}
+
+		if area == "post" {
+			return &fwmv20250611.DescribeStrategiesResponse{Response: &fwmv20250611.DescribeStrategiesResponseParams{
+				TotalCount: fwmStrategyOrderConfigUint64(1),
+				Strategies: []*fwmv20250611.StrategyResp{
+					{StrategyId: fwmStrategyOrderConfigStr(fwmStrategyOrderConfigTestStrategyId4), Sequence: fwmStrategyOrderConfigInt64(1)},
+				},
+				RequestId: fwmStrategyOrderConfigStr("fake-request-id"),
+			}}, nil
+		}
+
+		return nil, fmt.Errorf("unexpected ExecArea %q", area)
 	})
 }
 
@@ -189,20 +212,42 @@ func (c *fwmStrategyOrderConfigTestContext) state(t *testing.T, m svfwm.FwmStrat
 	return state
 }
 
-// fwmStrategyOrderConfigTestCloudStrategy builds the cloud-reported strategy
-// for the test id.
-func fwmStrategyOrderConfigTestCloudStrategy() *fwmv20250611.StrategyResp {
-	return &fwmv20250611.StrategyResp{
-		StrategyId:     fwmStrategyOrderConfigStr(fwmStrategyOrderConfigTestStrategyId),
-		GroupId:        fwmStrategyOrderConfigStr(fwmStrategyOrderConfigTestGroupId),
-		Sequence:       fwmStrategyOrderConfigInt64(1),
-		ReceiveAccount: fwmStrategyOrderConfigTestReceiveAccount(),
+// assertFwmStrategyOrderConfigSequence checks that one captured request
+// carries the expected strategy id and the expected sequence value.
+func assertFwmStrategyOrderConfigSequence(t *testing.T, request *fwmv20250611.ModifyStrategyRequest, index int, strategyId string, sequence int64) {
+	t.Helper()
+
+	if !assert.NotNil(t, request, "ModifyStrategy request %d is nil", index) {
+		return
+	}
+
+	assert.NotNil(t, request.StrategyId, "request %d: StrategyId is nil", index)
+	if request.StrategyId != nil {
+		assert.Equal(t, strategyId, *request.StrategyId, "request %d: the strategy id must match the list entry", index)
+	}
+
+	assert.NotNil(t, request.Sequence, "request %d: Sequence is nil", index)
+	if request.Sequence != nil {
+		assert.Equal(t, sequence, *request.Sequence, "request %d: the sequence must follow the list position", index)
 	}
 }
 
-// TestFwmStrategyOrderConfigCreateSuccess verifies Create takes the state id
-// from the locator input, sends the configuration, and records the
-// cloud-reported values.
+// assertFwmStrategyOrderConfigCapturedOrder checks the captured write
+// requests cover the pre list (Sequence 1..3) followed by the post list
+// (Sequence 1), i.e. the two areas are ordered independently.
+func assertFwmStrategyOrderConfigCapturedOrder(t *testing.T, captured []*fwmv20250611.ModifyStrategyRequest) {
+	t.Helper()
+
+	assert.Len(t, captured, 4, "one ModifyStrategy call per list entry across both areas")
+	assertFwmStrategyOrderConfigSequence(t, captured[0], 0, fwmStrategyOrderConfigTestStrategyId1, 1)
+	assertFwmStrategyOrderConfigSequence(t, captured[1], 1, fwmStrategyOrderConfigTestStrategyId2, 2)
+	assertFwmStrategyOrderConfigSequence(t, captured[2], 2, fwmStrategyOrderConfigTestStrategyId3, 3)
+	assertFwmStrategyOrderConfigSequence(t, captured[3], 3, fwmStrategyOrderConfigTestStrategyId4, 1)
+}
+
+// TestFwmStrategyOrderConfigCreateSuccess verifies Create calls ModifyStrategy
+// once per list entry across both areas with independent ordering and records
+// the product value as the state id.
 func TestFwmStrategyOrderConfigCreateSuccess(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
@@ -210,9 +255,8 @@ func TestFwmStrategyOrderConfigCreateSuccess(t *testing.T) {
 	ctx := newFwmStrategyOrderConfigTestContext(t)
 	fwmClient := patchFwmStrategyOrderConfigSdkClient(patches, ctx.client)
 
-	var captured *fwmv20250611.ModifyStrategyRequest
+	var captured []*fwmv20250611.ModifyStrategyRequest
 	stubFwmStrategyOrderConfigModify(patches, fwmClient, &captured)
-	stubFwmStrategyOrderConfigDescribe(patches, fwmClient, fwmStrategyOrderConfigTestCloudStrategy())
 
 	model := fwmStrategyOrderConfigTestModel()
 	var createResp resource.CreateResponse
@@ -220,52 +264,15 @@ func TestFwmStrategyOrderConfigCreateSuccess(t *testing.T) {
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
 	assert.False(t, createResp.Diagnostics.HasError(), "Create failed: %v", createResp.Diagnostics.Errors())
 
-	assert.NotNil(t, captured, "ModifyStrategy request is nil")
-	if captured != nil {
-		assert.NotNil(t, captured.StrategyId)
-		if captured.StrategyId != nil {
-			assert.Equal(t, fwmStrategyOrderConfigTestStrategyId, *captured.StrategyId, "the locator must be sent")
-		}
-		assert.NotNil(t, captured.GroupId)
-		if captured.GroupId != nil {
-			assert.Equal(t, fwmStrategyOrderConfigTestGroupId, *captured.GroupId)
-		}
-		assert.NotNil(t, captured.Sequence)
-		if captured.Sequence != nil {
-			assert.Equal(t, int64(1), *captured.Sequence)
-		}
-		assert.NotNil(t, captured.ReceiveAccount, "receive_account must be sent")
-		assert.NotNil(t, captured.ReceiveGroup, "receive_group must be sent")
-	}
+	assertFwmStrategyOrderConfigCapturedOrder(t, captured)
 
 	var got svfwm.FwmStrategyOrderConfigResourceModel
 	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	assert.Equal(t, fwmStrategyOrderConfigTestStrategyId, got.Id.ValueString(), "id must be the locator value")
-	assert.Equal(t, fwmStrategyOrderConfigTestGroupId, got.GroupId.ValueString())
-	assert.Equal(t, int64(1), got.Sequence.ValueInt64())
-	assert.False(t, got.ReceiveAccount.IsNull(), "receive_account must be recorded from the cloud read-back")
-	assert.Equal(t, fwmStrategyOrderConfigTestUin, fwmStrategyOrderConfigFirstSetString(t, got.ReceiveAccount))
-	assert.Equal(t, fwmStrategyOrderConfigTestGroupIdIn, fwmStrategyOrderConfigFirstSetString(t, got.ReceiveGroup))
-}
-
-// fwmStrategyOrderConfigFirstSetString extracts the first element of a string
-// set value.
-func fwmStrategyOrderConfigFirstSetString(t *testing.T, set types.Set) string {
-	t.Helper()
-
-	elements := set.Elements()
-	if len(elements) == 0 {
-		return ""
-	}
-
-	strValue, ok := elements[0].(types.String)
-	if !ok {
-		t.Fatalf("unexpected set element type %T", elements[0])
-	}
-
-	return strValue.ValueString()
+	assert.Equal(t, fwmStrategyOrderConfigTestProduct, got.Id.ValueString(), "id must be the product value")
+	assert.Equal(t, model.PreStrategyIdList, got.PreStrategyIdList, "the pre list must be recorded verbatim")
+	assert.Equal(t, model.PostStrategyIdList, got.PostStrategyIdList, "the post list must be recorded verbatim")
 }
 
 // TestFwmStrategyOrderConfigCreateApiError verifies a write failure surfaces
@@ -276,7 +283,6 @@ func TestFwmStrategyOrderConfigCreateApiError(t *testing.T) {
 
 	ctx := newFwmStrategyOrderConfigTestContext(t)
 	fwmClient := patchFwmStrategyOrderConfigSdkClient(patches, ctx.client)
-	stubFwmStrategyOrderConfigDescribe(patches, fwmClient, fwmStrategyOrderConfigTestCloudStrategy())
 	stubFwmStrategyOrderConfigModifyApiError(patches, fwmClient)
 
 	model := fwmStrategyOrderConfigTestModel()
@@ -286,49 +292,31 @@ func TestFwmStrategyOrderConfigCreateApiError(t *testing.T) {
 	assert.True(t, createResp.Diagnostics.HasError(), "Create should fail on an API error")
 }
 
-// TestFwmStrategyOrderConfigCreateDescribeError verifies a describe failure
-// before the write surfaces as an error diagnostic.
-func TestFwmStrategyOrderConfigCreateDescribeError(t *testing.T) {
+// TestFwmStrategyOrderConfigCreateNoDescribe verifies the write path never
+// queries DescribeStrategies (a plain for-loop write).
+func TestFwmStrategyOrderConfigCreateNoDescribe(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
 	ctx := newFwmStrategyOrderConfigTestContext(t)
 	fwmClient := patchFwmStrategyOrderConfigSdkClient(patches, ctx.client)
+
+	var captured []*fwmv20250611.ModifyStrategyRequest
+	stubFwmStrategyOrderConfigModify(patches, fwmClient, &captured)
+	// If the write path queried the describe API it would fail loudly here.
 	stubFwmStrategyOrderConfigDescribeApiError(patches, fwmClient)
 
 	model := fwmStrategyOrderConfigTestModel()
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
-	assert.True(t, createResp.Diagnostics.HasError(), "Create should fail when the pre-create describe fails")
+	assert.False(t, createResp.Diagnostics.HasError(), "Create must not call DescribeStrategies: %v", createResp.Diagnostics.Errors())
+	assert.Len(t, captured, 4)
 }
 
-// TestFwmStrategyOrderConfigCreateManagedWarning verifies the create-time
-// warning when the strategy looks already managed (a real UpdateBy).
-func TestFwmStrategyOrderConfigCreateManagedWarning(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
-
-	ctx := newFwmStrategyOrderConfigTestContext(t)
-	fwmClient := patchFwmStrategyOrderConfigSdkClient(patches, ctx.client)
-
-	var captured *fwmv20250611.ModifyStrategyRequest
-	stubFwmStrategyOrderConfigModify(patches, fwmClient, &captured)
-
-	managed := fwmStrategyOrderConfigTestCloudStrategy()
-	managed.UpdateBy = fwmStrategyOrderConfigStr("someone-else")
-	stubFwmStrategyOrderConfigDescribe(patches, fwmClient, managed)
-
-	model := fwmStrategyOrderConfigTestModel()
-	var createResp resource.CreateResponse
-	createResp.State = ctx.state(t, model)
-	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
-	assert.False(t, createResp.Diagnostics.HasError(), "Create failed: %v", createResp.Diagnostics.Errors())
-	assert.Equal(t, 1, createResp.Diagnostics.WarningsCount(), "an already managed strategy must raise exactly one warning")
-}
-
-// TestFwmStrategyOrderConfigReadSuccess verifies Read addresses the strategy
-// by the state id and refreshes every field.
+// TestFwmStrategyOrderConfigReadSuccess verifies Read queries each exec area
+// separately with ExecArea (pre, post), sorts the returned strategies by
+// Sequence and records the StrategyId lists back into the matching attributes.
 func TestFwmStrategyOrderConfigReadSuccess(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
@@ -336,53 +324,74 @@ func TestFwmStrategyOrderConfigReadSuccess(t *testing.T) {
 	ctx := newFwmStrategyOrderConfigTestContext(t)
 	fwmClient := patchFwmStrategyOrderConfigSdkClient(patches, ctx.client)
 
-	var gotStrategyId string
-	patches.ApplyMethodFunc(fwmClient, "DescribeStrategies", func(request *fwmv20250611.DescribeStrategiesRequest) (*fwmv20250611.DescribeStrategiesResponse, error) {
-		if len(request.Filters) > 0 && request.Filters[0] != nil && len(request.Filters[0].Values) > 0 && request.Filters[0].Values[0] != nil {
-			gotStrategyId = *request.Filters[0].Values[0]
-		}
+	var seenQueries []string
+	stubFwmStrategyOrderConfigDescribeByArea(patches, fwmClient, &seenQueries)
 
-		return &fwmv20250611.DescribeStrategiesResponse{Response: &fwmv20250611.DescribeStrategiesResponseParams{
-			TotalCount: fwmStrategyOrderConfigUint64(1),
-			Strategies: []*fwmv20250611.StrategyResp{fwmStrategyOrderConfigTestCloudStrategy()},
-			RequestId:  fwmStrategyOrderConfigStr("fake-request-id"),
-		}}, nil
-	})
-
+	model := fwmStrategyOrderConfigTestModel()
+	model.PreStrategyIdList = types.ListNull(types.StringType)
+	model.PostStrategyIdList = types.ListNull(types.StringType)
 	var readResp resource.ReadResponse
-	readResp.State = ctx.state(t, fwmStrategyOrderConfigTestModel())
-	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, fwmStrategyOrderConfigTestModel())}, &readResp)
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
 	assert.False(t, readResp.Diagnostics.HasError(), "Read failed: %v", readResp.Diagnostics.Errors())
-
-	assert.Equal(t, fwmStrategyOrderConfigTestStrategyId, gotStrategyId, "DescribeStrategies must be addressed by the state id")
+	assert.Equal(t, []string{"pre@" + fwmStrategyOrderConfigTestProduct, "post@" + fwmStrategyOrderConfigTestProduct}, seenQueries,
+		"Read must query exactly the pre and post areas of the configured product")
 
 	var got svfwm.FwmStrategyOrderConfigResourceModel
 	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	assert.Equal(t, fwmStrategyOrderConfigTestStrategyId, got.Id.ValueString())
-	assert.Equal(t, fwmStrategyOrderConfigTestGroupId, got.GroupId.ValueString())
-	assert.Equal(t, int64(1), got.Sequence.ValueInt64())
-	assert.False(t, got.ReceiveAccount.IsNull(), "receive_account must be refreshed from the cloud")
-	assert.Equal(t, fwmStrategyOrderConfigTestUin, fwmStrategyOrderConfigFirstSetString(t, got.ReceiveAccount))
-	assert.Equal(t, fwmStrategyOrderConfigTestGroupIdIn, fwmStrategyOrderConfigFirstSetString(t, got.ReceiveGroup))
+	assert.Equal(t, model.Id, got.Id, "Read must keep the id verbatim")
+
+	preElements := got.PreStrategyIdList.Elements()
+	assert.Len(t, preElements, 3, "the unordered pre entry must be skipped")
+	for i, want := range fwmStrategyOrderConfigTestIds() {
+		strValue, ok := preElements[i].(types.String)
+		if !ok {
+			t.Fatalf("unexpected list element type %T", preElements[i])
+		}
+		assert.Equal(t, want, strValue.ValueString(), "pre element %d must follow the Sequence order", i)
+	}
+
+	postElements := got.PostStrategyIdList.Elements()
+	assert.Len(t, postElements, 1)
+	strValue, ok := postElements[0].(types.String)
+	if !ok {
+		t.Fatalf("unexpected list element type %T", postElements[0])
+	}
+	assert.Equal(t, fwmStrategyOrderConfigTestStrategyId4, strValue.ValueString())
 }
 
-// TestFwmStrategyOrderConfigReadNotFound verifies that a describe answer
-// without the strategy drops the resource from state.
-func TestFwmStrategyOrderConfigReadNotFound(t *testing.T) {
+// TestFwmStrategyOrderConfigReadEmpty verifies Read keeps a null state list
+// untouched when the cloud reports an empty area (no spurious diff).
+func TestFwmStrategyOrderConfigReadEmpty(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
 	ctx := newFwmStrategyOrderConfigTestContext(t)
 	fwmClient := patchFwmStrategyOrderConfigSdkClient(patches, ctx.client)
-	stubFwmStrategyOrderConfigDescribe(patches, fwmClient, nil)
+	patches.ApplyMethodFunc(fwmClient, "DescribeStrategies", func(request *fwmv20250611.DescribeStrategiesRequest) (*fwmv20250611.DescribeStrategiesResponse, error) {
+		return &fwmv20250611.DescribeStrategiesResponse{Response: &fwmv20250611.DescribeStrategiesResponseParams{
+			TotalCount: fwmStrategyOrderConfigUint64(0),
+			Strategies: []*fwmv20250611.StrategyResp{},
+			RequestId:  fwmStrategyOrderConfigStr("fake-request-id"),
+		}}, nil
+	})
 
+	model := fwmStrategyOrderConfigTestModel()
+	model.PreStrategyIdList = types.ListNull(types.StringType)
+	model.PostStrategyIdList = types.ListNull(types.StringType)
 	var readResp resource.ReadResponse
-	readResp.State = ctx.state(t, fwmStrategyOrderConfigTestModel())
-	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, fwmStrategyOrderConfigTestModel())}, &readResp)
-	assert.False(t, readResp.Diagnostics.HasError(), "Read should not error on confirmed not-found: %v", readResp.Diagnostics.Errors())
-	assert.True(t, readResp.State.Raw.IsNull(), "state should be removed after the strategy is confirmed gone")
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	assert.False(t, readResp.Diagnostics.HasError(), "Read failed: %v", readResp.Diagnostics.Errors())
+
+	var got svfwm.FwmStrategyOrderConfigResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	assert.True(t, got.PreStrategyIdList.IsNull(), "a null list must stay null when the cloud area is empty")
+	assert.True(t, got.PostStrategyIdList.IsNull(), "a null list must stay null when the cloud area is empty")
 }
 
 // TestFwmStrategyOrderConfigReadApiError verifies a describe failure surfaces
@@ -395,15 +404,16 @@ func TestFwmStrategyOrderConfigReadApiError(t *testing.T) {
 	fwmClient := patchFwmStrategyOrderConfigSdkClient(patches, ctx.client)
 	stubFwmStrategyOrderConfigDescribeApiError(patches, fwmClient)
 
+	model := fwmStrategyOrderConfigTestModel()
 	var readResp resource.ReadResponse
-	readResp.State = ctx.state(t, fwmStrategyOrderConfigTestModel())
-	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, fwmStrategyOrderConfigTestModel())}, &readResp)
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
 	assert.True(t, readResp.Diagnostics.HasError(), "Read should fail on a transport error")
 }
 
 // TestFwmStrategyOrderConfigUpdateSuccess verifies Update shares the write
-// path, keeps the id of the existing state, and records the cloud-reported
-// values after the write.
+// path, keeps the id of the existing state, and applies the new order of
+// both areas.
 func TestFwmStrategyOrderConfigUpdateSuccess(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
@@ -411,41 +421,31 @@ func TestFwmStrategyOrderConfigUpdateSuccess(t *testing.T) {
 	ctx := newFwmStrategyOrderConfigTestContext(t)
 	fwmClient := patchFwmStrategyOrderConfigSdkClient(patches, ctx.client)
 
-	var captured *fwmv20250611.ModifyStrategyRequest
+	var captured []*fwmv20250611.ModifyStrategyRequest
 	stubFwmStrategyOrderConfigModify(patches, fwmClient, &captured)
 
-	updated := fwmStrategyOrderConfigTestCloudStrategy()
-	updated.GroupId = fwmStrategyOrderConfigStr("fg-cloud-normalized")
-	updated.ReceiveAccount = fwmStrategyOrderConfigTestReceiveAccount()
-	stubFwmStrategyOrderConfigDescribe(patches, fwmClient, updated)
+	planModel := fwmStrategyOrderConfigTestModel()
+	stateModel := fwmStrategyOrderConfigTestModel()
+	stateModel.Id = types.StringValue(fwmStrategyOrderConfigTestProduct)
 
 	var updateResp resource.UpdateResponse
-	updateResp.State = ctx.state(t, fwmStrategyOrderConfigTestModel())
+	updateResp.State = ctx.state(t, stateModel)
 	ctx.resource.Update(context.Background(),
 		resource.UpdateRequest{
-			Plan:  ctx.plan(t, fwmStrategyOrderConfigTestModel()),
-			State: ctx.state(t, fwmStrategyOrderConfigTestModel()),
+			Plan:  ctx.plan(t, planModel),
+			State: ctx.state(t, stateModel),
 		}, &updateResp)
 	assert.False(t, updateResp.Diagnostics.HasError(), "Update failed: %v", updateResp.Diagnostics.Errors())
 
-	assert.NotNil(t, captured, "ModifyStrategy request is nil")
-	if captured != nil {
-		assert.NotNil(t, captured.StrategyId)
-		if captured.StrategyId != nil {
-			assert.Equal(t, fwmStrategyOrderConfigTestStrategyId, *captured.StrategyId)
-		}
-		assert.NotNil(t, captured.ReceiveGroup, "receive_group must be sent")
-	}
+	assertFwmStrategyOrderConfigCapturedOrder(t, captured)
 
 	var got svfwm.FwmStrategyOrderConfigResourceModel
 	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	assert.Equal(t, fwmStrategyOrderConfigTestStrategyId, got.Id.ValueString(), "the id must stay the locator value")
-	// The plan was known: the state keeps the planned values verbatim even
-	// when the cloud read-back reports different values (the drift surfaces
-	// through Read).
-	assert.Equal(t, fwmStrategyOrderConfigTestGroupId, got.GroupId.ValueString())
+	assert.Equal(t, fwmStrategyOrderConfigTestProduct, got.Id.ValueString(), "the id must be carried over from the existing state")
+	assert.Equal(t, planModel.PreStrategyIdList, got.PreStrategyIdList)
+	assert.Equal(t, planModel.PostStrategyIdList, got.PostStrategyIdList)
 }
 
 // TestFwmStrategyOrderConfigUpdateApiError verifies a write failure surfaces
@@ -458,28 +458,36 @@ func TestFwmStrategyOrderConfigUpdateApiError(t *testing.T) {
 	fwmClient := patchFwmStrategyOrderConfigSdkClient(patches, ctx.client)
 	stubFwmStrategyOrderConfigModifyApiError(patches, fwmClient)
 
+	planModel := fwmStrategyOrderConfigTestModel()
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, fwmStrategyOrderConfigTestModel())
 	ctx.resource.Update(context.Background(),
 		resource.UpdateRequest{
-			Plan:  ctx.plan(t, fwmStrategyOrderConfigTestModel()),
+			Plan:  ctx.plan(t, planModel),
 			State: ctx.state(t, fwmStrategyOrderConfigTestModel()),
 		}, &updateResp)
 	assert.True(t, updateResp.Diagnostics.HasError(), "Update should fail on an API error")
 }
 
 // TestFwmStrategyOrderConfigDeleteIsNoop verifies Delete calls no API: the
-// configuration belongs to its parent strategy.
+// resource only applies an ordering to strategies it does not own.
 func TestFwmStrategyOrderConfigDeleteIsNoop(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
 	ctx := newFwmStrategyOrderConfigTestContext(t)
+	fwmClient := patchFwmStrategyOrderConfigSdkClient(patches, ctx.client)
+	stubFwmStrategyOrderConfigModifyApiError(patches, fwmClient)
 
 	var deleteResp resource.DeleteResponse
 	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, fwmStrategyOrderConfigTestModel())}, &deleteResp)
 	assert.False(t, deleteResp.Diagnostics.HasError(), "Delete failed: %v", deleteResp.Diagnostics.Errors())
 }
 
-// TestFwmStrategyOrderConfigImportSuccess verifies the by-id import sets the
-// locator attribute from the state id.
+// TestFwmStrategyOrderConfigImportSuccess verifies the import addresses the
+// resource by its product: the given string is stored verbatim in the id
+// attribute; the lists stay null and are backfilled by the user
+// configuration after the import.
 func TestFwmStrategyOrderConfigImportSuccess(t *testing.T) {
 	ctx := newFwmStrategyOrderConfigTestContext(t)
 
@@ -493,18 +501,18 @@ func TestFwmStrategyOrderConfigImportSuccess(t *testing.T) {
 	// rewrites the `id` attribute in place, which requires a valid object value.
 	baseModel := fwmStrategyOrderConfigTestModel()
 	baseModel.Id = types.StringNull()
-	baseModel.StrategyId = types.StringNull()
+	baseModel.PreStrategyIdList = types.ListNull(types.StringType)
+	baseModel.PostStrategyIdList = types.ListNull(types.StringType)
 	importResp.State = ctx.state(t, baseModel)
-	res.ImportState(context.Background(), resource.ImportStateRequest{ID: fwmStrategyOrderConfigTestStrategyId}, &importResp)
+	res.ImportState(context.Background(), resource.ImportStateRequest{ID: fwmStrategyOrderConfigTestProduct}, &importResp)
 	if assert.False(t, importResp.Diagnostics.HasError(), "ImportState failed: %v", importResp.Diagnostics.Errors()) {
 		var got svfwm.FwmStrategyOrderConfigResourceModel
 		if diags := importResp.State.Get(context.Background(), &got); diags.HasError() {
 			t.Fatalf("failed to read back state: %v", diags.Errors())
 		}
-		assert.Equal(t, fwmStrategyOrderConfigTestStrategyId, got.Id.ValueString())
-		// The passthrough import only fills `id`; the locator attribute is
-		// backfilled by the Read refresh that Terraform runs right after
-		// the import.
-		assert.True(t, got.StrategyId.IsNull(), "the locator is set by the follow-up Read refresh, not by the import")
+		assert.Equal(t, fwmStrategyOrderConfigTestProduct, got.Id.ValueString(), "the import must store the product verbatim")
+		assert.Equal(t, fwmStrategyOrderConfigTestProduct, got.Product.ValueString(), "the import must also fill the product attribute, otherwise the next apply forces a replacement")
+		assert.True(t, got.PreStrategyIdList.IsNull(), "the lists are backfilled by the user configuration after the import")
+		assert.True(t, got.PostStrategyIdList.IsNull(), "the lists are backfilled by the user configuration after the import")
 	}
 }
