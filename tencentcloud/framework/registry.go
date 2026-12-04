@@ -39,6 +39,7 @@ import (
 	crs "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/crs"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/csip"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/dlc"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/fwm"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ioa"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/kms"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/makers"
@@ -54,25 +55,30 @@ import (
 
 // resourcesMap maps every framework managed resource type name to its factory.
 var resourcesMap = map[string]func() resource.Resource{
-	"tencentcloud_ags_sandbox_tool":                 ags.NewAgsSandboxToolResource,
-	"tencentcloud_ags_sandbox_instance":             ags.NewAgsSandboxInstanceResource,
-	"tencentcloud_cam_update_password_rule_config":  cam.NewCamUpdatePasswordRuleConfigResource,
-	"tencentcloud_config_aggregate_compliance_pack": config.NewConfigAggregateCompliancePackResource,
-	"tencentcloud_cos_vector_bucket":                cos.NewCosVectorBucketResource,
-	"tencentcloud_cos_vector_bucket_policy":         cos.NewCosVectorBucketPolicyResource,
-	"tencentcloud_cos_vector_index":                 cos.NewCosVectorIndexResource,
-	"tencentcloud_ioa_delivery_server":              ioa.NewIoaDeliveryServerResource,
-	"tencentcloud_ioa_delivery_strategy":            ioa.NewIoaDeliveryStrategyResource,
-	"tencentcloud_monitor_dispense_external_rule":   monitor.NewMonitorDispenseExternalRuleResource,
-	"tencentcloud_makers_zone_custom_domain":        makers.NewMakersZoneCustomDomainResource,
-	"tencentcloud_makers_project":                   makers.NewMakersProjectResource,
-	"tencentcloud_makers_project_envs":              makers.NewMakersProjectEnvsResource,
-	"tencentcloud_oceanus_cluster":                  oceanus.NewOceanusClusterResource,
-	"tencentcloud_ssm_secret_version_v2":            ssm.NewSsmSecretVersionV2Resource,
-	"tencentcloud_tdmysql_dbs_backup":               tdmysql.NewTdmysqlDbsBackupResource,
-	"tencentcloud_tdmysql_dbs_backup_policy_config": tdmysql.NewTdmysqlDbsBackupPolicyConfigResource,
-	"tencentcloud_tdmysql_user":                     tdmysql.NewTdmysqlUserResource,
-	"tencentcloud_tdmysql_user_privilege_config":    tdmysql.NewTdmysqlUserPrivilegeConfigResource,
+	"tencentcloud_ags_sandbox_tool":                     ags.NewAgsSandboxToolResource,
+	"tencentcloud_ags_sandbox_instance":                 ags.NewAgsSandboxInstanceResource,
+	"tencentcloud_cam_update_password_rule_config":      cam.NewCamUpdatePasswordRuleConfigResource,
+	"tencentcloud_config_aggregate_compliance_pack":     config.NewConfigAggregateCompliancePackResource,
+	"tencentcloud_cos_vector_bucket":                    cos.NewCosVectorBucketResource,
+	"tencentcloud_cos_vector_bucket_policy":             cos.NewCosVectorBucketPolicyResource,
+	"tencentcloud_cos_vector_index":                     cos.NewCosVectorIndexResource,
+	"tencentcloud_fwm_strategy_order_config":            fwm.NewFwmStrategyOrderConfigResource,
+	"tencentcloud_fwm_edge_acl_rule_order_config":       fwm.NewFwmEdgeAclRuleOrderConfigResource,
+	"tencentcloud_fwm_security_group_rule_order_config": fwm.NewFwmSecurityGroupRuleOrderConfigResource,
+	"tencentcloud_fwm_nat_acl_rule_order_config":        fwm.NewFwmNatAclRuleOrderConfigResource,
+	"tencentcloud_fwm_vpc_acl_rule_order_config":        fwm.NewFwmVpcAclRuleOrderConfigResource,
+	"tencentcloud_ioa_delivery_server":                  ioa.NewIoaDeliveryServerResource,
+	"tencentcloud_ioa_delivery_strategy":                ioa.NewIoaDeliveryStrategyResource,
+	"tencentcloud_monitor_dispense_external_rule":       monitor.NewMonitorDispenseExternalRuleResource,
+	"tencentcloud_makers_zone_custom_domain":            makers.NewMakersZoneCustomDomainResource,
+	"tencentcloud_makers_project":                       makers.NewMakersProjectResource,
+	"tencentcloud_makers_project_envs":                  makers.NewMakersProjectEnvsResource,
+	"tencentcloud_oceanus_cluster":                      oceanus.NewOceanusClusterResource,
+	"tencentcloud_ssm_secret_version_v2":                ssm.NewSsmSecretVersionV2Resource,
+	"tencentcloud_tdmysql_dbs_backup":                   tdmysql.NewTdmysqlDbsBackupResource,
+	"tencentcloud_tdmysql_dbs_backup_policy_config":     tdmysql.NewTdmysqlDbsBackupPolicyConfigResource,
+	"tencentcloud_tdmysql_user":                         tdmysql.NewTdmysqlUserResource,
+	"tencentcloud_tdmysql_user_privilege_config":        tdmysql.NewTdmysqlUserPrivilegeConfigResource,
 }
 
 // dataSourcesMap maps every framework data source type name to its factory.
@@ -119,6 +125,7 @@ var actionsMap = map[string]func() action.Action{
 	"tencentcloud_organization_provision_role_configuration": tco.NewTcoProvisionRoleConfiguration,
 	"tencentcloud_ssl_upload_certificate_instance":           ssl.NewSslUploadCertificateInstance,
 	"tencentcloud_ssm_service":                               ssm.NewSsmServiceAction,
+	"tencentcloud_fwm_dispatch_strategy":                     fwm.NewFwmDispatchStrategy,
 	"tencentcloud_teo_confirm_origin_acl_update":             teo.NewTeoConfirmOriginAclUpdate,
 	"tencentcloud_teo_apply_free_certificate":                teo.NewTeoApplyFreeCertificate,
 	"tencentcloud_teo_plan_for_zone":                         teo.NewTeoPlanForZoneAction,
