@@ -385,6 +385,99 @@ func ResourceTencentCloudTeoSecurityPolicyConfig() *schema.Resource {
 										Optional:    true,
 										Description: "Whether the managed rule semantic analysis option is Enabled is valid only when the Enabled parameter is on. valid values: <li>on: enable. perform semantic analysis on requests before processing them;</li> <li>off: disable. process requests directly without semantic analysis.</li> <br/>default off.",
 									},
+									"semantic_analysis_rules": {
+										Type:        schema.TypeList,
+										Optional:    true,
+										Computed:    true,
+										MaxItems:    1,
+										Description: "Semantic analysis rules configuration. Identifies malicious behaviors in requests (such as SQL injection and XSS attacks) and records logs and blocks malicious requests.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"enabled": {
+													Type:        schema.TypeString,
+													Optional:    true,
+													Description: "Whether the semantic analysis rule is enabled. Valid values: `on`, `off`.",
+												},
+												"rule_actions": {
+													Type:        schema.TypeList,
+													Optional:    true,
+													Description: "Specific configuration of rule items under semantic analysis.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"rule_id": {
+																Type:        schema.TypeString,
+																Required:    true,
+																Description: "Specific items under the managed rule group, which are used to rewrite the configuration content of this individual rule item. Refer to product documentation for details.",
+															},
+															"action": {
+																Type:        schema.TypeList,
+																Required:    true,
+																MaxItems:    1,
+																Description: "Handling action for the managed rule item in RuleId. SecurityAction's Name value supports: <li>Deny: block and respond with an interception page; </li><li>Monitor: observe, do not process requests and record security events in logs; </li><li>Disabled: not enabled, do not scan requests and skip this rule. </li>.",
+																Elem:        securityActionSchema(),
+															},
+														},
+													},
+												},
+												"meta_data": {
+													Type:        schema.TypeList,
+													Computed:    true,
+													Description: "Semantic analysis configuration information, for output only.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"group_detail": {
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "Managed rule group description, for output only.",
+															},
+															"group_name": {
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "Managed rule group name, for output only.",
+															},
+															"rule_details": {
+																Type:        schema.TypeList,
+																Computed:    true,
+																Description: "All sub-rule information under the current managed rule group, for output only.",
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"rule_id": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: "Managed rule Id.",
+																		},
+																		"risk_level": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: "Protection level of managed rules. Valid values: <li>low: low risk; </li><li>medium: medium risk; </li><li>high: high risk; </li><li>extreme: ultra-high risk. </li>.",
+																		},
+																		"description": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: "Rule description.",
+																		},
+																		"tags": {
+																			Type:     schema.TypeSet,
+																			Computed: true,
+																			Elem: &schema.Schema{
+																				Type: schema.TypeString,
+																			},
+																			Description: "Rule tag. Some types of rules do not have tags.",
+																		},
+																		"rule_version": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: "Rule ownership version.",
+																		},
+																	},
+																},
+															},
+														},
+													},
+												},
+											},
+										},
+									},
 									"auto_update": {
 										Type:        schema.TypeList,
 										Optional:    true,
@@ -702,6 +795,12 @@ func ResourceTencentCloudTeoSecurityPolicyConfig() *schema.Resource {
 													Required:    true,
 													Description: "Whether adaptive frequency control is enabled. The possible values are: <li>on: enabled; </li><li>off: disabled. </li>.",
 												},
+												"id": {
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Rule ID of adaptive frequency control, output only.",
+												},
 												"sensitivity": {
 													Type:        schema.TypeString,
 													Optional:    true,
@@ -852,6 +951,12 @@ func ResourceTencentCloudTeoSecurityPolicyConfig() *schema.Resource {
 													Required:    true,
 													Description: "Whether smart client filtering is enabled. The possible values are: <li>on: enabled; </li><li>off: disabled. </li>.",
 												},
+												"id": {
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Rule ID of intelligent client filtering, output only.",
+												},
 												"action": {
 													Type:        schema.TypeList,
 													Optional:    true,
@@ -997,6 +1102,12 @@ func ResourceTencentCloudTeoSecurityPolicyConfig() *schema.Resource {
 													Required:    true,
 													Description: "Whether the anti-theft feature (only applicable to mainland China) is enabled. The possible values are: <li>on: enabled; </li><li>off: disabled. </li>.",
 												},
+												"id": {
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Rule ID of traffic anti-theft protection, output only.",
+												},
 												"action": {
 													Type:        schema.TypeList,
 													Optional:    true,
@@ -1141,6 +1252,12 @@ func ResourceTencentCloudTeoSecurityPolicyConfig() *schema.Resource {
 													Type:        schema.TypeString,
 													Required:    true,
 													Description: "Whether slow attack protection is enabled. The possible values are: <li>on: enabled; </li><li>off: disabled. </li>.",
+												},
+												"id": {
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Rule ID of slow attack protection, output only.",
 												},
 												"action": {
 													Type:        schema.TypeList,
@@ -1351,6 +1468,12 @@ func ResourceTencentCloudTeoSecurityPolicyConfig() *schema.Resource {
 													Type:        schema.TypeString,
 													Optional:    true,
 													Description: "The specific content of the precise rate limit must conform to the expression syntax. For detailed specifications, see the product documentation.",
+												},
+												"mode": {
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Rate limit mode. Valid values: <li>Block: block the access source; </li><li>Throttle: only dispose of excess requests. </li>Defaults to `Block`.",
 												},
 												"count_by": {
 													Type:        schema.TypeSet,
@@ -1963,6 +2086,71 @@ func ResourceTencentCloudTeoSecurityPolicyConfig() *schema.Resource {
 														},
 													},
 												},
+												"account_protection_settings": {
+													Type:        schema.TypeList,
+													Optional:    true,
+													Computed:    true,
+													MaxItems:    1,
+													Description: "Account protection configuration.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"enabled": {
+																Type:        schema.TypeString,
+																Optional:    true,
+																Description: "Whether the account protection feature is enabled. Valid values: `on`, `off`. Defaults to `off`.",
+															},
+															"request_purpose": {
+																Type:        schema.TypeString,
+																Optional:    true,
+																Description: "The request purpose, used to identify the business operation scenario of the request, e.g. `ACCOUNT.LOGIN`, `ACCOUNT.REGISTER`, `PAYMENT.MAKE_PAYMENT`.",
+															},
+															"user_id_source": {
+																Type:        schema.TypeString,
+																Optional:    true,
+																Description: "The location of the user identifier in the request source, where key is replaced by the actual parameter name, e.g. `http.request.cookies[\"key\"]`, `http.request.headers[\"key\"]`, `http.request.uri.args[\"key\"]`.",
+															},
+															"user_risk_profile": {
+																Type:        schema.TypeList,
+																Optional:    true,
+																Computed:    true,
+																MaxItems:    1,
+																Description: "User risk level configuration.",
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"high_risk_min_score": {
+																			Type:        schema.TypeInt,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "The minimum risk score for a high-risk request. Range [2, 99]. Defaults to 50.",
+																		},
+																		"high_risk_request_action": {
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Computed:    true,
+																			MaxItems:    1,
+																			Description: "The handling action for high-risk requests. Defaults to `Monitor`.",
+																			Elem:        securityActionSchema(),
+																		},
+																		"medium_risk_min_score": {
+																			Type:        schema.TypeInt,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "The minimum risk score for a medium-risk request. Range [1, 98]. Defaults to 15.",
+																		},
+																		"medium_risk_request_action": {
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Computed:    true,
+																			MaxItems:    1,
+																			Description: "The handling action for medium-risk requests. Defaults to `Monitor`.",
+																			Elem:        securityActionSchema(),
+																		},
+																	},
+																},
+															},
+														},
+													},
+												},
 											},
 										},
 									},
@@ -2309,6 +2497,44 @@ func ResourceTencentCloudTeoSecurityPolicyConfig() *schema.Resource {
 										MaxItems:    1,
 										Description: "Default deny action configuration for security protection rules other than managed rules (custom rules, rate limiting and Bot management). Supported parameters: `return_custom_page`, `response_code`, `error_page_id`.",
 										Elem:        defaultDenyActionParametersSchema(),
+									},
+								},
+							},
+						},
+						"security_headers_to_origin": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							Computed:    true,
+							MaxItems:    1,
+							Description: "Security headers carried in origin requests. Once configured, requests will carry the corresponding headers back to the origin.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"bot_identification_headers": {
+										Type:     schema.TypeSet,
+										Optional: true,
+										Computed: true,
+										Elem: &schema.Schema{
+											Type: schema.TypeString,
+										},
+										Description: "Bot identification headers carried in origin requests. Valid values: `EO-Bot-Botnet-ID`.",
+									},
+									"bot_management_headers": {
+										Type:     schema.TypeSet,
+										Optional: true,
+										Computed: true,
+										Elem: &schema.Schema{
+											Type: schema.TypeString,
+										},
+										Description: "Advanced bot management module identification result headers carried in origin requests. Valid values: `EO-Bot-Client-Attestation`, `EO-Bot-Client-Risk`, `EO-Bot-Intelligence`, `EO-Bot-IP-Reputation`, `EO-Bot-Known-Tool`, `EO-Bot-Search-Engine`, `EO-Bot-Source-IDC`, `EO-Bot-User-Risk`.",
+									},
+									"client_fingerprint_headers": {
+										Type:     schema.TypeSet,
+										Optional: true,
+										Computed: true,
+										Elem: &schema.Schema{
+											Type: schema.TypeString,
+										},
+										Description: "Client fingerprint headers carried in origin requests. Valid values: `EO-Bot-Fingerprint`.",
 									},
 								},
 							},
@@ -3177,6 +3403,75 @@ func resourceTencentCloudTeoSecurityPolicyConfigRead(d *schema.ResourceData, met
 		if respData.ManagedRules.SemanticAnalysis != nil {
 			managedRulesMap["semantic_analysis"] = respData.ManagedRules.SemanticAnalysis
 		}
+		if respData.ManagedRules.SemanticAnalysisRules != nil {
+			semanticAnalysisRulesMap := map[string]interface{}{}
+			if respData.ManagedRules.SemanticAnalysisRules.Enabled != nil {
+				semanticAnalysisRulesMap["enabled"] = respData.ManagedRules.SemanticAnalysisRules.Enabled
+			}
+
+			if respData.ManagedRules.SemanticAnalysisRules.RuleActions != nil {
+				ruleActionsList := make([]map[string]interface{}, 0, len(respData.ManagedRules.SemanticAnalysisRules.RuleActions))
+				for _, ruleActions := range respData.ManagedRules.SemanticAnalysisRules.RuleActions {
+					ruleActionsMap := map[string]interface{}{}
+					if ruleActions.RuleId != nil {
+						ruleActionsMap["rule_id"] = ruleActions.RuleId
+					}
+
+					if ruleActions.Action != nil {
+						ruleActionsMap["action"] = []interface{}{flattenSecurityAction(ruleActions.Action)}
+					}
+
+					ruleActionsList = append(ruleActionsList, ruleActionsMap)
+				}
+
+				semanticAnalysisRulesMap["rule_actions"] = ruleActionsList
+			}
+
+			if respData.ManagedRules.SemanticAnalysisRules.MetaData != nil {
+				metaDataMap := map[string]interface{}{}
+				if respData.ManagedRules.SemanticAnalysisRules.MetaData.GroupDetail != nil {
+					metaDataMap["group_detail"] = respData.ManagedRules.SemanticAnalysisRules.MetaData.GroupDetail
+				}
+
+				if respData.ManagedRules.SemanticAnalysisRules.MetaData.GroupName != nil {
+					metaDataMap["group_name"] = respData.ManagedRules.SemanticAnalysisRules.MetaData.GroupName
+				}
+
+				if respData.ManagedRules.SemanticAnalysisRules.MetaData.RuleDetails != nil {
+					ruleDetailsList := make([]map[string]interface{}, 0, len(respData.ManagedRules.SemanticAnalysisRules.MetaData.RuleDetails))
+					for _, ruleDetails := range respData.ManagedRules.SemanticAnalysisRules.MetaData.RuleDetails {
+						ruleDetailsMap := map[string]interface{}{}
+						if ruleDetails.RuleId != nil {
+							ruleDetailsMap["rule_id"] = ruleDetails.RuleId
+						}
+
+						if ruleDetails.RiskLevel != nil {
+							ruleDetailsMap["risk_level"] = ruleDetails.RiskLevel
+						}
+
+						if ruleDetails.Description != nil {
+							ruleDetailsMap["description"] = ruleDetails.Description
+						}
+
+						if ruleDetails.Tags != nil {
+							ruleDetailsMap["tags"] = ruleDetails.Tags
+						}
+
+						if ruleDetails.RuleVersion != nil {
+							ruleDetailsMap["rule_version"] = ruleDetails.RuleVersion
+						}
+
+						ruleDetailsList = append(ruleDetailsList, ruleDetailsMap)
+					}
+
+					metaDataMap["rule_details"] = ruleDetailsList
+				}
+
+				semanticAnalysisRulesMap["meta_data"] = []interface{}{metaDataMap}
+			}
+
+			managedRulesMap["semantic_analysis_rules"] = []interface{}{semanticAnalysisRulesMap}
+		}
 
 		if respData.ManagedRules.AutoUpdate != nil {
 			autoUpdateMap := map[string]interface{}{}
@@ -3388,6 +3683,9 @@ func resourceTencentCloudTeoSecurityPolicyConfigRead(d *schema.ResourceData, met
 			if respData.HttpDDoSProtection.AdaptiveFrequencyControl.Enabled != nil {
 				adaptiveFrequencyControlMap["enabled"] = respData.HttpDDoSProtection.AdaptiveFrequencyControl.Enabled
 			}
+			if respData.HttpDDoSProtection.AdaptiveFrequencyControl.Id != nil {
+				adaptiveFrequencyControlMap["id"] = respData.HttpDDoSProtection.AdaptiveFrequencyControl.Id
+			}
 
 			if respData.HttpDDoSProtection.AdaptiveFrequencyControl.Sensitivity != nil {
 				adaptiveFrequencyControlMap["sensitivity"] = respData.HttpDDoSProtection.AdaptiveFrequencyControl.Sensitivity
@@ -3494,6 +3792,9 @@ func resourceTencentCloudTeoSecurityPolicyConfigRead(d *schema.ResourceData, met
 			if respData.HttpDDoSProtection.ClientFiltering.Enabled != nil {
 				clientFilteringMap["enabled"] = respData.HttpDDoSProtection.ClientFiltering.Enabled
 			}
+			if respData.HttpDDoSProtection.ClientFiltering.Id != nil {
+				clientFilteringMap["id"] = respData.HttpDDoSProtection.ClientFiltering.Id
+			}
 
 			if respData.HttpDDoSProtection.ClientFiltering.Action != nil {
 				actionMap := map[string]interface{}{}
@@ -3596,6 +3897,9 @@ func resourceTencentCloudTeoSecurityPolicyConfigRead(d *schema.ResourceData, met
 			if respData.HttpDDoSProtection.BandwidthAbuseDefense.Enabled != nil {
 				bandwidthAbuseDefenseMap["enabled"] = respData.HttpDDoSProtection.BandwidthAbuseDefense.Enabled
 			}
+			if respData.HttpDDoSProtection.BandwidthAbuseDefense.Id != nil {
+				bandwidthAbuseDefenseMap["id"] = respData.HttpDDoSProtection.BandwidthAbuseDefense.Id
+			}
 
 			if respData.HttpDDoSProtection.BandwidthAbuseDefense.Action != nil {
 				actionMap := map[string]interface{}{}
@@ -3697,6 +4001,9 @@ func resourceTencentCloudTeoSecurityPolicyConfigRead(d *schema.ResourceData, met
 
 			if respData.HttpDDoSProtection.SlowAttackDefense.Enabled != nil {
 				slowAttackDefenseMap["enabled"] = respData.HttpDDoSProtection.SlowAttackDefense.Enabled
+			}
+			if respData.HttpDDoSProtection.SlowAttackDefense.Id != nil {
+				slowAttackDefenseMap["id"] = respData.HttpDDoSProtection.SlowAttackDefense.Id
 			}
 
 			if respData.HttpDDoSProtection.SlowAttackDefense.Action != nil {
@@ -3847,6 +4154,10 @@ func resourceTencentCloudTeoSecurityPolicyConfigRead(d *schema.ResourceData, met
 
 				if rules.Condition != nil {
 					rulesMap["condition"] = rules.Condition
+				}
+
+				if rules.Mode != nil {
+					rulesMap["mode"] = rules.Mode
 				}
 
 				if rules.CountBy != nil {
@@ -4256,6 +4567,35 @@ func resourceTencentCloudTeoSecurityPolicyConfigRead(d *schema.ResourceData, met
 					}
 					ruleMap["device_profiles"] = deviceProfilesList
 				}
+				if rule.AccountProtectionSettings != nil {
+					accountProtectionSettingsMap := map[string]interface{}{}
+					if rule.AccountProtectionSettings.Enabled != nil {
+						accountProtectionSettingsMap["enabled"] = rule.AccountProtectionSettings.Enabled
+					}
+					if rule.AccountProtectionSettings.RequestPurpose != nil {
+						accountProtectionSettingsMap["request_purpose"] = rule.AccountProtectionSettings.RequestPurpose
+					}
+					if rule.AccountProtectionSettings.UserIDSource != nil {
+						accountProtectionSettingsMap["user_id_source"] = rule.AccountProtectionSettings.UserIDSource
+					}
+					if rule.AccountProtectionSettings.UserRiskProfile != nil {
+						userRiskProfileMap := map[string]interface{}{}
+						if rule.AccountProtectionSettings.UserRiskProfile.HighRiskMinScore != nil {
+							userRiskProfileMap["high_risk_min_score"] = rule.AccountProtectionSettings.UserRiskProfile.HighRiskMinScore
+						}
+						if rule.AccountProtectionSettings.UserRiskProfile.MediumRiskMinScore != nil {
+							userRiskProfileMap["medium_risk_min_score"] = rule.AccountProtectionSettings.UserRiskProfile.MediumRiskMinScore
+						}
+						if rule.AccountProtectionSettings.UserRiskProfile.HighRiskRequestAction != nil {
+							userRiskProfileMap["high_risk_request_action"] = []interface{}{flattenSecurityAction(rule.AccountProtectionSettings.UserRiskProfile.HighRiskRequestAction)}
+						}
+						if rule.AccountProtectionSettings.UserRiskProfile.MediumRiskRequestAction != nil {
+							userRiskProfileMap["medium_risk_request_action"] = []interface{}{flattenSecurityAction(rule.AccountProtectionSettings.UserRiskProfile.MediumRiskRequestAction)}
+						}
+						accountProtectionSettingsMap["user_risk_profile"] = []interface{}{userRiskProfileMap}
+					}
+					ruleMap["account_protection_settings"] = []interface{}{accountProtectionSettingsMap}
+				}
 				rulesList = append(rulesList, ruleMap)
 			}
 			botManagementMap["client_attestation_rules"] = rulesList
@@ -4466,6 +4806,20 @@ func resourceTencentCloudTeoSecurityPolicyConfigRead(d *schema.ResourceData, met
 			defaultDenyMap["other_modules"] = []interface{}{flattenDenyActionParameters(respData.DefaultDenySecurityActionParameters.OtherModules)}
 		}
 		securityPolicyMap["default_deny_security_action_parameters"] = []interface{}{defaultDenyMap}
+	}
+
+	if respData.SecurityHeadersToOrigin != nil {
+		securityHeadersToOriginMap := map[string]interface{}{}
+		if respData.SecurityHeadersToOrigin.BotIdentificationHeaders != nil {
+			securityHeadersToOriginMap["bot_identification_headers"] = respData.SecurityHeadersToOrigin.BotIdentificationHeaders
+		}
+		if respData.SecurityHeadersToOrigin.BotManagementHeaders != nil {
+			securityHeadersToOriginMap["bot_management_headers"] = respData.SecurityHeadersToOrigin.BotManagementHeaders
+		}
+		if respData.SecurityHeadersToOrigin.ClientFingerprintHeaders != nil {
+			securityHeadersToOriginMap["client_fingerprint_headers"] = respData.SecurityHeadersToOrigin.ClientFingerprintHeaders
+		}
+		securityPolicyMap["security_headers_to_origin"] = []interface{}{securityHeadersToOriginMap}
 	}
 
 	securityPolicyList = append(securityPolicyList, securityPolicyMap)
@@ -4679,6 +5033,30 @@ func resourceTencentCloudTeoSecurityPolicyConfigUpdate(d *schema.ResourceData, m
 
 			if v, ok := managedRulesMap["semantic_analysis"].(string); ok && v != "" {
 				managedRules.SemanticAnalysis = helper.String(v)
+			}
+			if semanticAnalysisRulesMap, ok := helper.ConvertInterfacesHeadToMap(managedRulesMap["semantic_analysis_rules"]); ok {
+				semanticAnalysisRules := teov20220901.SemanticAnalysisRules{}
+				if v, ok := semanticAnalysisRulesMap["enabled"].(string); ok && v != "" {
+					semanticAnalysisRules.Enabled = helper.String(v)
+				}
+
+				if v, ok := semanticAnalysisRulesMap["rule_actions"]; ok {
+					for _, item := range v.([]interface{}) {
+						ruleActionsMap := item.(map[string]interface{})
+						managedRuleAction := teov20220901.ManagedRuleAction{}
+						if v, ok := ruleActionsMap["rule_id"].(string); ok && v != "" {
+							managedRuleAction.RuleId = helper.String(v)
+						}
+
+						if actionMap, ok := helper.ConvertInterfacesHeadToMap(ruleActionsMap["action"]); ok {
+							managedRuleAction.Action = buildSecurityActionFromMap(actionMap)
+						}
+
+						semanticAnalysisRules.RuleActions = append(semanticAnalysisRules.RuleActions, &managedRuleAction)
+					}
+				}
+
+				managedRules.SemanticAnalysisRules = &semanticAnalysisRules
 			}
 
 			if autoUpdateMap, ok := helper.ConvertInterfacesHeadToMap(managedRulesMap["auto_update"]); ok {
@@ -5259,6 +5637,9 @@ func resourceTencentCloudTeoSecurityPolicyConfigUpdate(d *schema.ResourceData, m
 					if v, ok := rulesMap["condition"]; ok {
 						rateLimitingRule.Condition = helper.String(v.(string))
 					}
+					if v, ok := rulesMap["mode"]; ok {
+						rateLimitingRule.Mode = helper.String(v.(string))
+					}
 
 					if v, ok := rulesMap["count_by"]; ok {
 						countBySet := v.(*schema.Set).List()
@@ -5736,6 +6117,36 @@ func resourceTencentCloudTeoSecurityPolicyConfigUpdate(d *schema.ResourceData, m
 							clientAttestationRule.DeviceProfiles = append(clientAttestationRule.DeviceProfiles, &deviceProfile)
 						}
 					}
+					if accountProtectionSettingsMap, ok := helper.ConvertInterfacesHeadToMap(ruleMap["account_protection_settings"]); ok {
+						accountProtectionSettings := teov20220901.AccountProtectionSettings{}
+						if v, ok := accountProtectionSettingsMap["enabled"].(string); ok && v != "" {
+							accountProtectionSettings.Enabled = helper.String(v)
+						}
+						if v, ok := accountProtectionSettingsMap["request_purpose"].(string); ok && v != "" {
+							accountProtectionSettings.RequestPurpose = helper.String(v)
+						}
+						if v, ok := accountProtectionSettingsMap["user_id_source"].(string); ok && v != "" {
+							accountProtectionSettings.UserIDSource = helper.String(v)
+						}
+						if userRiskProfileMap, ok := helper.ConvertInterfacesHeadToMap(accountProtectionSettingsMap["user_risk_profile"]); ok {
+							userRiskProfile := teov20220901.UserRiskProfile{}
+							if v, ok := userRiskProfileMap["high_risk_min_score"].(int); ok {
+								userRiskProfile.HighRiskMinScore = helper.IntUint64(v)
+							}
+							if v, ok := userRiskProfileMap["medium_risk_min_score"].(int); ok {
+								userRiskProfile.MediumRiskMinScore = helper.IntUint64(v)
+							}
+							if highRiskActionMap, ok := helper.ConvertInterfacesHeadToMap(userRiskProfileMap["high_risk_request_action"]); ok {
+								userRiskProfile.HighRiskRequestAction = buildSecurityActionFromMap(highRiskActionMap)
+							}
+							if mediumRiskActionMap, ok := helper.ConvertInterfacesHeadToMap(userRiskProfileMap["medium_risk_request_action"]); ok {
+								userRiskProfile.MediumRiskRequestAction = buildSecurityActionFromMap(mediumRiskActionMap)
+							}
+							accountProtectionSettings.UserRiskProfile = &userRiskProfile
+						}
+						clientAttestationRule.AccountProtectionSettings = &accountProtectionSettings
+					}
+
 					botManagement.ClientAttestationRules = &teov20220901.ClientAttestationRules{
 						Rules: []*teov20220901.ClientAttestationRule{&clientAttestationRule},
 					}
@@ -5936,6 +6347,38 @@ func resourceTencentCloudTeoSecurityPolicyConfigUpdate(d *schema.ResourceData, m
 				defaultDeny.OtherModules = buildDenyActionParametersFromMap(otherModulesMap)
 			}
 			securityPolicy.DefaultDenySecurityActionParameters = &defaultDeny
+		}
+
+		if securityHeadersToOriginMap, ok := helper.ConvertInterfacesHeadToMap(securityPolicyMap["security_headers_to_origin"]); ok {
+			securityHeadersToOrigin := teov20220901.SecurityHeadersToOrigin{}
+			if v, ok := securityHeadersToOriginMap["bot_identification_headers"]; ok {
+				botIdentificationHeadersSet := v.(*schema.Set).List()
+				for i := range botIdentificationHeadersSet {
+					if botIdentificationHeadersSet[i] != nil {
+						botIdentificationHeader := botIdentificationHeadersSet[i].(string)
+						securityHeadersToOrigin.BotIdentificationHeaders = append(securityHeadersToOrigin.BotIdentificationHeaders, &botIdentificationHeader)
+					}
+				}
+			}
+			if v, ok := securityHeadersToOriginMap["bot_management_headers"]; ok {
+				botManagementHeadersSet := v.(*schema.Set).List()
+				for i := range botManagementHeadersSet {
+					if botManagementHeadersSet[i] != nil {
+						botManagementHeader := botManagementHeadersSet[i].(string)
+						securityHeadersToOrigin.BotManagementHeaders = append(securityHeadersToOrigin.BotManagementHeaders, &botManagementHeader)
+					}
+				}
+			}
+			if v, ok := securityHeadersToOriginMap["client_fingerprint_headers"]; ok {
+				clientFingerprintHeadersSet := v.(*schema.Set).List()
+				for i := range clientFingerprintHeadersSet {
+					if clientFingerprintHeadersSet[i] != nil {
+						clientFingerprintHeader := clientFingerprintHeadersSet[i].(string)
+						securityHeadersToOrigin.ClientFingerprintHeaders = append(securityHeadersToOrigin.ClientFingerprintHeaders, &clientFingerprintHeader)
+					}
+				}
+			}
+			securityPolicy.SecurityHeadersToOrigin = &securityHeadersToOrigin
 		}
 
 		request.SecurityPolicy = &securityPolicy
