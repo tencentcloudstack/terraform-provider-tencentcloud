@@ -198,3 +198,38 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 
 	return
 }
+
+// OperateRiskRulePolicy enables or disables the custom risk rule policy via
+// the OperateRiskRulePolicy API. This is a one-shot write operation for the
+// csip action; the response only carries a message and no state is kept.
+func (me *CsipService) OperateRiskRulePolicy(ctx context.Context, request *csip.OperateRiskRulePolicyRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipClient().OperateRiskRulePolicyWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("operate csip risk rule policy response is nil"))
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return err
+	}
+
+	return
+}
