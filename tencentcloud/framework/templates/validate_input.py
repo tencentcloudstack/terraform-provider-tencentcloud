@@ -158,13 +158,20 @@ def validate(data):
             segs = rid.split("#")
             if len(segs) < 2 or any(not s.strip() for s in segs):
                 errs.append("attachment `resource_id` must be `#`-joined with at least two non-empty segments")
-        if rt in ("general", "config"):
+        if rt == "general":
             if rid in ("-", "fwHelper.BuildToken()"):
-                errs.append(f"{rt} `resource_id` must name a field, not a placeholder literal")
-            if rt == "config" and not all(re.match(r"^[A-Za-z][A-Za-z0-9]*$", s) for s in rid.split("#")):
-                errs.append("config `resource_id` must be a locator field name (or `#`-joined names)")
-            if rt == "general" and not re.match(r"^[A-Za-z][A-Za-z0-9]*(#[A-Za-z][A-Za-z0-9]*)*$", rid):
+                errs.append("general `resource_id` must name an SDK field, not a placeholder literal")
+            elif not re.match(r"^[A-Za-z][A-Za-z0-9]*(#[A-Za-z][A-Za-z0-9]*)*$", rid):
                 errs.append("general `resource_id` must be an SDK field name (or `#`-joined names)")
+        if rt == "config":
+            # config has two legal id shapes: (A) a locator input field name
+            # (or `#`-joined names), (B) the fixed literal fwHelper.BuildToken()
+            # for account-wide / global singleton configs that have no locator key.
+            if rid == "-":
+                errs.append("config `resource_id` must be a locator field name (or `#`-joined names), or the literal `fwHelper.BuildToken()` for a global singleton config")
+            elif rid != "fwHelper.BuildToken()" and not all(
+                    re.match(r"^[A-Za-z][A-Za-z0-9]*$", s) for s in rid.split("#")):
+                errs.append("config `resource_id` must be a locator field name (or `#`-joined names), or the literal `fwHelper.BuildToken()`")
 
     # 5. entries
     uid_names = {}
@@ -337,7 +344,9 @@ def selftest():
                    "update": [{"name": "ModifyX", "capi_uid": "iacpcapi-bbb", "async_info": {}}]}}
     expect("legal config (x_virtual_env omitted)", cfg, True)
     expect("config with create", {**cfg, "api": {**cfg["api"], "create": cfg["api"]["update"]}}, False, "must be empty")
-    expect("config fixed-constant id", {**cfg, "resource_id": "-"}, False, "placeholder")
+    expect("config fixed-constant id", {**cfg, "resource_id": "-"}, False, "global singleton")
+    expect("legal config with BuildToken id (global singleton)", {**cfg, "resource_id": "fwHelper.BuildToken()"}, True)
+    expect("config with BuildToken + locator segments", {**cfg, "resource_id": "fwHelper.BuildToken()#InstanceId"}, False, "BuildToken")
 
     att = {**cfg, "resource_type": "attachment", "resource_name": "tencentcloud_tdmysql_x_attachment",
            "resource_id": "InstanceId#SecurityGroupId",
