@@ -1,3 +1,14 @@
+## 1.83.48(December 04, 2026)
+
+FEATURES:
+
+* **New Action:** `tencentcloud_fwm_dispatch_strategy` ([#4739](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4739))
+* **New Resource:** `tencentcloud_fwm_edge_acl_rule_order_config` ([#4739](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4739))
+* **New Resource:** `tencentcloud_fwm_nat_acl_rule_order_config` ([#4739](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4739))
+* **New Resource:** `tencentcloud_fwm_security_group_rule_order_config` ([#4739](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4739))
+* **New Resource:** `tencentcloud_fwm_strategy_order_config` ([#4739](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4739))
+* **New Resource:** `tencentcloud_fwm_vpc_acl_rule_order_config` ([#4739](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4739))
+
 ## 1.83.47(December 02, 2026)
 
 FEATURES:
