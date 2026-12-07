@@ -2774,6 +2774,9 @@ tencentcloud_csip_check_view_risks
 Resource
 tencentcloud_csip_risk_center
 
+Action
+tencentcloud_csip_operate_risk_rule_policy
+
 CDC
 Data Source
 tencentcloud_cdc_dedicated_cluster_hosts
