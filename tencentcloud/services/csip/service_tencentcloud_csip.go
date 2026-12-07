@@ -198,3 +198,85 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 
 	return
 }
+
+const csipOrganizationUserInfoPageSize = int64(100)
+
+// DescribeOrganizationUserInfo queries the list of organization account
+// users. The API pages (Filter.Offset/Filter.Limit), so this method carries
+// the paging loop internally and returns the complete list; the TotalCount is
+// an internal paging detail and never part of the return value. The enum
+// lists (JoinTypeLst/CloudTypeLst) are constant across pages, so they are
+// collected from the first page only to avoid duplicated entries.
+func (me *CsipService) DescribeOrganizationUserInfo(ctx context.Context, request *csip.DescribeOrganizationUserInfoRequest) (
+	dataList []*csip.OrganizationUserInfo,
+	joinTypeList []*csip.FilterDataObject,
+	cloudTypeList []*csip.FilterDataObject,
+	errRet error,
+) {
+	logId := tccommon.GetLogId(ctx)
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	if request.Filter == nil {
+		request.Filter = &csip.Filter{}
+	}
+
+	var (
+		offset int64 = 0
+		limit  int64 = csipOrganizationUserInfoPageSize
+	)
+
+	dataList = make([]*csip.OrganizationUserInfo, 0)
+	joinTypeList = make([]*csip.FilterDataObject, 0)
+	cloudTypeList = make([]*csip.FilterDataObject, 0)
+
+	for {
+		request.Filter.Offset = &offset
+		request.Filter.Limit = &limit
+
+		var response *csip.DescribeOrganizationUserInfoResponse
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseCsipClient().DescribeOrganizationUserInfo(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+			response = result
+			return nil
+		})
+		if err != nil {
+			errRet = err
+			return
+		}
+		if response == nil || response.Response == nil {
+			errRet = fmt.Errorf("DescribeOrganizationUserInfo returned an empty response")
+			return
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+		dataList = append(dataList, response.Response.Data...)
+
+		if offset == 0 {
+			joinTypeList = append(joinTypeList, response.Response.JoinTypeLst...)
+			cloudTypeList = append(cloudTypeList, response.Response.CloudTypeLst...)
+		}
+
+		if len(response.Response.Data) < 1 {
+			break
+		}
+
+		if int64(len(response.Response.Data)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
