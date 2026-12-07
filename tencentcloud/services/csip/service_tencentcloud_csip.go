@@ -22,6 +22,7 @@ type CsipService struct {
 }
 
 const csipCheckViewRisksPageSize = uint64(100)
+const csipCustomRiskRulesPageSize = uint64(100)
 
 // DescribeCheckViewRisks queries the cloud asset configuration risks under the
 // check item view. The API pages (Offset/Limit), so this method carries the
@@ -94,6 +95,106 @@ func (me *CsipService) DescribeCheckViewRisks(ctx context.Context, request *csip
 		}
 
 		if uint64(len(response.Response.CheckViewRiskList)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// DescribeCustomRiskRules queries the custom risk rule configurations.
+// The API pages (Offset/Limit), so this method carries the paging loop
+// internally and returns the complete lists; the TotalCount is an internal
+// paging detail and never part of the return value.
+func (me *CsipService) DescribeCustomRiskRules(ctx context.Context, request *csip.DescribeCustomRiskRulesRequest) (
+	riskRuleList []*csip.CustomRiskRuleItem,
+	providerList []*csip.AttributeOptionSet,
+	assetTypeList []*csip.AttributeOptionSet,
+	standardNameList []*csip.StandardItem,
+	ruleSeverityList []*csip.RuleStatisticsItem,
+	checkTypeList []*csip.RuleStatisticsItem,
+	classifyList []*csip.RuleStatisticsItem,
+	standardList []*csip.RuleStatisticsItem,
+	errRet error,
+) {
+	logId := tccommon.GetLogId(ctx)
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var (
+		offset uint64 = 0
+		limit  uint64 = csipCustomRiskRulesPageSize
+	)
+
+	riskRuleList = make([]*csip.CustomRiskRuleItem, 0)
+	providerList = make([]*csip.AttributeOptionSet, 0)
+	assetTypeList = make([]*csip.AttributeOptionSet, 0)
+	standardNameList = make([]*csip.StandardItem, 0)
+	ruleSeverityList = make([]*csip.RuleStatisticsItem, 0)
+	checkTypeList = make([]*csip.RuleStatisticsItem, 0)
+	classifyList = make([]*csip.RuleStatisticsItem, 0)
+	standardList = make([]*csip.RuleStatisticsItem, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		var response *csip.DescribeCustomRiskRulesResponse
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseCsipClient().DescribeCustomRiskRules(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+			response = result
+			return nil
+		})
+		if err != nil {
+			errRet = err
+			return
+		}
+		if response == nil || response.Response == nil {
+			errRet = fmt.Errorf("DescribeCustomRiskRules returned an empty response")
+			return
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+		riskRuleList = append(riskRuleList, response.Response.RiskRuleList...)
+		if len(response.Response.ProviderList) > 0 {
+			providerList = append(providerList, response.Response.ProviderList...)
+		}
+		if len(response.Response.AssetTypeList) > 0 {
+			assetTypeList = append(assetTypeList, response.Response.AssetTypeList...)
+		}
+		if len(response.Response.StandardNameList) > 0 {
+			standardNameList = append(standardNameList, response.Response.StandardNameList...)
+		}
+		if len(response.Response.RuleSeverityList) > 0 {
+			ruleSeverityList = append(ruleSeverityList, response.Response.RuleSeverityList...)
+		}
+		if len(response.Response.CheckTypeList) > 0 {
+			checkTypeList = append(checkTypeList, response.Response.CheckTypeList...)
+		}
+		if len(response.Response.ClassifyList) > 0 {
+			classifyList = append(classifyList, response.Response.ClassifyList...)
+		}
+		if len(response.Response.StandardList) > 0 {
+			standardList = append(standardList, response.Response.StandardList...)
+		}
+
+		if len(response.Response.RiskRuleList) < 1 {
+			break
+		}
+
+		if uint64(len(response.Response.RiskRuleList)) < limit {
 			break
 		}
 

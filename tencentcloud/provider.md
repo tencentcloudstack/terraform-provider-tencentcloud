@@ -2770,6 +2770,7 @@ tencentcloud_cdwpg_userhba
 CSIP
 Data Source
 tencentcloud_csip_check_view_risks
+tencentcloud_csip_custom_risk_rules
 
 Resource
 tencentcloud_csip_risk_center
