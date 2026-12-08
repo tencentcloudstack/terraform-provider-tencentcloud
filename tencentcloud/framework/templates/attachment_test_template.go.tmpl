@@ -7,7 +7,7 @@
 //           package as sv<product>.
 //
 // Run command (the -gcflags disable inlining, which gomonkey needs):
-//   go test ./tencentcloud/services/<product>/ -run "Test<Name>" -v -count=1 -gcflags="all=-l"
+//   go test -p 2 ./tencentcloud/services/<product>/ -run "Test<Name>" -v -count=1 -gcflags="all=-l"
 //
 // Key shape (same as the general resource test, different lifecycle):
 //   - plan/state are built via tfsdk.Plan / tfsdk.State carrying the schema,
@@ -58,12 +58,14 @@ func demoWidgetAttachmentStr(v string) *string { return &v }
 func demoWidgetAttachmentTestGadget() *demov20230101.Gadget {
 	return &demov20230101.Gadget{
 		GadgetId: demoWidgetAttachmentStr(demoWidgetAttachmentTestGadgetId),
-		WidgetBindings: []*demov20230101.WidgetBinding{{
-			GadgetId:    demoWidgetAttachmentStr(demoWidgetAttachmentTestGadgetId),
-			WidgetId:    demoWidgetAttachmentStr(demoWidgetAttachmentTestWidgetId),
-			BoundAt:     demoWidgetAttachmentStr(demoWidgetAttachmentTestBoundAt),
-			BoundStatus: demoWidgetAttachmentStr(demoWidgetAttachmentTestBoundStatus),
-		}},
+		WidgetBindings: []*demov20230101.WidgetBinding{
+			{
+				GadgetId:    demoWidgetAttachmentStr(demoWidgetAttachmentTestGadgetId),
+				WidgetId:    demoWidgetAttachmentStr(demoWidgetAttachmentTestWidgetId),
+				BoundAt:     demoWidgetAttachmentStr(demoWidgetAttachmentTestBoundAt),
+				BoundStatus: demoWidgetAttachmentStr(demoWidgetAttachmentTestBoundStatus),
+			},
+		},
 	}
 }
 
@@ -182,7 +184,13 @@ func TestDemoWidgetAttachmentCreateSuccess(t *testing.T) {
 	})
 	stubDemoWidgetAttachmentDescribe(patches, demoClient, []*demov20230101.Gadget{demoWidgetAttachmentTestGadget()})
 
+	// The framework marks Computed values planned with a null config as
+	// unknown (MarkComputedNilsAsUnknown); the apply path must resolve them
+	// from the read-back (a null plan value would be a KNOWN value that has to
+	// stay verbatim and would hide the merge).
 	model := demoWidgetAttachmentTestModel()
+	model.BoundAt = types.StringUnknown()
+	model.BoundStatus = types.StringUnknown()
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
@@ -284,9 +292,11 @@ func TestDemoWidgetAttachmentReadNotFound(t *testing.T) {
 
 	ctx := newDemoWidgetAttachmentTestContext(t)
 	demoClient := patchDemoWidgetAttachmentSdkClient(patches, ctx.client)
-	stubDemoWidgetAttachmentDescribe(patches, demoClient, []*demov20230101.Gadget{{
-		GadgetId: demoWidgetAttachmentStr(demoWidgetAttachmentTestGadgetId),
-	}})
+	stubDemoWidgetAttachmentDescribe(patches, demoClient, []*demov20230101.Gadget{
+		{
+			GadgetId: demoWidgetAttachmentStr(demoWidgetAttachmentTestGadgetId),
+		},
+	})
 
 	var readResp resource.ReadResponse
 	readResp.State = ctx.state(t, demoWidgetAttachmentTestModel())

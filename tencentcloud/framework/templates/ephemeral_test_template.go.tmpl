@@ -7,7 +7,7 @@
 //           package as sv<product>.
 //
 // Run command (the -gcflags disable inlining, which gomonkey needs):
-//   go test ./tencentcloud/services/<product>/ -run "Test<Name>" -v -count=1 -gcflags="all=-l"
+//   go test -p 2 ./tencentcloud/services/<product>/ -run "Test<Name>" -v -count=1 -gcflags="all=-l"
 //
 // Key shape (an ephemeral resource has NO state and NO id):
 //   - the input is a tfsdk.Config whose Raw value is a tftypes object

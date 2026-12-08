@@ -1,7 +1,9 @@
 // TEMPLATE: framework managed-resource skeleton — codegen subtype "general"
 // (full CRUD with a real cloud id).
-// Golden source: tencentcloud/services/makers/resource_tc_makers_project.go
-// (typical CRUD resource with composite id and import support).
+// Structure reference: tencentcloud/services/makers/resource_tc_makers_project.go
+// (typical CRUD resource with a composite id and import support). That file is
+// an EARLY implementation and still imports tencentcloud/internal/helper — copy
+// its structure only; every conversion here uses fwHelper (conventions §3.2).
 //
 // Location: tencentcloud/services/<product>/resource_tc_<name>.go
 // Package:  the product package (same as SDKv2 references of that product).
@@ -14,6 +16,14 @@
 //   - which attributes are Required / Optional / Optional+Computed / Computed
 //   - which attributes RequiresReplace (no Update API coverage)
 //   - import support (fw.WithImportByID or custom ImportState)
+
+// TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
+//   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
+//     the whole schema ("cannot set both Computed and Required"). "User sets it
+//     and the cloud echoes it" is Optional+Computed.
+//   - NEVER a `Default` / `DefaultValue` on any attribute, and no
+//     `resource/schema/*default` import: an API-side default ("defaults to X")
+//     is stated in Description ONLY, never set on the attribute.
 
 package demo
 
@@ -78,7 +88,7 @@ type DemoWidgetResourceModel struct {
 	// TEMPLATE: user-facing attributes. One representative of each kind:
 	Name     types.String `tfsdk:"name"`      // Required
 	ZoneId   types.String `tfsdk:"zone_id"`   // Required + RequiresReplace
-	Remark   types.String `tfsdk:"remark"`    // Optional
+	Remark   types.String `tfsdk:"remark"`    // Optional + Computed
 	Tags     types.List   `tfsdk:"tags"`      // Optional, list of string
 	Status   types.String `tfsdk:"status"`    // Computed
 	CreateOn types.String `tfsdk:"create_on"` // Computed
@@ -119,9 +129,20 @@ func (r *DemoWidgetResource) Schema(ctx context.Context, _ resource.SchemaReques
 					stringplanmodifier.RequiresReplace(),
 				},
 			},
+			// TEMPLATE: Optional+Computed — the user may omit it and the cloud
+			// always reports a value. UseStateForUnknown keeps the omitted
+			// value stable across updates (no "(known after apply)" noise when
+			// another attribute changes). Its safety precondition is the apply
+			// merge in applyDemoWidgetReadBack: an UNKNOWN plan adopts the
+			// cloud value, a KNOWN plan stays verbatim (conventions.md
+			// section 2).
 			"remark": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Remark of the widget.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			// TEMPLATE: attribute shape selection — repeated scalars use
 			// schema.ListAttribute (order matters) or schema.SetAttribute
@@ -145,12 +166,12 @@ func (r *DemoWidgetResource) Schema(ctx context.Context, _ resource.SchemaReques
 			// below) only on explicit user request; async task ids NEVER
 			// (conventions.md section 2).
 			// TEMPLATE: UseStateForUnknown per the conventions.md section 2
-			// decision matrix: REQUIRED on Computed values that never change
+			// decision matrix: use it on Computed values that never change
 			// after creation (id, create_on) and on user-omittable
-			// Optional+Computed fields; FORBIDDEN on values the cloud changes
-			// on its own or after an update (status) — the plan would promise
-			// the old value and Terraform would fail the apply with
-			// "inconsistent result after apply".
+			// Optional+Computed fields (keeps the plan stable); NEVER on
+			// values the cloud changes on its own or after an update (status)
+			// — the plan would promise the old value and Terraform would fail
+			// the apply with "inconsistent result after apply".
 			"status": schema.StringAttribute{
 				Computed:    true,
 				Description: "Status of the widget.",
@@ -216,13 +237,14 @@ func (r *DemoWidgetResource) Create(ctx context.Context, req resource.CreateRequ
 	// (CreateWidget -> createWidgetRequest), never `request`/`request1`
 	// (conventions.md section 3).
 	createWidgetRequest := demov20230101.NewCreateWidgetRequest()
-	createWidgetRequest.Name = plan.Name.ValueStringPointer()
-	createWidgetRequest.ZoneId = plan.ZoneId.ValueStringPointer()
-	// TEMPLATE: optional attributes are only sent when known; keep this
-	// null/unknown guard for every Optional field.
-	if !plan.Remark.IsNull() && !plan.Remark.IsUnknown() {
-		createWidgetRequest.Remark = plan.Remark.ValueStringPointer()
-	}
+	// TEMPLATE: write-direction scalars ALWAYS go through the
+	// fwHelper.*PointerFromValue family (String/Int64/Uint64/Bool/Float64):
+	// null/unknown yields nil ("do not send this field"), so no manual
+	// IsNull/IsUnknown guard is needed — an unknown Optional+Computed
+	// attribute (remark, omitted by the user) is simply not sent.
+	createWidgetRequest.Name = fwHelper.StringPointerFromValue(plan.Name)
+	createWidgetRequest.ZoneId = fwHelper.StringPointerFromValue(plan.ZoneId)
+	createWidgetRequest.Remark = fwHelper.StringPointerFromValue(plan.Remark)
 
 	// TEMPLATE: an Optional collection that the SDK takes as []*string is
 	// expanded with fwHelper.PointersFromList[E] (PointersFromSet for a Set;
@@ -279,8 +301,11 @@ func (r *DemoWidgetResource) Create(ctx context.Context, req resource.CreateRequ
 	plan.Id = types.StringValue(widgetId)
 
 	// TEMPLATE: Computed attributes are unknown at this point and a state
-	// cannot hold unknown values — normalize them to null before the
-	// defensive persist below (see normalizeComputedUnknowns).
+	// cannot hold unknown values. The defensive persist below stores a
+	// normalized COPY (unknown -> null); the original `planned` model keeps
+	// its unknowns, because the final merge (applyDemoWidgetReadBack) must
+	// know which attributes were unknown in the plan.
+	planned := plan
 	normalizeDemoWidgetComputedUnknowns(&plan)
 
 	// Persist the identity before reading back so a partial failure still
@@ -322,8 +347,12 @@ func (r *DemoWidgetResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
-	resp.Diagnostics.Append(refreshDemoWidgetModel(ctx, &plan, item)...)
-	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	// TEMPLATE: the apply path merges the read-back into the PLANNED model:
+	// known planned values stay verbatim, only unknown ones adopt the cloud
+	// value (see applyDemoWidgetReadBack). The Read-time refresh
+	// (refreshDemoWidgetModel) is NOT used here.
+	applyDemoWidgetReadBack(&planned, item)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &planned)...)
 }
 
 // Read handles `terraform refresh` and post-apply state refresh.
@@ -415,13 +444,8 @@ func (r *DemoWidgetResource) Update(ctx context.Context, req resource.UpdateRequ
 
 		modifyWidgetRequest := demov20230101.NewModifyWidgetRequest()
 		modifyWidgetRequest.WidgetId = fwHelper.String(widgetId)
-		if !plan.Name.IsNull() && !plan.Name.IsUnknown() {
-			modifyWidgetRequest.Name = plan.Name.ValueStringPointer()
-		}
-
-		if !plan.Remark.IsNull() && !plan.Remark.IsUnknown() {
-			modifyWidgetRequest.Remark = plan.Remark.ValueStringPointer()
-		}
+		modifyWidgetRequest.Name = fwHelper.StringPointerFromValue(plan.Name)
+		modifyWidgetRequest.Remark = fwHelper.StringPointerFromValue(plan.Remark)
 
 		taskId, err := service.ModifyWidget(ctx, modifyWidgetRequest)
 		if err != nil {
@@ -462,7 +486,8 @@ func (r *DemoWidgetResource) Update(ctx context.Context, req resource.UpdateRequ
 	}
 
 	plan.Id = state.Id
-	resp.Diagnostics.Append(refreshDemoWidgetModel(ctx, &plan, item)...)
+	// TEMPLATE: apply-path merge, NOT the Read-time refresh (see Create).
+	applyDemoWidgetReadBack(&plan, item)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -515,7 +540,10 @@ func (r *DemoWidgetResource) Delete(ctx context.Context, req resource.DeleteRequ
 	}
 }
 
-// refreshDemoWidgetModel copies cloud-owned fields into the model.
+// refreshDemoWidgetModel copies cloud-owned fields into the model for READ
+// (refresh / import): the cloud truth is recorded, drift becomes visible.
+// It is NEVER called from the apply path — Create/Update use
+// applyDemoWidgetReadBack (plan-equality merge).
 //
 // TEMPLATE: two conversion families, chosen per attribute kind:
 //   - USER-CONFIGURABLE attributes (Required, or Optional): a cloud-omitted
@@ -552,10 +580,45 @@ func refreshDemoWidgetModel(ctx context.Context, m *DemoWidgetResourceModel, ite
 	return diags
 }
 
+// applyDemoWidgetReadBack merges the post-write read-back into the PLANNED
+// model for Create and Update. Terraform core requires the final state to
+// equal the plan wherever the plan was KNOWN, so:
+//   - a KNOWN planned value (user-set, or substituted by UseStateForUnknown)
+//     stays VERBATIM — never adopt a diverging cloud value here, it would
+//     fail the apply with "inconsistent result after apply"; cloud drift
+//     surfaces through Read (refreshDemoWidgetModel) in the next plan;
+//   - an UNKNOWN planned value (Computed, or an Optional+Computed attribute
+//     the user omitted at create) adopts the cloud value, and is always
+//     resolved to a known value or null — never persisted as unknown.
+//
+// Required/Optional attributes without Computed are never unknown, so they
+// are not touched here.
+func applyDemoWidgetReadBack(m *DemoWidgetResourceModel, item *demov20230101.Widget) {
+	if item == nil {
+		return
+	}
+
+	if m.Remark.IsUnknown() {
+		m.Remark = fwHelper.StringPointerValueOrNull(item.Remark)
+	}
+
+	if m.Status.IsUnknown() {
+		m.Status = fwHelper.StringPointerValueOrNull(item.Status)
+	}
+
+	if m.CreateOn.IsUnknown() {
+		m.CreateOn = fwHelper.StringPointerValueOrNull(item.CreateOn)
+	}
+}
+
 // normalizeDemoWidgetComputedUnknowns rewrites unknown computed attributes to
 // null so the model can be persisted into state before the read-back fills
 // them with the cloud-side values.
 func normalizeDemoWidgetComputedUnknowns(m *DemoWidgetResourceModel) {
+	if m.Remark.IsUnknown() {
+		m.Remark = types.StringNull()
+	}
+
 	if m.Status.IsUnknown() {
 		m.Status = types.StringNull()
 	}
