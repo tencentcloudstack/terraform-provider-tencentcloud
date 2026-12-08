@@ -20,6 +20,14 @@
 //     fixed literal fwHelper.BuildToken()): set it at the end of a successful
 //     Read via config.Id = types.StringValue(fwHelper.BuildToken())
 
+// TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
+//   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
+//     the whole schema ("cannot set both Computed and Required"). "User sets it
+//     and the cloud echoes it" is Optional+Computed.
+//   - NEVER a `Default` / `DefaultValue` on any attribute, and no
+//     `*/schema/*default` import: an API-side default ("defaults to X")
+//     is stated in Description ONLY, never set on the attribute.
+
 package demo
 
 import (
@@ -145,9 +153,9 @@ func (d *DemoWidgetsDataSource) Read(ctx context.Context, req datasource.ReadReq
 	}
 
 	describeWidgetsRequest := demov20230101.NewDescribeWidgetsRequest()
-	if !config.Name.IsNull() && !config.Name.IsUnknown() {
-		describeWidgetsRequest.Name = config.Name.ValueStringPointer()
-	}
+	// TEMPLATE: an optional scalar filter — fwHelper.StringPointerFromValue
+	// (null/unknown -> nil, i.e. no filter): no manual guard.
+	describeWidgetsRequest.Name = fwHelper.StringPointerFromValue(config.Name)
 
 	// TEMPLATE: an optional list filter that the SDK takes as []*string —
 	// fwHelper.PointersFromList[string] (null/unknown -> nil, i.e. no filter).

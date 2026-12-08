@@ -1,5 +1,6 @@
-// TEMPLATE: framework GLOBAL CONFIG-resource UNIT TEST skeleton (gomonkey
-// stubbed style — no real cloud credentials, no TF_ACC).
+// TEMPLATE: framework CONFIG FORM-B (account-level / global singleton)
+// resource UNIT TEST skeleton (gomonkey stubbed style — no real cloud
+// credentials, no TF_ACC).
 //
 // Location: tencentcloud/services/<product>/resource_tc_<name>_test.go
 // Package:  external test package <product>_test, importing the service
@@ -11,9 +12,10 @@
 // Key shape (same as the parent-locator config test, different identity):
 //   - plan/state are built via tfsdk.Plan / tfsdk.State carrying the schema,
 //     populated from the MODEL struct;
-//   - a global config resource has NO locator attribute and NO create API:
-//     Create mints the state id with fwHelper.BuildUUID(), Create and Update
-//     share ONE apply path (write API, then read back), Delete is a no-op;
+//   - a form-B config resource has NO locator attribute and NO create API:
+//     Create mints the state id with fwHelper.BuildToken() at the end, Create
+//     and Update share ONE apply path (write API, then read back), Delete is
+//     a no-op;
 //   - every package-level name carries the RESOURCE-qualified prefix
 //     (demoAccountQuota...): the product directory shares one external test
 //     package across all generated resources, bare names collide.
@@ -179,13 +181,13 @@ func (c *demoAccountQuotaTestContext) state(t *testing.T, m svdemo.DemoAccountQu
 	return state
 }
 
-// TestDemoAccountQuotaSchemaHasNoLocator verifies a global configuration
+// TestDemoAccountQuotaSchemaHasNoLocator verifies a form-B configuration
 // exposes no locator attribute (its APIs take none).
 func TestDemoAccountQuotaSchemaHasNoLocator(t *testing.T) {
 	ctx := newDemoAccountQuotaTestContext(t)
 
 	if _, ok := ctx.schema.Attributes["instance_id"]; ok {
-		t.Error("a global config must not declare a locator attribute")
+		t.Error("a form-B config must not declare a locator attribute")
 	}
 	if _, ok := ctx.schema.Attributes["id"]; !ok {
 		t.Error("the id attribute is missing")
@@ -193,8 +195,9 @@ func TestDemoAccountQuotaSchemaHasNoLocator(t *testing.T) {
 }
 
 // TestDemoAccountQuotaCreateSuccess verifies Create mints the state id with
-// fwHelper.BuildUUID() (never a fixed constant), sends the settings through
-// the write API and records the cloud-reported values.
+// fwHelper.BuildToken() (never a fixed constant, never a cloud response),
+// sends the settings through the write API and records the cloud-reported
+// values.
 func TestDemoAccountQuotaCreateSuccess(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
@@ -229,10 +232,12 @@ func TestDemoAccountQuotaCreateSuccess(t *testing.T) {
 	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	// The id is a provider-minted UUID: assert its shape, never its value.
+	// The id is an opaque provider-minted token (fwHelper.BuildToken encodes
+	// 16 random bytes as base64 -> 24 characters): assert its shape, never its
+	// value.
 	minted := got.Id.ValueString()
-	if len(minted) != 36 || minted[8] != '-' || minted[13] != '-' || minted[18] != '-' || minted[23] != '-' {
-		t.Errorf("id = %q, want a provider-minted UUID", minted)
+	if len(minted) != 24 {
+		t.Errorf("id = %q, want a 24-character provider-minted token", minted)
 	}
 	if minted == demoAccountQuotaTestImportedId {
 		t.Error("id must be minted by Create, not copied from the plan")
@@ -559,9 +564,9 @@ func importDemoAccountQuota(t *testing.T, ctx *demoAccountQuotaTestContext, id s
 	return false, got.Id.ValueString()
 }
 
-// TestDemoAccountQuotaImportAcceptsAnyNonEmptyId verifies the id of a global
-// configuration carries no cloud meaning: any non-empty string is taken
-// as-is (no UUID or fixed value is required).
+// TestDemoAccountQuotaImportAcceptsAnyNonEmptyId verifies the id of a form-B
+// configuration carries no cloud meaning: any non-empty string is taken as-is
+// (no particular value is required).
 func TestDemoAccountQuotaImportAcceptsAnyNonEmptyId(t *testing.T) {
 	ctx := newDemoAccountQuotaTestContext(t)
 

@@ -13,8 +13,8 @@
 // apply-for-unblock, upload-certificate-like flows.
 //
 // TEMPLATE: HARD FACTS about the framework action API (verified against the
-// vendored terraform-plugin-framework — generated code that violates any of
-// them does not compile):
+// vendored terraform-plugin-framework; the API-shape facts below are
+// compile-time constraints — violating them does not compile):
 //   - action.InvokeResponse has NO State field: an action never writes
 //     state, so there is NO `id` attribute and NO resp.State.Set call;
 //   - action/schema attributes have NO Computed / Default / PlanModifiers /
@@ -30,13 +30,13 @@
 // (the polling API decides; the task id field name follows the vendored SDK,
 // see service_template.go.tmpl).
 
-// TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
-//   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
-//     the whole schema ("cannot set both Computed and Required"). "User sets it
-//     and the cloud echoes it" is Optional+Computed.
-//   - NEVER a `Default` / `DefaultValue` on any attribute, and no
-//     `resource/schema/*default` import: an API-side default ("defaults to X")
-//     is stated in Description ONLY, never set on the attribute.
+// TEMPLATE: SCHEMA HARD RULES:
+//   - NEVER `Computed` / `Default` / `PlanModifiers` / `Sensitive` on an
+//     action attribute — the action schema struct has no such fields, so the
+//     code does not compile (there is no "user sets it and the cloud echoes
+//     it" case: an action has no state).
+//   - NEVER a `*/schema/*default` import: an API-side default ("defaults to
+//     X") is stated in Description ONLY, never set on the attribute.
 
 package demo
 
