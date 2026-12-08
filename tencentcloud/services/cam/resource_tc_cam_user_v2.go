@@ -306,7 +306,7 @@ func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateReque
 		return
 	}
 
-	password, hasPassword, diags := resolveCamUserV2PasswordWrite(ctx, req.Config, req.Plan)
+	password, passwordSource, diags := resolveCamUserV2PasswordWrite(ctx, req.Config, req.Plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -336,7 +336,7 @@ func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateReque
 	if !plan.Email.IsUnknown() && !plan.Email.IsNull() {
 		addUserRequest.Email = camUserV2StringPtr(plan.Email.ValueString())
 	}
-	if hasPassword {
+	if passwordSource != camUserV2PasswordFromCloud {
 		addUserRequest.Password = camUserV2StringPtr(password)
 	}
 
@@ -358,12 +358,26 @@ func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateReque
 	// them before the first read, because GetUser never returns them again.
 	plan.SecretId = fwHelper.StringValueOrNull(secretId)
 	plan.SecretKey = fwHelper.StringValueOrNull(secretKey)
-	// HARD RULE: the write-only value must never reach `password`. `password` is
-	// Optional+Computed (not write-only), so the framework does NOT nullify it,
-	// and copying password_wo into it would persist the "never persisted" secret
-	// in plaintext state. A cloud-generated password is still captured, which is
-	// the documented behaviour inherited from tencentcloud_cam_user.
-	plan.Password = fwHelper.StringValueOrNull(generatedPassword)
+	// HARD RULE: the value the practitioner submitted through `password_wo` must
+	// never reach `password`. `password` is Optional+Computed (NOT write-only), so
+	// the framework does not nullify it on the provider's behalf.
+	//
+	// The trap is the AddUser response: when a password is submitted, CAM ECHOES
+	// IT BACK in Response.Password, so `generatedPassword` is literally the
+	// write-only value. Trusting it would persist the "never persisted" secret in
+	// plaintext state. Only the cloud-GENERATED case may be recorded.
+	switch passwordSource {
+	case camUserV2PasswordFromWriteOnly:
+		plan.Password = types.StringNull()
+	case camUserV2PasswordFromPlainAttribute:
+		// A configured `password` is a known planned value; the framework requires
+		// the final state to match it, so write it back verbatim.
+		plan.Password = types.StringValue(password)
+	default:
+		// No channel configured: CAM generated the password and this is the only
+		// place it is ever reported.
+		plan.Password = fwHelper.StringValueOrNull(generatedPassword)
+	}
 	// write-only values must never be persisted in state.
 	plan.PasswordWo = types.StringNull()
 
@@ -792,31 +806,51 @@ func (r *CamUserV2Resource) readTags(ctx context.Context, userId string, uin uin
 	return out, diags
 }
 
-// resolveCamUserV2PasswordWrite decides which password channel supplies the
-// value for this operation. The write-only attribute always wins when present;
-// it can only be read from Config because plan and state null it out.
-func resolveCamUserV2PasswordWrite(ctx context.Context, config tfsdk.Config, plan tfsdk.Plan) (string, bool, diag.Diagnostics) {
+// camUserV2PasswordSource identifies WHICH channel supplied the password for the
+// current operation. The distinction is required, not cosmetic: the two
+// channels have opposite state contracts.
+type camUserV2PasswordSource int
+
+const (
+	// camUserV2PasswordFromCloud: neither channel is configured, so CAM
+	// generates a random password and returns it in the AddUser response. That
+	// generated value may be recorded in the `password` argument, which is the
+	// behaviour inherited from tencentcloud_cam_user.
+	camUserV2PasswordFromCloud camUserV2PasswordSource = iota
+	// camUserV2PasswordFromPlainAttribute: the practitioner set `password`
+	// itself. The planned value is known and the framework requires the final
+	// state to equal it, so it must be written back verbatim.
+	camUserV2PasswordFromPlainAttribute
+	// camUserV2PasswordFromWriteOnly: the practitioner set `password_wo`. The
+	// value must never reach state - not even through the `password` argument.
+	camUserV2PasswordFromWriteOnly
+)
+
+// resolveCamUserV2PasswordWrite decides which channel supplies the password for
+// this operation. The write-only attribute always wins when present; it can only
+// be read from Config because plan and state null it out.
+func resolveCamUserV2PasswordWrite(ctx context.Context, config tfsdk.Config, plan tfsdk.Plan) (string, camUserV2PasswordSource, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	var configWo types.String
 	diags.Append(config.GetAttribute(ctx, path.Root("password_wo"), &configWo)...)
 	if diags.HasError() {
-		return "", false, diags
+		return "", camUserV2PasswordFromCloud, diags
 	}
 	if !configWo.IsNull() && !configWo.IsUnknown() {
-		return configWo.ValueString(), true, diags
+		return configWo.ValueString(), camUserV2PasswordFromWriteOnly, diags
 	}
 
 	var planPassword types.String
 	diags.Append(plan.GetAttribute(ctx, path.Root("password"), &planPassword)...)
 	if diags.HasError() {
-		return "", false, diags
+		return "", camUserV2PasswordFromCloud, diags
 	}
 	if !planPassword.IsNull() && !planPassword.IsUnknown() {
-		return planPassword.ValueString(), true, diags
+		return planPassword.ValueString(), camUserV2PasswordFromPlainAttribute, diags
 	}
 
-	return "", false, diags
+	return "", camUserV2PasswordFromCloud, diags
 }
 
 func camUserV2StringPtr(s string) *string { return &s }

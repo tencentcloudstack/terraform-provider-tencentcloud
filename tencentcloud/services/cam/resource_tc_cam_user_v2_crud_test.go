@@ -187,14 +187,21 @@ func TestCamUserV2CreateWriteOnlyPassword(t *testing.T) {
 	var captured *camv20190116.AddUserRequest
 	patches.ApplyMethodFunc(camClient, "AddUser", func(req *camv20190116.AddUserRequest) (*camv20190116.AddUserResponse, error) {
 		captured = req
-		return &camv20190116.AddUserResponse{Response: &camv20190116.AddUserResponseParams{
+		// LIVE CONTRACT: when a password is submitted, CAM echoes it back in the
+		// response instead of generating one. The mock must reproduce that,
+		// otherwise the "write-only value must not reach state" rule is never
+		// exercised.
+		response := &camv20190116.AddUserResponse{Response: &camv20190116.AddUserResponseParams{
 			Name:      camUserV2Str(camUserV2TestName),
 			Uin:       camUserV2Uint64(100000000001),
 			Uid:       camUserV2Uint64(200000000001),
 			SecretId:  camUserV2Str(camUserV2TestSecretId),
 			SecretKey: camUserV2Str(camUserV2TestSecretKey),
-			Password:  camUserV2Str("RandomPassword@123"),
-		}}, nil
+		}}
+		if req.Password != nil {
+			response.Response.Password = camUserV2Str(*req.Password)
+		}
+		return response, nil
 	})
 	stubCamUserV2GetUser(patches, camClient)
 
@@ -267,15 +274,21 @@ func TestCamUserV2CreateWriteOnlyPasswordLeaksNoPlaintext(t *testing.T) {
 	ctx := newCamUserV2TestContext(t)
 	camClient := patchCamUserV2Client(patches, ctx.client)
 	patches.ApplyMethodFunc(camClient, "AddUser", func(req *camv20190116.AddUserRequest) (*camv20190116.AddUserResponse, error) {
-		// The cloud echoes no password because one was supplied, and reports the
-		// uid that must be carried into state.
-		return &camv20190116.AddUserResponse{Response: &camv20190116.AddUserResponseParams{
+		// LIVE CONTRACT (verified against the real API): AddUser ECHOES the
+		// submitted password back in Response.Password. This is precisely what
+		// made the earlier "capture the returned password" logic leak the
+		// write-only secret into state, so the mock must echo, not omit.
+		response := &camv20190116.AddUserResponse{Response: &camv20190116.AddUserResponseParams{
 			Name:      camUserV2Str(camUserV2TestName),
 			Uin:       camUserV2Uint64(100000000001),
 			Uid:       camUserV2Uint64(200000000001),
 			SecretId:  camUserV2Str(camUserV2TestSecretId),
 			SecretKey: camUserV2Str(camUserV2TestSecretKey),
-		}}, nil
+		}}
+		if req.Password != nil {
+			response.Response.Password = camUserV2Str(*req.Password)
+		}
+		return response, nil
 	})
 	stubCamUserV2GetUser(patches, camClient)
 
@@ -307,6 +320,57 @@ func TestCamUserV2CreateWriteOnlyPasswordLeaksNoPlaintext(t *testing.T) {
 	}
 	if got.Uin.ValueInt64() != 100000000001 {
 		t.Errorf("uin = %d, want 100000000001", got.Uin.ValueInt64())
+	}
+}
+
+// TestCamUserV2CreatePlainPasswordIsPersisted covers the OTHER password channel:
+// when the practitioner configures the plaintext `password` argument, its planned
+// value is known and the framework requires the final state to equal it, so it
+// MUST be written back. This guards the write-only fix from being over-applied
+// (returning null here would fail apply with "Provider produced inconsistent
+// result after apply").
+func TestCamUserV2CreatePlainPasswordIsPersisted(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCamUserV2TestContext(t)
+	camClient := patchCamUserV2Client(patches, ctx.client)
+	patches.ApplyMethodFunc(camClient, "AddUser", func(req *camv20190116.AddUserRequest) (*camv20190116.AddUserResponse, error) {
+		if req.Password == nil || *req.Password != camUserV2TestPassword {
+			t.Errorf("AddUser password = %v, want the configured %q", req.Password, camUserV2TestPassword)
+		}
+		return &camv20190116.AddUserResponse{Response: &camv20190116.AddUserResponseParams{
+			Name:      camUserV2Str(camUserV2TestName),
+			Uin:       camUserV2Uint64(100000000001),
+			Uid:       camUserV2Uint64(200000000001),
+			SecretId:  camUserV2Str(camUserV2TestSecretId),
+			SecretKey: camUserV2Str(camUserV2TestSecretKey),
+			Password:  req.Password,
+		}}, nil
+	})
+	stubCamUserV2GetUser(patches, camClient)
+
+	model := camUserV2Model(types.StringValue(camUserV2TestPassword), types.StringNull(), types.Int64Null())
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, camUserV2State(t, model))
+	ctx.resource.Create(context.Background(), resource.CreateRequest{
+		Plan:   ctx.plan(t, model),
+		Config: ctx.config(t, model),
+	}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	var got svccam.CamUserV2ResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Password.ValueString() != camUserV2TestPassword {
+		t.Errorf("password = %v, want the configured value %q (a known plan value must be preserved)", got.Password, camUserV2TestPassword)
+	}
+	if !got.PasswordWo.IsNull() {
+		t.Errorf("password_wo must stay null, got %q", got.PasswordWo.ValueString())
 	}
 }
 
