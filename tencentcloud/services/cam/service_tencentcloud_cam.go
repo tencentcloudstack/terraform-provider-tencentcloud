@@ -2246,7 +2246,7 @@ func (me *CamService) UpdatePasswordRules(ctx context.Context, rules *cam.PassWo
 // name (the resource id) together with the one-shot credentials the AddUser API
 // only ever reports here: password (empty when the caller supplied one),
 // secret_id and secret_key.
-func (me *CamService) CreateCamUserSubUser(ctx context.Context, request *cam.AddUserRequest) (name, password, secretId, secretKey string, errRet error) {
+func (me *CamService) CreateCamUserSubUser(ctx context.Context, request *cam.AddUserRequest) (name, password, secretId, secretKey string, uin, uid *uint64, errRet error) {
 	var (
 		logId    = tccommon.GetLogId(ctx)
 		response *cam.AddUserResponse
@@ -2288,6 +2288,8 @@ func (me *CamService) CreateCamUserSubUser(ctx context.Context, request *cam.Add
 	if response.Response.SecretKey != nil {
 		secretKey = *response.Response.SecretKey
 	}
+	uin = response.Response.Uin
+	uid = response.Response.Uid
 
 	return
 }

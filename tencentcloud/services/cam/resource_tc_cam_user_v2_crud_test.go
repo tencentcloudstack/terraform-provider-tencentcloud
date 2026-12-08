@@ -240,13 +240,110 @@ func TestCamUserV2CreateWriteOnlyPassword(t *testing.T) {
 	if got.SecretKey.ValueString() != camUserV2TestSecretKey {
 		t.Errorf("secret_key = %q, want %q", got.SecretKey.ValueString(), camUserV2TestSecretKey)
 	}
-	// A write-only password is supplied, so the plaintext argument keeps the
-	// supplied value rather than the (unused) random password from the response.
-	if got.Password.ValueString() != camUserV2TestPassword {
-		t.Errorf("password = %q, want %q", got.Password.ValueString(), camUserV2TestPassword)
+	// REGRESSION: the write-only value must never be copied into the persisted
+	// `password` argument. Only a cloud-generated password may land there.
+	if !got.Password.IsNull() && got.Password.ValueString() == camUserV2TestPassword {
+		t.Errorf("password leaked the write-only value %q into state", camUserV2TestPassword)
+	}
+	if !got.Password.IsNull() && got.Password.ValueString() != "RandomPassword@123" {
+		t.Errorf("password = %v, want the cloud-generated value or null", got.Password.ValueString())
 	}
 	if got.Uin.ValueInt64() != 100000000001 {
 		t.Errorf("uin = %d, want 100000000001", got.Uin.ValueInt64())
+	}
+	if got.Uid.ValueInt64() != 200000000001 {
+		t.Errorf("uid = %d, want 200000000001 (must come from the create response, not default to 0)", got.Uid.ValueInt64())
+	}
+}
+
+// TestCamUserV2CreateWriteOnlyPasswordLeaksNoPlaintext is the regression test
+// for the reported "write-only password copied into password" defect: whatever
+// the cloud returns in AddUser, the write-only value must never appear in the
+// persisted `password` attribute, and `password_wo` must stay null.
+func TestCamUserV2CreateWriteOnlyPasswordLeaksNoPlaintext(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCamUserV2TestContext(t)
+	camClient := patchCamUserV2Client(patches, ctx.client)
+	patches.ApplyMethodFunc(camClient, "AddUser", func(req *camv20190116.AddUserRequest) (*camv20190116.AddUserResponse, error) {
+		// The cloud echoes no password because one was supplied, and reports the
+		// uid that must be carried into state.
+		return &camv20190116.AddUserResponse{Response: &camv20190116.AddUserResponseParams{
+			Name:      camUserV2Str(camUserV2TestName),
+			Uin:       camUserV2Uint64(100000000001),
+			Uid:       camUserV2Uint64(200000000001),
+			SecretId:  camUserV2Str(camUserV2TestSecretId),
+			SecretKey: camUserV2Str(camUserV2TestSecretKey),
+		}}, nil
+	})
+	stubCamUserV2GetUser(patches, camClient)
+
+	model := camUserV2Model(types.StringNull(), types.StringValue(camUserV2TestPassword), types.Int64Null())
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, camUserV2State(t, model))
+	ctx.resource.Create(context.Background(), resource.CreateRequest{
+		Plan:   ctx.plan(t, model),
+		Config: ctx.config(t, model),
+	}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	var got svccam.CamUserV2ResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	if !got.Password.IsNull() {
+		t.Errorf("password must stay null when only password_wo is configured, got %q", got.Password.ValueString())
+	}
+	if !got.PasswordWo.IsNull() {
+		t.Errorf("password_wo must never be persisted, got %q", got.PasswordWo.ValueString())
+	}
+	if got.Uid.ValueInt64() != 200000000001 {
+		t.Errorf("uid = %d, want 200000000001", got.Uid.ValueInt64())
+	}
+	if got.Uin.ValueInt64() != 100000000001 {
+		t.Errorf("uin = %d, want 100000000001", got.Uin.ValueInt64())
+	}
+}
+
+// TestCamUserV2ReadKeepsUid is the regression test for the reported "uid is
+// always 0" defect: the refresh must record the uid GetUser reports.
+func TestCamUserV2ReadKeepsUid(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCamUserV2TestContext(t)
+	camClient := patchCamUserV2Client(patches, ctx.client)
+	stubCamUserV2GetUser(patches, camClient)
+
+	tagClient := &tagv20180813.Client{}
+	patches.ApplyMethodReturn(ctx.client, "UseTagClient", tagClient)
+	patches.ApplyMethodFunc(tagClient, "DescribeResourceTagsByResourceIds", func(req *tagv20180813.DescribeResourceTagsByResourceIdsRequest) (*tagv20180813.DescribeResourceTagsByResourceIdsResponse, error) {
+		return &tagv20180813.DescribeResourceTagsByResourceIdsResponse{
+			Response: &tagv20180813.DescribeResourceTagsByResourceIdsResponseParams{},
+		}, nil
+	})
+
+	current := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Null()))
+	current.Uid = types.Int64Value(0) // simulate the poisoned state the defect produced
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, current)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, current)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svccam.CamUserV2ResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Uid.ValueInt64() != 200000000001 {
+		t.Errorf("uid = %d, want 200000000001 (refresh must record the cloud uid)", got.Uid.ValueInt64())
 	}
 }
 
@@ -296,6 +393,9 @@ func TestCamUserV2CreateRandomPassword(t *testing.T) {
 	}
 	if got.Password.ValueString() != "RandomPassword@123" {
 		t.Errorf("password = %q, want the generated %q", got.Password.ValueString(), "RandomPassword@123")
+	}
+	if got.Uid.ValueInt64() != 200000000001 {
+		t.Errorf("uid = %d, want 200000000001", got.Uid.ValueInt64())
 	}
 }
 

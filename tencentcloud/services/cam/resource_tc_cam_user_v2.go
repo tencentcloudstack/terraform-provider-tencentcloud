@@ -341,7 +341,7 @@ func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateReque
 	}
 
 	service := NewCamService(r.Client())
-	userId, generatedPassword, secretId, secretKey, err := service.CreateCamUserSubUser(ctx, addUserRequest)
+	userId, generatedPassword, secretId, secretKey, createdUin, createdUid, err := service.CreateCamUserSubUser(ctx, addUserRequest)
 	if err != nil {
 		resp.Diagnostics.Append(fwHelper.WrapSDKError(fmt.Sprintf("AddUser failed for %q", plan.Name.ValueString()), err))
 		return
@@ -358,14 +358,12 @@ func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateReque
 	// them before the first read, because GetUser never returns them again.
 	plan.SecretId = fwHelper.StringValueOrNull(secretId)
 	plan.SecretKey = fwHelper.StringValueOrNull(secretKey)
-	if !hasPassword {
-		plan.Password = fwHelper.StringValueOrNull(generatedPassword)
-	} else {
-		// A password was supplied: the documented contract is that the
-		// supplied value is what the cloud holds, and the framework requires
-		// the final state to match the planned (configured) value.
-		plan.Password = types.StringValue(password)
-	}
+	// HARD RULE: the write-only value must never reach `password`. `password` is
+	// Optional+Computed (not write-only), so the framework does NOT nullify it,
+	// and copying password_wo into it would persist the "never persisted" secret
+	// in plaintext state. A cloud-generated password is still captured, which is
+	// the documented behaviour inherited from tencentcloud_cam_user.
+	plan.Password = fwHelper.StringValueOrNull(generatedPassword)
 	// write-only values must never be persisted in state.
 	plan.PasswordWo = types.StringNull()
 
@@ -374,13 +372,14 @@ func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateReque
 		return
 	}
 
-	uin, err := r.waitUserReady(ctx, userId)
+	uin, uid, err := r.waitUserReady(ctx, userId, createdUin, createdUid)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to read CAM user after creation",
 			fmt.Sprintf("The CAM user %q was created but could not be read back within %s: %v", userId, camUserV2RetryTimeout, err))
 		return
 	}
 	plan.Uin = types.Int64Value(int64(uin))
+	plan.Uid = types.Int64Value(int64(uid))
 
 	if diags := r.applyTags(ctx, userId, uin, plan.Tags); diags.HasError() {
 		resp.Diagnostics.Append(diags...)
@@ -409,9 +408,6 @@ func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateReque
 	plan.PgpKey = camUserV2SettleString(plan.PgpKey)
 	plan.EncryptedSecretKey = camUserV2SettleString(plan.EncryptedSecretKey)
 	plan.KeyFingerprint = camUserV2SettleString(plan.KeyFingerprint)
-	if plan.Uid.IsUnknown() || plan.Uid.IsNull() {
-		plan.Uid = types.Int64Value(0)
-	}
 	if plan.PasswordWoVersion.IsUnknown() {
 		plan.PasswordWoVersion = types.Int64Null()
 	}
@@ -580,7 +576,20 @@ func (r *CamUserV2Resource) Update(ctx context.Context, req resource.UpdateReque
 	}
 
 	if !plan.Tags.Equal(state.Tags) {
-		uin, err := r.waitUserReady(ctx, userId)
+		var (
+			prevUin *uint64
+			prevUid *uint64
+		)
+		if !state.Uin.IsNull() && !state.Uin.IsUnknown() {
+			v := uint64(state.Uin.ValueInt64())
+			prevUin = &v
+		}
+		if !state.Uid.IsNull() && !state.Uid.IsUnknown() {
+			v := uint64(state.Uid.ValueInt64())
+			prevUid = &v
+		}
+
+		uin, _, err := r.waitUserReady(ctx, userId, prevUin, prevUid)
 		if err != nil {
 			resp.Diagnostics.AddError("Failed to read CAM user before updating tags", err.Error())
 			return
@@ -661,8 +670,12 @@ func (r *CamUserV2Resource) Delete(ctx context.Context, req resource.DeleteReque
 }
 
 // waitUserReady polls GetUser until the sub-user becomes readable and returns
-// its Uin, which the tag APIs need as the resource identifier.
-func (r *CamUserV2Resource) waitUserReady(ctx context.Context, userId string) (uint64, error) {
+// its Uin (needed as the tag resource identifier) and Uid.
+//
+// The AddUser response already carries both values, so they are used as the
+// primary source: GetUser reports Uid, but relying on it alone leaves Uid at its
+// zero value whenever the read is incomplete or the response omits the field.
+func (r *CamUserV2Resource) waitUserReady(ctx context.Context, userId string, createdUin, createdUid *uint64) (uint64, uint64, error) {
 	service := NewCamService(r.Client())
 
 	out, err := fwHelper.RetryFramework(ctx, camUserV2RetryTimeout, func(err error) bool {
@@ -684,9 +697,22 @@ func (r *CamUserV2Resource) waitUserReady(ctx context.Context, userId string) (u
 		return user, nil
 	})
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
-	return *out.Uin, nil
+
+	uin := *out.Uin
+	uid := uint64(0)
+	switch {
+	case out.Uid != nil:
+		uid = *out.Uid
+	case createdUid != nil:
+		uid = *createdUid
+	}
+	if createdUin != nil {
+		uin = *createdUin
+	}
+
+	return uin, uid, nil
 }
 
 // encryptSecretKey fills encrypted_secret_key / key_fingerprint when pgp_key is
