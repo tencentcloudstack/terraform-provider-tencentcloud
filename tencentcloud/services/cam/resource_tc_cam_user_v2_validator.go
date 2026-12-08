@@ -77,14 +77,23 @@ func (v camUserV2PasswordConflictValidator) ValidateResource(ctx context.Context
 	}
 }
 
-// camUserV2PasswordWoVersionMatches reports whether the rotation counter is
-// unchanged between plan and state.
-func camUserV2PasswordWoVersionMatches(a, b types.Int64) bool {
-	if a.IsNull() && b.IsNull() {
-		return true
-	}
-	if a.IsUnknown() || b.IsUnknown() {
+// camUserV2PasswordWoRotationRequested reports whether the practitioner asked for
+// a password rotation by bumping password_wo_version.
+//
+// It is deliberately NOT a plain "plan != state" comparison:
+//   - a null PREVIOUS value means no baseline has ever been recorded (the
+//     resource was imported, or the state predates the counter). Terraform keeps
+//     the configured value in the plan there, and re-sending the password would
+//     trip the account's password-reuse rule or silently rewrite the same value
+//     on the first apply after `terraform import`. Adopting the configured value
+//     as the baseline is the only safe reading.
+//   - an unknown planned value is unresolved, so nothing can be decided yet.
+func camUserV2PasswordWoRotationRequested(plan, state types.Int64) bool {
+	if state.IsNull() || state.IsUnknown() {
 		return false
 	}
-	return a.Equal(b)
+	if plan.IsNull() || plan.IsUnknown() {
+		return false
+	}
+	return !plan.Equal(state)
 }

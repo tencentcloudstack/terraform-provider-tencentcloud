@@ -422,9 +422,7 @@ func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateReque
 	plan.PgpKey = camUserV2SettleString(plan.PgpKey)
 	plan.EncryptedSecretKey = camUserV2SettleString(plan.EncryptedSecretKey)
 	plan.KeyFingerprint = camUserV2SettleString(plan.KeyFingerprint)
-	if plan.PasswordWoVersion.IsUnknown() {
-		plan.PasswordWoVersion = types.Int64Null()
-	}
+	plan.PasswordWoVersion = camUserV2SettleInt64(plan.PasswordWoVersion)
 	if plan.Tags.IsUnknown() || plan.Tags.IsNull() {
 		plan.Tags = types.MapValueMust(types.StringType, map[string]attr.Value{})
 	}
@@ -491,6 +489,13 @@ func (r *CamUserV2Resource) Read(ctx context.Context, req resource.ReadRequest, 
 	state.PgpKey = camUserV2SettleString(state.PgpKey)
 	state.EncryptedSecretKey = camUserV2SettleString(state.EncryptedSecretKey)
 	state.KeyFingerprint = camUserV2SettleString(state.KeyFingerprint)
+	// password_wo_version is Optional-only (no Computed), so Terraform keeps the
+	// configured value in the post-import plan. Recording the known value here
+	// establishes the rotation baseline right after `terraform import`; Read never
+	// invents a value when the counter is null.
+	if !state.PasswordWoVersion.IsUnknown() {
+		state.PasswordWoVersion = camUserV2SettleInt64(state.PasswordWoVersion)
+	}
 
 	if user.Uin != nil {
 		tags, diags := r.readTags(ctx, userId, *user.Uin)
@@ -530,7 +535,15 @@ func (r *CamUserV2Resource) Update(ctx context.Context, req resource.UpdateReque
 	// A write-only value never produces a diff, so `password_wo_version` is the
 	// only signal that the practitioner wants the password pushed again. Pushing
 	// it on every unrelated update would silently reset the password.
-	woRotation := !camUserV2PasswordWoVersionMatches(plan.PasswordWoVersion, state.PasswordWoVersion)
+	//
+	// A null counter in state means NO BASELINE has ever been recorded - the
+	// resource was imported, or the state predates the counter. Treating
+	// null -> 1 as a rotation would resend the password on the first apply after
+	// `terraform import`, which either trips the account's reuse_password_limit
+	// rule (and then never converges, because the failed apply does not record the
+	// counter) or silently rewrites the same value. The configured value is
+	// adopted as the baseline instead of being interpreted as intent.
+	woRotation := camUserV2PasswordWoRotationRequested(plan.PasswordWoVersion, state.PasswordWoVersion)
 
 	updateUserRequest := cam.NewUpdateUserRequest()
 	updateUserRequest.Name = camUserV2StringPtr(userId)
@@ -629,6 +642,10 @@ func (r *CamUserV2Resource) Update(ctx context.Context, req resource.UpdateReque
 	plan.EncryptedSecretKey = state.EncryptedSecretKey
 	plan.KeyFingerprint = state.KeyFingerprint
 	plan.PasswordWo = types.StringNull()
+	// Record the rotation baseline so the next plan converges. Without this the
+	// counter would stay null after every update and each subsequent plan would
+	// keep re-deriving the same "rotation" decision.
+	plan.PasswordWoVersion = camUserV2SettleInt64(plan.PasswordWoVersion)
 	// `password` is Optional+Computed: when the password is managed through
 	// password_wo the plaintext argument keeps whatever state holds, so the
 	// secret never has to be duplicated into a persisted argument.
@@ -879,6 +896,15 @@ func camUserV2StringOrEmptyValue(p *string) types.String {
 func camUserV2SettleString(v types.String) types.String {
 	if v.IsUnknown() {
 		return types.StringValue("")
+	}
+	return v
+}
+
+// camUserV2SettleInt64 replaces an unknown Int64 with null: a value that the
+// plan never resolved must not be persisted as unknown.
+func camUserV2SettleInt64(v types.Int64) types.Int64 {
+	if v.IsUnknown() {
+		return types.Int64Null()
 	}
 	return v
 }

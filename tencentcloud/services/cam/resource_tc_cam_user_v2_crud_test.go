@@ -648,6 +648,65 @@ func TestCamUserV2UpdateRotatesWriteOnlyPassword(t *testing.T) {
 	}
 }
 
+// TestCamUserV2UpdateAfterImportDoesNotRotate reproduces the reported import
+// defect: `terraform import` leaves password_wo_version null in state (Read never
+// records it and the import passthrough only sets the id), while the
+// configuration still declares the counter. The null -> 1 transition is NOT a
+// rotation request, so the write interface must not be called at all - otherwise
+// the password is pushed again, which either trips the account's
+// reuse_password_limit rule or silently rewrites the same value.
+func TestCamUserV2UpdateAfterImportDoesNotRotate(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCamUserV2TestContext(t)
+	camClient := patchCamUserV2Client(patches, ctx.client)
+
+	var updateCalled bool
+	patches.ApplyMethodFunc(camClient, "UpdateUser", func(req *camv20190116.UpdateUserRequest) (*camv20190116.UpdateUserResponse, error) {
+		updateCalled = true
+		if req.Password != nil {
+			t.Errorf("UpdateUser must not resend the password after import, got %q", *req.Password)
+		}
+		return &camv20190116.UpdateUserResponse{Response: &camv20190116.UpdateUserResponseParams{}}, nil
+	})
+
+	// State produced by `terraform import`: password_wo_version is null because
+	// neither ImportState nor Read records it.
+	stateModel := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Null()))
+
+	// The configuration still declares the counter and the write-only password.
+	configModel := camUserV2Model(types.StringNull(), types.StringValue(camUserV2TestPassword), types.Int64Value(1))
+	planModel := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Value(1)))
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:   ctx.plan(t, planModel),
+		State:  ctx.state(t, stateModel),
+		Config: ctx.config(t, configModel),
+	}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if updateCalled {
+		t.Error("UpdateUser was called after import although no rotation was requested")
+	}
+
+	// The counter must be recorded so the next plan converges.
+	var got svccam.CamUserV2ResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.PasswordWoVersion.ValueInt64() != 1 {
+		t.Errorf("password_wo_version = %v, want 1 so the plan converges", got.PasswordWoVersion)
+	}
+	if !got.PasswordWo.IsNull() {
+		t.Errorf("password_wo must stay null, got %q", got.PasswordWo.ValueString())
+	}
+}
+
 // TestCamUserV2UpdateWithoutRotationKeepsPassword verifies that an unrelated
 // update does not re-send the write-only password.
 func TestCamUserV2UpdateWithoutRotationKeepsPassword(t *testing.T) {
