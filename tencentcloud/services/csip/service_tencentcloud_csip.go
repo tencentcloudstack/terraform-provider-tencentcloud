@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
@@ -195,6 +196,94 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 	}
 
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	return
+}
+
+// CreateCFGRiskPDFReportExportJob creates a cloud asset configuration
+// detection risk PDF report export job via the CreateCFGRiskPDFReportExportJob
+// API. The API is asynchronous: it returns the export job id, which is the only
+// input (besides the member ids) of the DescribeExportJobDownloadURL polling
+// below.
+func (me *CsipService) CreateCFGRiskPDFReportExportJob(ctx context.Context, request *csip.CreateCFGRiskPDFReportExportJobRequest) (jobId string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *csip.CreateCFGRiskPDFReportExportJobResponse
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipClient().CreateCFGRiskPDFReportExportJob(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create cfg risk pdf report export job failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if errRet != nil {
+		return
+	}
+
+	if response.Response.JobId == nil {
+		errRet = fmt.Errorf("api %s returns empty job id", request.GetAction())
+		return
+	}
+
+	jobId = *response.Response.JobId
+	return
+}
+
+// WaitCFGRiskPDFReportExportJobResult polls DescribeExportJobDownloadURL until
+// the cfg risk PDF report export job reaches the SUCCESS terminal status. The
+// FAILURE terminal status aborts the wait immediately; any other status keeps
+// polling until the given timeout is exceeded. The export job id and the
+// member ids of the creation call address the job on the polling API.
+func (me *CsipService) WaitCFGRiskPDFReportExportJobResult(ctx context.Context, jobId string, memberIds []*string, timeout time.Duration) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	request := csip.NewDescribeExportJobDownloadURLRequest()
+	request.JobID = &jobId
+	request.MemberId = memberIds
+
+	errRet = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipClient().DescribeExportJobDownloadURL(request)
+		if e != nil {
+			// Error codes get ZERO second-guessing: retry classification is
+			// tccommon.RetryError's job (never hand-wrap in RetryableError).
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil || result.Response.ExportStatus == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeExportJobDownloadURL job %s returns empty status", jobId))
+		}
+
+		switch *result.Response.ExportStatus {
+		case "SUCCESS":
+			return nil
+		case "FAILURE":
+			return resource.NonRetryableError(fmt.Errorf("cfg risk pdf report export job %s failed", jobId))
+		default:
+			return resource.RetryableError(fmt.Errorf("cfg risk pdf report export job %s status is %s", jobId, *result.Response.ExportStatus))
+		}
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, job[%s], reason[%s]\n",
+			logId, request.GetAction(), jobId, errRet.Error())
+	}
 
 	return
 }
