@@ -52,6 +52,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tco"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tdmysql"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/teo"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tokenhub"
 )
 
 // resourcesMap maps every framework managed resource type name to its factory.
@@ -81,6 +82,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_tdmysql_dbs_backup_policy_config":     tdmysql.NewTdmysqlDbsBackupPolicyConfigResource,
 	"tencentcloud_tdmysql_user":                         tdmysql.NewTdmysqlUserResource,
 	"tencentcloud_tdmysql_user_privilege_config":        tdmysql.NewTdmysqlUserPrivilegeConfigResource,
+	"tencentcloud_tokenhub_api_key":                     tokenhub.NewTokenhubApiKeyResource,
 }
 
 // dataSourcesMap maps every framework data source type name to its factory.

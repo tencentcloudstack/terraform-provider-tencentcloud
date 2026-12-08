@@ -1667,6 +1667,10 @@ tencentcloud_tem_scale_rule
 tencentcloud_tem_gateway
 tencentcloud_tem_application_service
 
+TokenHub(tokenhub)
+Resource
+tencentcloud_tokenhub_api_key
+
 TencentCloud EdgeOne(TEO)
 Data Source
 tencentcloud_teo_available_origin_acl_family
