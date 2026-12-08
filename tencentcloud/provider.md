@@ -312,6 +312,7 @@ tencentcloud_cam_user_permission_boundary_attachment
 tencentcloud_cam_role_permission_boundary_attachment
 tencentcloud_cam_message_receiver
 tencentcloud_cam_update_password_rule_config
+tencentcloud_cam_user_v2
 
 Customer Identity and Access Management(CIAM)
 Resource
