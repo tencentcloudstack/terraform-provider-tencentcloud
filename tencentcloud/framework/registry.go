@@ -119,6 +119,7 @@ var listResourcesMap = map[string]func() list.ListResource{}
 var actionsMap = map[string]func() action.Action{
 	"tencentcloud_antiddos_unblock_resources":                antiddos.NewAntiddosUnblockResources,
 	"tencentcloud_bdrc_run_copy_pair_tasks":                  bdrc.NewBdrcRunCopyPairTasks,
+	"tencentcloud_csip_cfg_risk_pdf_report_export_job":       csip.NewCsipCfgRiskPDFReportExportJob,
 	"tencentcloud_dlc_initialize_tc_lake":                    dlc.NewDlcInitializeTCLake,
 	"tencentcloud_kms_instance":                              kms.NewKmsInstance,
 	"tencentcloud_redis_valkey_module":                       crs.NewRedisValkeyModule,
