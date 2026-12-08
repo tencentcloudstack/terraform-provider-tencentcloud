@@ -17,6 +17,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
@@ -2236,5 +2237,164 @@ func (me *CamService) UpdatePasswordRules(ctx context.Context, rules *cam.PassWo
 		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
 		return
 	}
+	return
+}
+
+// --- CAM user (framework resource tencentcloud_cam_user_v2) ---
+
+// CreateCamUserSubUser creates a CAM sub-user. It returns the created sub-user
+// name (the resource id) together with the one-shot credentials the AddUser API
+// only ever reports here: password (empty when the caller supplied one),
+// secret_id and secret_key.
+func (me *CamService) CreateCamUserSubUser(ctx context.Context, request *cam.AddUserRequest) (name, password, secretId, secretKey string, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cam.AddUserResponse
+	)
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+
+		result, e := me.client.UseCamV20190116Client().AddUser(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("AddUser returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		response = result
+		return nil
+	})
+	if errRet != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		return
+	}
+
+	if response.Response.Name == nil {
+		errRet = fmt.Errorf("api %s returns empty sub-user name", request.GetAction())
+		return
+	}
+
+	name = *response.Response.Name
+	if response.Response.Password != nil {
+		password = *response.Response.Password
+	}
+	if response.Response.SecretId != nil {
+		secretId = *response.Response.SecretId
+	}
+	if response.Response.SecretKey != nil {
+		secretKey = *response.Response.SecretKey
+	}
+
+	return
+}
+
+// UpdateCamUserSubUser updates a CAM sub-user.
+func (me *CamService) UpdateCamUserSubUser(ctx context.Context, request *cam.UpdateUserRequest) (errRet error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+	)
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+
+		result, e := me.client.UseCamV20190116Client().UpdateUser(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("UpdateUser returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		return nil
+	})
+	if errRet != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+	}
+
+	return
+}
+
+// DeleteCamUserSubUser deletes a CAM sub-user.
+func (me *CamService) DeleteCamUserSubUser(ctx context.Context, request *cam.DeleteUserRequest) (errRet error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+	)
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+
+		result, e := me.client.UseCamV20190116Client().DeleteUser(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DeleteUser returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		return nil
+	})
+	if errRet != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+	}
+
+	return
+}
+
+// DescribeCamUserSubUser queries a single CAM sub-user by name. The GetUser API
+// is an exact lookup: a response carrying no Uid means the sub-user does not
+// exist, which is reported with the shared fwHelper.ErrNotFound sentinel.
+func (me *CamService) DescribeCamUserSubUser(ctx context.Context, request *cam.GetUserRequest) (user *cam.GetUserResponseParams, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		notFound bool
+		response *cam.GetUserResponse
+	)
+
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+
+		result, e := me.client.UseCamV20190116Client().GetUser(request)
+		if e != nil {
+			// GetUser answers a missing sub-user with ResourceNotFound instead of
+			// an empty response, so the singleton "confirmed absent" signal has to
+			// be derived here and handed to the caller as fwHelper.ErrNotFound.
+			if fwHelper.IsSDKErrorCode(e, "ResourceNotFound", "ResourceNotFound.UserNotExist", "InvalidParameter.UserNotExist") {
+				notFound = true
+				return resource.NonRetryableError(fwHelper.ErrNotFound)
+			}
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("GetUser returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		response = result
+		return nil
+	})
+	if notFound {
+		errRet = fwHelper.ErrNotFound
+		return
+	}
+	if errRet != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		return
+	}
+
+	if response.Response.Uid == nil {
+		errRet = fwHelper.ErrNotFound
+		return
+	}
+
+	user = response.Response
 	return
 }

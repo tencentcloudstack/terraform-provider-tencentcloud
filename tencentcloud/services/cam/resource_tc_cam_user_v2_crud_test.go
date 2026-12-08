@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	camv20190116 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cam/v20190116"
+	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 	tagv20180813 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tag/v20180813"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
@@ -153,7 +154,7 @@ func (c *camUserV2TestContext) config(t *testing.T, m svccam.CamUserV2ResourceMo
 // SDK client whose methods the test patches next.
 func patchCamUserV2Client(patches *gomonkey.Patches, client *connectivity.TencentCloudClient) *camv20190116.Client {
 	camClient := &camv20190116.Client{}
-	patches.ApplyMethodReturn(client, "UseCamClient", camClient)
+	patches.ApplyMethodReturn(client, "UseCamV20190116Client", camClient)
 	return camClient
 }
 
@@ -411,7 +412,7 @@ func TestCamUserV2ReadNotFound(t *testing.T) {
 	ctx := newCamUserV2TestContext(t)
 	camClient := patchCamUserV2Client(patches, ctx.client)
 	patches.ApplyMethodFunc(camClient, "GetUser", func(req *camv20190116.GetUserRequest) (*camv20190116.GetUserResponse, error) {
-		return nil, fmt.Errorf("ResourceNotFound.UserNotExist")
+		return nil, sdkErrors.NewTencentCloudSDKError("ResourceNotFound.UserNotExist", "sub-user not found", "fake-request-id")
 	})
 
 	current := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Null()))
@@ -563,7 +564,7 @@ func TestCamUserV2Delete(t *testing.T) {
 		return &camv20190116.DeleteUserResponse{Response: &camv20190116.DeleteUserResponseParams{}}, nil
 	})
 	patches.ApplyMethodFunc(camClient, "GetUser", func(req *camv20190116.GetUserRequest) (*camv20190116.GetUserResponse, error) {
-		return nil, fmt.Errorf("ResourceNotFound.UserNotExist")
+		return nil, sdkErrors.NewTencentCloudSDKError("ResourceNotFound.UserNotExist", "sub-user not found", "fake-request-id")
 	})
 
 	current := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Null()))

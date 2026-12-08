@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
+	"strconv"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -173,7 +173,7 @@ func (r *CamUserV2Resource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Optional:    true,
 				WriteOnly:   true,
 				Sensitive:   true,
-				Description: "Write-only password of the CAM user. The value is sent to the API but never persisted in Terraform plan or state, so it is safe to feed from an external secret manager. Conflicts with `password`. Requires Terraform CLI 1.11+.",
+				Description: "Write-only password of the CAM user. The value is sent to the API but never persisted in Terraform plan or state, so it is safe to feed from an external secret manager. Conflicts with `password`. Requires Terraform CLI 1.11 and later.",
 				Validators: []validator.String{
 					camUserV2PasswordValidator{},
 				},
@@ -312,59 +312,54 @@ func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateReque
 		return
 	}
 
-	request := cam.NewAddUserRequest()
-	request.Name = camUserV2StringPtr(plan.Name.ValueString())
+	addUserRequest := cam.NewAddUserRequest()
+	addUserRequest.Name = camUserV2StringPtr(plan.Name.ValueString())
 
 	if !plan.Remark.IsUnknown() && !plan.Remark.IsNull() {
-		request.Remark = camUserV2StringPtr(plan.Remark.ValueString())
+		addUserRequest.Remark = camUserV2StringPtr(plan.Remark.ValueString())
 	}
 	if !plan.UseApi.IsUnknown() && !plan.UseApi.IsNull() {
-		request.UseApi = camUserV2BoolToUint64Ptr(plan.UseApi.ValueBool())
+		addUserRequest.UseApi = camUserV2BoolToUint64Ptr(plan.UseApi.ValueBool())
 	}
 	if !plan.ConsoleLogin.IsUnknown() && !plan.ConsoleLogin.IsNull() {
-		request.ConsoleLogin = camUserV2BoolToUint64Ptr(plan.ConsoleLogin.ValueBool())
+		addUserRequest.ConsoleLogin = camUserV2BoolToUint64Ptr(plan.ConsoleLogin.ValueBool())
 	}
 	if !plan.NeedResetPassword.IsUnknown() && !plan.NeedResetPassword.IsNull() {
-		request.NeedResetPassword = camUserV2BoolToUint64Ptr(plan.NeedResetPassword.ValueBool())
+		addUserRequest.NeedResetPassword = camUserV2BoolToUint64Ptr(plan.NeedResetPassword.ValueBool())
 	}
 	if !plan.PhoneNum.IsUnknown() && !plan.PhoneNum.IsNull() {
-		request.PhoneNum = camUserV2StringPtr(plan.PhoneNum.ValueString())
+		addUserRequest.PhoneNum = camUserV2StringPtr(plan.PhoneNum.ValueString())
 	}
 	if !plan.CountryCode.IsUnknown() && !plan.CountryCode.IsNull() {
-		request.CountryCode = camUserV2StringPtr(plan.CountryCode.ValueString())
+		addUserRequest.CountryCode = camUserV2StringPtr(plan.CountryCode.ValueString())
 	}
 	if !plan.Email.IsUnknown() && !plan.Email.IsNull() {
-		request.Email = camUserV2StringPtr(plan.Email.ValueString())
+		addUserRequest.Email = camUserV2StringPtr(plan.Email.ValueString())
 	}
 	if hasPassword {
-		request.Password = camUserV2StringPtr(password)
+		addUserRequest.Password = camUserV2StringPtr(password)
 	}
 
-	client := r.Client()
-	response, err := fwHelper.RetryFramework(ctx, camUserV2RetryTimeout, camUserV2IsRetryable,
-		func() (*cam.AddUserResponse, error) {
-			return client.UseCamClient().AddUser(request)
-		})
+	service := NewCamService(r.Client())
+	userId, generatedPassword, secretId, secretKey, err := service.CreateCamUserSubUser(ctx, addUserRequest)
 	if err != nil {
-		resp.Diagnostics.AddError("Failed to create CAM user",
-			fwHelper.WrapSDKError(fmt.Sprintf("AddUser failed for %q", plan.Name.ValueString()), err).Detail())
+		resp.Diagnostics.Append(fwHelper.WrapSDKError(fmt.Sprintf("AddUser failed for %q", plan.Name.ValueString()), err))
 		return
 	}
-	if response == nil || response.Response == nil || response.Response.Name == nil {
+	if userId == "" {
 		resp.Diagnostics.AddError("Failed to create CAM user",
 			"AddUser returned an empty response: the CAM user name is missing.")
 		return
 	}
 
-	userId := *response.Response.Name
 	plan.Id = types.StringValue(userId)
 
 	// secret_id / secret_key / password are only ever returned here; capture
 	// them before the first read, because GetUser never returns them again.
-	plan.SecretId = camUserV2StringOrNull(response.Response.SecretId)
-	plan.SecretKey = camUserV2StringOrNull(response.Response.SecretKey)
+	plan.SecretId = fwHelper.StringValueOrNull(secretId)
+	plan.SecretKey = fwHelper.StringValueOrNull(secretKey)
 	if !hasPassword {
-		plan.Password = camUserV2StringOrNull(response.Response.Password)
+		plan.Password = fwHelper.StringValueOrNull(generatedPassword)
 	} else {
 		// A password was supplied: the documented contract is that the
 		// supplied value is what the cloud holds, and the framework requires
@@ -436,31 +431,35 @@ func (r *CamUserV2Resource) Read(ctx context.Context, req resource.ReadRequest, 
 	}
 
 	userId := state.Id.ValueString()
-	instance, err := r.describeUser(ctx, userId)
+
+	service := NewCamService(r.Client())
+	getUserRequest := cam.NewGetUserRequest()
+	getUserRequest.Name = fwHelper.StringPointerFromValue(state.Id)
+
+	user, err := service.DescribeCamUserSubUser(ctx, getUserRequest)
 	if err != nil {
-		if camUserV2IsNotFound(err) {
+		// "Confirmed absent" is the shared sentinel: drop the resource instead
+		// of failing the refresh. The judgement stays inline here because a
+		// shared refresh helper with an unconditional State.Set would overwrite
+		// RemoveResource.
+		if errors.Is(err, fwHelper.ErrNotFound) {
 			resp.State.RemoveResource(ctx)
 			return
 		}
-		resp.Diagnostics.AddError("Failed to read CAM user",
-			fmt.Sprintf("GetUser failed for %q: %v", userId, err))
-		return
-	}
-	if instance == nil || instance.Response == nil || instance.Response.Uid == nil {
-		resp.State.RemoveResource(ctx)
+		resp.Diagnostics.Append(fwHelper.WrapSDKError(fmt.Sprintf("GetUser failed for %q", userId), err))
 		return
 	}
 
 	state.Id = types.StringValue(userId)
 	state.Name = types.StringValue(userId)
-	state.Uin = camUserV2Uint64ToInt64OrNull(instance.Response.Uin)
-	state.Uid = types.Int64Value(int64(*instance.Response.Uid))
-	state.Remark = camUserV2StringOrNullDefault(instance.Response.Remark)
-	state.PhoneNum = camUserV2StringOrNullDefault(instance.Response.PhoneNum)
-	state.CountryCode = camUserV2StringOrNullDefault(instance.Response.CountryCode)
-	state.Email = camUserV2StringOrNullDefault(instance.Response.Email)
-	if instance.Response.ConsoleLogin != nil {
-		state.ConsoleLogin = types.BoolValue(*instance.Response.ConsoleLogin != 0)
+	state.Uin = fwHelper.Int64ValueFromUint(user.Uin)
+	state.Uid = fwHelper.Int64ValueFromUint(user.Uid)
+	state.Remark = camUserV2StringOrEmptyValue(user.Remark)
+	state.PhoneNum = camUserV2StringOrEmptyValue(user.PhoneNum)
+	state.CountryCode = camUserV2StringOrEmptyValue(user.CountryCode)
+	state.Email = camUserV2StringOrEmptyValue(user.Email)
+	if user.ConsoleLogin != nil {
+		state.ConsoleLogin = types.BoolValue(*user.ConsoleLogin != 0)
 	}
 
 	// secret_id / secret_key / password / encrypted_secret_key / key_fingerprint
@@ -483,8 +482,8 @@ func (r *CamUserV2Resource) Read(ctx context.Context, req resource.ReadRequest, 
 	state.EncryptedSecretKey = camUserV2SettleString(state.EncryptedSecretKey)
 	state.KeyFingerprint = camUserV2SettleString(state.KeyFingerprint)
 
-	if instance.Response.Uin != nil {
-		tags, diags := r.readTags(ctx, userId, *instance.Response.Uin)
+	if user.Uin != nil {
+		tags, diags := r.readTags(ctx, userId, *user.Uin)
 		resp.Diagnostics.Append(diags...)
 		if resp.Diagnostics.HasError() {
 			return
@@ -523,32 +522,32 @@ func (r *CamUserV2Resource) Update(ctx context.Context, req resource.UpdateReque
 	// it on every unrelated update would silently reset the password.
 	woRotation := !camUserV2PasswordWoVersionMatches(plan.PasswordWoVersion, state.PasswordWoVersion)
 
-	request := cam.NewUpdateUserRequest()
-	request.Name = camUserV2StringPtr(userId)
+	updateUserRequest := cam.NewUpdateUserRequest()
+	updateUserRequest.Name = camUserV2StringPtr(userId)
 	hasChange := false
 
 	if !plan.Remark.Equal(state.Remark) && !plan.Remark.IsUnknown() {
-		request.Remark = camUserV2StringPtr(plan.Remark.ValueString())
+		updateUserRequest.Remark = camUserV2StringPtr(plan.Remark.ValueString())
 		hasChange = true
 	}
 	if !plan.ConsoleLogin.Equal(state.ConsoleLogin) && !plan.ConsoleLogin.IsUnknown() {
-		request.ConsoleLogin = camUserV2BoolToUint64Ptr(plan.ConsoleLogin.ValueBool())
+		updateUserRequest.ConsoleLogin = camUserV2BoolToUint64Ptr(plan.ConsoleLogin.ValueBool())
 		hasChange = true
 	}
 	if !plan.NeedResetPassword.Equal(state.NeedResetPassword) && !plan.NeedResetPassword.IsUnknown() {
-		request.NeedResetPassword = camUserV2BoolToUint64Ptr(plan.NeedResetPassword.ValueBool())
+		updateUserRequest.NeedResetPassword = camUserV2BoolToUint64Ptr(plan.NeedResetPassword.ValueBool())
 		hasChange = true
 	}
 	if !plan.PhoneNum.Equal(state.PhoneNum) && !plan.PhoneNum.IsUnknown() {
-		request.PhoneNum = camUserV2StringPtr(plan.PhoneNum.ValueString())
+		updateUserRequest.PhoneNum = camUserV2StringPtr(plan.PhoneNum.ValueString())
 		hasChange = true
 	}
 	if !plan.CountryCode.Equal(state.CountryCode) && !plan.CountryCode.IsUnknown() {
-		request.CountryCode = camUserV2StringPtr(plan.CountryCode.ValueString())
+		updateUserRequest.CountryCode = camUserV2StringPtr(plan.CountryCode.ValueString())
 		hasChange = true
 	}
 	if !plan.Email.Equal(state.Email) && !plan.Email.IsUnknown() {
-		request.Email = camUserV2StringPtr(plan.Email.ValueString())
+		updateUserRequest.Email = camUserV2StringPtr(plan.Email.ValueString())
 		hasChange = true
 	}
 
@@ -563,22 +562,19 @@ func (r *CamUserV2Resource) Update(ctx context.Context, req resource.UpdateReque
 			)
 			return
 		}
-		request.Password = camUserV2StringPtr(configWo.ValueString())
+		updateUserRequest.Password = camUserV2StringPtr(configWo.ValueString())
 		hasChange = true
 	case !plan.Password.Equal(state.Password) && !plan.Password.IsUnknown() && !plan.Password.IsNull():
-		request.Password = camUserV2StringPtr(plan.Password.ValueString())
+		updateUserRequest.Password = camUserV2StringPtr(plan.Password.ValueString())
 		hasChange = true
 	}
 
-	client := r.Client()
+	service := NewCamService(r.Client())
+	// Only call the write API when one of ITS OWN attributes changed. A
+	// timeouts-only or tags-only update must not fire a no-op ModifyUser.
 	if hasChange {
-		_, err := fwHelper.RetryFramework(ctx, tccommon.WriteRetryTimeout, camUserV2IsRetryable,
-			func() (*cam.UpdateUserResponse, error) {
-				return client.UseCamClient().UpdateUser(request)
-			})
-		if err != nil {
-			resp.Diagnostics.AddError("Failed to update CAM user",
-				fwHelper.WrapSDKError(fmt.Sprintf("UpdateUser failed for %q", userId), err).Detail())
+		if err := service.UpdateCamUserSubUser(ctx, updateUserRequest); err != nil {
+			resp.Diagnostics.Append(fwHelper.WrapSDKError(fmt.Sprintf("UpdateUser failed for %q", userId), err))
 			return
 		}
 	}
@@ -593,8 +589,8 @@ func (r *CamUserV2Resource) Update(ctx context.Context, req resource.UpdateReque
 			camUserV2MapToInterfaceMap(state.Tags),
 			camUserV2MapToInterfaceMap(plan.Tags),
 		)
-		tagService := svctag.NewTagService(client)
-		resourceName := tccommon.BuildTagResourceName("cam", "uin", client.Region, camUserV2Uint64ToStr(uin))
+		tagService := svctag.NewTagService(r.Client())
+		resourceName := tccommon.BuildTagResourceName("cam", "uin", r.Client().Region, strconv.FormatUint(uin, 10))
 		if err := tagService.ModifyTags(ctx, resourceName, replaceTags, deleteTags); err != nil {
 			resp.Diagnostics.AddError("Failed to update CAM user tags", err.Error())
 			return
@@ -629,40 +625,37 @@ func (r *CamUserV2Resource) Delete(ctx context.Context, req resource.DeleteReque
 	}
 
 	userId := state.Id.ValueString()
-	request := cam.NewDeleteUserRequest()
-	request.Name = camUserV2StringPtr(userId)
+
+	deleteUserRequest := cam.NewDeleteUserRequest()
+	deleteUserRequest.Name = camUserV2StringPtr(userId)
 	if !state.ForceDelete.IsNull() && !state.ForceDelete.IsUnknown() {
-		request.Force = camUserV2BoolToUint64Ptr(state.ForceDelete.ValueBool())
+		deleteUserRequest.Force = camUserV2BoolToUint64Ptr(state.ForceDelete.ValueBool())
 	}
 
-	client := r.Client()
-	_, err := fwHelper.RetryFramework(ctx, tccommon.WriteRetryTimeout, camUserV2IsRetryable,
-		func() (*cam.DeleteUserResponse, error) {
-			return client.UseCamClient().DeleteUser(request)
-		})
-	if err != nil {
-		if camUserV2IsNotFound(err) {
-			return
-		}
-		resp.Diagnostics.AddError("Failed to delete CAM user",
-			fwHelper.WrapSDKError(fmt.Sprintf("DeleteUser failed for %q", userId), err).Detail())
+	service := NewCamService(r.Client())
+	if err := service.DeleteCamUserSubUser(ctx, deleteUserRequest); err != nil {
+		resp.Diagnostics.Append(fwHelper.WrapSDKError(fmt.Sprintf("DeleteUser failed for %q", userId), err))
 		return
 	}
 
-	if _, err := fwHelper.RetryFramework(ctx, camUserV2RetryTimeout, func(error) bool { return true },
-		func() (*cam.GetUserResponse, error) {
-			out, e := r.describeUser(ctx, userId)
+	// Wait until the sub-user is confirmed gone. The polling goes through the
+	// service layer, so "confirmed absent" arrives as the shared
+	// fwHelper.ErrNotFound sentinel rather than an empty response.
+	_, err := fwHelper.RetryFramework(ctx, camUserV2RetryTimeout, func(error) bool { return true },
+		func() (struct{}, error) {
+			getUserRequest := cam.NewGetUserRequest()
+			getUserRequest.Name = camUserV2StringPtr(userId)
+
+			_, e := service.DescribeCamUserSubUser(ctx, getUserRequest)
 			if e != nil {
-				if camUserV2IsNotFound(e) {
-					return nil, nil
+				if errors.Is(e, fwHelper.ErrNotFound) {
+					return struct{}{}, nil
 				}
-				return nil, e
+				return struct{}{}, e
 			}
-			if out == nil || out.Response == nil || out.Response.Uid == nil {
-				return nil, nil
-			}
-			return nil, fmt.Errorf("CAM user %q still exists after DeleteUser", userId)
-		}); err != nil {
+			return struct{}{}, fmt.Errorf("CAM user %q still exists after DeleteUser", userId)
+		})
+	if err != nil {
 		resp.Diagnostics.AddError("Failed to confirm CAM user deletion", err.Error())
 	}
 }
@@ -670,36 +663,30 @@ func (r *CamUserV2Resource) Delete(ctx context.Context, req resource.DeleteReque
 // waitUserReady polls GetUser until the sub-user becomes readable and returns
 // its Uin, which the tag APIs need as the resource identifier.
 func (r *CamUserV2Resource) waitUserReady(ctx context.Context, userId string) (uint64, error) {
+	service := NewCamService(r.Client())
+
 	out, err := fwHelper.RetryFramework(ctx, camUserV2RetryTimeout, func(err error) bool {
 		return err != nil
-	}, func() (*cam.GetUserResponse, error) {
-		instance, e := r.describeUser(ctx, userId)
+	}, func() (*cam.GetUserResponseParams, error) {
+		getUserRequest := cam.NewGetUserRequest()
+		getUserRequest.Name = camUserV2StringPtr(userId)
+
+		user, e := service.DescribeCamUserSubUser(ctx, getUserRequest)
 		if e != nil {
-			if camUserV2IsNotFound(e) {
+			if errors.Is(e, fwHelper.ErrNotFound) {
 				return nil, fmt.Errorf("CAM user %q is not readable yet", userId)
 			}
 			return nil, e
 		}
-		if instance == nil || instance.Response == nil || instance.Response.Uin == nil {
-			return nil, fmt.Errorf("CAM user %q is not readable yet", userId)
+		if user.Uin == nil {
+			return nil, fmt.Errorf("CAM user %q has no uin yet", userId)
 		}
-		return instance, nil
+		return user, nil
 	})
 	if err != nil {
 		return 0, err
 	}
-	return *out.Response.Uin, nil
-}
-
-// describeUser calls GetUser and distinguishes "confirmed absent" from
-// transport failures with nil + nil.
-func (r *CamUserV2Resource) describeUser(ctx context.Context, userId string) (*cam.GetUserResponse, error) {
-	service := NewCamService(r.Client())
-	instance, err := service.DescribeUserById(ctx, userId)
-	if err != nil {
-		return nil, err
-	}
-	return instance, nil
+	return *out.Uin, nil
 }
 
 // encryptSecretKey fills encrypted_secret_key / key_fingerprint when pgp_key is
@@ -748,9 +735,8 @@ func (r *CamUserV2Resource) applyTags(ctx context.Context, userId string, uin ui
 		return diags
 	}
 
-	client := r.Client()
-	tagService := svctag.NewTagService(client)
-	resourceName := tccommon.BuildTagResourceName("cam", "uin", client.Region, camUserV2Uint64ToStr(uin))
+	tagService := svctag.NewTagService(r.Client())
+	resourceName := tccommon.BuildTagResourceName("cam", "uin", r.Client().Region, strconv.FormatUint(uin, 10))
 	if err := tagService.ModifyTags(ctx, resourceName, replaceTags, nil); err != nil {
 		diags.AddError("Failed to set CAM user tags",
 			fmt.Sprintf("ModifyTags failed for CAM user %q (uin %d): %v", userId, uin, err))
@@ -762,10 +748,9 @@ func (r *CamUserV2Resource) applyTags(ctx context.Context, userId string, uin ui
 func (r *CamUserV2Resource) readTags(ctx context.Context, userId string, uin uint64) (types.Map, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
-	client := r.Client()
-	tagService := svctag.NewTagService(client)
-	resourceName := tccommon.BuildTagResourceName("cam", "uin", client.Region, camUserV2Uint64ToStr(uin))
-	raw, err := tagService.DescribeResourceTags(ctx, "cam", "uin", client.Region, camUserV2Uint64ToStr(uin))
+	tagService := svctag.NewTagService(r.Client())
+	resourceName := tccommon.BuildTagResourceName("cam", "uin", r.Client().Region, strconv.FormatUint(uin, 10))
+	raw, err := tagService.DescribeResourceTags(ctx, "cam", "uin", r.Client().Region, strconv.FormatUint(uin, 10))
 	if err != nil {
 		diags.AddError("Failed to read CAM user tags",
 			fmt.Sprintf("DescribeResourceTags failed for %q (%s): %v", userId, resourceName, err))
@@ -818,33 +803,15 @@ func camUserV2BoolToUint64Ptr(b bool) *uint64 {
 	return &v
 }
 
-func camUserV2StringOrNull(s *string) types.String {
-	if s == nil {
-		return types.StringNull()
-	}
-	return types.StringValue(*s)
-}
-
-// camUserV2StringOrNullDefault renders an empty cloud string as "" rather than
-// null, matching the SDKv2 resource which declared these arguments with an
-// empty-string default. This keeps `terraform state mv` from the SDKv2 resource
-// diff-free.
-func camUserV2StringOrNullDefault(s *string) types.String {
-	if s == nil {
+// camUserV2StringOrEmptyValue renders a cloud string as its value, using "" for
+// an omitted field. The SDKv2 resource declared remark / phone_num /
+// country_code / email with an empty-string default, so mirroring that keeps
+// `terraform state mv` from the SDKv2 resource diff-free.
+func camUserV2StringOrEmptyValue(p *string) types.String {
+	if p == nil {
 		return types.StringValue("")
 	}
-	return types.StringValue(*s)
-}
-
-func camUserV2Uint64ToInt64OrNull(v *uint64) types.Int64 {
-	if v == nil {
-		return types.Int64Null()
-	}
-	return types.Int64Value(int64(*v))
-}
-
-func camUserV2Uint64ToStr(v uint64) string {
-	return fmt.Sprintf("%d", v)
+	return types.StringValue(*p)
 }
 
 // camUserV2SettleString replaces an unknown string with an empty value: a
@@ -875,30 +842,4 @@ func camUserV2MapToInterfaceMap(v types.Map) map[string]interface{} {
 		}
 	}
 	return out
-}
-
-// camUserV2IsRetryable treats TencentCloud throttling and transient server
-// errors as retryable.
-func camUserV2IsRetryable(err error) bool {
-	if err == nil {
-		return false
-	}
-	return fwHelper.IsSDKErrorCode(err,
-		"InternalError",
-		"RequestLimitExceeded",
-		"FailedOperation",
-		"ResourceInUse",
-	) || errors.Is(err, context.DeadlineExceeded)
-}
-
-// camUserV2IsNotFound reports whether CAM confirmed the sub-user does not exist.
-func camUserV2IsNotFound(err error) bool {
-	if err == nil {
-		return false
-	}
-	if fwHelper.IsSDKErrorCode(err, "ResourceNotFound", "ResourceNotFound.UserNotExist", "InvalidParameter.UserNotExist") {
-		return true
-	}
-	msg := err.Error()
-	return strings.Contains(msg, "UserNotExist") || strings.Contains(msg, "ResourceNotFound")
 }
