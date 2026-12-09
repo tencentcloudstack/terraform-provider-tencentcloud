@@ -1706,3 +1706,200 @@ func TestFrequentScanningProtection_UpdateExpand(t *testing.T) {
 	// The output-only Id field MUST NOT be sent in the expand/update request.
 	assert.Nil(t, fsp.Id)
 }
+
+// TestRateLimitingRuleMode_ReadFlatten tests Read flattens
+// rate_limiting_rules.rules.mode from the DescribeSecurityPolicy response.
+func TestRateLimitingRuleMode_ReadFlatten(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	teoClient := &teov20220901.Client{}
+	patches.ApplyMethodReturn(newMockMetaSecurityPolicy().client, "UseTeoV20220901Client", teoClient)
+
+	patches.ApplyMethodFunc(teoClient, "DescribeSecurityPolicyWithContext", func(ctx context.Context, request *teov20220901.DescribeSecurityPolicyRequest) (*teov20220901.DescribeSecurityPolicyResponse, error) {
+		resp := teov20220901.NewDescribeSecurityPolicyResponse()
+		resp.Response = &teov20220901.DescribeSecurityPolicyResponseParams{
+			SecurityPolicy: &teov20220901.SecurityPolicy{
+				RateLimitingRules: &teov20220901.RateLimitingRules{
+					Rules: []*teov20220901.RateLimitingRule{
+						{
+							Id:                  ptrStringSecurityPolicy("rule-rl-001"),
+							Name:                ptrStringSecurityPolicy("Single IP request rate limit"),
+							Condition:           ptrStringSecurityPolicy("$${http.request.uri.path} contain ['/checkout/submit']"),
+							Mode:                ptrStringSecurityPolicy("Throttle"),
+							MaxRequestThreshold: ptrInt64SecurityPolicy(300),
+							CountingPeriod:      ptrStringSecurityPolicy("60s"),
+							ActionDuration:      ptrStringSecurityPolicy("30m"),
+							Enabled:             ptrStringSecurityPolicy("on"),
+						},
+					},
+				},
+			},
+			RequestId: ptrStringSecurityPolicy("fake-request-id"),
+		}
+		return resp, nil
+	})
+
+	meta := newMockMetaSecurityPolicy()
+	res := teo.ResourceTencentCloudTeoSecurityPolicyConfig()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"zone_id": "zone-12345678",
+		"entity":  "ZoneDefaultPolicy",
+	})
+	d.SetId("zone-12345678#ZoneDefaultPolicy")
+
+	err := res.Read(d, meta)
+	assert.NoError(t, err)
+
+	securityPolicy := d.Get("security_policy").([]interface{})
+	assert.Len(t, securityPolicy, 1)
+	spMap := securityPolicy[0].(map[string]interface{})
+
+	rateLimitingRules := spMap["rate_limiting_rules"].([]interface{})
+	assert.Len(t, rateLimitingRules, 1)
+	rlrMap := rateLimitingRules[0].(map[string]interface{})
+
+	rules := rlrMap["rules"].([]interface{})
+	assert.Len(t, rules, 1)
+	ruleMap := rules[0].(map[string]interface{})
+	assert.Equal(t, "rule-rl-001", ruleMap["id"])
+	assert.Equal(t, "Throttle", ruleMap["mode"])
+}
+
+// TestRateLimitingRuleMode_ReadNil tests Read leaves
+// rate_limiting_rules.rules.mode empty when the API response rule has a nil Mode.
+func TestRateLimitingRuleMode_ReadNil(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	teoClient := &teov20220901.Client{}
+	patches.ApplyMethodReturn(newMockMetaSecurityPolicy().client, "UseTeoV20220901Client", teoClient)
+
+	patches.ApplyMethodFunc(teoClient, "DescribeSecurityPolicyWithContext", func(ctx context.Context, request *teov20220901.DescribeSecurityPolicyRequest) (*teov20220901.DescribeSecurityPolicyResponse, error) {
+		resp := teov20220901.NewDescribeSecurityPolicyResponse()
+		resp.Response = &teov20220901.DescribeSecurityPolicyResponseParams{
+			SecurityPolicy: &teov20220901.SecurityPolicy{
+				RateLimitingRules: &teov20220901.RateLimitingRules{
+					Rules: []*teov20220901.RateLimitingRule{
+						{
+							Id:   ptrStringSecurityPolicy("rule-rl-001"),
+							Name: ptrStringSecurityPolicy("Single IP request rate limit"),
+						},
+					},
+				},
+			},
+			RequestId: ptrStringSecurityPolicy("fake-request-id"),
+		}
+		return resp, nil
+	})
+
+	meta := newMockMetaSecurityPolicy()
+	res := teo.ResourceTencentCloudTeoSecurityPolicyConfig()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"zone_id": "zone-12345678",
+		"entity":  "ZoneDefaultPolicy",
+	})
+	d.SetId("zone-12345678#ZoneDefaultPolicy")
+
+	err := res.Read(d, meta)
+	assert.NoError(t, err)
+
+	securityPolicy := d.Get("security_policy").([]interface{})
+	assert.Len(t, securityPolicy, 1)
+	spMap := securityPolicy[0].(map[string]interface{})
+
+	rateLimitingRules := spMap["rate_limiting_rules"].([]interface{})
+	assert.Len(t, rateLimitingRules, 1)
+	rlrMap := rateLimitingRules[0].(map[string]interface{})
+
+	rules := rlrMap["rules"].([]interface{})
+	assert.Len(t, rules, 1)
+	ruleMap := rules[0].(map[string]interface{})
+	// When the API response rule has a nil Mode, the flattened map has no mode
+	// key, and the resulting state attribute is the empty zero value.
+	assert.Empty(t, ruleMap["mode"])
+}
+
+// TestRateLimitingRuleMode_UpdateExpand tests Update expands
+// rate_limiting_rules.rules.mode into the ModifySecurityPolicy request.
+func TestRateLimitingRuleMode_UpdateExpand(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	teoClient := &teov20220901.Client{}
+	patches.ApplyMethodReturn(newMockMetaSecurityPolicy().client, "UseTeoV20220901Client", teoClient)
+
+	var capturedRequest *teov20220901.ModifySecurityPolicyRequest
+	patches.ApplyMethodFunc(teoClient, "ModifySecurityPolicyWithContext", func(_ context.Context, request *teov20220901.ModifySecurityPolicyRequest) (*teov20220901.ModifySecurityPolicyResponse, error) {
+		capturedRequest = request
+		resp := teov20220901.NewModifySecurityPolicyResponse()
+		resp.Response = &teov20220901.ModifySecurityPolicyResponseParams{
+			RequestId: ptrStringSecurityPolicy("fake-request-id"),
+		}
+		return resp, nil
+	})
+
+	// Mock DescribeSecurityPolicy for the Read call after Update
+	patches.ApplyMethodFunc(teoClient, "DescribeSecurityPolicyWithContext", func(ctx context.Context, request *teov20220901.DescribeSecurityPolicyRequest) (*teov20220901.DescribeSecurityPolicyResponse, error) {
+		resp := teov20220901.NewDescribeSecurityPolicyResponse()
+		resp.Response = &teov20220901.DescribeSecurityPolicyResponseParams{
+			SecurityPolicy: &teov20220901.SecurityPolicy{
+				RateLimitingRules: &teov20220901.RateLimitingRules{
+					Rules: []*teov20220901.RateLimitingRule{
+						{
+							Id:                  ptrStringSecurityPolicy("rule-rl-001"),
+							Name:                ptrStringSecurityPolicy("Single IP request rate limit"),
+							Condition:           ptrStringSecurityPolicy("$${http.request.uri.path} contain ['/checkout/submit']"),
+							Mode:                ptrStringSecurityPolicy("Throttle"),
+							MaxRequestThreshold: ptrInt64SecurityPolicy(300),
+							CountingPeriod:      ptrStringSecurityPolicy("60s"),
+							ActionDuration:      ptrStringSecurityPolicy("30m"),
+							Enabled:             ptrStringSecurityPolicy("on"),
+						},
+					},
+				},
+			},
+			RequestId: ptrStringSecurityPolicy("fake-request-id"),
+		}
+		return resp, nil
+	})
+
+	meta := newMockMetaSecurityPolicy()
+	res := teo.ResourceTencentCloudTeoSecurityPolicyConfig()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"zone_id": "zone-12345678",
+		"entity":  "ZoneDefaultPolicy",
+		"security_policy": []interface{}{
+			map[string]interface{}{
+				"rate_limiting_rules": []interface{}{
+					map[string]interface{}{
+						"rules": []interface{}{
+							map[string]interface{}{
+								"name":                  "Single IP request rate limit",
+								"condition":             "$${http.request.uri.path} contain ['/checkout/submit']",
+								"mode":                  "Throttle",
+								"max_request_threshold": 300,
+								"counting_period":       "60s",
+								"action_duration":       "30m",
+								"priority":              50,
+								"enabled":               "on",
+							},
+						},
+					},
+				},
+			},
+		},
+	})
+	d.SetId("zone-12345678#ZoneDefaultPolicy")
+
+	err := res.Update(d, meta)
+	assert.NoError(t, err)
+	assert.NotNil(t, capturedRequest)
+	assert.NotNil(t, capturedRequest.SecurityPolicy)
+	assert.NotNil(t, capturedRequest.SecurityPolicy.RateLimitingRules)
+	assert.Len(t, capturedRequest.SecurityPolicy.RateLimitingRules.Rules, 1)
+
+	rule := capturedRequest.SecurityPolicy.RateLimitingRules.Rules[0]
+	assert.NotNil(t, rule.Mode)
+	assert.Equal(t, "Throttle", *rule.Mode)
+}
