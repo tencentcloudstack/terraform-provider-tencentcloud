@@ -2,10 +2,12 @@ package tokenhub
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -37,7 +39,6 @@ func NewTokenhubApiKeyResource() resource.Resource {
 // tencentcloud_tokenhub_api_key.
 type TokenhubApiKeyResource struct {
 	fw.ResourceWithConfigure
-	fw.WithImportByID
 }
 
 // TokenhubApiKeyBindingModel maps one entry of the `bindings` set: a model or
@@ -147,11 +148,11 @@ func (r *TokenhubApiKeyResource) Schema(_ context.Context, _ resource.SchemaRequ
 					setplanmodifier.UseStateForUnknown(),
 				},
 			},
-			// The quota dimensions are user-managed only: DescribeApiKey answers
-			// with QuotaSet, whose fields do not line up with the write side
-			// (no MonthStartDay, extra read-only accounting fields), so the
-			// attribute is never refreshed from the cloud — see the
-			// TODO(human) note in refreshTokenhubApiKeyModel.
+			// DescribeApiKey reports the quota as QuotaSet and modifies it in
+			// place through ModifyApiKeyInfo / QuotasDesired, so the attribute is
+			// refreshed from the cloud (out-of-band quota changes show up in the
+			// next plan). QuotaSet does not carry the configured monthly start
+			// day, which is therefore carried over from the previous state.
 			"quotas": schema.SetNestedAttribute{
 				Optional:    true,
 				Description: "Token quota configuration with multiple dimensions. It is optional; if it is not specified, the quota is not enabled.",
@@ -182,6 +183,59 @@ func tokenhubApiKeyBindingAttrTypes() map[string]attr.Type {
 		"resource_id":   types.StringType,
 		"resource_type": types.StringType,
 	}
+}
+
+// tokenhubApiKeyQuotaAttrTypes mirrors the element type of `quotas`.
+func tokenhubApiKeyQuotaAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"cycle_unit":      types.StringType,
+		"cycle_credits":   types.StringType,
+		"month_start_day": types.Int64Type,
+	}
+}
+
+// defaultTokenhubApiKeyPlatform is the platform DescribeApiKey requires on
+// every call. The attribute is Required, so a state written by Terraform always
+// carries it; an imported state does not (import only knows the id), and the
+// describe API rejects the call with `MissingParameter` when the field is
+// absent. ImportState therefore records the documented default, and
+// tokenhubApiKeyPlatformPointer keeps the same fallback for any state that
+// still lacks the value.
+const defaultTokenhubApiKeyPlatform = "maas"
+
+// tokenhubApiKeyPlatformPointer returns the platform to address the key with,
+// falling back to the documented default when the state does not carry one.
+func tokenhubApiKeyPlatformPointer(v types.String) *string {
+	if v.IsNull() || v.IsUnknown() || v.ValueString() == "" {
+		return fwHelper.String(defaultTokenhubApiKeyPlatform)
+	}
+
+	return fwHelper.StringPointerFromValue(v)
+}
+
+// tokenhubApiKeySetClears reports whether the planned set asks the cloud to
+// CLEAR the corresponding list, which the API expresses with an explicit empty
+// array. Two shapes clear a list:
+//   - the attribute is KNOWN and holds no element (`attr = []`);
+//   - the attribute is null in the plan while the state still holds elements,
+//     i.e. the block was removed from the configuration. This only happens for
+//     attributes without UseStateForUnknown (`quotas`); `ip_whitelist` carries
+//     the modifier, so removing it from the configuration keeps the current
+//     cloud value instead of clearing it.
+//
+// Both must travel through the explicit-empty-array request path: the typed
+// SDK request drops an empty slice from the body, and a dropped field means
+// "do not modify" on this API.
+func tokenhubApiKeySetClears(plan, state types.Set) bool {
+	if plan.IsUnknown() {
+		return false
+	}
+
+	if plan.IsNull() {
+		return !state.IsNull() && !state.IsUnknown() && len(state.Elements()) > 0
+	}
+
+	return len(plan.Elements()) == 0
 }
 
 // tokenhubApiKeyStringChanged reports whether a string attribute has a KNOWN
@@ -308,21 +362,35 @@ func (r *TokenhubApiKeyResource) Read(ctx context.Context, req resource.ReadRequ
 
 	describeApiKeyRequest := tokenhubv20260322.NewDescribeApiKeyRequest()
 	describeApiKeyRequest.ApiKeyId = fwHelper.String(apiKeyId)
-	describeApiKeyRequest.Platform = fwHelper.StringPointerFromValue(state.Platform)
+	describeApiKeyRequest.Platform = tokenhubApiKeyPlatformPointer(state.Platform)
 
 	service := NewTokenhubService(r.Client())
 
 	item, err := service.DescribeApiKey(ctx, describeApiKeyRequest)
 	if err != nil {
+		// A confirmed absent key is dropped from state so that Terraform plans
+		// a recreation. The describe API reports it as a ResourceNotFound SDK
+		// error (translated into fwHelper.ErrNotFound by the service layer), not
+		// as an empty object, so this branch is what makes a cloud-side deletion
+		// self-healing. The judgement stays INLINE in Read (RemoveResource
+		// followed by an immediate return) so a later unconditional State.Set
+		// cannot overwrite the removal.
+		if errors.Is(err, fwHelper.ErrNotFound) {
+			resp.Diagnostics.AddWarning(
+				"Resource not found",
+				fmt.Sprintf("TokenHub API key %s not found, removing from state.", apiKeyId),
+			)
+
+			resp.State.RemoveResource(ctx)
+			return
+		}
+
 		resp.Diagnostics.AddError("Error reading TokenHub API key", err.Error())
 		return
 	}
 
-	// DescribeApiKey is an exact lookup: the addressed object is answered
-	// directly, so an answer without the object means the key is gone. The
-	// not-found judgement stays INLINE in Read (RemoveResource followed by an
-	// immediate return) so a later unconditional State.Set cannot overwrite
-	// the removal.
+	// DescribeApiKey is an exact lookup: an answer without the addressed object
+	// also means the key is gone.
 	if item == nil || item.ApiKeyId == nil || *item.ApiKeyId == "" {
 		resp.Diagnostics.AddWarning(
 			"Resource not found",
@@ -362,18 +430,11 @@ func (r *TokenhubApiKeyResource) Update(ctx context.Context, req resource.Update
 	infoChanged := tokenhubApiKeyStringChanged(plan.ApiKeyName, state.ApiKeyName) ||
 		tokenhubApiKeyStringChanged(plan.Remark, state.Remark) ||
 		tokenhubApiKeySetChanged(plan.Quotas, state.Quotas)
-	// TODO(human): decide how `ip_whitelist = []` should behave. The SDK tags
-	// IpWhitelist with `omitempty`, so an empty whitelist is dropped from the
-	// request body and the "pass an empty array to clear the whitelist"
-	// semantics documented by the API cannot be expressed; the change is
-	// currently reported by the next refresh instead of being applied. Either
-	// send a single-element workaround agreed with the service owner or reject
-	// the empty list with a diagnostic.
 	whitelistChanged := tokenhubApiKeySetChanged(plan.IpWhitelist, state.IpWhitelist)
 	if infoChanged || whitelistChanged {
 		modifyApiKeyInfoRequest := tokenhubv20260322.NewModifyApiKeyInfoRequest()
 		modifyApiKeyInfoRequest.ApiKeyId = fwHelper.String(apiKeyId)
-		modifyApiKeyInfoRequest.Platform = fwHelper.StringPointerFromValue(state.Platform)
+		modifyApiKeyInfoRequest.Platform = tokenhubApiKeyPlatformPointer(state.Platform)
 		modifyApiKeyInfoRequest.ApiKeyName = fwHelper.StringPointerFromValue(plan.ApiKeyName)
 		modifyApiKeyInfoRequest.Remark = fwHelper.StringPointerFromValue(plan.Remark)
 		modifyApiKeyInfoRequest.IpWhitelist = fwHelper.PointersFromSet[string](ctx, plan.IpWhitelist, &resp.Diagnostics)
@@ -386,7 +447,29 @@ func (r *TokenhubApiKeyResource) Update(ctx context.Context, req resource.Update
 			return
 		}
 
-		if err := service.ModifyApiKeyInfo(ctx, modifyApiKeyInfoRequest); err != nil {
+		// A KNOWN-EMPTY list cannot travel through the typed request: the SDK
+		// tags every field `omitnil,omitempty` and the provider runs the encoder
+		// in OmitEmpty mode, so an empty slice is dropped from the body and the
+		// cloud keeps the previous value (the "pass an empty array to clear"
+		// semantics would silently do nothing). Such fields are sent through the
+		// common-request path that encodes them as explicit empty arrays.
+		emptyLists := make([]string, 0, 2)
+		if tokenhubApiKeySetClears(plan.IpWhitelist, state.IpWhitelist) {
+			emptyLists = append(emptyLists, tokenhubApiKeyParamIpWhitelist)
+		}
+
+		if tokenhubApiKeySetClears(plan.Quotas, state.Quotas) {
+			emptyLists = append(emptyLists, tokenhubApiKeyParamQuotasDesired)
+		}
+
+		var err error
+		if len(emptyLists) > 0 {
+			err = service.ModifyApiKeyInfoWithEmptyLists(ctx, modifyApiKeyInfoRequest, emptyLists...)
+		} else {
+			err = service.ModifyApiKeyInfo(ctx, modifyApiKeyInfoRequest)
+		}
+
+		if err != nil {
 			resp.Diagnostics.AddError(
 				"Error updating TokenHub API key",
 				fmt.Sprintf("ModifyApiKeyInfo failed: %v", err),
@@ -400,7 +483,7 @@ func (r *TokenhubApiKeyResource) Update(ctx context.Context, req resource.Update
 	if tokenhubApiKeyStringChanged(plan.Status, state.Status) {
 		modifyApiKeyStatusRequest := tokenhubv20260322.NewModifyApiKeyStatusRequest()
 		modifyApiKeyStatusRequest.ApiKeyId = fwHelper.String(apiKeyId)
-		modifyApiKeyStatusRequest.Platform = fwHelper.StringPointerFromValue(state.Platform)
+		modifyApiKeyStatusRequest.Platform = tokenhubApiKeyPlatformPointer(state.Platform)
 		modifyApiKeyStatusRequest.Status = fwHelper.StringPointerFromValue(plan.Status)
 
 		if err := service.ModifyApiKeyStatus(ctx, modifyApiKeyStatusRequest); err != nil {
@@ -488,6 +571,17 @@ func (r *TokenhubApiKeyResource) Delete(ctx context.Context, req resource.Delete
 	}
 }
 
+// ImportState supports `terraform import` with the API key id. DescribeApiKey
+// requires the `platform` field, so the import state records the documented
+// default value; the Read that Terraform runs right after the import then
+// refreshes every attribute, including the platform reported by the cloud.
+// Implementing this by hand (instead of embedding fw.WithImportByID) is the
+// only way to seed a second attribute at import time.
+func (r *TokenhubApiKeyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("platform"), defaultTokenhubApiKeyPlatform)...)
+}
+
 // refreshTokenhubApiKeyModel copies the cloud-side values into the model
 // during a Read refresh: the cloud truth is recorded and drift becomes
 // visible. User-configurable attributes keep the previous value when the cloud
@@ -514,13 +608,10 @@ func refreshTokenhubApiKeyModel(ctx context.Context, m *TokenhubApiKeyResourceMo
 	m.Bindings = flattenTokenhubApiKeyBindings(ctx, item.BindingItems, m.Bindings, &diags)
 	m.IpWhitelist = fwHelper.SetFromPointersOrPrev(ctx, types.StringType, item.IpWhitelist, m.IpWhitelist, &diags)
 
-	// TODO(human): confirm whether `quotas` should be refreshed from the cloud.
-	// DescribeApiKey answers with QuotaSet, which does not line up with the
-	// write side (it has no MonthStartDay and carries read-only accounting
-	// fields such as CycleUsed / PkgId / Status), so the attribute is left
-	// untouched here and keeps whatever the practitioner configured. Map it
-	// once the service owner confirms which QuotaSet field corresponds to the
-	// configured monthly start day.
+	// The read side answers quotas as QuotaSet, whose CycleUnit / CycleCredits
+	// pair is the same dimension key the write side uses, so the configured
+	// monthly start day is preserved per dimension from the previous value.
+	m.Quotas = flattenTokenhubApiKeyQuotas(ctx, item.QuotaSet, m.Quotas, &diags)
 
 	return diags
 }
@@ -553,6 +644,10 @@ func applyTokenhubApiKeyReadBack(ctx context.Context, m *TokenhubApiKeyResourceM
 	if m.IpWhitelist.IsUnknown() {
 		m.IpWhitelist = fwHelper.SetFromPointers(ctx, types.StringType, item.IpWhitelist, diags)
 	}
+
+	if m.Quotas.IsUnknown() {
+		m.Quotas = flattenTokenhubApiKeyQuotas(ctx, item.QuotaSet, m.Quotas, diags)
+	}
 }
 
 // normalizeTokenhubApiKeyComputedUnknowns rewrites unknown computed attributes
@@ -573,6 +668,10 @@ func normalizeTokenhubApiKeyComputedUnknowns(m *TokenhubApiKeyResourceModel) {
 
 	if m.IpWhitelist.IsUnknown() {
 		m.IpWhitelist = types.SetNull(types.StringType)
+	}
+
+	if m.Quotas.IsUnknown() {
+		m.Quotas = types.SetNull(types.ObjectType{AttrTypes: tokenhubApiKeyQuotaAttrTypes()})
 	}
 }
 
@@ -673,6 +772,67 @@ func flattenTokenhubApiKeyBindings(ctx context.Context, cloud []*tokenhubv202603
 			ResourceId:   fwHelper.StringPointerValueOrNull(item.ResourceId),
 			ResourceType: fwHelper.StringPointerValueOrNull(item.ResourceType),
 		})
+	}
+
+	if len(models) == 0 && (prev.IsNull() || prev.IsUnknown()) {
+		return types.SetNull(elemType)
+	}
+
+	value, d := types.SetValueFrom(ctx, elemType, models)
+	diags.Append(d...)
+	if d.HasError() {
+		return prev
+	}
+
+	return value
+}
+
+// flattenTokenhubApiKeyQuotas converts the cloud-side quota answer into the
+// `quotas` set so out-of-band quota changes are visible in the next plan (and a
+// removed `quotas` block shows the cloud value instead of a stale empty one).
+//
+// QuotaSet does not carry the configured monthly start day (it reports the
+// quota package accounting instead), so that field is carried over from the
+// previous value of the matching dimension: a dimension is identified by its
+// CycleUnit on both the read and the write side.
+func flattenTokenhubApiKeyQuotas(ctx context.Context, cloud []*tokenhubv20260322.QuotaInfo, prev types.Set, diags *diag.Diagnostics) types.Set {
+	elemType := types.ObjectType{AttrTypes: tokenhubApiKeyQuotaAttrTypes()}
+
+	if cloud == nil {
+		return prev
+	}
+
+	prevModels := make([]TokenhubApiKeyQuotaModel, 0)
+	if !prev.IsNull() && !prev.IsUnknown() {
+		diags.Append(prev.ElementsAs(ctx, &prevModels, false)...)
+		if diags.HasError() {
+			return prev
+		}
+	}
+
+	models := make([]TokenhubApiKeyQuotaModel, 0, len(cloud))
+	for _, item := range cloud {
+		if item == nil {
+			continue
+		}
+
+		model := TokenhubApiKeyQuotaModel{
+			CycleUnit:     fwHelper.StringPointerValueOrNull(item.CycleUnit),
+			CycleCredits:  fwHelper.StringPointerValueOrNull(item.CycleCredits),
+			MonthStartDay: types.Int64Null(),
+		}
+
+		// A quota dimension is identified by its cycle unit, so the configured
+		// start day is carried over even when the credits drifted (that drift is
+		// exactly what must become visible in the next plan).
+		for _, prevModel := range prevModels {
+			if prevModel.CycleUnit.Equal(model.CycleUnit) {
+				model.MonthStartDay = prevModel.MonthStartDay
+				break
+			}
+		}
+
+		models = append(models, model)
 	}
 
 	if len(models) == 0 && (prev.IsNull() || prev.IsUnknown()) {

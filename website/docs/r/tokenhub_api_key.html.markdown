@@ -78,6 +78,7 @@ This resource interacts with the following TencentCloud APIs:
   - [ModifyApiKeyBindings](https://www.tencentcloud.com/search/?wd=ModifyApiKeyBindings&type=document&lang=en)
   - [ModifyApiKeyInfo](https://www.tencentcloud.com/document/api/1300/81294)
   - [ModifyApiKeyStatus](https://www.tencentcloud.com/document/api/1300/81293)
+  - [Send](https://www.tencentcloud.com/search/?wd=Send&type=document&lang=en)
 * Delete: [DeleteApiKey](https://www.tencentcloud.com/document/api/1300/81295)
 
 ## Import

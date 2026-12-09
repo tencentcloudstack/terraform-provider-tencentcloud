@@ -12,6 +12,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
+	sdkcommon "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
+	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
+	tchttp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/http"
+	sdkjson "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/json"
 	tokenhubv20260322 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tokenhub/v20260322"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
@@ -496,6 +500,130 @@ func TestTokenhubApiKeyReadNotFound(t *testing.T) {
 	}
 }
 
+// TestTokenhubApiKeyReadResourceNotFoundError verifies that the ResourceNotFound
+// SDK error the cloud reports after an out-of-band deletion removes the
+// resource from state instead of failing the refresh. The API does NOT answer
+// with an empty object, so this branch is what makes the resource self-healing.
+func TestTokenhubApiKeyReadResourceNotFoundError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTokenhubApiKeyTestContext(t)
+	tokenhubClient := patchTokenhubApiKeySdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tokenhubClient, "DescribeApiKey", func(req *tokenhubv20260322.DescribeApiKeyRequest) (*tokenhubv20260322.DescribeApiKeyResponse, error) {
+		return nil, sdkErrors.NewTencentCloudSDKError(tokenhubv20260322.RESOURCENOTFOUND, "resource not found", "fake-request-id")
+	})
+
+	model := tokenhubApiKeyTestModel(t)
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read should treat ResourceNotFound as confirmed not-found: %v", readResp.Diagnostics.Errors())
+	}
+	if !readResp.State.Raw.IsNull() {
+		t.Error("state should be removed after the cloud reports ResourceNotFound")
+	}
+}
+
+// TestTokenhubApiKeyReadSubCodeNotFound verifies the resource-specific
+// ResourceNotFound sub-codes are recognised too.
+func TestTokenhubApiKeyReadSubCodeNotFound(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTokenhubApiKeyTestContext(t)
+	tokenhubClient := patchTokenhubApiKeySdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tokenhubClient, "DescribeApiKey", func(req *tokenhubv20260322.DescribeApiKeyRequest) (*tokenhubv20260322.DescribeApiKeyResponse, error) {
+		return nil, sdkErrors.NewTencentCloudSDKError(tokenhubv20260322.RESOURCENOTFOUND_RESOURCENOTFOUND, "resource not found", "fake-request-id")
+	})
+
+	model := tokenhubApiKeyTestModel(t)
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read should treat a ResourceNotFound sub-code as confirmed not-found: %v", readResp.Diagnostics.Errors())
+	}
+	if !readResp.State.Raw.IsNull() {
+		t.Error("state should be removed after the cloud reports a ResourceNotFound sub-code")
+	}
+}
+
+// TestTokenhubApiKeyImportState verifies that import seeds the platform the
+// describe API requires: without it the Read that follows the import fails with
+// MissingParameter and no id can ever be imported.
+func TestTokenhubApiKeyImportState(t *testing.T) {
+	ctx := newTokenhubApiKeyTestContext(t)
+
+	var importResp resource.ImportStateResponse
+	importResp.State = ctx.state(t, svtokenhub.TokenhubApiKeyResourceModel{
+		Id:          types.StringNull(),
+		ApiKeyName:  types.StringNull(),
+		Platform:    types.StringNull(),
+		BindType:    types.StringNull(),
+		Remark:      types.StringNull(),
+		Status:      types.StringNull(),
+		Bindings:    types.SetNull(types.ObjectType{AttrTypes: tokenhubApiKeyTestBindingAttrTypes()}),
+		IpWhitelist: types.SetNull(types.StringType),
+		Quotas:      types.SetNull(types.ObjectType{AttrTypes: tokenhubApiKeyTestQuotaAttrTypes()}),
+	})
+
+	importer, ok := ctx.resource.(resource.ResourceWithImportState)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithImportState")
+	}
+
+	importer.ImportState(context.Background(), resource.ImportStateRequest{ID: tokenhubApiKeyTestId}, &importResp)
+	if importResp.Diagnostics.HasError() {
+		t.Fatalf("ImportState failed: %v", importResp.Diagnostics.Errors())
+	}
+
+	var got svtokenhub.TokenhubApiKeyResourceModel
+	if diags := importResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back import state: %v", diags.Errors())
+	}
+	if got.Id.ValueString() != tokenhubApiKeyTestId {
+		t.Errorf("id = %q, want %q", got.Id.ValueString(), tokenhubApiKeyTestId)
+	}
+	if got.Platform.ValueString() != tokenhubApiKeyTestPlatform {
+		t.Errorf("platform = %q, want the documented default %q", got.Platform.ValueString(), tokenhubApiKeyTestPlatform)
+	}
+}
+
+// TestTokenhubApiKeyReadFallsBackToDefaultPlatform verifies that a state
+// without a platform (an import before the refresh) still addresses the key
+// with the documented default instead of sending an empty field.
+func TestTokenhubApiKeyReadFallsBackToDefaultPlatform(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTokenhubApiKeyTestContext(t)
+	tokenhubClient := patchTokenhubApiKeySdkClient(patches, ctx.client)
+
+	var gotPlatform string
+	patches.ApplyMethodFunc(tokenhubClient, "DescribeApiKey", func(req *tokenhubv20260322.DescribeApiKeyRequest) (*tokenhubv20260322.DescribeApiKeyResponse, error) {
+		if req.Platform != nil {
+			gotPlatform = *req.Platform
+		}
+
+		return &tokenhubv20260322.DescribeApiKeyResponse{Response: tokenhubApiKeyTestItem(t)}, nil
+	})
+
+	model := tokenhubApiKeyTestModel(t)
+	model.Platform = types.StringNull()
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+	if gotPlatform != tokenhubApiKeyTestPlatform {
+		t.Errorf("DescribeApiKey called with platform %q, want the documented default %q", gotPlatform, tokenhubApiKeyTestPlatform)
+	}
+}
+
 // TestTokenhubApiKeyReadApiError verifies describe failures surface as errors.
 func TestTokenhubApiKeyReadApiError(t *testing.T) {
 	patches := gomonkey.NewPatches()
@@ -764,5 +892,227 @@ func TestTokenhubApiKeyDeleteApiError(t *testing.T) {
 	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, model)}, &deleteResp)
 	if !deleteResp.Diagnostics.HasError() {
 		t.Fatal("Delete should fail on an API error")
+	}
+}
+
+// TestTokenhubApiKeyUpdateClearsIpWhitelist verifies that `ip_whitelist = []`
+// goes through the explicit-empty-array request path. The typed SDK request
+// drops an empty slice from the body (every field is `omitnil,omitempty` and the
+// provider runs the encoder in OmitEmpty mode), so sending it that way would
+// silently keep the cloud value while apply reported success. The request is
+// therefore asserted on the raw JSON body of the common-request path.
+func TestTokenhubApiKeyUpdateClearsIpWhitelist(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTokenhubApiKeyTestContext(t)
+	tokenhubClient := patchTokenhubApiKeySdkClient(patches, ctx.client)
+
+	typedCalls := 0
+	patches.ApplyMethodFunc(tokenhubClient, "ModifyApiKeyInfo", func(req *tokenhubv20260322.ModifyApiKeyInfoRequest) (*tokenhubv20260322.ModifyApiKeyInfoResponse, error) {
+		typedCalls++
+
+		return nil, fmt.Errorf("the typed request drops the empty list and must not be used")
+	})
+
+	var sentBody map[string]interface{}
+	patches.ApplyMethodFunc(ctx.client, "UseOmitNilClient", func(module string) *sdkcommon.Client {
+		commonClient := &sdkcommon.Client{}
+		patches.ApplyMethodFunc(commonClient, "Send", func(request tchttp.Request, response tchttp.Response) error {
+			raw, e := sdkjson.Marshal(request)
+			if e != nil {
+				return e
+			}
+
+			return sdkjson.Unmarshal(raw, &sentBody)
+		})
+
+		return commonClient
+	})
+	patches.ApplyMethodFunc(tokenhubClient, "DescribeApiKey", func(req *tokenhubv20260322.DescribeApiKeyRequest) (*tokenhubv20260322.DescribeApiKeyResponse, error) {
+		return &tokenhubv20260322.DescribeApiKeyResponse{Response: tokenhubApiKeyTestItem(t)}, nil
+	})
+
+	plannedModel := tokenhubApiKeyTestModel(t)
+	plannedModel.IpWhitelist = types.SetValueMust(types.StringType, []attr.Value{})
+	plannedModel.Status = types.StringUnknown()
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, tokenhubApiKeyTestModel(t))
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:  ctx.plan(t, plannedModel),
+		State: ctx.state(t, tokenhubApiKeyTestModel(t)),
+	}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if typedCalls != 0 {
+		t.Errorf("the typed ModifyApiKeyInfo was called %d time(s); an empty list must use the explicit-empty-array path", typedCalls)
+	}
+
+	whitelist, ok := sentBody["IpWhitelist"]
+	if !ok {
+		t.Fatalf("request body %v does not carry IpWhitelist; an empty list must be sent explicitly to clear it", sentBody)
+	}
+
+	if list, isList := whitelist.([]interface{}); !isList || len(list) != 0 {
+		t.Errorf("IpWhitelist = %v, want an explicit empty array", whitelist)
+	}
+
+	var got svtokenhub.TokenhubApiKeyResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.IpWhitelist.IsNull() || len(got.IpWhitelist.Elements()) != 0 {
+		t.Errorf("ip_whitelist = %v, want the planned empty set", got.IpWhitelist)
+	}
+}
+
+// TestTokenhubApiKeyUpdateClearsQuotas verifies that removing the `quotas`
+// block clears the cloud-side quota through the explicit-empty-array path
+// instead of leaving it in place.
+func TestTokenhubApiKeyUpdateClearsQuotas(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTokenhubApiKeyTestContext(t)
+	tokenhubClient := patchTokenhubApiKeySdkClient(patches, ctx.client)
+
+	typedCalls := 0
+	patches.ApplyMethodFunc(tokenhubClient, "ModifyApiKeyInfo", func(req *tokenhubv20260322.ModifyApiKeyInfoRequest) (*tokenhubv20260322.ModifyApiKeyInfoResponse, error) {
+		typedCalls++
+
+		return nil, fmt.Errorf("the typed request drops the empty list and must not be used")
+	})
+
+	var sentBody map[string]interface{}
+	patches.ApplyMethodFunc(ctx.client, "UseOmitNilClient", func(module string) *sdkcommon.Client {
+		commonClient := &sdkcommon.Client{}
+		patches.ApplyMethodFunc(commonClient, "Send", func(request tchttp.Request, response tchttp.Response) error {
+			raw, e := sdkjson.Marshal(request)
+			if e != nil {
+				return e
+			}
+
+			return sdkjson.Unmarshal(raw, &sentBody)
+		})
+
+		return commonClient
+	})
+	patches.ApplyMethodFunc(tokenhubClient, "DescribeApiKey", func(req *tokenhubv20260322.DescribeApiKeyRequest) (*tokenhubv20260322.DescribeApiKeyResponse, error) {
+		return &tokenhubv20260322.DescribeApiKeyResponse{Response: tokenhubApiKeyTestItem(t)}, nil
+	})
+
+	plannedModel := tokenhubApiKeyTestModel(t)
+	plannedModel.Quotas = types.SetNull(types.ObjectType{AttrTypes: tokenhubApiKeyTestQuotaAttrTypes()})
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, tokenhubApiKeyTestModel(t))
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:  ctx.plan(t, plannedModel),
+		State: ctx.state(t, tokenhubApiKeyTestModel(t)),
+	}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if typedCalls != 0 {
+		t.Errorf("the typed ModifyApiKeyInfo was called %d time(s); clearing quotas must use the explicit-empty-array path", typedCalls)
+	}
+
+	quotas, ok := sentBody["QuotasDesired"]
+	if !ok {
+		t.Fatalf("request body %v does not carry QuotasDesired; clearing the quota must be sent explicitly", sentBody)
+	}
+
+	if list, isList := quotas.([]interface{}); !isList || len(list) != 0 {
+		t.Errorf("QuotasDesired = %v, want an explicit empty array", quotas)
+	}
+}
+
+// TestTokenhubApiKeyReadDetectsQuotaDrift verifies that Read records the
+// cloud-side quota so an out-of-band quota change shows up in the next plan
+// instead of reporting "No changes". The monthly start day is not reported by
+// the API and must be carried over from the previous state.
+func TestTokenhubApiKeyReadDetectsQuotaDrift(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTokenhubApiKeyTestContext(t)
+	tokenhubClient := patchTokenhubApiKeySdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tokenhubClient, "DescribeApiKey", func(req *tokenhubv20260322.DescribeApiKeyRequest) (*tokenhubv20260322.DescribeApiKeyResponse, error) {
+		drifted := tokenhubApiKeyTestItem(t)
+		drifted.QuotaSet = []*tokenhubv20260322.QuotaInfo{
+			{
+				CycleUnit:    tokenhubApiKeyTestStr("d"),
+				CycleCredits: tokenhubApiKeyTestStr("5000000"),
+			},
+		}
+
+		return &tokenhubv20260322.DescribeApiKeyResponse{Response: drifted}, nil
+	})
+
+	model := tokenhubApiKeyTestModel(t)
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtokenhub.TokenhubApiKeyResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	var quotas []svtokenhub.TokenhubApiKeyQuotaModel
+	if diags := got.Quotas.ElementsAs(context.Background(), &quotas, false); diags.HasError() {
+		t.Fatalf("quotas: %v", diags.Errors())
+	}
+
+	if len(quotas) != 1 {
+		t.Fatalf("quotas = %v, want one entry", quotas)
+	}
+	if quotas[0].CycleCredits.ValueString() != "5000000" {
+		t.Errorf("cycle_credits = %q, want the cloud value 5000000", quotas[0].CycleCredits.ValueString())
+	}
+	if quotas[0].MonthStartDay.ValueInt64() != 1 {
+		t.Errorf("month_start_day = %d, want the preserved 1", quotas[0].MonthStartDay.ValueInt64())
+	}
+}
+
+// TestTokenhubApiKeyReadQuotasRemovedInCloud verifies that a cloud-side quota
+// removal clears the attribute instead of leaving a stale value in state.
+func TestTokenhubApiKeyReadQuotasRemovedInCloud(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTokenhubApiKeyTestContext(t)
+	tokenhubClient := patchTokenhubApiKeySdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tokenhubClient, "DescribeApiKey", func(req *tokenhubv20260322.DescribeApiKeyRequest) (*tokenhubv20260322.DescribeApiKeyResponse, error) {
+		item := tokenhubApiKeyTestItem(t)
+		item.QuotaSet = nil
+
+		return &tokenhubv20260322.DescribeApiKeyResponse{Response: item}, nil
+	})
+
+	model := tokenhubApiKeyTestModel(t)
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtokenhub.TokenhubApiKeyResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	// A nil QuotaSet means "the cloud omitted the field", so the configured
+	// value is kept (the cloud cannot be assumed to have cleared it).
+	if got.Quotas.IsNull() || len(got.Quotas.Elements()) != 1 {
+		t.Errorf("quotas = %v, want the configured value kept when the cloud omits the field", got.Quotas)
 	}
 }

@@ -2,15 +2,33 @@ package tokenhub
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
+	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
+	tchttp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/http"
+	sdkjson "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/json"
 	tokenhubv20260322 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tokenhub/v20260322"
 
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
+)
+
+const (
+	// tokenhubServiceName is the SDK service (module) name of the product, the
+	// value the common-request path needs to build the endpoint.
+	tokenhubServiceName = "tokenhub"
+
+	// tokenhubApiKeyParamIpWhitelist / tokenhubApiKeyParamQuotasDesired are the
+	// request field names [ModifyApiKeyInfo] takes as lists. They are needed by
+	// the explicit-empty-list path below, which addresses the fields by name.
+	tokenhubApiKeyParamIpWhitelist   = "IpWhitelist"
+	tokenhubApiKeyParamQuotasDesired = "QuotasDesired"
 )
 
 // NewTokenhubService returns the TokenHub (tokenhub) service wrapper used by
@@ -71,10 +89,15 @@ func (me *TokenhubService) CreateApiKey(ctx context.Context, request *tokenhubv2
 	return
 }
 
-// DescribeApiKey describes one API key. DescribeApiKey is an exact lookup
-// (a single object is returned), so no paging is involved; a response without
-// the addressed object is returned as an empty struct and the caller decides
-// "not found".
+// DescribeApiKey describes one API key. DescribeApiKey is an exact lookup (a
+// single object is returned), so no paging is involved.
+//
+// A key that no longer exists is NOT reported as an empty object by this API:
+// the cloud answers with a `ResourceNotFound` (or `ResourceNotFound.*`) SDK
+// error. That error is translated into the shared fwHelper.ErrNotFound sentinel
+// so Read can drop the resource from state and the post-write read-backs can
+// tell "gone" from a transport failure. Every other error keeps its normal
+// retry classification.
 func (me *TokenhubService) DescribeApiKey(ctx context.Context, request *tokenhubv20260322.DescribeApiKeyRequest) (ret *tokenhubv20260322.DescribeApiKeyResponseParams, errRet error) {
 	var (
 		logId    = tccommon.GetLogId(ctx)
@@ -82,7 +105,7 @@ func (me *TokenhubService) DescribeApiKey(ctx context.Context, request *tokenhub
 	)
 
 	defer func() {
-		if errRet != nil {
+		if errRet != nil && !errors.Is(errRet, fwHelper.ErrNotFound) {
 			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
 		}
 	}()
@@ -91,6 +114,10 @@ func (me *TokenhubService) DescribeApiKey(ctx context.Context, request *tokenhub
 		ratelimit.Check(request.GetAction())
 		result, e := me.client.UseTokenhubV20260322Client().DescribeApiKey(request)
 		if e != nil {
+			if isTokenhubResourceNotFoundError(e) {
+				return resource.NonRetryableError(fwHelper.ErrNotFound)
+			}
+
 			return tccommon.RetryError(e)
 		}
 
@@ -110,6 +137,24 @@ func (me *TokenhubService) DescribeApiKey(ctx context.Context, request *tokenhub
 
 	ret = response.Response
 	return
+}
+
+// isTokenhubResourceNotFoundError reports whether the SDK error means "the
+// addressed resource does not exist". The TokenHub API documents the generic
+// `ResourceNotFound` code together with its resource-specific sub-codes, so the
+// whole family is matched by prefix.
+func isTokenhubResourceNotFoundError(err error) bool {
+	if err == nil {
+		return false
+	}
+
+	var sdkErr *sdkErrors.TencentCloudSDKError
+	if !errors.As(err, &sdkErr) {
+		return false
+	}
+
+	return sdkErr.GetCode() == tokenhubv20260322.RESOURCENOTFOUND ||
+		strings.HasPrefix(sdkErr.GetCode(), tokenhubv20260322.RESOURCENOTFOUND+".")
 }
 
 // ModifyApiKeyInfo updates the name, the remark, the IP whitelist and the
@@ -135,6 +180,73 @@ func (me *TokenhubService) ModifyApiKeyInfo(ctx context.Context, request *tokenh
 		}
 
 		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+	}
+
+	return
+}
+
+// ModifyApiKeyInfoWithEmptyLists sends ModifyApiKeyInfo with the given list
+// fields encoded as EXPLICIT EMPTY JSON arrays.
+//
+// The typed SDK request cannot express that: every model field is tagged
+// `omitnil,omitempty` and the provider switches the SDK encoder to
+// `OmitEmpty`, so a known-empty slice is dropped from the JSON body and the
+// cloud keeps the previous value. The API does accept an empty array as
+// "clear this list" (see the IpWhitelist and QuotasDesired documentation), so
+// the call goes through the common-request path that encodes the body from an
+// explicit map (same approach as the ccn
+// ReplaceCcnRouteTableInputPolicys call).
+func (me *TokenhubService) ModifyApiKeyInfoWithEmptyLists(ctx context.Context, request *tokenhubv20260322.ModifyApiKeyInfoRequest, emptyLists ...string) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	action := "ModifyApiKeyInfo"
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, reason[%s]\n", logId, action, errRet.Error())
+		}
+	}()
+
+	body := make(map[string]interface{}, len(emptyLists)+6)
+	raw, e := sdkjson.Marshal(request)
+	if e != nil {
+		errRet = fmt.Errorf("build %s request body failed: %v", action, e)
+		return
+	}
+
+	if e = sdkjson.Unmarshal(raw, &body); e != nil {
+		errRet = fmt.Errorf("build %s request body failed: %v", action, e)
+		return
+	}
+
+	for _, field := range emptyLists {
+		body[field] = []interface{}{}
+	}
+
+	raw, e = sdkjson.Marshal(body)
+	if e != nil {
+		errRet = fmt.Errorf("build %s request body failed: %v", action, e)
+		return
+	}
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(action)
+
+		commonRequest := tchttp.NewCommonRequest(tokenhubServiceName, tokenhubv20260322.APIVersion, action)
+		if e := commonRequest.SetActionParameters(body); e != nil {
+			return resource.NonRetryableError(fmt.Errorf("build %s request failed: %v", action, e))
+		}
+
+		response := tchttp.NewCommonResponse()
+		if e := me.client.UseOmitNilClient(tokenhubServiceName).Send(commonRequest, response); e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, action, string(raw), response.GetBody())
 
 		return nil
 	})
