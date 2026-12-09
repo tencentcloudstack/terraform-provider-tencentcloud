@@ -108,6 +108,11 @@ func (r *DemoWidgetResource) Schema(ctx context.Context, _ resource.SchemaReques
 	resp.Schema = schema.Schema{
 		Description: "Provides a resource to manage a Demo widget.",
 		Attributes: map[string]schema.Attribute{
+			// TEMPLATE: `id` is the ONE pre-approved UseStateForUnknown
+			// exception (a stable identity that never changes after creation).
+			// Every other attribute follows the default policy: NO
+			// UseStateForUnknown at all, and a plan may read "(known after
+			// apply)" (conventions.md section 2).
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "ID of the resource.",
@@ -130,19 +135,15 @@ func (r *DemoWidgetResource) Schema(ctx context.Context, _ resource.SchemaReques
 				},
 			},
 			// TEMPLATE: Optional+Computed — the user may omit it and the cloud
-			// always reports a value. UseStateForUnknown keeps the omitted
-			// value stable across updates (no "(known after apply)" noise when
-			// another attribute changes). Its safety precondition is the apply
-			// merge in applyDemoWidgetReadBack: an UNKNOWN plan adopts the
-			// cloud value, a KNOWN plan stays verbatim (conventions.md
-			// section 2).
+			// always reports a value. DEFAULT POLICY: no UseStateForUnknown —
+			// when a plan changes anything this attribute may read "(known
+			// after apply)"; the apply merge in applyDemoWidgetReadBack adopts
+			// the cloud value for an UNKNOWN plan and keeps a KNOWN plan
+			// verbatim (conventions.md section 2).
 			"remark": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Remark of the widget.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			// TEMPLATE: attribute shape selection — repeated scalars use
 			// schema.ListAttribute (order matters) or schema.SetAttribute
@@ -165,13 +166,15 @@ func (r *DemoWidgetResource) Schema(ctx context.Context, _ resource.SchemaReques
 			// ONLY the resource id; extra read-back fields (status/create_on
 			// below) only on explicit user request; async task ids NEVER
 			// (conventions.md section 2).
-			// TEMPLATE: UseStateForUnknown per the conventions.md section 2
-			// decision matrix: use it on Computed values that never change
-			// after creation (id, create_on) and on user-omittable
-			// Optional+Computed fields (keeps the plan stable); NEVER on
-			// values the cloud changes on its own or after an update (status)
-			// — the plan would promise the old value and Terraform would fail
-			// the apply with "inconsistent result after apply".
+			// TEMPLATE: DEFAULT POLICY (conventions.md section 2): Computed and
+			// Optional+Computed attributes carry NO UseStateForUnknown. A plan
+			// may show "(known after apply)" for them whenever something else
+			// changes; the apply read-back resolves every unknown to a known
+			// value. Only `id` is pre-approved, plus a field the user
+			// explicitly asks to keep plan-stable (justify it in the summary).
+			// NEVER put it on a value the cloud changes on write — the plan
+			// would promise the old value and the apply would fail with
+			// "inconsistent result after apply".
 			"status": schema.StringAttribute{
 				Computed:    true,
 				Description: "Status of the widget.",
@@ -179,9 +182,6 @@ func (r *DemoWidgetResource) Schema(ctx context.Context, _ resource.SchemaReques
 			"create_on": schema.StringAttribute{
 				Computed:    true,
 				Description: "Creation time.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			// TEMPLATE: the `timeouts` block — REQUIRED whenever any CUD API
 			// is async (async_info), dropped for purely synchronous resources.
@@ -583,12 +583,12 @@ func refreshDemoWidgetModel(ctx context.Context, m *DemoWidgetResourceModel, ite
 // applyDemoWidgetReadBack merges the post-write read-back into the PLANNED
 // model for Create and Update. Terraform core requires the final state to
 // equal the plan wherever the plan was KNOWN, so:
-//   - a KNOWN planned value (user-set, or substituted by UseStateForUnknown)
-//     stays VERBATIM — never adopt a diverging cloud value here, it would
-//     fail the apply with "inconsistent result after apply"; cloud drift
-//     surfaces through Read (refreshDemoWidgetModel) in the next plan;
+//   - a KNOWN planned value (user-set) stays VERBATIM — never adopt a
+//     diverging cloud value here, it would fail the apply with
+//     "inconsistent result after apply"; cloud drift surfaces through Read
+//     (refreshDemoWidgetModel) in the next plan;
 //   - an UNKNOWN planned value (Computed, or an Optional+Computed attribute
-//     the user omitted at create) adopts the cloud value, and is always
+//     omitted from the configuration) adopts the cloud value, and is always
 //     resolved to a known value or null — never persisted as unknown.
 //
 // Required/Optional attributes without Computed are never unknown, so they

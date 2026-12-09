@@ -255,6 +255,7 @@ def _go_node(tk):
             "optional": _go_true(fields.get("Optional")), "computed": _go_true(fields.get("Computed")),
             "children": {}, "elem": None, "elem_type": _go_last_word(fields.get("ElementType")),
             "requires_replace": "RequiresReplace" in _go_text(fields.get("PlanModifiers")),
+            "plan_modifiers": _go_text(fields.get("PlanModifiers")),
             "has_default": any(k.startswith("Default") for k in fields)}  # Default / DefaultValue / ...
     if name in _MAP_KINDS:
         node["kind"] = "map"
@@ -1094,23 +1095,35 @@ def check_schema_flags(go_src):
     quote the real diagnostics): Required+Computed and Required+Optional are
     rejected by Terraform core, a flag-less attribute by the framework. The
     fourth is the project's own hard rule: NO attribute carries a `Default`
-    (an API-side default is described in Description only). Blocks carry no
-    flags and are skipped.
+    (an API-side default is described in Description only). It also enforces
+    the UseStateForUnknown default policy: none at all, except the top-level
+    `id` (see conventions section 2 item 5). Blocks carry no flags and are
+    skipped.
 
-    Nested `PlanModifiers` are NOT a defect: the framework executes them when
-    the parent object/block plan is known and non-null
+    Nested `PlanModifiers` are NOT a defect by themselves: the framework
+    executes them when the parent object/block plan is known and non-null
     (NestedAttributeObjectPlanModify / NestedBlockObjectPlanModify walk the
-    child attributes), it only skips them when the whole object is absent.
+    child attributes). The project policy still forbids `UseStateForUnknown`
+    outside the top-level `id` — see the rule below.
     """
     root, problems = parse_schema(go_src), []
     if re.search(r'/(?:resource|datasource|action|ephemeral)/schema/[a-z0-9]*default"', go_src):
         problems.append("a `schema/*default` package is imported: no attribute may carry a Default "
                         "(describe the API default in Description only)")
 
-    def walk(children, path):
+    def walk(children, path, nested):
         for name, node in children.items():
             p = f"{path}.{name}" if path else name
             kind = node.get("kind")
+            if "UseStateForUnknown" in (node.get("plan_modifiers") or ""):
+                # Project default: NO UseStateForUnknown at all, except the
+                # top-level `id` (stable identity). Interfaces differ in which
+                # fields they echo, so a blanket modifier invites stale plans
+                # and "inconsistent result after apply". Accept "(known after
+                # apply)" and resolve it in the apply read-back.
+                if nested or name != "id":
+                    problems.append(f"`{p}`: UseStateForUnknown is not used by default (only the top-level `id` "
+                                    "is pre-approved) — accept (known after apply) and resolve it in the apply read-back")
             if kind is None or (node.get("type") or "").endswith("Block"):
                 pass
             elif not (node.get("required") or node.get("optional") or node.get("computed")):
@@ -1124,12 +1137,12 @@ def check_schema_flags(go_src):
                 if node.get("required") and node.get("optional"):
                     problems.append(f"`{p}`: Required and Optional are both set — rejected by Terraform: \"cannot set both Optional and Required\"")
             if node.get("children"):
-                walk(node["children"], p)
+                walk(node["children"], p, True)
             if node.get("elem") and node["elem"].get("children"):
-                walk(node["elem"]["children"], p + "[]")
+                walk(node["elem"]["children"], p + "[]", True)
 
     if root is not None:
-        walk(root["children"], "")
+        walk(root["children"], "", False)
     return problems
 
 
@@ -1228,7 +1241,7 @@ _SELFTEST_GO = '''	resp.TypeName = "tencentcloud_demo_widget"
 			"id": schema.StringAttribute{Computed: true, Description: "x"},
 			"name": schema.StringAttribute{Required: true},
 			"enc": schema.SingleNestedAttribute{Optional: true, Computed: true,
-				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				PlanModifiers: []planmodifier.Object{objectplanmodifier.RequiresReplace()},
 				Attributes: map[string]schema.Attribute{
 					"sse_type": schema.StringAttribute{Required: true},
 				}},
@@ -1566,12 +1579,12 @@ def main(argv):
         for gof, md in pairs:
             problems += check_pair(gof, md)
         problems += check_doc_examples()
-        print(f"--- md HCL form vs schema type ({len(pairs)} framework md scanned): {len(problems)} problem(s)")
+        print(f"--- framework resource audit (md HCL + schema flags; {len(pairs)} resources): {len(problems)} problem(s)")
     elif argv:
         problems = []
         for g in argv:
             problems += check_pair(g)
-        print(f"--- md HCL form vs schema type ({len(argv)} file(s)): {len(problems)} problem(s)")
+        print(f"--- framework resource audit ({len(argv)} file(s)): {len(problems)} problem(s)")
     else:
         print(__doc__)
         return 2

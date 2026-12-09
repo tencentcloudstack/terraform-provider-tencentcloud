@@ -12,10 +12,12 @@ It reports, in one summary (exit code 1 = fix and rerun):
               (check_go_symbols.py)
     SCHEMA    attribute flag combinations that Terraform / the framework
               reject when the schema is loaded (Required+Computed,
-              Required+Optional, flag-less attributes) and the project's hard
+              Required+Optional, flag-less attributes), the project's hard
               rule that NO attribute carries a Default (API defaults are
-              described in Description only). Nested PlanModifiers are legal
-              and are NOT reported (see check_md_hcl.check_schema_flags)
+              described in Description only), and the UseStateForUnknown
+              default policy (none at all; only the top-level `id` is
+              pre-approved). Nested RequiresReplace/other modifiers are
+              legal and are NOT reported (see check_md_hcl.check_schema_flags)
     MD        the sibling md vs its Go schema: every field's HCL form at its
               real path, unknown / missing Required / Computed-only fields,
               the action `config { }` wrapper, Import section vs the Go file,

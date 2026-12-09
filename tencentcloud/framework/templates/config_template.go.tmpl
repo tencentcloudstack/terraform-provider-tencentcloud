@@ -156,6 +156,10 @@ func (r *DemoWidgetConfigResource) Schema(_ context.Context, _ resource.SchemaRe
 			"Create and update both call the UpdateWidgetConfig API, read calls DescribeWidgetConfig. " +
 			"Destroying this resource only removes it from state; the cloud-side configuration lives and dies with its instance.",
 		Attributes: map[string]schema.Attribute{
+			// TEMPLATE: `id` is the ONE pre-approved UseStateForUnknown
+			// exception (its value is the locator and never changes). Every
+			// other attribute defaults to NO UseStateForUnknown — a plan may
+			// show "(known after apply)" (conventions.md section 2).
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "ID of the widget configuration, same as the locator attribute.",
