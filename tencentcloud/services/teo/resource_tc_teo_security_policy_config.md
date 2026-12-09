@@ -232,6 +232,7 @@ resource "tencentcloud_teo_security_policy_config" "example" {
       rules {
         name                  = "Single IP request rate limit"
         condition             = "$${http.request.uri.path} contain ['/checkout/submit']"
+        mode                  = "Throttle"
         count_by              = ["http.request.ip"]
         max_request_threshold = 300
         counting_period       = "60s"

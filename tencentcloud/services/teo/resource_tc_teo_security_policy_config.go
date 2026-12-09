@@ -1352,6 +1352,11 @@ func ResourceTencentCloudTeoSecurityPolicyConfig() *schema.Resource {
 													Optional:    true,
 													Description: "The specific content of the precise rate limit must conform to the expression syntax. For detailed specifications, see the product documentation.",
 												},
+												"mode": {
+													Type:        schema.TypeString,
+													Optional:    true,
+													Description: "Rate limiting mode. within the statistical time window CountingPeriod, for requests that meet the feature CountBy, the following rate limiting modes are supported: <li>Block: block the access source. when the statistical count exceeds the threshold MaxRequestThreshold, within the ActionDuration period, all subsequent requests that meet the feature will be handled by Action; </li><li>Throttle: only handle excessive requests. when the statistical count exceeds the threshold MaxRequestThreshold, only requests that exceed the threshold will be handled by Action, and the handling stops when the window ends. In this case, the ActionDuration parameter will be ignored.</li> The default value is Block.",
+												},
 												"count_by": {
 													Type:        schema.TypeSet,
 													Optional:    true,
@@ -3849,6 +3854,10 @@ func resourceTencentCloudTeoSecurityPolicyConfigRead(d *schema.ResourceData, met
 					rulesMap["condition"] = rules.Condition
 				}
 
+				if rules.Mode != nil {
+					rulesMap["mode"] = rules.Mode
+				}
+
 				if rules.CountBy != nil {
 					rulesMap["count_by"] = rules.CountBy
 				}
@@ -5258,6 +5267,10 @@ func resourceTencentCloudTeoSecurityPolicyConfigUpdate(d *schema.ResourceData, m
 
 					if v, ok := rulesMap["condition"]; ok {
 						rateLimitingRule.Condition = helper.String(v.(string))
+					}
+
+					if v, ok := rulesMap["mode"]; ok {
+						rateLimitingRule.Mode = helper.String(v.(string))
 					}
 
 					if v, ok := rulesMap["count_by"]; ok {
