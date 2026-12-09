@@ -664,6 +664,16 @@ func (r *CamUserWoResource) Update(ctx context.Context, req resource.UpdateReque
 	if woRotation || (!configWo.IsNull() && !configWo.IsUnknown()) {
 		plan.Password = state.Password
 	}
+	// The two conditions above miss every path where neither a rotation nor a
+	// write-only value is configured - notably leaving the write-only channel by
+	// removing `password_wo_version`. There `password` is an omitted
+	// Optional+Computed attribute, so it is UNKNOWN in the plan and writing it
+	// back verbatim makes Terraform fail the whole apply with "Provider returned
+	// invalid result object after apply". Settle it to the previous value for
+	// every remaining path. This must stay a fallback after the branch above, not
+	// an extra `|| removingWoVersion` condition: that would clobber a plaintext
+	// `password` configured in the same apply.
+	plan.Password = camUserWoOrState(plan.Password, state.Password)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }

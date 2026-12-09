@@ -1185,6 +1185,89 @@ func TestCamUserWoUpdateRemovingVersionSwitchesToPlainPassword(t *testing.T) {
 	}
 }
 
+// TestCamUserWoUpdateRemovingVersionNeverPersistsUnknownPassword is the state
+// side of leaving the write-only channel. `password` is Optional+Computed with
+// no UseStateForUnknown, so an omitted value is UNKNOWN in the plan; writing it
+// back verbatim makes Terraform abort the apply with "Provider returned invalid
+// result object after apply ... All values must be known after apply". Asserting
+// on the persisted state (not just the request sent to CAM) is what catches it.
+func TestCamUserWoUpdateRemovingVersionNeverPersistsUnknownPassword(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
+	patches.ApplyMethodFunc(camClient, "UpdateUser", func(req *camv20190116.UpdateUserRequest) (*camv20190116.UpdateUserResponse, error) {
+		return &camv20190116.UpdateUserResponse{Response: &camv20190116.UpdateUserResponseParams{}}, nil
+	})
+
+	stateModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(1)))
+	planModel := camUserWoState(t, camUserWoModel(types.StringUnknown(), types.StringNull(), types.Int64Null()))
+	configModel := camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Null())
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:   ctx.plan(t, planModel),
+		State:  ctx.state(t, stateModel),
+		Config: ctx.config(t, configModel),
+	}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("removing password_wo_version must not fail: %v", updateResp.Diagnostics.Errors())
+	}
+
+	var got svccam.CamUserWoResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Password.IsUnknown() {
+		t.Error("password persisted as unknown: Terraform would reject the apply with " +
+			"\"Provider returned invalid result object after apply\"")
+	}
+}
+
+// TestCamUserWoUpdateRemovingVersionKeepsConfiguredPassword guards the fix above
+// against the tempting shorthand of adding `|| removingWoVersion` to the
+// `plan.Password = state.Password` condition. That reads as the same cleanup but
+// runs BEFORE a plaintext password is accounted for, so it overwrites a value the
+// user configured in the same apply with the previous (null) state.
+func TestCamUserWoUpdateRemovingVersionKeepsConfiguredPassword(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
+	patches.ApplyMethodFunc(camClient, "UpdateUser", func(req *camv20190116.UpdateUserRequest) (*camv20190116.UpdateUserResponse, error) {
+		return &camv20190116.UpdateUserResponse{Response: &camv20190116.UpdateUserResponseParams{}}, nil
+	})
+
+	stateModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(1)))
+	planModel := camUserWoState(t, camUserWoModel(types.StringValue("Plain@12345"), types.StringNull(), types.Int64Null()))
+	configModel := camUserWoModel(types.StringValue("Plain@12345"), types.StringNull(), types.Int64Null())
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:   ctx.plan(t, planModel),
+		State:  ctx.state(t, stateModel),
+		Config: ctx.config(t, configModel),
+	}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("switching to a plaintext password must not fail: %v", updateResp.Diagnostics.Errors())
+	}
+
+	var got svccam.CamUserWoResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Password.IsUnknown() {
+		t.Error("password persisted as unknown")
+	}
+	if got.Password.IsNull() || got.Password.ValueString() != "Plain@12345" {
+		t.Errorf("password = %v, want the plaintext password configured in this apply", got.Password)
+	}
+}
+
 // TestCamUserWoUpdateBumpStillRequiresPassword is the counterpart guard: a real
 // bump with no password must still be rejected, so the removal branch does not
 // swallow genuine mistakes.
