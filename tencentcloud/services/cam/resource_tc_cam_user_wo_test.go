@@ -1096,6 +1096,122 @@ func TestCamUserWoUpdateNeverPersistsUnknown(t *testing.T) {
 	}
 }
 
+// TestCamUserWoUpdateRemovingVersionExitsWriteOnlyMode covers leaving the
+// write-only channel: both `password_wo` and `password_wo_version` disappear
+// from the configuration. The counter going 1 -> null means "stop managing the
+// password", NOT "rotate it". Treating it as a rotation rejected the empty
+// `password_wo` and failed the apply, and because a failed apply records
+// nothing the same diff came back on every subsequent run - the resource could
+// never converge again.
+func TestCamUserWoUpdateRemovingVersionExitsWriteOnlyMode(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
+
+	var passwordSent *string
+	patches.ApplyMethodFunc(camClient, "UpdateUser", func(req *camv20190116.UpdateUserRequest) (*camv20190116.UpdateUserResponse, error) {
+		passwordSent = req.Password
+		return &camv20190116.UpdateUserResponse{Response: &camv20190116.UpdateUserResponseParams{}}, nil
+	})
+
+	stateModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(1)))
+	planModel := camUserWoState(t, camUserWoModel(types.StringUnknown(), types.StringNull(), types.Int64Null()))
+	configModel := camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Null())
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:   ctx.plan(t, planModel),
+		State:  ctx.state(t, stateModel),
+		Config: ctx.config(t, configModel),
+	}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("removing password_wo_version must not fail: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if passwordSent != nil {
+		t.Errorf("no password must be pushed when leaving the write-only channel, got %q", *passwordSent)
+	}
+
+	// The counter must be dropped, otherwise the same diff returns forever.
+	var got svccam.CamUserWoResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if !got.PasswordWoVersion.IsNull() {
+		t.Errorf("password_wo_version = %v, want null so the plan converges", got.PasswordWoVersion)
+	}
+}
+
+// TestCamUserWoUpdateRemovingVersionSwitchesToPlainPassword covers the escape
+// hatch: leaving `password_wo` while configuring `password` in the same apply.
+// Before the fix the rotation branch returned early, so this reported an error
+// and the plaintext channel was unreachable.
+func TestCamUserWoUpdateRemovingVersionSwitchesToPlainPassword(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
+
+	var passwordSent *string
+	patches.ApplyMethodFunc(camClient, "UpdateUser", func(req *camv20190116.UpdateUserRequest) (*camv20190116.UpdateUserResponse, error) {
+		passwordSent = req.Password
+		return &camv20190116.UpdateUserResponse{Response: &camv20190116.UpdateUserResponseParams{}}, nil
+	})
+
+	stateModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(1)))
+	planModel := camUserWoState(t, camUserWoModel(types.StringValue("Plain@12345"), types.StringNull(), types.Int64Null()))
+	configModel := camUserWoModel(types.StringValue("Plain@12345"), types.StringNull(), types.Int64Null())
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:   ctx.plan(t, planModel),
+		State:  ctx.state(t, stateModel),
+		Config: ctx.config(t, configModel),
+	}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("switching from password_wo to password must not fail: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if passwordSent == nil {
+		t.Fatalf("the configured plaintext password must be pushed")
+	}
+	if *passwordSent != "Plain@12345" {
+		t.Errorf("UpdateUser password = %q, want the configured plaintext value", *passwordSent)
+	}
+}
+
+// TestCamUserWoUpdateBumpStillRequiresPassword is the counterpart guard: a real
+// bump with no password must still be rejected, so the removal branch does not
+// swallow genuine mistakes.
+func TestCamUserWoUpdateBumpStillRequiresPassword(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCamUserWoTestContext(t)
+	patchCamUserWoClient(patches, ctx.client)
+
+	stateModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(1)))
+	planModel := camUserWoState(t, camUserWoModel(types.StringUnknown(), types.StringNull(), types.Int64Value(2)))
+	configModel := camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(2))
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:   ctx.plan(t, planModel),
+		State:  ctx.state(t, stateModel),
+		Config: ctx.config(t, configModel),
+	}, &updateResp)
+
+	if !updateResp.Diagnostics.HasError() {
+		t.Fatal("bumping the counter without password_wo must still be rejected")
+	}
+}
+
 // TestCamUserWoUpdateWithoutRotationKeepsPassword verifies that an unrelated
 // update does not re-send the write-only password.
 func TestCamUserWoUpdateWithoutRotationKeepsPassword(t *testing.T) {

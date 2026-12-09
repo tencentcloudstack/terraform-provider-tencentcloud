@@ -174,7 +174,7 @@ func (r *CamUserWoResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			// password". Bump this value to trigger an Update.
 			"password_wo_version": schema.Int64Attribute{
 				Optional:    true,
-				Description: "An integer value used to trigger an update for `password_wo`. Because a write-only value never produces a diff, incrementing this integer is the supported way to push a new `password_wo` value to CAM; it must be at least 1 and is required whenever `password_wo` is set. A resource imported with `terraform import` has no recorded value here, so setting it after an import also triggers a push; if that password equals the one already on the account, CAM rejects the change because of the account password reuse rule. Supersedes `password` and ignored once `password_wo` is set.",
+				Description: "An integer value used to trigger an update for `password_wo`. Because a write-only value never produces a diff, incrementing this integer is the supported way to push a new `password_wo` value to CAM; it must be at least 1 and is required whenever `password_wo` is set. A resource imported with `terraform import` has no recorded value here, so setting it after an import also triggers a push; if that password equals the one already on the account, CAM rejects the change because of the account password reuse rule. Removing this argument stops Terraform from managing the password: no password is sent, and the resource falls back to the `password` argument when one is configured.",
 				Validators: []validator.Int64{
 					int64validator.AtLeast(1),
 					int64validator.AlsoRequires(path.MatchRoot("password_wo")),
@@ -520,7 +520,14 @@ func (r *CamUserWoResource) Update(ctx context.Context, req resource.UpdateReque
 	// rule (and then never converges, because the failed apply does not record the
 	// counter) or silently rewrites the same value. The configured value is
 	// adopted as the baseline instead of being interpreted as intent.
-	woRotation := camUserWoPasswordWoRotationRequested(plan.PasswordWoVersion, state.PasswordWoVersion)
+	// Removing the counter is a different intent from bumping it: bumping asks
+	// for the configured password to be pushed, removing means Terraform should
+	// stop managing the password at all. Both look like "the counter changed", so
+	// the removal has to be recognised first - otherwise the rotation branch
+	// rejects an empty `password_wo` and the configuration can never converge.
+	removingWoVersion := plan.PasswordWoVersion.IsNull() && !state.PasswordWoVersion.IsNull() && !state.PasswordWoVersion.IsUnknown()
+	woRotation := !removingWoVersion &&
+		camUserWoPasswordWoRotationRequested(plan.PasswordWoVersion, state.PasswordWoVersion)
 
 	updateUserRequest := cam.NewUpdateUserRequest()
 	updateUserRequest.Name = camUserWoStringPtr(userId)
@@ -552,13 +559,23 @@ func (r *CamUserWoResource) Update(ctx context.Context, req resource.UpdateReque
 	}
 
 	switch {
+	case removingWoVersion:
+		// Terraform stops managing the password, so nothing is pushed and the
+		// counter is dropped from state (see the settle step below). A plaintext
+		// `password` configured in the same apply still wins, which is what makes
+		// switching from `password_wo` back to `password` work.
+		if !plan.Password.IsUnknown() && !plan.Password.IsNull() && !plan.Password.Equal(state.Password) {
+			updateUserRequest.Password = camUserWoStringPtr(plan.Password.ValueString())
+			hasChange = true
+		}
 	case woRotation:
 		if configWo.IsNull() || configWo.IsUnknown() {
 			resp.Diagnostics.AddAttributeError(
 				path.Root("password_wo_version"),
-				"password_wo is required when password_wo_version changes",
-				"`password_wo_version` was bumped but no `password_wo` value is present in the configuration, "+
-					"so there is nothing to send to CAM.",
+				"password_wo is required when password_wo_version is bumped",
+				"`password_wo_version` was changed but no `password_wo` value is present in the "+
+					"configuration, so there is nothing to send to CAM. To stop managing the password "+
+					"instead, remove `password_wo_version` from the configuration.",
 			)
 			return
 		}
