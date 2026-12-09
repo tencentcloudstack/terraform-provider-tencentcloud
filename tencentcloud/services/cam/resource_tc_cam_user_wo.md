@@ -1,6 +1,8 @@
 Provides a CAM sub-user resource that supports the write-only `password_wo` attribute.
 
-`password_wo` is never persisted in the Terraform plan or state; `password_wo_version` acts as its rotation trigger.
+~> **NOTE:** `password_wo` is never persisted in the Terraform plan or state; `password_wo_version` acts as its rotation trigger, so it must be set alongside `password_wo` and be at least 1.
+
+~> **NOTE:** A resource imported with `terraform import` has no recorded `password_wo_version`, so setting it after an import pushes the password in that same apply. If that password equals the one already on the account, CAM rejects the change because of the account password reuse rule.
 
 Example Usage
 
@@ -27,10 +29,11 @@ Write-only password
 
 ```hcl
 resource "tencentcloud_cam_user_wo" "wo" {
-  name          = "tf-example-wo"
-  console_login = true
-  use_api       = true
-  password_wo   = "Password@1234"
+  name                = "tf-example-wo"
+  console_login       = true
+  use_api             = true
+  password_wo         = "Password@1234"
+  password_wo_version = 1
 }
 ```
 

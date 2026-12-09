@@ -169,7 +169,7 @@ func (r *CamUserWoResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Optional:    true,
 				WriteOnly:   true,
 				Sensitive:   true,
-				Description: "Write-only password of the CAM user. The value is sent to the API but never persisted in Terraform plan or state, so it is safe to feed from an external secret manager. Conflicts with `password`. Requires Terraform CLI 1.11 and later.",
+				Description: "Write-only password of the CAM user. The value is sent to the API but never persisted in Terraform plan or state, so it is safe to feed from an external secret manager. Requires `password_wo_version` to be set alongside it, conflicts with `password`, and needs Terraform CLI 1.11 and later.",
 				Validators: []validator.String{
 					camUserWoPasswordValidator{},
 				},
@@ -179,7 +179,10 @@ func (r *CamUserWoResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			// password". Bump this value to trigger an Update.
 			"password_wo_version": schema.Int64Attribute{
 				Optional:    true,
-				Description: "Rotation trigger for `password_wo`. Because a write-only value never produces a diff, bumping this integer is the supported way to push a new `password_wo` value to CAM. Setting `password_wo` for the very first time does not require it.",
+				Description: "An integer value used to trigger an update for `password_wo`. Because a write-only value never produces a diff, incrementing this integer is the supported way to push a new `password_wo` value to CAM; it must be at least 1 and is required whenever `password_wo` is set. A resource imported with `terraform import` has no recorded value here, so setting it after an import also triggers a push; if that password equals the one already on the account, CAM rejects the change because of the account password reuse rule. Supersedes `password` and ignored once `password_wo` is set.",
+				Validators: []validator.Int64{
+					camUserWoPasswordWoVersionValidator{},
+				},
 				PlanModifiers: []planmodifier.Int64{
 					int64planmodifier.UseStateForUnknown(),
 				},
@@ -956,6 +959,36 @@ func (v camUserWoPasswordValidator) ValidateString(_ context.Context, req valida
 // The check lives in a ConfigValidator rather than in ConflictsWith because a
 // write-only attribute must stay Optional-only (no Computed, no Default), and
 // expressing the conflict this way keeps the diagnostic on both attributes.
+// camUserWoPasswordWoVersionValidator enforces the counter's documented domain.
+// 0 must be rejected: it is the zero value, so a stored 0 would be
+// indistinguishable from "not set" and the rotation trigger could no longer be
+// tracked (`password_wo_version = 0` would silently never rotate).
+type camUserWoPasswordWoVersionValidator struct{}
+
+func (v camUserWoPasswordWoVersionValidator) Description(_ context.Context) string {
+	return "The value must be at least 1."
+}
+
+func (v camUserWoPasswordWoVersionValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v camUserWoPasswordWoVersionValidator) ValidateInt64(_ context.Context, req validator.Int64Request, resp *validator.Int64Response) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	if req.ConfigValue.ValueInt64() < 1 {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("password_wo_version"),
+			"Invalid password_wo_version value",
+			fmt.Sprintf("`password_wo_version` must be at least 1, got %d. The value is the rotation "+
+				"trigger for `password_wo`, and 0 is indistinguishable from an unset trigger.",
+				req.ConfigValue.ValueInt64()),
+		)
+	}
+}
+
 type camUserWoPasswordConflictValidator struct{}
 
 func (v camUserWoPasswordConflictValidator) Description(_ context.Context) string {
@@ -989,24 +1022,56 @@ func (v camUserWoPasswordConflictValidator) ValidateResource(ctx context.Context
 				"state, `password_wo` is not persisted and is the recommended channel for a secret manager.",
 		)
 	}
+
+	// `password_wo` and `password_wo_version` are a pair: the counter is the only
+	// signal that a write-only value changed, so a write-only password without it
+	// can never be rotated, and a counter without a password has nothing to send.
+	var passwordWoVersion types.Int64
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("password_wo_version"), &passwordWoVersion)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if passwordWoVersion.IsUnknown() {
+		return
+	}
+
+	if !passwordWo.IsNull() && passwordWoVersion.IsNull() {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("password_wo"),
+			"Missing password_wo_version",
+			"`password_wo` requires `password_wo_version`. Because a write-only value produces no diff, "+
+				"the counter is what signals that `password_wo` changed; without it the password could "+
+				"never be sent again after the first apply.",
+		)
+	}
+	if passwordWo.IsNull() && !passwordWoVersion.IsNull() {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("password_wo_version"),
+			"Missing password_wo",
+			"`password_wo_version` requires `password_wo`. There is no password to send when the counter "+
+				"changes on its own.",
+		)
+	}
 }
 
 // camUserWoPasswordWoRotationRequested reports whether the practitioner asked for
-// a password rotation by bumping password_wo_version.
+// a password rotation by changing password_wo_version.
 //
-// It is deliberately NOT a plain "plan != state" comparison:
-//   - a null PREVIOUS value means no baseline has ever been recorded (the
-//     resource was imported, or the state predates the counter). Terraform keeps
-//     the configured value in the plan there, and re-sending the password would
-//     trip the account's password-reuse rule or silently rewrite the same value
-//     on the first apply after `terraform import`. Adopting the configured value
-//     as the baseline is the only safe reading.
-//   - an unknown planned value is unresolved, so nothing can be decided yet.
+// A null previous value counts as a rotation on purpose: it is what an imported
+// resource (or a state that predates the counter) looks like, and treating it as
+// "just a baseline" would let a bumped counter reach state without the password
+// ever being sent - the apply succeeds, the next plan shows no changes, and the
+// rotation is lost for good. Pushing in that case means the password is applied
+// in a single apply; if the value happens to equal the current cloud password,
+// CAM rejects it with InvalidParameter.PasswordViolatedRules, which is visible
+// and actionable rather than silent.
+//
+// An unknown planned value is unresolved, so nothing can be decided yet.
 func camUserWoPasswordWoRotationRequested(plan, state types.Int64) bool {
-	if state.IsNull() || state.IsUnknown() {
+	if plan.IsUnknown() || state.IsUnknown() {
 		return false
 	}
-	if plan.IsNull() || plan.IsUnknown() {
+	if plan.IsNull() && state.IsNull() {
 		return false
 	}
 	return !plan.Equal(state)

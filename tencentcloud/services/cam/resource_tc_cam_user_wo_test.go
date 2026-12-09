@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"github.com/agiledragon/gomonkey/v2"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -155,6 +157,117 @@ func TestCamUserWoResource_ConfigValidators(t *testing.T) {
 	validators := withValidators.ConfigValidators(context.Background())
 	if len(validators) == 0 {
 		t.Fatal("expected at least one config validator (password / password_wo conflict)")
+	}
+}
+
+// camUserWoValidateConfig drives the registered ConfigValidators against a
+// model, returning the diagnostics the plan phase would collect.
+func camUserWoValidateConfig(t *testing.T, m svccam.CamUserWoResourceModel) diag.Diagnostics {
+	t.Helper()
+
+	ctx := newCamUserWoTestContext(t)
+	withValidators := ctx.resource.(resource.ResourceWithConfigValidators)
+
+	var resp resource.ValidateConfigResponse
+	for _, v := range withValidators.ConfigValidators(context.Background()) {
+		v.ValidateResource(context.Background(), resource.ValidateConfigRequest{
+			Config: ctx.config(t, m),
+		}, &resp)
+	}
+	return resp.Diagnostics
+}
+
+// TestCamUserWoConfigValidatorRequiresVersionWithWriteOnly mirrors the upstream
+// `RequiredWith` pairing: a write-only password is useless without its trigger
+// because it can never be sent again after the first apply.
+func TestCamUserWoConfigValidatorRequiresVersionWithWriteOnly(t *testing.T) {
+	m := camUserWoModel(types.StringNull(), types.StringValue(camUserWoTestPassword), types.Int64Null())
+
+	diags := camUserWoValidateConfig(t, m)
+	if !diags.HasError() {
+		t.Fatalf("expected an error when password_wo is set without password_wo_version")
+	}
+
+	var found bool
+	for _, d := range diags.Errors() {
+		if d.Summary() == "Missing password_wo_version" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("expected a 'Missing password_wo_version' error, got: %v", diags)
+	}
+}
+
+// TestCamUserWoConfigValidatorRequiresWriteOnlyWithVersion is the other half of
+// the pairing: a counter with nothing to send is a user mistake.
+func TestCamUserWoConfigValidatorRequiresWriteOnlyWithVersion(t *testing.T) {
+	m := camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(3))
+
+	diags := camUserWoValidateConfig(t, m)
+	if !diags.HasError() {
+		t.Fatalf("expected an error when password_wo_version is set without password_wo")
+	}
+
+	var found bool
+	for _, d := range diags.Errors() {
+		if d.Summary() == "Missing password_wo" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("expected a 'Missing password_wo' error, got: %v", diags)
+	}
+}
+
+// TestCamUserWoConfigValidatorAcceptsPair asserts the happy path stays quiet.
+func TestCamUserWoConfigValidatorAcceptsPair(t *testing.T) {
+	m := camUserWoModel(types.StringNull(), types.StringValue(camUserWoTestPassword), types.Int64Value(1))
+
+	if diags := camUserWoValidateConfig(t, m); diags.HasError() {
+		t.Fatalf("a matching password_wo / password_wo_version pair must pass, got: %v", diags.Errors())
+	}
+}
+
+// TestCamUserWoPasswordWoVersionValidatorRejectsZero pins the documented >= 1
+// domain. A stored 0 would be indistinguishable from "unset" and the rotation
+// trigger could no longer be tracked.
+func TestCamUserWoPasswordWoVersionValidatorRejectsZero(t *testing.T) {
+	s := camUserWoSchema(t)
+	attr, ok := s.Attributes["password_wo_version"]
+	if !ok {
+		t.Fatal("password_wo_version is missing from the schema")
+	}
+	int64Attr, ok := attr.(schema.Int64Attribute)
+	if !ok {
+		t.Fatalf("password_wo_version is not an Int64Attribute")
+	}
+	if len(int64Attr.Validators) == 0 {
+		t.Fatal("password_wo_version must carry a validator rejecting 0")
+	}
+
+	// Drive the validators directly so the assertion does not depend on the
+	// framework's validation plumbing.
+	for _, zero := range []int64{0, -1} {
+		var resp validator.Int64Response
+		for _, v := range int64Attr.Validators {
+			v.ValidateInt64(context.Background(), validator.Int64Request{
+				ConfigValue: types.Int64Value(zero),
+			}, &resp)
+		}
+		if !resp.Diagnostics.HasError() {
+			t.Errorf("password_wo_version = %d must be rejected", zero)
+		}
+	}
+
+	var ok1 validator.Int64Response
+	for _, v := range int64Attr.Validators {
+		v.ValidateInt64(context.Background(), validator.Int64Request{
+			ConfigValue: types.Int64Value(1),
+		}, &ok1)
+	}
+	if ok1.Diagnostics.HasError() {
+		t.Errorf("password_wo_version = 1 must be accepted, got: %v", ok1.Diagnostics.Errors())
 	}
 }
 
@@ -785,36 +898,71 @@ func TestCamUserWoUpdateRotatesWriteOnlyPassword(t *testing.T) {
 	}
 }
 
-// TestCamUserWoUpdateAfterImportDoesNotRotate reproduces the reported import
-// defect: `terraform import` leaves password_wo_version null in state (Read never
-// records it and the import passthrough only sets the id), while the
-// configuration still declares the counter. The null -> 1 transition is NOT a
-// rotation request, so the write interface must not be called at all - otherwise
-// the password is pushed again, which either trips the account's
-// reuse_password_limit rule or silently rewrites the same value.
-func TestCamUserWoUpdateAfterImportDoesNotRotate(t *testing.T) {
+// TestCamUserWoUpdateAfterImportWithSamePasswordSurfacesCloudRejection pins the
+// downside of rotating on a null baseline: if the configured password happens to
+// equal the one already on the account, CAM rejects the write with
+// PasswordViolatedRules. That failure is surfaced as a diagnostic instead of
+// being swallowed - a visible error is the accepted trade-off for applying the
+// password in a single apply.
+func TestCamUserWoUpdateAfterImportWithSamePasswordSurfacesCloudRejection(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
 	ctx := newCamUserWoTestContext(t)
 	camClient := patchCamUserWoClient(patches, ctx.client)
 
-	var updateCalled bool
+	var updateCalls int
 	patches.ApplyMethodFunc(camClient, "UpdateUser", func(req *camv20190116.UpdateUserRequest) (*camv20190116.UpdateUserResponse, error) {
-		updateCalled = true
-		if req.Password != nil {
-			t.Errorf("UpdateUser must not resend the password after import, got %q", *req.Password)
-		}
+		updateCalls++
+		return nil, sdkErrors.NewTencentCloudSDKError(
+			"InvalidParameter.PasswordViolatedRules", "rule reusePasswordLimit", "",
+		)
+	})
+
+	stateModel := camUserWoState(t, camUserWoModel(types.StringValue(camUserWoTestPassword), types.StringNull(), types.Int64Null()))
+	configModel := camUserWoModel(types.StringNull(), types.StringValue(camUserWoTestPassword), types.Int64Value(1))
+	planModel := camUserWoState(t, camUserWoModel(types.StringUnknown(), types.StringNull(), types.Int64Value(1)))
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:   ctx.plan(t, planModel),
+		State:  ctx.state(t, stateModel),
+		Config: ctx.config(t, configModel),
+	}, &updateResp)
+
+	if updateCalls == 0 {
+		t.Fatalf("the password must be attempted on the first apply after import")
+	}
+	if !updateResp.Diagnostics.HasError() {
+		t.Fatalf("the cloud rejection must surface as an error, got none")
+	}
+}
+
+// TestCamUserWoUpdateAfterImportRotatesInOneApply covers the first apply after
+// `terraform import`: state has no counter baseline while the configuration
+// declares one plus a new password. Treating that as "just a baseline" would
+// record the counter without ever sending the password, after which the plan
+// converges and the rotation is lost silently - so it must rotate immediately.
+func TestCamUserWoUpdateAfterImportRotatesInOneApply(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
+
+	var sentPassword *string
+	patches.ApplyMethodFunc(camClient, "UpdateUser", func(req *camv20190116.UpdateUserRequest) (*camv20190116.UpdateUserResponse, error) {
+		sentPassword = req.Password
 		return &camv20190116.UpdateUserResponse{Response: &camv20190116.UpdateUserResponseParams{}}, nil
 	})
 
-	// State produced by `terraform import`: password_wo_version is null because
-	// neither ImportState nor Read records it.
-	stateModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Null()))
-
-	// The configuration still declares the counter and the write-only password.
-	configModel := camUserWoModel(types.StringNull(), types.StringValue(camUserWoTestPassword), types.Int64Value(1))
-	planModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(1)))
+	// Imported state: no baseline recorded.
+	stateModel := camUserWoState(t, camUserWoModel(types.StringValue(camUserWoTestPassword), types.StringNull(), types.Int64Null()))
+	configModel := camUserWoModel(types.StringNull(), types.StringValue("NewPass@9876"), types.Int64Value(5))
+	// `password` is Optional+Computed and absent from config, so the plan holds
+	// unknown for it; Terraform proposes the configured counter.
+	planModel := camUserWoState(t, camUserWoModel(types.StringUnknown(), types.StringNull(), types.Int64Value(5)))
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, stateModel)
@@ -827,20 +975,48 @@ func TestCamUserWoUpdateAfterImportDoesNotRotate(t *testing.T) {
 		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
 	}
 
-	if updateCalled {
-		t.Error("UpdateUser was called after import although no rotation was requested")
+	if sentPassword == nil {
+		t.Fatalf("the password must be pushed on the first apply after import, got no UpdateUser password")
+	}
+	if *sentPassword != "NewPass@9876" {
+		t.Errorf("UpdateUser password = %q, want the configured write-only value", *sentPassword)
 	}
 
-	// The counter must be recorded so the next plan converges.
 	var got svccam.CamUserWoResourceModel
 	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	if got.PasswordWoVersion.ValueInt64() != 1 {
-		t.Errorf("password_wo_version = %v, want 1 so the plan converges", got.PasswordWoVersion)
+	if got.PasswordWoVersion.ValueInt64() != 5 {
+		t.Errorf("password_wo_version = %v, want 5", got.PasswordWoVersion)
 	}
 	if !got.PasswordWo.IsNull() {
 		t.Errorf("password_wo must stay null, got %q", got.PasswordWo.ValueString())
+	}
+}
+
+// TestCamUserWoUpdateAfterImportWithoutPasswordFails asserts the counter cannot
+// be bumped into a rotation without a value to send.
+func TestCamUserWoUpdateAfterImportWithoutPasswordFails(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCamUserWoTestContext(t)
+	patchCamUserWoClient(patches, ctx.client)
+
+	stateModel := camUserWoState(t, camUserWoModel(types.StringValue(camUserWoTestPassword), types.StringNull(), types.Int64Null()))
+	configModel := camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(5))
+	planModel := camUserWoState(t, camUserWoModel(types.StringUnknown(), types.StringNull(), types.Int64Value(5)))
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:   ctx.plan(t, planModel),
+		State:  ctx.state(t, stateModel),
+		Config: ctx.config(t, configModel),
+	}, &updateResp)
+
+	if !updateResp.Diagnostics.HasError() {
+		t.Fatalf("expected an error when the counter is bumped without password_wo")
 	}
 }
 
