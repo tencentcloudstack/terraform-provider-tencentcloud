@@ -77,6 +77,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_makers_project_envs":                  makers.NewMakersProjectEnvsResource,
 	"tencentcloud_oceanus_cluster":                      oceanus.NewOceanusClusterResource,
 	"tencentcloud_ssm_secret_version_v2":                ssm.NewSsmSecretVersionV2Resource,
+	"tencentcloud_tdmysql_clone_instance":               tdmysql.NewTdmysqlCloneInstanceResource,
 	"tencentcloud_tdmysql_dbs_backup":                   tdmysql.NewTdmysqlDbsBackupResource,
 	"tencentcloud_tdmysql_dbs_backup_policy_config":     tdmysql.NewTdmysqlDbsBackupPolicyConfigResource,
 	"tencentcloud_tdmysql_user":                         tdmysql.NewTdmysqlUserResource,

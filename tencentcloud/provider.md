@@ -2090,6 +2090,7 @@ tencentcloud_tdmysql_db_engines
 tencentcloud_tdmysql_specs
 
 Resource
+tencentcloud_tdmysql_clone_instance
 tencentcloud_tdmysql_db_instance
 tencentcloud_tdmysql_dbs_backup
 tencentcloud_tdmysql_dbs_backup_policy_config
