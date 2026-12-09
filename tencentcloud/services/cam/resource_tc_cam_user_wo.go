@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -203,10 +204,16 @@ func (r *CamUserWoResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"uin": schema.Int64Attribute{
 				Computed:    true,
 				Description: "Uin of the CAM user.",
+				PlanModifiers: []planmodifier.Int64{
+					int64planmodifier.UseStateForUnknown(),
+				},
 			},
 			"uid": schema.Int64Attribute{
 				Computed:    true,
 				Description: "Uid of the CAM user.",
+				PlanModifiers: []planmodifier.Int64{
+					int64planmodifier.UseStateForUnknown(),
+				},
 			},
 			// secret_id / secret_key are returned exactly once by AddUser and
 			// never again by GetUser, so they can only be captured on create.
@@ -218,11 +225,17 @@ func (r *CamUserWoResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Computed:    true,
 				Sensitive:   true,
 				Description: "Secret ID of the CAM user, returned by the AddUser API at creation time only.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"secret_key": schema.StringAttribute{
 				Computed:    true,
 				Sensitive:   true,
 				Description: "Secret key of the CAM user, returned by the AddUser API at creation time only. Set `pgp_key` to obtain `encrypted_secret_key` and keep the plaintext out of state.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"pgp_key": schema.StringAttribute{
 				Optional:    true,
@@ -234,10 +247,16 @@ func (r *CamUserWoResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"encrypted_secret_key": schema.StringAttribute{
 				Computed:    true,
 				Description: "The `secret_key` encrypted with `pgp_key`, base64 encoded. This attribute is not available for imported resources. It may be decrypted with a command such as `terraform output -raw encrypted_secret_key | base64 --decode | keybase pgp decrypt`.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"key_fingerprint": schema.StringAttribute{
 				Computed:    true,
 				Description: "Fingerprint of the PGP key used to encrypt `secret_key`. This attribute is not available for imported resources.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"tags": schema.MapAttribute{
 				Optional:    true,

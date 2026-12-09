@@ -205,11 +205,29 @@ func TestCamUserWoResource_Schema_NoResourceConfigValidators(t *testing.T) {
 	}
 }
 
-// TestCamUserWoResource_Schema_UseStateForUnknownOnlyOnId enforces the plan
-// modifier policy: only `id` keeps a stable plan value, every other attribute is
-// allowed to surface `(known after apply)`. Assertions go by modifier type.
-func TestCamUserWoResource_Schema_UseStateForUnknownOnlyOnId(t *testing.T) {
+// TestCamUserWoResource_Schema_UseStateForUnknownScope enforces the plan
+// modifier policy: UseStateForUnknown is allowed ONLY on attributes whose value
+// is fixed once the resource exists (id, and the create-time-only outputs
+// returned by AddUser). Everything else must surface `(known after apply)`,
+// because a value the cloud can change later would otherwise be pinned to a
+// stale plan value and fail with an inconsistent result.
+//
+// Regression guard: dropping these from the create-time-only outputs makes an
+// imported or rotated resource show a spurious diff on uin/uid/secret_id/
+// secret_key/encrypted_secret_key/key_fingerprint.
+func TestCamUserWoResource_Schema_UseStateForUnknownScope(t *testing.T) {
 	s := camUserWoSchema(t)
+
+	// Values that never change after creation.
+	stable := map[string]bool{
+		"id":                   true,
+		"uin":                  true,
+		"uid":                  true,
+		"secret_id":            true,
+		"secret_key":           true,
+		"encrypted_secret_key": true,
+		"key_fingerprint":      true,
+	}
 
 	for name, attr := range s.Attributes {
 		var hasUSFU bool
@@ -239,14 +257,12 @@ func TestCamUserWoResource_Schema_UseStateForUnknownOnlyOnId(t *testing.T) {
 				}
 			}
 		}
-		if name == "id" {
-			if !hasUSFU {
-				t.Error("id must keep UseStateForUnknown")
-			}
-			continue
+
+		if stable[name] && !hasUSFU {
+			t.Errorf("%s is fixed after creation and must keep UseStateForUnknown", name)
 		}
-		if hasUSFU {
-			t.Errorf("%s must not use UseStateForUnknown: only `id` keeps a stable plan value", name)
+		if !stable[name] && hasUSFU {
+			t.Errorf("%s must not use UseStateForUnknown: only create-time-only outputs may keep a stable plan value", name)
 		}
 	}
 }
