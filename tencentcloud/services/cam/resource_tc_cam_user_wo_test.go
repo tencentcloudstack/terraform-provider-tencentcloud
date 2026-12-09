@@ -5,10 +5,8 @@ import (
 	"fmt"
 	"github.com/agiledragon/gomonkey/v2"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -144,130 +142,112 @@ func TestCamUserWoResource_Schema_NoWriteOnlyInStateShape(t *testing.T) {
 	}
 }
 
-// TestCamUserWoResource_ConfigValidators ensures the password / password_wo
-// conflict guard is registered.
-func TestCamUserWoResource_ConfigValidators(t *testing.T) {
-	r := tccam.NewCamUserWoResource()
-
-	withValidators, ok := r.(resource.ResourceWithConfigValidators)
-	if !ok {
-		t.Fatal("CamUserWoResource must implement resource.ResourceWithConfigValidators")
-	}
-
-	validators := withValidators.ConfigValidators(context.Background())
-	if len(validators) == 0 {
-		t.Fatal("expected at least one config validator (password / password_wo conflict)")
-	}
-}
-
-// camUserWoValidateConfig drives the registered ConfigValidators against a
-// model, returning the diagnostics the plan phase would collect.
-func camUserWoValidateConfig(t *testing.T, m svccam.CamUserWoResourceModel) diag.Diagnostics {
-	t.Helper()
-
-	ctx := newCamUserWoTestContext(t)
-	withValidators := ctx.resource.(resource.ResourceWithConfigValidators)
-
-	var resp resource.ValidateConfigResponse
-	for _, v := range withValidators.ConfigValidators(context.Background()) {
-		v.ValidateResource(context.Background(), resource.ValidateConfigRequest{
-			Config: ctx.config(t, m),
-		}, &resp)
-	}
-	return resp.Diagnostics
-}
-
-// TestCamUserWoConfigValidatorRequiresVersionWithWriteOnly mirrors the upstream
-// `RequiredWith` pairing: a write-only password is useless without its trigger
-// because it can never be sent again after the first apply.
-func TestCamUserWoConfigValidatorRequiresVersionWithWriteOnly(t *testing.T) {
-	m := camUserWoModel(types.StringNull(), types.StringValue(camUserWoTestPassword), types.Int64Null())
-
-	diags := camUserWoValidateConfig(t, m)
-	if !diags.HasError() {
-		t.Fatalf("expected an error when password_wo is set without password_wo_version")
-	}
-
-	var found bool
-	for _, d := range diags.Errors() {
-		if d.Summary() == "Missing password_wo_version" {
-			found = true
-		}
-	}
-	if !found {
-		t.Errorf("expected a 'Missing password_wo_version' error, got: %v", diags)
-	}
-}
-
-// TestCamUserWoConfigValidatorRequiresWriteOnlyWithVersion is the other half of
-// the pairing: a counter with nothing to send is a user mistake.
-func TestCamUserWoConfigValidatorRequiresWriteOnlyWithVersion(t *testing.T) {
-	m := camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(3))
-
-	diags := camUserWoValidateConfig(t, m)
-	if !diags.HasError() {
-		t.Fatalf("expected an error when password_wo_version is set without password_wo")
-	}
-
-	var found bool
-	for _, d := range diags.Errors() {
-		if d.Summary() == "Missing password_wo" {
-			found = true
-		}
-	}
-	if !found {
-		t.Errorf("expected a 'Missing password_wo' error, got: %v", diags)
-	}
-}
-
-// TestCamUserWoConfigValidatorAcceptsPair asserts the happy path stays quiet.
-func TestCamUserWoConfigValidatorAcceptsPair(t *testing.T) {
-	m := camUserWoModel(types.StringNull(), types.StringValue(camUserWoTestPassword), types.Int64Value(1))
-
-	if diags := camUserWoValidateConfig(t, m); diags.HasError() {
-		t.Fatalf("a matching password_wo / password_wo_version pair must pass, got: %v", diags.Errors())
-	}
-}
-
-// TestCamUserWoPasswordWoVersionValidatorRejectsZero pins the documented >= 1
-// domain. A stored 0 would be indistinguishable from "unset" and the rotation
-// trigger could no longer be tracked.
-func TestCamUserWoPasswordWoVersionValidatorRejectsZero(t *testing.T) {
+// TestCamUserWoResource_Schema_ConflictsWith guards the reviewer-requested
+// schema-level conflict declaration: both password channels must name each other
+// through stringvalidator.ConflictsWith rather than a hand-written resource
+// validator. Assertions go by validator type so that removing or replacing one
+// fails the test.
+func TestCamUserWoResource_Schema_ConflictsWith(t *testing.T) {
 	s := camUserWoSchema(t)
-	attr, ok := s.Attributes["password_wo_version"]
-	if !ok {
-		t.Fatal("password_wo_version is missing from the schema")
-	}
-	int64Attr, ok := attr.(schema.Int64Attribute)
-	if !ok {
-		t.Fatalf("password_wo_version is not an Int64Attribute")
-	}
-	if len(int64Attr.Validators) == 0 {
-		t.Fatal("password_wo_version must carry a validator rejecting 0")
-	}
 
-	// Drive the validators directly so the assertion does not depend on the
-	// framework's validation plumbing.
-	for _, zero := range []int64{0, -1} {
-		var resp validator.Int64Response
-		for _, v := range int64Attr.Validators {
-			v.ValidateInt64(context.Background(), validator.Int64Request{
-				ConfigValue: types.Int64Value(zero),
-			}, &resp)
+	for _, attrName := range []string{"password", "password_wo"} {
+		attr, ok := s.Attributes[attrName].(schema.StringAttribute)
+		if !ok {
+			t.Fatalf("%s is not a StringAttribute", attrName)
 		}
-		if !resp.Diagnostics.HasError() {
-			t.Errorf("password_wo_version = %d must be rejected", zero)
+
+		var conflicts, alsoRequires int
+		for _, v := range attr.Validators {
+			switch fmt.Sprintf("%T", v) {
+			case "schemavalidator.ConflictsWithValidator":
+				conflicts++
+			case "schemavalidator.AlsoRequiresValidator":
+				alsoRequires++
+			}
+		}
+		if conflicts == 0 {
+			t.Errorf("%s must declare stringvalidator.ConflictsWith", attrName)
+		}
+		if attrName == "password_wo" && alsoRequires == 0 {
+			t.Errorf("password_wo must declare stringvalidator.AlsoRequires(password_wo_version)")
 		}
 	}
 
-	var ok1 validator.Int64Response
-	for _, v := range int64Attr.Validators {
-		v.ValidateInt64(context.Background(), validator.Int64Request{
-			ConfigValue: types.Int64Value(1),
-		}, &ok1)
+	versionAttr, ok := s.Attributes["password_wo_version"].(schema.Int64Attribute)
+	if !ok {
+		t.Fatal("password_wo_version is not an Int64Attribute")
 	}
-	if ok1.Diagnostics.HasError() {
-		t.Errorf("password_wo_version = 1 must be accepted, got: %v", ok1.Diagnostics.Errors())
+	var atLeast, versionRequires int
+	for _, v := range versionAttr.Validators {
+		switch fmt.Sprintf("%T", v) {
+		case "int64validator.atLeastValidator":
+			atLeast++
+		case "schemavalidator.AlsoRequiresValidator":
+			versionRequires++
+		}
+	}
+	if atLeast == 0 {
+		t.Error("password_wo_version must declare int64validator.AtLeast(1)")
+	}
+	if versionRequires == 0 {
+		t.Error("password_wo_version must declare int64validator.AlsoRequires(password_wo)")
+	}
+}
+
+// TestCamUserWoResource_Schema_NoResourceConfigValidators asserts the conflict
+// and pairing rules live on the attributes themselves, which is what the
+// reviewer asked for, instead of a resource-level ConfigValidators method.
+func TestCamUserWoResource_Schema_NoResourceConfigValidators(t *testing.T) {
+	r := tccam.NewCamUserWoResource()
+	if _, ok := r.(resource.ResourceWithConfigValidators); ok {
+		t.Error("CamUserWoResource must not implement ResourceWithConfigValidators: " +
+			"the password rules are attribute-level validators")
+	}
+}
+
+// TestCamUserWoResource_Schema_UseStateForUnknownOnlyOnId enforces the plan
+// modifier policy: only `id` keeps a stable plan value, every other attribute is
+// allowed to surface `(known after apply)`. Assertions go by modifier type.
+func TestCamUserWoResource_Schema_UseStateForUnknownOnlyOnId(t *testing.T) {
+	s := camUserWoSchema(t)
+
+	for name, attr := range s.Attributes {
+		var hasUSFU bool
+		switch a := attr.(type) {
+		case schema.StringAttribute:
+			for _, m := range a.PlanModifiers {
+				if fmt.Sprintf("%T", m) == "stringplanmodifier.useStateForUnknownModifier" {
+					hasUSFU = true
+				}
+			}
+		case schema.BoolAttribute:
+			for _, m := range a.PlanModifiers {
+				if fmt.Sprintf("%T", m) == "boolplanmodifier.useStateForUnknownModifier" {
+					hasUSFU = true
+				}
+			}
+		case schema.Int64Attribute:
+			for _, m := range a.PlanModifiers {
+				if fmt.Sprintf("%T", m) == "int64planmodifier.useStateForUnknownModifier" {
+					hasUSFU = true
+				}
+			}
+		case schema.MapAttribute:
+			for _, m := range a.PlanModifiers {
+				if fmt.Sprintf("%T", m) == "mapplanmodifier.useStateForUnknownModifier" {
+					hasUSFU = true
+				}
+			}
+		}
+		if name == "id" {
+			if !hasUSFU {
+				t.Error("id must keep UseStateForUnknown")
+			}
+			continue
+		}
+		if hasUSFU {
+			t.Errorf("%s must not use UseStateForUnknown: only `id` keeps a stable plan value", name)
+		}
 	}
 }
 
@@ -1017,6 +997,86 @@ func TestCamUserWoUpdateAfterImportWithoutPasswordFails(t *testing.T) {
 
 	if !updateResp.Diagnostics.HasError() {
 		t.Fatalf("expected an error when the counter is bumped without password_wo")
+	}
+}
+
+// TestCamUserWoUpdateNeverPersistsUnknown is the guard for the plan-modifier
+// policy: Optional+Computed attributes carry no UseStateForUnknown, so a value
+// the configuration omits is UNKNOWN in the plan. Update must resolve those back
+// to the previous state - persisting an unknown makes Terraform reject the whole
+// result object with "Provider produced invalid result object after apply".
+func TestCamUserWoUpdateNeverPersistsUnknown(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
+	patches.ApplyMethodFunc(camClient, "UpdateUser", func(req *camv20190116.UpdateUserRequest) (*camv20190116.UpdateUserResponse, error) {
+		return &camv20190116.UpdateUserResponse{Response: &camv20190116.UpdateUserResponseParams{}}, nil
+	})
+
+	stateModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(1)))
+	stateModel.PhoneNum = types.StringValue("12345678910")
+	stateModel.CountryCode = types.StringValue("86")
+	stateModel.Email = types.StringValue("a@b.com")
+
+	// Only `remark` is configured; everything else keeps its previous value.
+	planModel := stateModel
+	planModel.Remark = types.StringValue("changed")
+	planModel.PhoneNum = types.StringUnknown()
+	planModel.CountryCode = types.StringUnknown()
+	planModel.Email = types.StringUnknown()
+	planModel.Password = types.StringUnknown()
+	planModel.SecretId = types.StringUnknown()
+	planModel.SecretKey = types.StringUnknown()
+	planModel.Uin = types.Int64Unknown()
+	planModel.Uid = types.Int64Unknown()
+
+	configModel := camUserWoModel(types.StringNull(), types.StringValue("Password@1234"), types.Int64Value(1))
+	configModel.Remark = types.StringValue("changed")
+	configModel.PhoneNum = types.StringNull()
+	configModel.CountryCode = types.StringNull()
+	configModel.Email = types.StringNull()
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:   ctx.plan(t, planModel),
+		State:  ctx.state(t, stateModel),
+		Config: ctx.config(t, configModel),
+	}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	var got svccam.CamUserWoResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	values := map[string]interface{ IsUnknown() bool }{
+		"phone_num":    got.PhoneNum,
+		"country_code": got.CountryCode,
+		"email":        got.Email,
+		"password":     got.Password,
+		"secret_id":    got.SecretId,
+		"secret_key":   got.SecretKey,
+		"uin":          got.Uin,
+		"uid":          got.Uid,
+		"tags":         got.Tags,
+	}
+	for name, v := range values {
+		if v.IsUnknown() {
+			t.Errorf("%s must not be unknown in the resulting state", name)
+		}
+	}
+
+	// The configured value is kept; the omitted ones fall back to their state.
+	if got.Remark.ValueString() != "changed" {
+		t.Errorf("remark = %q, want the configured value", got.Remark.ValueString())
+	}
+	if got.PhoneNum.ValueString() != "12345678910" {
+		t.Errorf("phone_num = %q, want the previous state value", got.PhoneNum.ValueString())
 	}
 }
 
