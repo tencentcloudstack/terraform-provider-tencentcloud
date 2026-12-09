@@ -11,7 +11,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
@@ -107,17 +106,11 @@ func (r *TokenhubApiKeyResource) Schema(_ context.Context, _ resource.SchemaRequ
 				Optional:    true,
 				Computed:    true,
 				Description: "Remark information.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"status": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Initial status. Valid values: `enable` (enabled), `disable` (disabled). If it is not specified, the default value is `enable`.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"bindings": schema.SetNestedAttribute{
 				Optional:    true,
@@ -135,18 +128,12 @@ func (r *TokenhubApiKeyResource) Schema(_ context.Context, _ resource.SchemaRequ
 						},
 					},
 				},
-				PlanModifiers: []planmodifier.Set{
-					setplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"ip_whitelist": schema.SetAttribute{
 				Optional:    true,
 				Computed:    true,
 				ElementType: types.StringType,
 				Description: "IP whitelist list. IPv4 (e.g. `1.2.3.4`) and CIDR (e.g. `10.0.0.0/24`) formats are supported; IPv6 is not supported yet. A maximum of 50 entries is allowed, and duplicates are not supported. If it is not specified or an empty array is passed, IPs are not restricted.",
-				PlanModifiers: []planmodifier.Set{
-					setplanmodifier.UseStateForUnknown(),
-				},
 			},
 			// DescribeApiKey reports the quota as QuotaSet and modifies it in
 			// place through ModifyApiKeyInfo / QuotasDesired, so the attribute is
@@ -218,10 +205,7 @@ func tokenhubApiKeyPlatformPointer(v types.String) *string {
 // array. Two shapes clear a list:
 //   - the attribute is KNOWN and holds no element (`attr = []`);
 //   - the attribute is null in the plan while the state still holds elements,
-//     i.e. the block was removed from the configuration. This only happens for
-//     attributes without UseStateForUnknown (`quotas`); `ip_whitelist` carries
-//     the modifier, so removing it from the configuration keeps the current
-//     cloud value instead of clearing it.
+//     i.e. the attribute was removed from the configuration.
 //
 // Both must travel through the explicit-empty-array request path: the typed
 // SDK request drops an empty slice from the body, and a dropped field means
