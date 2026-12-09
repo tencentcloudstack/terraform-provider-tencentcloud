@@ -33,6 +33,9 @@ func TestAccTencentCloudMqttAuthorizationPolicyResource_basic(t *testing.T) {
 					resource.TestCheckResourceAttrSet("tencentcloud_mqtt_authorization_policy.example", "client_id"),
 					resource.TestCheckResourceAttrSet("tencentcloud_mqtt_authorization_policy.example", "ip"),
 					resource.TestCheckResourceAttrSet("tencentcloud_mqtt_authorization_policy.example", "remark"),
+					resource.TestCheckResourceAttr("tencentcloud_mqtt_authorization_policy.example", "resource_items.#", "2"),
+					resource.TestCheckResourceAttr("tencentcloud_mqtt_authorization_policy.example", "resource_items.0", "${topic}"),
+					resource.TestCheckResourceAttr("tencentcloud_mqtt_authorization_policy.example", "resource_items.1", "${clientid}/status"),
 				),
 			},
 			{
@@ -52,6 +55,8 @@ func TestAccTencentCloudMqttAuthorizationPolicyResource_basic(t *testing.T) {
 					resource.TestCheckResourceAttrSet("tencentcloud_mqtt_authorization_policy.example", "client_id"),
 					resource.TestCheckResourceAttrSet("tencentcloud_mqtt_authorization_policy.example", "ip"),
 					resource.TestCheckResourceAttrSet("tencentcloud_mqtt_authorization_policy.example", "remark"),
+					resource.TestCheckResourceAttr("tencentcloud_mqtt_authorization_policy.example", "resource_items.#", "1"),
+					resource.TestCheckResourceAttr("tencentcloud_mqtt_authorization_policy.example", "resource_items.0", "${topic}/update"),
 				),
 			},
 			{
@@ -78,6 +83,7 @@ resource "tencentcloud_mqtt_authorization_policy" "example" {
   client_id      = "client"
   ip             = "192.168.1.1"
   remark         = "policy remark."
+  resource_items = ["$${topic}", "$${clientid}/status"]
 }
 `
 
@@ -96,5 +102,6 @@ resource "tencentcloud_mqtt_authorization_policy" "example" {
   client_id      = "*client*"
   ip             = "192.168.1.0/24"
   remark         = "policy remark update."
+  resource_items = ["$${topic}/update"]
 }
 `

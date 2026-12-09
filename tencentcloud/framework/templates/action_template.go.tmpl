@@ -1,5 +1,6 @@
 // TEMPLATE: framework action skeleton.
-// Golden sources:
+// Structure references (copy the structure; conversions here use fwHelper,
+// conventions §3.2 — the ssl file below still imports internal/helper):
 //   - simple: tencentcloud/services/antiddos/action_tc_antiddos_unblock_resources.go
 //   - complex (write + wait):
 //     tencentcloud/services/ssl/action_tc_ssl_upload_certificate_instance.go
@@ -12,13 +13,14 @@
 // apply-for-unblock, upload-certificate-like flows.
 //
 // TEMPLATE: HARD FACTS about the framework action API (verified against the
-// vendored terraform-plugin-framework — generated code that violates any of
-// them does not compile):
+// vendored terraform-plugin-framework; the API-shape facts below are
+// compile-time constraints — violating them does not compile):
 //   - action.InvokeResponse has NO State field: an action never writes
 //     state, so there is NO `id` attribute and NO resp.State.Set call;
-//   - action/schema attributes have NO Computed / Default / PlanModifiers:
-//     an action schema holds ONLY input attributes (Required / Optional /
-//     Sensitive) — never output attributes;
+//   - action/schema attributes have NO Computed / Default / PlanModifiers /
+//     Sensitive: an action schema holds ONLY input attributes (Required /
+//     Optional, plus Validators) — never output attributes. `Sensitive: true`
+//     does not exist on the action schema struct and fails to compile;
 //   - the `timeouts` block lives in schema.Blocks, never in Attributes;
 //   - every Invoke result is communicated through resp.Diagnostics only.
 //
@@ -27,6 +29,14 @@
 // the model. TWO wait shapes exist — task-id OR instance-status polling
 // (the polling API decides; the task id field name follows the vendored SDK,
 // see service_template.go.tmpl).
+
+// TEMPLATE: SCHEMA HARD RULES:
+//   - NEVER `Computed` / `Default` / `PlanModifiers` / `Sensitive` on an
+//     action attribute — the action schema struct has no such fields, so the
+//     code does not compile (there is no "user sets it and the cloud echoes
+//     it" case: an action has no state).
+//   - NEVER a `*/schema/*default` import: an API-side default ("defaults to
+//     X") is stated in Description ONLY, never set on the attribute.
 
 package demo
 
@@ -44,6 +54,7 @@ import (
 	demov20230101 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/demo/v20230101"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/fw"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 )
 
 var _ action.ActionWithConfigure = &DemoRestartWidget{}
@@ -151,7 +162,7 @@ func (a *DemoRestartWidget) Invoke(ctx context.Context, req action.InvokeRequest
 	}
 
 	restartWidgetRequest := demov20230101.NewRestartWidgetRequest()
-	restartWidgetRequest.WidgetId = &widgetId
+	restartWidgetRequest.WidgetId = fwHelper.String(widgetId)
 
 	service := NewDemoService(a.Client())
 

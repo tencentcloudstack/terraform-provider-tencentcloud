@@ -41,6 +41,7 @@ STRUCTS = {
                ("Remark", "*string"), ("Status", "*string"), ("CreateOn", "*string"),
                ("Tags", "[]*string")],
     "WidgetSettings": [("RetentionDays", "*int64"), ("Enabled", "*bool"), ("NotifyEmail", "*string")],
+    "AccountQuotaSettings": [("RetentionDays", "*int64"), ("Enabled", "*bool"), ("NotifyEmail", "*string")],
     "WidgetBinding": [("GadgetId", "*string"), ("WidgetId", "*string"), ("BindMode", "*string"),
                       ("BoundAt", "*string"), ("BoundStatus", "*string")],
     "Gadget": [("GadgetId", "*string"), ("WidgetBindings", "[]*WidgetBinding")],
@@ -64,12 +65,16 @@ APIS = {
     "RestartWidget": ([("WidgetId", "*string")], [("TaskId", "*string")]),
     "DescribeTempCredential": ([("WidgetId", "*string"), ("Duration", "*int64")],
                                [("Token", "*string"), ("ExpiredAt", "*string")]),
+    # form-B config: no parent locator on either side
+    "ModifyAccountQuota": ([("Settings", "*AccountQuotaSettings")], []),
+    "DescribeAccountQuota": ([], [("Settings", "*AccountQuotaSettings"), ("UpdateTime", "*string"), ("Modifier", "*string")]),
 }
 # the SDK client methods the service template itself invokes
 CLIENT_METHODS = [
     "CreateWidget", "DescribeWidgets", "ModifyWidget", "DeleteWidget", "GetAsyncStatus",
     "UpdateWidgetConfig", "DescribeWidgetConfig", "AttachWidget", "DetachWidget",
     "DescribeGadgets", "RestartWidget", "DescribeTempCredential",
+    "ModifyAccountQuota", "DescribeAccountQuota",
 ]
 
 # Methods the service template lists in its shape map but does not repeat in
@@ -146,6 +151,12 @@ EXTRA_SERVICE_METHODS = (
               "\t\tgadgets = result.Response.GadgetSet\n", "nil, errRet", "gadgets, nil")
     # singleton describe shape: a response without the object is ErrNotFound
     + _method("DescribeWidgetConfig", "(params *demov20230101.DescribeWidgetConfigResponseParams, err error)",
+              "ReadRetryTimeout",
+              "\t\tif result.Response.Settings == nil {\n\t\t\treturn resource.NonRetryableError(fwHelper.ErrNotFound)\n\t\t}\n\n\t\tparams = result.Response\n",
+              "nil, errRet", "params, nil")
+    # form-B config: write without a locator, singleton describe without a request field
+    + _method("ModifyAccountQuota", "error", "WriteRetryTimeout", "", "errRet", "nil")
+    + _method("DescribeAccountQuota", "(params *demov20230101.DescribeAccountQuotaResponseParams, err error)",
               "ReadRetryTimeout",
               "\t\tif result.Response.Settings == nil {\n\t\t\treturn resource.NonRetryableError(fwHelper.ErrNotFound)\n\t\t}\n\n\t\tparams = result.Response\n",
               "nil, errRet", "params, nil")
@@ -250,6 +261,7 @@ ACCESSOR_PATCH_RX = re.compile(r'^[ \t]*patches\.ApplyMethodReturn\(client, "Use
 UNITS = {
     "general": ("general_template.go.tmpl", [("resource_test_template.go.tmpl", "resource_test.go")]),
     "config": ("config_template.go.tmpl", [("config_test_template.go.tmpl", "config_test.go")]),
+    "global_config": ("global_config_template.go.tmpl", [("global_config_test_template.go.tmpl", "global_config_test.go")]),
     "attachment": ("attachment_template.go.tmpl", [("attachment_test_template.go.tmpl", "attachment_test.go")]),
     "datasource": ("datasource_template.go.tmpl", [("datasource_test_template.go.tmpl", "datasource_test.go")]),
     "action": ("action_template.go.tmpl", [("action_test_template.go.tmpl", "action_test.go")]),
@@ -386,19 +398,16 @@ def check_sibling_md():
 
 
 def check_md_hcl_gate():
-    """Example Usage HCL must use the form each schema type REQUIRES (attribute
-    `= {` / `= [` vs block `name {`; conventions section 6). Runs the checker's
-    own mutation self-test, then every framework resource that has a sibling md,
-    and finally the HCL examples inside the templates / skill docs themselves."""
+    """The md checker must catch every mutation in its own self-test, and the
+    templates / skill docs / sibling md template must pass the same
+    schema-aware rules as a real resource. The repository-wide audit of
+    shipped md files (`check_md_hcl.py --all`) is a separate, informational
+    command: legacy docs are not a template defect."""
     import check_md_hcl
 
     check_md_hcl.selftest()
-    problems = []
-    pairs = check_md_hcl.framework_pairs()
-    for gof, md in pairs:
-        problems += check_md_hcl.check_pair(gof, md)
-    problems += check_md_hcl.check_doc_examples()
-    print(f"--- md HCL form vs schema type ({len(pairs)} framework md + doc examples): {len(problems)} problem(s)")
+    problems = check_md_hcl.check_doc_examples()
+    print(f"--- md checker self-test + template doc examples: {len(problems)} problem(s)")
     for line in problems:
         print("   ", line)
     return len(problems)
@@ -476,6 +485,192 @@ def run(args, label):
     return proc.returncode
 
 
+def check_doc_references():
+    """Closed loop between the skill docs and the tooling: every script /
+    template a skill doc tells the agent to run or read must exist, and every
+    flag it passes to `check_md_hcl.py` must be a real one."""
+    import check_md_hcl  # noqa: F401  (import check: the tool the docs describe)
+    problems = []
+    docs = sorted((REPO / ".codebuddy/skills").glob("tf-fw-codegen*/**/*.md")) + sorted(TPL.glob("*.md"))
+    for doc in docs:
+        text = doc.read_text()
+        for name in set(re.findall(r"`([\w\-]+\.go\.tmpl)`", text)) | set(re.findall(r"tencentcloud/framework/templates/([\w.\-]+\.tmpl)", text)):
+            if not (TPL / name).exists():
+                problems.append(f"{doc.name}: references a template that does not exist: {name}")
+        for name in set(re.findall(r"tencentcloud/framework/templates/([\w\-]+\.py)", text)):
+            if not (TPL / name).exists():
+                problems.append(f"{doc.name}: references a script that does not exist: {name}")
+        for line in text.splitlines():
+            if "check_md_hcl.py" in line or "check_generated.py" in line:
+                for flag in set(re.findall(r"(--\w+)", line)):
+                    if flag not in ("--draft", "--skeleton", "--all", "--write"):
+                        problems.append(f"{doc.name}: unknown flag {flag} :: {line.strip()[:80]}")
+    print(f"--- skill docs vs tooling (referenced files exist, flags valid): {len(problems)} problem(s)")
+    for line in problems:
+        print("   ", line)
+    return len(problems)
+
+
+# Stale prose that shipped at least once and must never come back. Each entry is
+# a claim the repository had to correct in several copies at once:
+#   - "nested PlanModifiers never run": FALSE — the framework recurses through
+#     NestedAttributeObjectPlanModify / NestedBlockObjectPlanModify whenever the
+#     parent object plan is known;
+#   - "permanent known-after-apply diff": FALSE — MarkComputedNilsAsUnknown only
+#     runs when the plan actually differs from the prior state;
+#   - "全局配置": the old term for config form B (resource_id = BuildToken());
+#   - "GLOBAL CONFIG"/"GLOBAL:": the old English markers of the same concept.
+STALE_DOC_PHRASES = (
+    "永不执行",
+    "never executes",
+    "never executed",
+    "只在顶层属性上生效",
+    "take effect on TOP-LEVEL attributes only",
+    "每一次 plan 都会显示",
+    'no permanent "known after apply"',
+    "全局配置",
+    "GLOBAL CONFIG",
+    "GLOBAL:",
+)
+NON_RESOURCE_TEMPLATES = ("action_template.go.tmpl", "datasource_template.go.tmpl",
+                          "ephemeral_resource_template.go.tmpl")
+
+
+def check_doc_invariants():
+    """The prose repeats the same invariants as the code, and history shows the
+    copies drift: a wrong framework claim, an over-stated plan claim, the old
+    form-B term and the resource `*default` path inside non-resource templates
+    each survived in several files after one copy was fixed. This gate fails on
+    the stale leftovers so a future fix cannot stop at a single copy."""
+    import validate_input
+
+    problems = []
+    docs = (sorted((REPO / ".codebuddy/skills").glob("tf-fw-codegen*/**/*.md"))
+            + sorted(TPL.glob("*.md")) + sorted(TPL.glob("*.tmpl")))
+    for doc in docs:
+        text = doc.read_text()
+        for phrase in STALE_DOC_PHRASES:
+            if phrase in text:
+                problems.append(f"{doc.relative_to(REPO)}: stale phrase `{phrase}`")
+        if doc.suffix == ".tmpl" and "BuildUUID" in text:
+            problems.append(f"{doc.name}: templates must use fwHelper.BuildToken() (BuildUUID is stale)")
+
+    for name in NON_RESOURCE_TEMPLATES:
+        if "resource/schema/*default" in (TPL / name).read_text():
+            problems.append(f"{name}: use `*/schema/*default` (the resource/ prefix is wrong for this type)")
+
+    # the form-B literal must be identical in the validator and the docs
+    if validate_input.FORM_B_CONFIG_ID != "fwHelper.BuildToken()":
+        problems.append(f"validate_input.FORM_B_CONFIG_ID = {validate_input.FORM_B_CONFIG_ID!r}, want fwHelper.BuildToken()")
+
+    print(f"--- doc invariants (stale phrases / form-B literal): {len(problems)} problem(s)")
+    for line in problems:
+        print("   ", line)
+    return len(problems)
+
+
+def check_generated_smoke():
+    """The one-command gate must accept every template: the template code,
+    its test template and the md the draft generator derives from it."""
+    import check_md_hcl
+    failures = []
+    for d, (_, tests) in UNITS.items():
+        go = BASE / d / "main.go"
+        text, _ = check_md_hcl.draft_md(go.read_text())
+        (BASE / d / "main.md").write_text(check_md_hcl._PLACEHOLDER_RE.sub("x", text))
+        files = [str(go)] + [str(BASE / d / fname) for _, fname in tests]
+        # the harness rewrites import paths, which can change their gofmt sort
+        # order in the DERIVED files (the templates themselves are checked clean
+        # by check_gofmt) — format the derived copies, not the templates
+        subprocess.run(["gofmt", "-s", "-w", *files], check=False)
+        proc = subprocess.run([sys.executable, str(TPL / "check_generated.py"), *files], capture_output=True, text=True, cwd=REPO)
+        if proc.returncode:
+            failures.append(f"{d}:\n{proc.stdout}")
+    print(f"--- check_generated.py on every template + its generated md: {len(failures)} failing unit(s)")
+    for failure in failures:
+        print(failure)
+    return len(failures)
+
+
+def check_negative_gates():
+    """Every mechanical gate must FIRE on a defective input.
+
+    A gate that silently passes is worse than no gate: the SCHEMA section of
+    `check_generated.py` was dead for exactly that reason (one assignment
+    overwrote the schema problems with the md problems), so a resource with
+    `Required: true` + `Computed: true` went through unnoticed. Each check
+    below feeds a known defect to the gate and requires the matching message;
+    the legal nested-PlanModifiers case must stay SILENT (the framework does
+    execute those modifiers while the parent object plan is known).
+    """
+    import check_md_hcl
+
+    problems = []
+
+    def expect(label, got, needle):
+        if not any(needle in line for line in got):
+            problems.append(f"{label}: gate did not fire (expected `{needle}`, got {got})")
+
+    def go_source(attrs):
+        return ('package demo\n\nfunc (r *X) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {\n'
+                '\tresp.Schema = schema.Schema{\n\t\tAttributes: map[string]schema.Attribute{\n'
+                + attrs +
+                '\n\t\t},\n\t}\n}\n')
+
+    expect("SCHEMA Required+Computed",
+           check_md_hcl.check_schema_flags(go_source('\t\t\t"a": schema.StringAttribute{Required: true, Computed: true},')),
+           "Required+Computed")
+    expect("SCHEMA Default",
+           check_md_hcl.check_schema_flags(go_source(
+               '\t\t\t"b": schema.StringAttribute{Optional: true, Default: stringdefault.StaticString("x")},')),
+           "Default is forbidden")
+    # Nested PlanModifiers are LEGAL (the framework executes them while the
+    # parent object plan is known): the gate must NOT report a nested
+    # RequiresReplace. UseStateForUnknown, by contrast, is forbidden outside
+    # the top-level `id` (project default policy).
+    nested_ok = go_source(
+        '\t\t\t"c": schema.SingleNestedAttribute{Optional: true, Attributes: map[string]schema.Attribute{\n'
+        '\t\t\t\t"d": schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{'
+        'stringplanmodifier.RequiresReplace()}},\n\t\t\t}},\n'
+        '\t\t\t"f": schema.SingleNestedBlock{Attributes: map[string]schema.Attribute{\n'
+        '\t\t\t\t"g": schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{'
+        'stringplanmodifier.RequiresReplace()}},\n\t\t\t}},')
+    got = check_md_hcl.check_schema_flags(nested_ok)
+    if got:
+        problems.append(f"SCHEMA: a legal nested RequiresReplace declaration is reported: {got}")
+    expect("SCHEMA UseStateForUnknown on a non-id attribute",
+           check_md_hcl.check_schema_flags(go_source(
+               '\t\t\t"c": schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{'
+               'stringplanmodifier.UseStateForUnknown()}},')),
+           "not used by default")
+    expect("SCHEMA UseStateForUnknown on a nested attribute",
+           check_md_hcl.check_schema_flags(go_source(
+               '\t\t\t"c": schema.SingleNestedAttribute{Optional: true, Attributes: map[string]schema.Attribute{\n'
+               '\t\t\t\t"d": schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{'
+               'stringplanmodifier.UseStateForUnknown()}},\n\t\t\t}},')),
+           "not used by default")
+    expect("SCHEMA flag-less attribute",
+           check_md_hcl.check_schema_flags(go_source('\t\t\t"e": schema.StringAttribute{Description: "x"},')),
+           "no Required / Optional / Computed flag")
+
+    unaligned = ['resource "a" "b" {\n  name = "x"\n  zone  = "y"\n}\n']
+    aligned = ['resource "a" "b" {\n  name = "x"\n  zone = "y"\n}\n']
+    if not check_md_hcl.check_hcl_alignment(unaligned):
+        problems.append("ALIGN: unaligned `=` not reported")
+    if check_md_hcl.check_hcl_alignment(aligned):
+        problems.append(f"ALIGN: clean block reported: {check_md_hcl.check_hcl_alignment(aligned)}")
+
+    custom_import = ('package demo\n\nfunc (r *X) ImportState(ctx context.Context, req resource.ImportStateRequest, '
+                     'resp *resource.ImportStateResponse) {\n}\n')
+    if not check_md_hcl.go_facts(custom_import)["has_import"]:
+        problems.append("IMPORT: a hand-written ImportState is not detected as import support")
+
+    print(f"--- gates fire on defective input: {len(problems)} problem(s)")
+    for line in problems:
+        print("   ", line)
+    return len(problems)
+
+
 def main():
     if BASE.exists():
         shutil.rmtree(BASE)
@@ -492,6 +687,10 @@ def main():
         failed += check_validator() != 0
         failed += check_md_hcl_gate() != 0
         failed += check_helper_docs() != 0
+        failed += check_doc_references() != 0
+        failed += check_doc_invariants() != 0
+        failed += check_negative_gates() != 0
+        failed += check_generated_smoke() != 0
         # Runs the two TEST templates (gomonkey needs -l: no inlining) AND the
         # behavioural probes — what the compiler cannot prove: nil safety,
         # import decoding, action schema shape, the wait/timeouts paths,
@@ -504,7 +703,7 @@ def main():
     if failed:
         print("\nFAILED: at least one template does not compile or a probe failed.")
         return 1
-    print("\nOK: all 6 type templates + service + 2 test templates compile against the real "
+    print(f"\nOK: all {len(UNITS)} template units ({', '.join(UNITS)}) + the service template compile against the real "
           "framework, no unused private symbol exists, and every test case and probe passes.")
     return 0
 

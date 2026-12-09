@@ -145,7 +145,8 @@ func (me *DemoService) CreateWidget(ctx context.Context, request *demov20230101.
 // detail — never part of the return value. Every API call inside the loop
 // MUST be wrapped in resource.Retry, with ratelimit.Check inside the retry
 // closure and a [DEBUG] success log — this is the repo-standard paging
-// shape (golden source: ListReceiver in tencentcloud/services/cam).
+// shape (golden source: DescribeCamMessageReceiverById in
+// tencentcloud/services/cam, which pages ListReceiver with offset/limit).
 func (me *DemoService) DescribeWidgets(ctx context.Context, request *demov20230101.DescribeWidgetsRequest) (widgets []*demov20230101.Widget, err error) {
 	var (
 		logId    = tccommon.GetLogId(ctx)
@@ -265,9 +266,9 @@ func (me *DemoService) DeleteWidget(ctx context.Context, request *demov20230101.
 
 // TEMPLATE: ASYNC TASK WAIT. Only needed when the JSON input marks an API
 // with async_info (the API returns a task id that must be polled to a
-// terminal state). No shipped framework reference uses this pattern yet, so
-// follow the repo-standard resource.Retry polling loop below and reference
-// SDKv2 service files for product-specific terminal status values.
+// terminal state). The repo-standard resource.Retry polling loop below is
+// what the shipped framework resources use; reference SDKv2 service files for
+// product-specific terminal status values.
 //
 // TEMPLATE: TWO wait shapes exist — pick by the POLLING API's input form:
 //   - task-id shape (shown below): the polling API takes FlowId/TaskId;

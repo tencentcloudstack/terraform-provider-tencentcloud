@@ -26,8 +26,30 @@ Example Usage
          create = "15m"
        }
 
+     For an ACTION (Terraform 1.14 syntax) EVERY input — the `timeouts`
+     block included — goes inside a `config { ... }` block of the action
+     block; `config` is a block, so it never takes `=`:
+
+       action "tencentcloud_demo_restart_widget" "example" {
+         config {
+           widget_id = "widget-12345"
+
+           timeouts {
+             invoke = "15m"
+           }
+         }
+       }
+
+     An action block without the `config` block is invalid HCL.
+
      HCL syntax is decided by the schema type of EACH field (conventions
-     section 6), at every nesting depth:
+     section 6), at every nesting depth. NEVER hand-write the example: once the Go file is final, run
+     `python3 tencentcloud/framework/templates/check_md_hcl.py --draft <file.go> --write`
+     — it generates this whole file from the Go schema (every field's form,
+     the timeouts stages/defaults, the action `config { }` wrapper, the
+     version NOTE, the Import section) with `<name>` placeholders; then only
+     replace the placeholders, trim optional fields and add dependency
+     resources. `--skeleton <file.go>` lists the form of every field path:
        SingleNestedAttribute / ObjectAttribute -> attr = { k = v }
        List/SetNestedAttribute                 -> attr = [{ k = v }]
        MapNestedAttribute                      -> attr = { key = { k = v } }
@@ -43,7 +65,11 @@ Example Usage
      template (conventions section 6): a blank line after EVERY heading
      ("Example Usage", "Import") and before each code fence; the Example
      Usage fence is ```hcl, the terraform import fence is a BARE ``` (CLI
-     command, not HCL). -->
+     command, not HCL). The example must be `terraform fmt` clean (aligned
+     `=`; check_md_hcl.py enforces the padding even without the terraform
+     binary), and the Import section is kept ONLY when the Go file supports
+     import (fw.WithImportByID, the ResourceWithImportState assertion, or a
+     hand-written ImportState) — otherwise delete it. -->
 
 ```hcl
 resource "tencentcloud_demo_widget" "example" {
@@ -57,6 +83,8 @@ resource "tencentcloud_demo_widget" "example" {
      The import id wording MUST match the actual resource_id shape from the
      JSON input — never write a generic "id" for every resource:
      - single-id resources: "... using the id, e.g." + the single value;
+     - form-B configurations (id minted by fwHelper.BuildToken()): "... using
+       any non-empty id, e.g." + any non-empty value;
      - composite-id resources (attachment, or general with a joined id):
        "... using the composite id, e.g." + document the segment names in
        parent-first order (e.g. instance_id#disk_id) and show a realistic

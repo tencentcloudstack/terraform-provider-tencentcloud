@@ -11,6 +11,14 @@
 // the cloud API supports it. Sensitive output attributes MUST be marked
 // Sensitive.
 
+// TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
+//   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
+//     the whole schema ("cannot set both Computed and Required"). "User sets it
+//     and the cloud echoes it" is Optional+Computed.
+//   - NEVER a `Default` / `DefaultValue` on any attribute, and no
+//     `*/schema/*default` import: an API-side default ("defaults to X")
+//     is stated in Description ONLY, never set on the attribute.
+
 package demo
 
 import (
@@ -110,10 +118,9 @@ func (e *DemoTempCredentialEphemeralResource) Open(ctx context.Context, req ephe
 	describeTempCredentialRequest := demov20230101.NewDescribeTempCredentialRequest()
 	describeTempCredentialRequest.WidgetId = fwHelper.String(widgetId)
 	// TEMPLATE: every schema input must reach the request — an attribute the
-	// schema accepts but the code silently drops is a logic bug.
-	if !data.Duration.IsNull() && !data.Duration.IsUnknown() {
-		describeTempCredentialRequest.Duration = data.Duration.ValueInt64Pointer()
-	}
+	// schema accepts but the code silently drops is a logic bug. Optional
+	// scalars go through fwHelper.*PointerFromValue (null/unknown -> nil).
+	describeTempCredentialRequest.Duration = fwHelper.Int64PointerFromValue(data.Duration)
 
 	service := NewDemoService(e.Client())
 

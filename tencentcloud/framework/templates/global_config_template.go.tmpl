@@ -1,0 +1,573 @@
+// TEMPLATE: framework CONFIG FORM-B resource skeleton — codegen subtype
+// "config" whose JSON resource_id is the literal fwHelper.BuildToken()
+// (account-level / global singleton configuration: the UPDATE write request
+// carries NO unique-instance locator, so the cloud holds exactly one copy and
+// there is no parent id to address it by. A read API without parameters is NOT
+// evidence for form B — the criterion lives on the update write request.)
+// Golden source (same logic, SDKv2):
+// tencentcloud/services/sqlserver/resource_tc_sqlserver_wan_ip_config.go
+//
+// Location: tencentcloud/services/<product>/resource_tc_<name>.go
+// Factory naming: New<Product><Name>Resource.
+//
+// TEMPLATE: this skeleton demonstrates the CODING CONVENTIONS (naming,
+// structure, retry shape, diagnostics, formatting) — every concrete field
+// below is a PLACEHOLDER to be replaced by the real resource's analysis.
+//
+// TEMPLATE: HARD RULES for the CONFIG schema (full text: conventions.md
+// section 2 — violations are generation defects, checked mechanically):
+//   - Attribute flags: ONLY Required / Optional / Optional+Computed /
+//     Computed; Required+Computed and Optional+Required are FORBIDDEN.
+//   - Plan modifiers: a top-level attribute's own modifiers ALWAYS run; a
+//     child attribute's modifiers run only while the parent object's plan is
+//     known and non-null. Nested Optional+Computed leaves whose config is null
+//     are not marked unknown, so they need none. See config_template.go.tmpl
+//     for the details.
+//   - Every attribute is a snake_case conversion of the write-request field
+//     key — read-API inputs NEVER enter the schema.
+//   - Apply flatten must satisfy plan-equality: an unknown plan adopts the
+//     cloud value, known plans are kept VERBATIM; never persist an unknown
+//     value (conventions section 2).
+//
+// Use this template when the codegen JSON has resource_type = "config" and
+// resource_id = "fwHelper.BuildToken()" — or when the update write request
+// carries NO unique-instance locator at all (then report the reclassification
+// in the summary). It differs from config_template.go.tmpl (form A, the
+// parent-locator variant) in exactly FIVE places, all marked "FORM B" below:
+//   1. no locator attribute and no locator field on any request;
+//   2. Create mints the state id with fwHelper.BuildToken() at the END (after
+//      the write + apply read-back) — NEVER a fixed constant such as "default"
+//      (two resource blocks would then share one state id), never an id taken
+//      from a cloud response, and never recomputed in Read (a new token on
+//      every refresh makes Terraform treat the resource as recreated);
+//   3. Read and the apply read-back never split or use the id;
+//   4. the Create pre-write warning names no locator;
+//   5. ImportState is hand-written: it accepts ANY NON-EMPTY id (the id of a
+//      form-B configuration has no cloud meaning) and rejects an empty or
+//      whitespace-only one, instead of embedding fw.WithImportByID (which
+//      passes an empty id straight into state).
+// Everything else (apply path, plan-equality merge, REFRESH semantics in
+// Read, ErrNotFound, no-op Delete) is unchanged.
+
+// TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
+//   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
+//     the whole schema ("cannot set both Computed and Required"). "User sets it
+//     and the cloud echoes it" is Optional+Computed.
+//   - NEVER a `Default` / `DefaultValue` on any attribute, and no
+//     `resource/schema/*default` import: an API-side default ("defaults to X")
+//     is stated in Description ONLY, never set on the attribute.
+
+package demo
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+
+	demov20230101 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/demo/v20230101"
+
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/fw"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
+)
+
+// Compile-time interface assertions. The base resource.Resource interface is
+// checked implicitly by the factory return value.
+var (
+	_ resource.ResourceWithConfigure   = &DemoAccountQuotaResource{}
+	_ resource.ResourceWithImportState = &DemoAccountQuotaResource{}
+)
+
+// NewDemoAccountQuotaResource is the factory referenced by
+// tencentcloud/framework/registry.go to register this resource.
+func NewDemoAccountQuotaResource() resource.Resource {
+	return &DemoAccountQuotaResource{}
+}
+
+// DemoAccountQuotaResource implements resource.Resource for
+// tencentcloud_demo_account_quota.
+type DemoAccountQuotaResource struct {
+	fw.ResourceWithConfigure
+	// FORM B: no fw.WithImportByID embedding — it would accept an EMPTY
+	// import id. ImportState below is hand-written instead.
+}
+
+// DemoAccountQuotaSettingsModel maps the settings nested attribute.
+type DemoAccountQuotaSettingsModel struct {
+	RetentionDays types.Int64  `tfsdk:"retention_days"`
+	Enabled       types.Bool   `tfsdk:"enabled"`
+	NotifyEmail   types.String `tfsdk:"notify_email"`
+}
+
+// DemoAccountQuotaResourceModel maps every top-level schema attribute; each
+// one appears here exactly once.
+type DemoAccountQuotaResourceModel struct {
+	Id         types.String `tfsdk:"id"`
+	Settings   types.Object `tfsdk:"settings"`
+	UpdateTime types.String `tfsdk:"update_time"`
+	Modifier   types.String `tfsdk:"modifier"`
+}
+
+// DemoAccountQuotaSettingsAttrTypes returns the attribute types of the settings
+// object. It is shared by every conversion so the schema-facing shape never
+// drifts, and it is exported so the external test package can build the same
+// object value.
+func DemoAccountQuotaSettingsAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"retention_days": types.Int64Type,
+		"enabled":        types.BoolType,
+		"notify_email":   types.StringType,
+	}
+}
+
+// Metadata reports the Terraform type name.
+func (r *DemoAccountQuotaResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = "tencentcloud_demo_account_quota"
+}
+
+// Schema declares the account-level quota configuration.
+func (r *DemoAccountQuotaResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	// TEMPLATE: every attribute Description below is a PLACEHOLDER — in
+	// generated code it is the faithful professional EN translation of the
+	// IACP CapiParam.Document field description (HTML stripped). NO
+	// embellishment, NO extra wording, NO fixing of metadata mistakes: stay
+	// consistent with the IACP metadata even when it is wrong (see
+	// conventions.md section 2).
+	resp.Schema = schema.Schema{
+		Description: "Provides a resource to manage the Demo account quota. " +
+			"Create and update both call the ModifyAccountQuota API, read calls DescribeAccountQuota. " +
+			"Destroying this resource only removes it from state; the cloud-side configuration stays as it is.",
+		Attributes: map[string]schema.Attribute{
+			// FORM B: the id is minted by the provider (fwHelper.BuildToken()
+			// at the end of Create) because the APIs have no locator to take it
+			// from, and it carries no cloud-side meaning. It is the ONE
+			// pre-approved UseStateForUnknown exception; every other attribute
+			// defaults to NO UseStateForUnknown (conventions.md section 2).
+			"id": schema.StringAttribute{
+				Computed:    true,
+				Description: "Opaque id of the account quota, generated by the provider; it has no cloud-side meaning.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			// TEMPLATE: model the configuration body as a SingleNestedAttribute;
+			// every leaf that the cloud echoes is Optional+Computed, with NO
+			// plan modifier: a nested Optional+Computed leaf whose config is
+			// null is not marked unknown, so its plan keeps the prior state
+			// value and no anti-diff modifier is needed.
+			"settings": schema.SingleNestedAttribute{
+				Required:    true,
+				Description: "Quota settings.",
+				Attributes: map[string]schema.Attribute{
+					"retention_days": schema.Int64Attribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Log retention days.",
+					},
+					"enabled": schema.BoolAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Whether the quota feature is enabled.",
+					},
+					"notify_email": schema.StringAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Notification email.",
+					},
+				},
+			},
+			// TEMPLATE: HARD RULE — Computed MINIMALISM. Extra read-back
+			// metadata (update_time/modifier below) is added ONLY on explicit
+			// user request; cloud-refreshed metadata deliberately carries NO
+			// UseStateForUnknown (it changes on EVERY write).
+			"update_time": schema.StringAttribute{
+				Computed:    true,
+				Description: "Last modification time of the quota.",
+			},
+			"modifier": schema.StringAttribute{
+				Computed:    true,
+				Description: "Last modifier of the quota.",
+			},
+		},
+	}
+}
+
+// Create writes the configuration for the first time. It shares the write
+// path with Update because the cloud API exposes a single write operation.
+func (r *DemoAccountQuotaResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan DemoAccountQuotaResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	service := NewDemoService(r.Client())
+
+	// TEMPLATE: warn instead of error when the configuration looks like it
+	// is already managed outside of Terraform: two resource blocks would
+	// silently overwrite each other (a form-B configuration has ONE instance
+	// per account/region). Use whatever signal the describe API exposes that
+	// a real modification happened (non-zero sentinel UpdateTime, non-empty
+	// Modifier, ...); when no such signal exists, drop this check entirely.
+	describeAccountQuotaRequest := demov20230101.NewDescribeAccountQuotaRequest()
+	current, err := service.DescribeAccountQuota(ctx, describeAccountQuotaRequest)
+	if err != nil && !errors.Is(err, fwHelper.ErrNotFound) {
+		resp.Diagnostics.AddError("Error reading Demo account quota before create", err.Error())
+
+		return
+	}
+
+	if err == nil && accountQuotaTouched(current) {
+		// FORM B: no locator in the message.
+		resp.Diagnostics.AddWarning(
+			"Existing Demo account quota detected",
+			fmt.Sprintf("The Demo account quota looks like it has already been modified (last modifier %q, last update time %q). "+
+				"Applying this configuration will overwrite it. Import the resource first and inspect the plan "+
+				"if the existing values should be kept.",
+				fwHelper.StringOrEmpty(current.Modifier), fwHelper.StringOrEmpty(current.UpdateTime)),
+		)
+	}
+
+	r.applyAccountQuota(ctx, service, &plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// FORM B: mint the state id ONCE, at the end of Create (after the write and
+	// the apply read-back). The id is opaque — it carries no cloud meaning — so
+	// it is never derived from a response and never recomputed in Read.
+	plan.Id = types.StringValue(fwHelper.BuildToken())
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// Read refreshes the configuration from the cloud.
+func (r *DemoAccountQuotaResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state DemoAccountQuotaResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// FORM B: the describe request carries no addressing input and the state
+	// id is never read or split here.
+	service := NewDemoService(r.Client())
+
+	describeAccountQuotaRequest := demov20230101.NewDescribeAccountQuotaRequest()
+	params, err := service.DescribeAccountQuota(ctx, describeAccountQuotaRequest)
+	if err != nil {
+		// "No configuration on the cloud side" => drop from state so
+		// Terraform plans a recreation; transport errors still surface.
+		if errors.Is(err, fwHelper.ErrNotFound) {
+			resp.Diagnostics.AddWarning(
+				"Resource not found",
+				"Demo account quota not found, removing from state.",
+			)
+
+			resp.State.RemoveResource(ctx)
+			return
+		}
+
+		resp.Diagnostics.AddError("Error reading Demo account quota", err.Error())
+
+		return
+	}
+
+	// Read uses the REFRESH semantics (cloud truth, drift visible, import
+	// fills every leaf) — NEVER the apply-time flattenAccountQuotaSettings,
+	// whose plan-equality merge would hide drift (conventions.md section 2:
+	// the two flatten semantics MUST stay separate).
+	state.Settings = refreshAccountQuotaSettings(ctx, params.Settings, state.Settings, &resp.Diagnostics)
+	state.UpdateTime = fwHelper.StringPointerValueOrNull(params.UpdateTime)
+	state.Modifier = fwHelper.StringPointerValueOrNull(params.Modifier)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+}
+
+// Update applies the planned configuration. Shares the write path with
+// Create.
+func (r *DemoAccountQuotaResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan DemoAccountQuotaResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var state DemoAccountQuotaResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// FORM B: the provider-minted (or imported) id never changes here.
+	plan.Id = state.Id
+
+	service := NewDemoService(r.Client())
+
+	r.applyAccountQuota(ctx, service, &plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// Delete is required by the resource.Resource interface. The configuration
+// is account-level, so destroying the config resource only removes it from
+// state — nothing is reset on the cloud side (golden source: sqlserver
+// wan_ip_config's no-op Delete).
+func (r *DemoAccountQuotaResource) Delete(_ context.Context, _ resource.DeleteRequest, _ *resource.DeleteResponse) {
+}
+
+// ImportState supports `terraform import`. FORM B: the id of a form-B
+// configuration carries no cloud meaning, so ANY NON-EMPTY string is
+// accepted as-is (the next apply keeps it, Read refreshes the whole
+// configuration); an empty or whitespace-only id is rejected instead of
+// landing in state (an empty id must never be persisted). Read does not
+// depend on the id, nothing else is set here.
+//
+// TEMPLATE: why not fw.WithImportByID — it passes ANY id (including an empty
+// one) straight into state. The hand-written method implements the documented
+// "any non-empty id" contract with the empty case rejected.
+func (r *DemoAccountQuotaResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if strings.TrimSpace(req.ID) == "" {
+		resp.Diagnostics.AddError(
+			"Invalid resource id",
+			"The import id of a form-B configuration can be any non-empty string, e.g. `default`.",
+		)
+
+		return
+	}
+
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+}
+
+// applyAccountQuota writes the planned settings through the write API and
+// then reads the configuration back, so every Optional+Computed value is
+// known when the state is saved. The final state MUST satisfy the
+// plan-equality invariant: every KNOWN planned value is kept verbatim (see
+// flattenAccountQuotaSettings); only leaves that were UNKNOWN in the plan adopt the
+// cloud-reported values (an omitted nested leaf is planned null, not
+// unknown — see conventions section 2).
+//
+// TEMPLATE: async write API — when the update entry carries a non-empty
+// async_info, the write returns a task id and the wait goes HERE, between
+// the write and the read-back, with the `timeouts` block's create/update
+// stage resolved exactly as in the general template (copy its
+// compile-verified Timeouts + Wait form; the block, the stage constants and
+// the Timeouts model field are then declared like there). TWO wait shapes —
+// task-id OR instance-status polling, see service_template.go.tmpl; the
+// task id field name follows the vendored SDK.
+func (r *DemoAccountQuotaResource) applyAccountQuota(ctx context.Context, service DemoService, plan *DemoAccountQuotaResourceModel, diags *diag.Diagnostics) {
+	settings := expandAccountQuotaSettings(ctx, plan.Settings, diags)
+	if diags.HasError() {
+		return
+	}
+
+	// TEMPLATE: the resource file aggregates the settings into the SDK
+	// request; the service only receives (ctx, request). Requests are
+	// ALWAYS named after their API (never request1/2 or plain request).
+	// FORM B: the write request carries no locator.
+	modifyAccountQuotaRequest := demov20230101.NewModifyAccountQuotaRequest()
+	modifyAccountQuotaRequest.Settings = settings
+	if err := service.ModifyAccountQuota(ctx, modifyAccountQuotaRequest); err != nil {
+		diags.AddError("Error updating Demo account quota", err.Error())
+		return
+	}
+
+	describeAccountQuotaRequest := demov20230101.NewDescribeAccountQuotaRequest()
+	params, err := service.DescribeAccountQuota(ctx, describeAccountQuotaRequest)
+	if err != nil {
+		diags.AddError("Error reading Demo account quota after update", err.Error())
+		return
+	}
+
+	observed := flattenAccountQuotaSettings(ctx, params.Settings, plan.Settings, diags)
+	if diags.HasError() {
+		return
+	}
+
+	// The id is set once in Create and carried through Update from state;
+	// this apply helper never touches it.
+	plan.Settings = observed
+	plan.UpdateTime = fwHelper.StringPointerValueOrNull(params.UpdateTime)
+	plan.Modifier = fwHelper.StringPointerValueOrNull(params.Modifier)
+}
+
+// accountQuotaTouched reports whether the cloud-side config has ever been
+// modified, using the API's own signal (here: a real UpdateTime).
+// TEMPLATE: adapt the sentinel to the product's documented zero values.
+func accountQuotaTouched(params *demov20230101.DescribeAccountQuotaResponseParams) bool {
+	if params == nil {
+		return false
+	}
+
+	if params.UpdateTime == nil || *params.UpdateTime == "" || *params.UpdateTime == "0000-00-00 00:00:00" {
+		return false
+	}
+
+	return true
+}
+
+// expandAccountQuotaSettings converts the settings object into the SDK request
+// struct. Fields left unset in the plan are omitted from the request, so the
+// cloud side keeps its current value for them.
+func expandAccountQuotaSettings(ctx context.Context, value types.Object, diags *diag.Diagnostics) *demov20230101.AccountQuotaSettings {
+	settings := &demov20230101.AccountQuotaSettings{}
+	if value.IsNull() || value.IsUnknown() {
+		return settings
+	}
+
+	var model DemoAccountQuotaSettingsModel
+	diags.Append(value.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return nil
+	}
+
+	// TEMPLATE: write-direction conversions use the *PointerFromValue family
+	// (String/Int64/Uint64/Bool/Float64) and PointersFromList/Set[E] for
+	// collections: null/unknown yields nil ("do not send this field"), so
+	// the manual IsNull/IsUnknown guard is unnecessary.
+	settings.RetentionDays = fwHelper.Int64PointerFromValue(model.RetentionDays)
+	settings.Enabled = fwHelper.BoolPointerFromValue(model.Enabled)
+	settings.NotifyEmail = fwHelper.StringPointerFromValue(model.NotifyEmail)
+
+	return settings
+}
+
+// flattenAccountQuotaSettings converts the cloud-side settings into the settings
+// object for the APPLY path (Create/Update). The leaves are Optional+Computed
+// and the final state MUST equal the planned value wherever the plan was
+// known — the three-step merge below encodes the full invariant (unknown ->
+// adopt the cloud value; null -> keep null; known -> keep the planned value
+// verbatim).
+func flattenAccountQuotaSettings(ctx context.Context, settings *demov20230101.AccountQuotaSettings, prev types.Object, diags *diag.Diagnostics) types.Object {
+	previous, ok := previousAccountQuotaSettings(ctx, prev, diags)
+	if !ok {
+		return types.ObjectNull(DemoAccountQuotaSettingsAttrTypes())
+	}
+
+	// The cloud may answer without a settings object at all: every field
+	// is then "omitted", so the previously configured values are kept. The
+	// nil guard MUST precede every settings.Xxx dereference below.
+	if settings == nil {
+		settings = &demov20230101.AccountQuotaSettings{}
+	}
+
+	// TEMPLATE: three-step merge per leaf, in this exact order — it encodes
+	// the plan-equality invariant (after apply the final state MUST equal
+	// the plan wherever the plan was known):
+	//  1. previous UNKNOWN (defensive: the leaf was unknown in the plan — a
+	//     nested leaf is normally planned as null, see item 2) -> ADOPT the
+	//     cloud value (an unknown plan accepts any known result; persisting
+	//     the unknown itself trips "invalid result object after apply");
+	//  2. previous NULL (the ordinary "leaf not configured" shape: the
+	//     framework does NOT mark a nested Optional+Computed leaf as unknown)
+	//     -> keep NULL. The plan is null here, so adopting a cloud value
+	//     would trip "inconsistent result after apply"; Read records the
+	//     cloud value afterwards, and the next plan keeps it, so no
+	//     permanent diff appears;
+	//  3. previous KNOWN (user-set) -> keep the PLANNED value VERBATIM.
+	//     NEVER adopt a diverging cloud value into a known-planned leaf:
+	//     "the difference surfaces in the next plan" is a myth — adopting
+	//     trips "inconsistent result after apply" immediately. Cloud drift
+	//     surfaces through Read instead.
+	merged := DemoAccountQuotaSettingsModel{}
+	if previous.RetentionDays.IsUnknown() {
+		merged.RetentionDays = fwHelper.Int64ValueOrNull(settings.RetentionDays)
+	} else if previous.RetentionDays.IsNull() {
+		merged.RetentionDays = types.Int64Null()
+	} else {
+		merged.RetentionDays = previous.RetentionDays
+	}
+	if previous.Enabled.IsUnknown() {
+		merged.Enabled = fwHelper.BoolValueOrNull(settings.Enabled)
+	} else if previous.Enabled.IsNull() {
+		merged.Enabled = types.BoolNull()
+	} else {
+		merged.Enabled = previous.Enabled
+	}
+	if previous.NotifyEmail.IsUnknown() {
+		merged.NotifyEmail = fwHelper.StringPointerValueOrNull(settings.NotifyEmail)
+	} else if previous.NotifyEmail.IsNull() {
+		merged.NotifyEmail = types.StringNull()
+	} else {
+		merged.NotifyEmail = previous.NotifyEmail
+	}
+
+	result, objectDiags := types.ObjectValueFrom(ctx, DemoAccountQuotaSettingsAttrTypes(), merged)
+	diags.Append(objectDiags...)
+
+	return result
+}
+
+// refreshAccountQuotaSettings converts the cloud-side settings into the settings
+// object for READ (refresh and import). Read has NO plan-consistency
+// constraint, so the cloud truth is recorded: a leaf the cloud reports wins
+// (drift becomes visible in the next plan, and an imported object is filled
+// from the cloud), a leaf the cloud omits keeps the previous value (the
+// fwHelper *OrPrev family; an unknown or absent previous value becomes null).
+// Never call this from the apply path: adopting a diverging cloud value into
+// a known-planned leaf trips "inconsistent result after apply".
+func refreshAccountQuotaSettings(ctx context.Context, settings *demov20230101.AccountQuotaSettings, prev types.Object, diags *diag.Diagnostics) types.Object {
+	previous, ok := previousAccountQuotaSettings(ctx, prev, diags)
+	if !ok {
+		return types.ObjectNull(DemoAccountQuotaSettingsAttrTypes())
+	}
+
+	// The nil guard MUST precede every settings.Xxx dereference below.
+	if settings == nil {
+		settings = &demov20230101.AccountQuotaSettings{}
+	}
+
+	refreshed := DemoAccountQuotaSettingsModel{
+		RetentionDays: fwHelper.Int64ValueOrPrev(settings.RetentionDays, previous.RetentionDays),
+		Enabled:       fwHelper.BoolValueOrPrev(settings.Enabled, previous.Enabled),
+		NotifyEmail:   fwHelper.StringValueOrPrev(settings.NotifyEmail, previous.NotifyEmail),
+	}
+
+	result, objectDiags := types.ObjectValueFrom(ctx, DemoAccountQuotaSettingsAttrTypes(), refreshed)
+	diags.Append(objectDiags...)
+
+	return result
+}
+
+// previousAccountQuotaSettings decodes the previous settings object shared by
+// the apply-time flatten and the Read-time refresh. A null or unknown object
+// (import, first create) yields all-null leaves; ok is false when decoding
+// failed (the diagnostics are already appended).
+func previousAccountQuotaSettings(ctx context.Context, prev types.Object, diags *diag.Diagnostics) (DemoAccountQuotaSettingsModel, bool) {
+	if prev.IsNull() || prev.IsUnknown() {
+		return DemoAccountQuotaSettingsModel{
+			RetentionDays: types.Int64Null(),
+			Enabled:       types.BoolNull(),
+			NotifyEmail:   types.StringNull(),
+		}, true
+	}
+
+	var previous DemoAccountQuotaSettingsModel
+	decodeDiags := prev.As(ctx, &previous, basetypes.ObjectAsOptions{})
+	diags.Append(decodeDiags...)
+
+	return previous, !decodeDiags.HasError()
+}
+
+// TEMPLATE: NO local conversion helpers in the resource file — pointer/null
+// conversions, OrPrev anti-diff merges, nil-safe derefs and the []*E <->
+// List/Set conversions (PointersFromList, ListFromPointersOrPrev, ...) all
+// come from tencentcloud/framework/helper (fwHelper). When a variant is
+// missing there, ADD it to framework/helper with unit tests — never
+// re-implement it locally.

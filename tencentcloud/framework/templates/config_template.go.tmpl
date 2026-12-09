@@ -14,13 +14,29 @@
 // section 2 — violations are generation defects, checked mechanically):
 //   - Attribute flags: ONLY Required / Optional / Optional+Computed /
 //     Computed; Required+Computed and Optional+Required are FORBIDDEN.
-//   - Optional+Computed configuration-body leaves carry the type-matched
-//     UseStateForUnknown(); immutable fields add RequiresReplace() too.
+//   - Plan modifiers: a top-level attribute's own modifiers ALWAYS run. A
+//     modifier declared on a CHILD of a `*NestedAttribute` / `*NestedBlock`
+//     runs only while the parent object's plan is known and non-null (the
+//     framework recurses via NestedAttributeObjectPlanModify) — it cannot
+//     cover "the whole object was omitted". Prefer the PARENT attribute for
+//     immutability, and note that nested Optional+Computed leaves need no
+//     `UseStateForUnknown`: a null-config nested leaf is not marked unknown
+//     (server_planresourcechange skips paths inside an atomic attribute), so
+//     its plan keeps the prior state value.
 //   - Every attribute is a snake_case conversion of an api.update
 //     WRITE-request field key — read-API inputs NEVER enter the schema.
-//   - Apply flatten must satisfy plan-equality: unknown plan (create
-//     omission) adopts the cloud value, known plans are kept VERBATIM;
-//     never persist an unknown value (conventions section 2).
+//   - Apply flatten must satisfy plan-equality: an unknown plan (the
+//     practitioner referenced a not-yet-known value) adopts the cloud value,
+//     known plans are kept VERBATIM; never persist an unknown value
+//     (conventions section 2).
+//
+// TEMPLATE: FORM B (account-level / global singleton: JSON resource_id is the
+// literal fwHelper.BuildToken() because the UPDATE write request carries NO
+// unique-instance locator at all): do NOT derive it from this file by hand —
+// use the dedicated, compile-verified global_config_template.go.tmpl +
+// global_config_test_template.go.tmpl (no locator attribute, id minted with
+// fwHelper.BuildToken() at the end of Create, Read never uses or recomputes
+// the id).
 //
 // Use this template when the codegen JSON has resource_type = "config".
 // The essence of config: the API REQUEST parameters carry BOTH the locator
@@ -34,6 +50,14 @@
 // removes the resource from state: the cloud-side config lives and dies
 // with its parent resource.
 
+// TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
+//   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
+//     the whole schema ("cannot set both Computed and Required"). "User sets it
+//     and the cloud echoes it" is Optional+Computed.
+//   - NEVER a `Default` / `DefaultValue` on any attribute, and no
+//     `resource/schema/*default` import: an API-side default ("defaults to X")
+//     is stated in Description ONLY, never set on the attribute.
+
 package demo
 
 import (
@@ -45,8 +69,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -134,6 +156,10 @@ func (r *DemoWidgetConfigResource) Schema(_ context.Context, _ resource.SchemaRe
 			"Create and update both call the UpdateWidgetConfig API, read calls DescribeWidgetConfig. " +
 			"Destroying this resource only removes it from state; the cloud-side configuration lives and dies with its instance.",
 		Attributes: map[string]schema.Attribute{
+			// TEMPLATE: `id` is the ONE pre-approved UseStateForUnknown
+			// exception (its value is the locator and never changes). Every
+			// other attribute defaults to NO UseStateForUnknown — a plan may
+			// show "(known after apply)" (conventions.md section 2).
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "ID of the widget configuration, same as the locator attribute.",
@@ -154,9 +180,12 @@ func (r *DemoWidgetConfigResource) Schema(_ context.Context, _ resource.SchemaRe
 				},
 			},
 			// TEMPLATE: model the configuration body as a SingleNestedAttribute;
-			// every leaf Optional+Computed with the TYPE-MATCHED
-			// UseStateForUnknown() — the flatten semantics below are the
-			// safety precondition for that modifier (see flattenWidgetSettings).
+			// every leaf that the cloud echoes is Optional+Computed. NO plan
+			// modifier below: a nested Optional+Computed leaf whose config is
+			// null is NOT marked unknown (the framework skips paths inside an
+			// atomic attribute), so its plan keeps the prior state value and no
+			// anti-diff modifier is needed. The flatten semantics below are what
+			// keeps the apply plan-consistent.
 			"settings": schema.SingleNestedAttribute{
 				Required:    true,
 				Description: "Widget configuration settings.",
@@ -165,25 +194,16 @@ func (r *DemoWidgetConfigResource) Schema(_ context.Context, _ resource.SchemaRe
 						Optional:    true,
 						Computed:    true,
 						Description: "Log retention days.",
-						PlanModifiers: []planmodifier.Int64{
-							int64planmodifier.UseStateForUnknown(),
-						},
 					},
 					"enabled": schema.BoolAttribute{
 						Optional:    true,
 						Computed:    true,
 						Description: "Whether the widget feature is enabled.",
-						PlanModifiers: []planmodifier.Bool{
-							boolplanmodifier.UseStateForUnknown(),
-						},
 					},
 					"notify_email": schema.StringAttribute{
 						Optional:    true,
 						Computed:    true,
 						Description: "Notification email.",
-						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
-						},
 					},
 				},
 			},
@@ -191,7 +211,11 @@ func (r *DemoWidgetConfigResource) Schema(_ context.Context, _ resource.SchemaRe
 			// metadata (update_time/modifier below) is added ONLY on explicit
 			// user request; async task ids are NEVER exposed as Computed
 			// attributes, and cloud-refreshed metadata deliberately carries NO
-			// UseStateForUnknown (it changes on EVERY write).
+			// UseStateForUnknown (it changes on EVERY write, so a modifier
+			// would make the plan keep the old value while apply writes the new
+			// one -> "inconsistent result after apply"). Exposing such a field
+			// costs a "(known after apply)" diff in every plan — that is the
+			// price of the flag, which is why it stays opt-in.
 			"update_time": schema.StringAttribute{
 				Computed:    true,
 				Description: "Last modification time of the configuration.",
@@ -297,7 +321,12 @@ func (r *DemoWidgetConfigResource) Read(ctx context.Context, req resource.ReadRe
 	state.InstanceId = types.StringValue(instanceId)
 	state.UpdateTime = fwHelper.StringPointerValueOrNull(params.UpdateTime)
 	state.Modifier = fwHelper.StringPointerValueOrNull(params.Modifier)
-	state.Settings = flattenWidgetSettings(ctx, params.Settings, state.Settings, &resp.Diagnostics)
+	// TEMPLATE: Read uses the REFRESH semantics (cloud truth, drift visible,
+	// import fills every leaf) — NEVER the apply-time flattenWidgetSettings,
+	// whose plan-equality merge would hide drift and leave an imported
+	// object all-null (conventions.md section 2: the two flatten semantics
+	// MUST stay separate).
+	state.Settings = refreshWidgetSettings(ctx, params.Settings, state.Settings, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -344,8 +373,9 @@ func (r *DemoWidgetConfigResource) Delete(_ context.Context, _ resource.DeleteRe
 // then reads the configuration back, so every Optional+Computed value is
 // known when the state is saved. The final state MUST satisfy the
 // plan-equality invariant: every KNOWN planned value is kept verbatim (see
-// flattenWidgetSettings); only the unknown planned leaves of a create
-// (user-omitted) adopt the cloud-reported values.
+// flattenWidgetSettings); only leaves that were UNKNOWN in the plan adopt the
+// cloud-reported values (an omitted nested leaf is planned null, not
+// unknown — see conventions section 2).
 //
 // TEMPLATE: async write API — when the update entry carries a non-empty
 // async_info, the write returns a task id and the wait goes HERE, between
@@ -435,24 +465,14 @@ func expandWidgetSettings(ctx context.Context, value types.Object, diags *diag.D
 }
 
 // flattenWidgetSettings converts the cloud-side settings into the settings
-// object. The leaves are Optional+Computed with UseStateForUnknown, so the
-// applied value MUST equal the planned value wherever the plan was known —
-// the three-step merge below encodes the full invariant (unknown -> adopt
-// the cloud value; null -> keep null; known -> keep the planned value
-// verbatim).
+// object for the APPLY path. The leaves are Optional+Computed and the final
+// state MUST equal the planned value wherever the plan was known — the
+// three-step merge below encodes the full invariant (unknown -> adopt the
+// cloud value; null -> keep null; known -> keep the planned value verbatim).
 func flattenWidgetSettings(ctx context.Context, settings *demov20230101.WidgetSettings, prev types.Object, diags *diag.Diagnostics) types.Object {
-	var previous DemoWidgetConfigSettingsModel
-	if !prev.IsNull() && !prev.IsUnknown() {
-		diags.Append(prev.As(ctx, &previous, basetypes.ObjectAsOptions{})...)
-		if diags.HasError() {
-			return types.ObjectNull(DemoWidgetConfigSettingsAttrTypes())
-		}
-	} else {
-		previous = DemoWidgetConfigSettingsModel{
-			RetentionDays: types.Int64Null(),
-			Enabled:       types.BoolNull(),
-			NotifyEmail:   types.StringNull(),
-		}
+	previous, ok := previousWidgetSettings(ctx, prev, diags)
+	if !ok {
+		return types.ObjectNull(DemoWidgetConfigSettingsAttrTypes())
 	}
 
 	// The cloud may answer without a settings object at all: every field
@@ -465,22 +485,23 @@ func flattenWidgetSettings(ctx context.Context, settings *demov20230101.WidgetSe
 	// TEMPLATE: three-step merge per leaf, in this exact order — it encodes
 	// the plan-equality invariant (after apply the final state MUST equal
 	// the plan wherever the plan was known):
-	//  1. previous UNKNOWN (create-time omission: core plans a user-omitted
-	//     Optional+Computed leaf as unknown and, with no prior state,
-	//     UseStateForUnknown leaves it unknown) -> ADOPT the cloud value
-	//     (the unknown plan accepts any known result; persisting the
-	//     unknown itself trips "invalid result object after apply");
-	//  2. previous NULL (user omitted on update and the cloud never
-	//     returned a value) -> keep NULL — the plan equals the prior null
-	//     state, so adopting a cloud value now would trip "inconsistent
-	//     result after apply";
-	//  3. previous KNOWN (user-set, or substituted by UseStateForUnknown)
-	//     -> keep the PLANNED value VERBATIM. NEVER adopt a diverging cloud
-	//     value into a known-planned leaf: "the difference surfaces in the
-	//     next plan" is a myth — adopting trips "inconsistent result after
-	//     apply" immediately. Cloud drift surfaces through Read instead
-	//     (Read has no plan-consistency constraint and records the cloud
-	//     truth freely).
+	//  1. previous UNKNOWN (defensive: the leaf was unknown in the plan — a
+	//     nested leaf is normally planned as null, see item 2) -> ADOPT the
+	//     cloud value (an unknown plan accepts any known result; persisting
+	//     the unknown itself trips "invalid result object after apply");
+	//  2. previous NULL (the ordinary "leaf not configured" shape: the
+	//     framework does NOT mark a nested Optional+Computed leaf as unknown)
+	//     -> keep NULL. The plan is null here, so adopting a cloud value
+	//     would trip "inconsistent result after apply"; Read records the
+	//     cloud value afterwards, and the next plan keeps it (the proposed
+	//     state of a computed null-config leaf is the prior state), so no
+	//     permanent diff appears;
+	//  3. previous KNOWN (user-set) -> keep the PLANNED value VERBATIM.
+	//     NEVER adopt a diverging cloud value into a known-planned leaf:
+	//     "the difference surfaces in the next plan" is a myth — adopting
+	//     trips "inconsistent result after apply" immediately. Cloud drift
+	//     surfaces through Read instead (Read has no plan-consistency
+	//     constraint and records the cloud truth freely).
 	merged := DemoWidgetConfigSettingsModel{}
 	if previous.RetentionDays.IsUnknown() {
 		merged.RetentionDays = fwHelper.Int64ValueOrNull(settings.RetentionDays)
@@ -508,6 +529,59 @@ func flattenWidgetSettings(ctx context.Context, settings *demov20230101.WidgetSe
 	diags.Append(objectDiags...)
 
 	return result
+}
+
+// refreshWidgetSettings converts the cloud-side settings into the settings
+// object for READ (refresh and import). Read has NO plan-consistency
+// constraint, so the cloud truth is recorded: a leaf the cloud reports wins
+// (drift becomes visible in the next plan, and an imported object is filled
+// from the cloud), a leaf the cloud omits keeps the previous value (the
+// fwHelper *OrPrev family; an unknown or absent previous value becomes null).
+// Never call this from the apply path: adopting a diverging cloud value into
+// a known-planned leaf trips "inconsistent result after apply".
+func refreshWidgetSettings(ctx context.Context, settings *demov20230101.WidgetSettings, prev types.Object, diags *diag.Diagnostics) types.Object {
+	previous, ok := previousWidgetSettings(ctx, prev, diags)
+	if !ok {
+		return types.ObjectNull(DemoWidgetConfigSettingsAttrTypes())
+	}
+
+	// The nil guard MUST precede every settings.Xxx dereference below.
+	if settings == nil {
+		settings = &demov20230101.WidgetSettings{}
+	}
+
+	refreshed := DemoWidgetConfigSettingsModel{
+		RetentionDays: fwHelper.Int64ValueOrPrev(settings.RetentionDays, previous.RetentionDays),
+		Enabled:       fwHelper.BoolValueOrPrev(settings.Enabled, previous.Enabled),
+		NotifyEmail:   fwHelper.StringValueOrPrev(settings.NotifyEmail, previous.NotifyEmail),
+	}
+
+	result, objectDiags := types.ObjectValueFrom(ctx, DemoWidgetConfigSettingsAttrTypes(), refreshed)
+	diags.Append(objectDiags...)
+
+	return result
+}
+
+// previousWidgetSettings decodes the previous settings object shared by the
+// apply-time flatten and the Read-time refresh. A null object (import, a leaf
+// the practitioner never configured) yields all-null leaves; an unknown object
+// (the practitioner referenced a not-yet-known value) also yields all-null
+// leaves; ok is false when decoding failed (the diagnostics are already
+// appended).
+func previousWidgetSettings(ctx context.Context, prev types.Object, diags *diag.Diagnostics) (DemoWidgetConfigSettingsModel, bool) {
+	if prev.IsNull() || prev.IsUnknown() {
+		return DemoWidgetConfigSettingsModel{
+			RetentionDays: types.Int64Null(),
+			Enabled:       types.BoolNull(),
+			NotifyEmail:   types.StringNull(),
+		}, true
+	}
+
+	var previous DemoWidgetConfigSettingsModel
+	decodeDiags := prev.As(ctx, &previous, basetypes.ObjectAsOptions{})
+	diags.Append(decodeDiags...)
+
+	return previous, !decodeDiags.HasError()
 }
 
 // TEMPLATE: NO local conversion helpers in the resource file — pointer/null

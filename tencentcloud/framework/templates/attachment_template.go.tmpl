@@ -20,6 +20,14 @@
 // (keep the conventional `_attachment` suffix when resource_name ends with
 // `_attachment`). Factory naming: New<Product><Name>AttachmentResource.
 
+// TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
+//   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
+//     the whole schema ("cannot set both Computed and Required"). "User sets it
+//     and the cloud echoes it" is Optional+Computed.
+//   - NEVER a `Default` / `DefaultValue` on any attribute, and no
+//     `resource/schema/*default` import: an API-side default ("defaults to X")
+//     is stated in Description ONLY, never set on the attribute.
+
 package demo
 
 import (
@@ -87,6 +95,10 @@ func (r *DemoWidgetAttachmentResource) Schema(_ context.Context, _ resource.Sche
 	resp.Schema = schema.Schema{
 		Description: "Provides a resource to attach a Demo widget to a gadget.",
 		Attributes: map[string]schema.Attribute{
+			// TEMPLATE: `id` is the ONE pre-approved UseStateForUnknown
+			// exception (a stable identity that never changes after creation).
+			// Every other attribute follows the default policy: NO
+			// UseStateForUnknown at all (conventions.md section 2).
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "ID of the attachment, formatted as `gadget_id#widget_id`.",
@@ -122,15 +134,12 @@ func (r *DemoWidgetAttachmentResource) Schema(_ context.Context, _ resource.Sche
 			// (bound_at/bound_status below) are added ONLY on explicit user
 			// request; async task ids (FlowId/TaskId from bind/unbind APIs)
 			// are NEVER exposed as Computed attributes.
-			// TEMPLATE: UseStateForUnknown only on values that never change
-			// after creation (bound_at); a cloud-driven value (bound_status)
-			// carries none.
+			// TEMPLATE: DEFAULT POLICY — no UseStateForUnknown on computed
+			// metadata (bound_at / bound_status): a plan may show
+			// "(known after apply)", and the read-back resolves it.
 			"bound_at": schema.StringAttribute{
 				Computed:    true,
 				Description: "Time when the widget was bound.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"bound_status": schema.StringAttribute{
 				Computed:    true,
@@ -165,9 +174,9 @@ func (r *DemoWidgetAttachmentResource) Create(ctx context.Context, req resource.
 	attachWidgetRequest := demov20230101.NewAttachWidgetRequest()
 	attachWidgetRequest.GadgetId = fwHelper.String(gadgetId)
 	attachWidgetRequest.WidgetId = fwHelper.String(widgetId)
-	if !plan.BindMode.IsNull() && !plan.BindMode.IsUnknown() {
-		attachWidgetRequest.BindMode = plan.BindMode.ValueStringPointer()
-	}
+	// TEMPLATE: write-direction scalars go through fwHelper.*PointerFromValue
+	// (null/unknown -> nil, "do not send this field"): no manual guard.
+	attachWidgetRequest.BindMode = fwHelper.StringPointerFromValue(plan.BindMode)
 
 	service := NewDemoService(r.Client())
 
@@ -185,6 +194,11 @@ func (r *DemoWidgetAttachmentResource) Create(ctx context.Context, req resource.
 	// JSON resource_id order).
 	plan.Id = types.StringValue(fwHelper.IdFormat(gadgetId, widgetId))
 
+	// TEMPLATE: the defensive persist below stores a normalized COPY
+	// (unknown -> null); `planned` keeps its unknowns because the final
+	// merge (applyDemoWidgetAttachmentReadBack) must know which attributes
+	// were unknown in the plan.
+	planned := plan
 	normalizeDemoWidgetAttachmentComputedUnknowns(&plan)
 
 	// Persist the identity before waiting and reading back so a partial
@@ -224,8 +238,12 @@ func (r *DemoWidgetAttachmentResource) Create(ctx context.Context, req resource.
 		return
 	}
 
-	resp.Diagnostics.Append(refreshDemoWidgetAttachmentModel(ctx, &plan, item)...)
-	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	// TEMPLATE: the apply path merges the read-back into the PLANNED model:
+	// known planned values stay verbatim, only unknown ones adopt the cloud
+	// value. The Read-time refresh (refreshDemoWidgetAttachmentModel) is
+	// NOT used here (conventions.md section 2).
+	applyDemoWidgetAttachmentReadBack(&planned, item)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &planned)...)
 }
 
 // Read refreshes the binding from a parent-level describe API.
@@ -284,7 +302,9 @@ func (r *DemoWidgetAttachmentResource) Read(ctx context.Context, req resource.Re
 // TEMPLATE: fw.WithNoUpdate (embed it INSTEAD of writing this method) is the
 // alternative that turns an unexpected Update call into an explicit error
 // diagnostic; keep the no-op body below when a silent plan-persisting Update
-// is preferred.
+// is preferred. The unknown Computed values are normalized to null first — a
+// state can never hold an unknown value, so persisting the raw plan would fail
+// if this method is ever reached.
 func (r *DemoWidgetAttachmentResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan DemoWidgetAttachmentResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -292,6 +312,7 @@ func (r *DemoWidgetAttachmentResource) Update(ctx context.Context, req resource.
 		return
 	}
 
+	normalizeDemoWidgetAttachmentComputedUnknowns(&plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -369,6 +390,26 @@ func refreshDemoWidgetAttachmentModel(_ context.Context, m *DemoWidgetAttachment
 	m.BoundStatus = fwHelper.StringPointerValueOrNull(item.BoundStatus)
 
 	return nil
+}
+
+// applyDemoWidgetAttachmentReadBack merges the post-bind read-back into the
+// PLANNED model. Terraform core requires the final state to equal the plan
+// wherever the plan was KNOWN, so known values (ids, bind_mode) stay
+// verbatim and only the UNKNOWN Computed values adopt the cloud value
+// (resolved to a known value or null — never persisted as unknown). Cloud
+// drift of known values surfaces through Read in the next plan.
+func applyDemoWidgetAttachmentReadBack(m *DemoWidgetAttachmentResourceModel, item *demov20230101.WidgetBinding) {
+	if item == nil {
+		return
+	}
+
+	if m.BoundAt.IsUnknown() {
+		m.BoundAt = fwHelper.StringPointerValueOrNull(item.BoundAt)
+	}
+
+	if m.BoundStatus.IsUnknown() {
+		m.BoundStatus = fwHelper.StringPointerValueOrNull(item.BoundStatus)
+	}
 }
 
 // normalizeDemoWidgetAttachmentComputedUnknowns rewrites unknown computed

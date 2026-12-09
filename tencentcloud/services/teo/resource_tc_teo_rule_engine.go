@@ -496,14 +496,23 @@ func resourceTencentCloudTeoRuleEngineCreate(d *schema.ResourceData, meta interf
 
 	if v, ok := d.GetOk("rules"); ok {
 		for _, item := range v.([]interface{}) {
+			if item == nil {
+				continue
+			}
 			rulesMap := item.(map[string]interface{})
 			rule := teov20220901.Rule{}
 			if v, ok := rulesMap["or"]; ok {
 				for _, item := range v.([]interface{}) {
+					if item == nil {
+						continue
+					}
 					conditionsMap := item.(map[string]interface{})
 					ruleAndConditions := teov20220901.RuleAndConditions{}
 					if v, ok := conditionsMap["and"]; ok {
 						for _, item := range v.([]interface{}) {
+							if item == nil {
+								continue
+							}
 							conditionsMap := item.(map[string]interface{})
 							ruleCondition := teov20220901.RuleCondition{}
 							if v, ok := conditionsMap["operator"]; ok {
@@ -533,6 +542,9 @@ func resourceTencentCloudTeoRuleEngineCreate(d *schema.ResourceData, meta interf
 			}
 			if v, ok := rulesMap["actions"]; ok {
 				for _, item := range v.([]interface{}) {
+					if item == nil {
+						continue
+					}
 					actionsMap := item.(map[string]interface{})
 					action := teov20220901.Action{}
 					if normalActionMap, ok := helper.ConvertInterfacesHeadToMap(actionsMap["normal_action"]); ok {
@@ -542,6 +554,9 @@ func resourceTencentCloudTeoRuleEngineCreate(d *schema.ResourceData, meta interf
 						}
 						if v, ok := normalActionMap["parameters"]; ok {
 							for _, item := range v.([]interface{}) {
+								if item == nil {
+									continue
+								}
 								parametersMap := item.(map[string]interface{})
 								ruleNormalActionParams := teov20220901.RuleNormalActionParams{}
 								if v, ok := parametersMap["name"]; ok {
@@ -566,6 +581,9 @@ func resourceTencentCloudTeoRuleEngineCreate(d *schema.ResourceData, meta interf
 						}
 						if v, ok := rewriteActionMap["parameters"]; ok {
 							for _, item := range v.([]interface{}) {
+								if item == nil {
+									continue
+								}
 								parametersMap := item.(map[string]interface{})
 								ruleRewriteActionParams := teov20220901.RuleRewriteActionParams{}
 								if v, ok := parametersMap["action"]; ok {
@@ -593,6 +611,9 @@ func resourceTencentCloudTeoRuleEngineCreate(d *schema.ResourceData, meta interf
 						}
 						if v, ok := codeActionMap["parameters"]; ok {
 							for _, item := range v.([]interface{}) {
+								if item == nil {
+									continue
+								}
 								parametersMap := item.(map[string]interface{})
 								ruleCodeActionParams := teov20220901.RuleCodeActionParams{}
 								if v, ok := parametersMap["status_code"]; ok {
@@ -618,18 +639,30 @@ func resourceTencentCloudTeoRuleEngineCreate(d *schema.ResourceData, meta interf
 			}
 			if v, ok := rulesMap["sub_rules"]; ok {
 				for _, item := range v.([]interface{}) {
+					if item == nil {
+						continue
+					}
 					subRulesMap := item.(map[string]interface{})
 					subRuleItem := teov20220901.SubRuleItem{}
 					if v, ok := subRulesMap["rules"]; ok {
 						for _, item := range v.([]interface{}) {
+							if item == nil {
+								continue
+							}
 							rulesMap := item.(map[string]interface{})
 							subRule := teov20220901.SubRule{}
 							if v, ok := rulesMap["or"]; ok {
 								for _, item := range v.([]interface{}) {
+									if item == nil {
+										continue
+									}
 									conditionsMap := item.(map[string]interface{})
 									ruleAndConditions := teov20220901.RuleAndConditions{}
 									if v, ok := conditionsMap["and"]; ok {
 										for _, item := range v.([]interface{}) {
+											if item == nil {
+												continue
+											}
 											conditionsMap := item.(map[string]interface{})
 											ruleCondition := teov20220901.RuleCondition{}
 											if v, ok := conditionsMap["operator"]; ok {
@@ -659,6 +692,9 @@ func resourceTencentCloudTeoRuleEngineCreate(d *schema.ResourceData, meta interf
 							}
 							if v, ok := rulesMap["actions"]; ok {
 								for _, item := range v.([]interface{}) {
+									if item == nil {
+										continue
+									}
 									actionsMap := item.(map[string]interface{})
 									action := teov20220901.Action{}
 									if normalActionMap, ok := helper.ConvertInterfacesHeadToMap(actionsMap["normal_action"]); ok {
@@ -668,6 +704,9 @@ func resourceTencentCloudTeoRuleEngineCreate(d *schema.ResourceData, meta interf
 										}
 										if v, ok := normalActionMap["parameters"]; ok {
 											for _, item := range v.([]interface{}) {
+												if item == nil {
+													continue
+												}
 												parametersMap := item.(map[string]interface{})
 												ruleNormalActionParams := teov20220901.RuleNormalActionParams{}
 												if v, ok := parametersMap["name"]; ok {
@@ -692,6 +731,9 @@ func resourceTencentCloudTeoRuleEngineCreate(d *schema.ResourceData, meta interf
 										}
 										if v, ok := rewriteActionMap["parameters"]; ok {
 											for _, item := range v.([]interface{}) {
+												if item == nil {
+													continue
+												}
 												parametersMap := item.(map[string]interface{})
 												ruleRewriteActionParams := teov20220901.RuleRewriteActionParams{}
 												if v, ok := parametersMap["action"]; ok {
@@ -719,6 +761,9 @@ func resourceTencentCloudTeoRuleEngineCreate(d *schema.ResourceData, meta interf
 										}
 										if v, ok := codeActionMap["parameters"]; ok {
 											for _, item := range v.([]interface{}) {
+												if item == nil {
+													continue
+												}
 												parametersMap := item.(map[string]interface{})
 												ruleCodeActionParams := teov20220901.RuleCodeActionParams{}
 												if v, ok := parametersMap["status_code"]; ok {
@@ -772,6 +817,10 @@ func resourceTencentCloudTeoRuleEngineCreate(d *schema.ResourceData, meta interf
 	if err != nil {
 		log.Printf("[CRITAL]%s create teo rule engine failed, reason:%+v", logId, err)
 		return err
+	}
+
+	if response.Response == nil || response.Response.RuleId == nil {
+		return fmt.Errorf("create teo rule engine failed, response RuleId is nil")
 	}
 
 	ruleId = *response.Response.RuleId
@@ -1202,10 +1251,16 @@ func resourceTencentCloudTeoRuleEngineUpdate(d *schema.ResourceData, meta interf
 
 		if v, ok := d.GetOk("rules"); ok {
 			for _, item := range v.([]interface{}) {
+				if item == nil {
+					continue
+				}
 				rulesMap := item.(map[string]interface{})
 				rule := teov20220901.Rule{}
 				if v, ok := rulesMap["actions"]; ok {
 					for _, item := range v.([]interface{}) {
+						if item == nil {
+							continue
+						}
 						actionsMap := item.(map[string]interface{})
 						action := teov20220901.Action{}
 						if normalActionMap, ok := helper.ConvertInterfacesHeadToMap(actionsMap["normal_action"]); ok {
@@ -1215,6 +1270,9 @@ func resourceTencentCloudTeoRuleEngineUpdate(d *schema.ResourceData, meta interf
 							}
 							if v, ok := normalActionMap["parameters"]; ok {
 								for _, item := range v.([]interface{}) {
+									if item == nil {
+										continue
+									}
 									parametersMap := item.(map[string]interface{})
 									ruleNormalActionParams := teov20220901.RuleNormalActionParams{}
 									if v, ok := parametersMap["name"]; ok {
@@ -1239,6 +1297,9 @@ func resourceTencentCloudTeoRuleEngineUpdate(d *schema.ResourceData, meta interf
 							}
 							if v, ok := rewriteActionMap["parameters"]; ok {
 								for _, item := range v.([]interface{}) {
+									if item == nil {
+										continue
+									}
 									parametersMap := item.(map[string]interface{})
 									ruleRewriteActionParams := teov20220901.RuleRewriteActionParams{}
 									if v, ok := parametersMap["action"]; ok {
@@ -1266,6 +1327,9 @@ func resourceTencentCloudTeoRuleEngineUpdate(d *schema.ResourceData, meta interf
 							}
 							if v, ok := codeActionMap["parameters"]; ok {
 								for _, item := range v.([]interface{}) {
+									if item == nil {
+										continue
+									}
 									parametersMap := item.(map[string]interface{})
 									ruleCodeActionParams := teov20220901.RuleCodeActionParams{}
 									if v, ok := parametersMap["status_code"]; ok {
@@ -1291,10 +1355,16 @@ func resourceTencentCloudTeoRuleEngineUpdate(d *schema.ResourceData, meta interf
 				}
 				if v, ok := rulesMap["or"]; ok {
 					for _, item := range v.([]interface{}) {
+						if item == nil {
+							continue
+						}
 						conditionsMap := item.(map[string]interface{})
 						ruleAndConditions := teov20220901.RuleAndConditions{}
 						if v, ok := conditionsMap["and"]; ok {
 							for _, item := range v.([]interface{}) {
+								if item == nil {
+									continue
+								}
 								conditionsMap := item.(map[string]interface{})
 								ruleCondition := teov20220901.RuleCondition{}
 								if v, ok := conditionsMap["operator"]; ok {
@@ -1324,18 +1394,30 @@ func resourceTencentCloudTeoRuleEngineUpdate(d *schema.ResourceData, meta interf
 				}
 				if v, ok := rulesMap["sub_rules"]; ok {
 					for _, item := range v.([]interface{}) {
+						if item == nil {
+							continue
+						}
 						subRulesMap := item.(map[string]interface{})
 						subRuleItem := teov20220901.SubRuleItem{}
 						if v, ok := subRulesMap["rules"]; ok {
 							for _, item := range v.([]interface{}) {
+								if item == nil {
+									continue
+								}
 								rulesMap := item.(map[string]interface{})
 								subRule := teov20220901.SubRule{}
 								if v, ok := rulesMap["or"]; ok {
 									for _, item := range v.([]interface{}) {
+										if item == nil {
+											continue
+										}
 										conditionsMap := item.(map[string]interface{})
 										ruleAndConditions := teov20220901.RuleAndConditions{}
 										if v, ok := conditionsMap["and"]; ok {
 											for _, item := range v.([]interface{}) {
+												if item == nil {
+													continue
+												}
 												conditionsMap := item.(map[string]interface{})
 												ruleCondition := teov20220901.RuleCondition{}
 												if v, ok := conditionsMap["operator"]; ok {
@@ -1365,6 +1447,9 @@ func resourceTencentCloudTeoRuleEngineUpdate(d *schema.ResourceData, meta interf
 								}
 								if v, ok := rulesMap["actions"]; ok {
 									for _, item := range v.([]interface{}) {
+										if item == nil {
+											continue
+										}
 										actionsMap := item.(map[string]interface{})
 										action := teov20220901.Action{}
 										if normalActionMap, ok := helper.ConvertInterfacesHeadToMap(actionsMap["normal_action"]); ok {
@@ -1374,6 +1459,9 @@ func resourceTencentCloudTeoRuleEngineUpdate(d *schema.ResourceData, meta interf
 											}
 											if v, ok := normalActionMap["parameters"]; ok {
 												for _, item := range v.([]interface{}) {
+													if item == nil {
+														continue
+													}
 													parametersMap := item.(map[string]interface{})
 													ruleNormalActionParams := teov20220901.RuleNormalActionParams{}
 													if v, ok := parametersMap["name"]; ok {
@@ -1398,6 +1486,9 @@ func resourceTencentCloudTeoRuleEngineUpdate(d *schema.ResourceData, meta interf
 											}
 											if v, ok := rewriteActionMap["parameters"]; ok {
 												for _, item := range v.([]interface{}) {
+													if item == nil {
+														continue
+													}
 													parametersMap := item.(map[string]interface{})
 													ruleRewriteActionParams := teov20220901.RuleRewriteActionParams{}
 													if v, ok := parametersMap["action"]; ok {
@@ -1425,6 +1516,9 @@ func resourceTencentCloudTeoRuleEngineUpdate(d *schema.ResourceData, meta interf
 											}
 											if v, ok := codeActionMap["parameters"]; ok {
 												for _, item := range v.([]interface{}) {
+													if item == nil {
+														continue
+													}
 													parametersMap := item.(map[string]interface{})
 													ruleCodeActionParams := teov20220901.RuleCodeActionParams{}
 													if v, ok := parametersMap["status_code"]; ok {
