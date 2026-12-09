@@ -35,7 +35,7 @@ from picking them up.
 | `verify_templates.py` | (tooling, not a template) | Gate: instantiates every `*.go.tmpl` in a throw-away package against a stub SDK and the REAL vendored framework — `go vet`, unused/colliding symbol check, `gofmt -s`, the sibling-md rules `make doc` enforces, the input validator self-test, then RUNS every test template and probe. Self-cleaning. |
 | `validate_input.py` | (tooling, not a template) | Reference validator of the codegen JSON input (main skill step 1, checks 1-8): blocks illegal input BEFORE any file is written. `--selftest` runs the real inputs and ~30 illegal mutations; `--repo .` adds the repository-conflict checks. |
 | `check_go_symbols.py` | (tooling, not a template) | Reports UNUSED private symbols and name COLLISIONS with sibling files of the same package. Run on every generated Go file. |
-| `check_generated.py` | (tooling, not a template) | The single mechanical check for generated Go files (conventions 7.D step 2): `gofmt -s` cleanliness, unused/colliding symbols, attribute flag combinations that Terraform / the framework reject when the schema is loaded (Required+Computed, Required+Optional, flag-less attributes), the project hard rule that no attribute carries a `Default` (API defaults are described in Description only), and the sibling md vs its Go schema — one command, one summary, no compilation. Nested `PlanModifiers` are legal and deliberately not reported. |
+| `check_generated.py` | (tooling, not a template) | The single mechanical check for generated Go files (conventions 7.D step 2): `gofmt -s` cleanliness, unused/colliding symbols, attribute flag combinations that Terraform / the framework reject when the schema is loaded (Required+Computed, Required+Optional, flag-less attributes), the project hard rule that no attribute carries a `Default` (API defaults are described in Description only), the `UseStateForUnknown` default policy (none at all; only the top-level `id` is pre-approved), and the sibling md vs its Go schema — one command, one summary, no compilation. Nested `RequiresReplace`/other modifiers are legal and deliberately not reported. |
 | `check_md_hcl.py` | (tooling, not a template) | Checks a resource's sibling md against its Go schema, PATH-aware: HCL form per schema type at every depth (`*Attribute` => `name = ...`, `*Block` => `name { }`), fields that do not exist in the schema, missing Required fields, Computed-only fields, the example block for the resource's TypeName, `=` padding (pure python, always on; `terraform fmt` additionally when the binary is installed), and md structure (blank lines, bare import fence, description wording, version NOTE, Import section vs the Go file — `fw.WithImportByID`, the `ResourceWithImportState` assertion OR a hand-written `ImportState`). Run on every generated Go file before `make doc`; `--all` audits every shipped framework md (informational); `--draft <file.go> [--write]` GENERATES the whole sibling md from the Go schema (every field's form, timeouts stages/defaults, the action `config { }` wrapper, version NOTE, Import section) with `<name>` placeholders — use it instead of hand-writing the md; `--skeleton <file.go>` lists the HCL form of every field path. |
 
 One implementation template and one test template per codegen
@@ -57,9 +57,13 @@ declared on a CHILD of a `*NestedAttribute` / `*NestedBlock` runs only while
 the parent object's plan is known and non-null (the framework recurses via
 NestedAttributeObjectPlanModify / NestedBlockObjectPlanModify), so it cannot
 cover the "whole object omitted" case — use the parent attribute for that.
-Nested Optional+Computed leaves do not need `UseStateForUnknown`: a nested
-computed leaf with a null config is not marked unknown, so its plan keeps the
-prior state value. The config templates demonstrate that shape.
+`UseStateForUnknown` is NOT used by default: every Computed /
+Optional+Computed attribute except `id` may be planned "(known after apply)",
+and the apply read-back resolves it. Only `id` is pre-approved (a stable
+identity); any other
+field needs an explicit user request and a documented reason. Nested
+Optional+Computed leaves never need it: a nested computed leaf with a null
+config is not marked unknown, so its plan keeps the prior state value.
 
 ## Template conventions
 

@@ -95,6 +95,10 @@ func (r *DemoWidgetAttachmentResource) Schema(_ context.Context, _ resource.Sche
 	resp.Schema = schema.Schema{
 		Description: "Provides a resource to attach a Demo widget to a gadget.",
 		Attributes: map[string]schema.Attribute{
+			// TEMPLATE: `id` is the ONE pre-approved UseStateForUnknown
+			// exception (a stable identity that never changes after creation).
+			// Every other attribute follows the default policy: NO
+			// UseStateForUnknown at all (conventions.md section 2).
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "ID of the attachment, formatted as `gadget_id#widget_id`.",
@@ -130,15 +134,12 @@ func (r *DemoWidgetAttachmentResource) Schema(_ context.Context, _ resource.Sche
 			// (bound_at/bound_status below) are added ONLY on explicit user
 			// request; async task ids (FlowId/TaskId from bind/unbind APIs)
 			// are NEVER exposed as Computed attributes.
-			// TEMPLATE: UseStateForUnknown only on values that never change
-			// after creation (bound_at); a cloud-driven value (bound_status)
-			// carries none.
+			// TEMPLATE: DEFAULT POLICY — no UseStateForUnknown on computed
+			// metadata (bound_at / bound_status): a plan may show
+			// "(known after apply)", and the read-back resolves it.
 			"bound_at": schema.StringAttribute{
 				Computed:    true,
 				Description: "Time when the widget was bound.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"bound_status": schema.StringAttribute{
 				Computed:    true,

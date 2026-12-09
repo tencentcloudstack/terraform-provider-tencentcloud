@@ -625,17 +625,30 @@ def check_negative_gates():
                '\t\t\t"b": schema.StringAttribute{Optional: true, Default: stringdefault.StaticString("x")},')),
            "Default is forbidden")
     # Nested PlanModifiers are LEGAL (the framework executes them while the
-    # parent object plan is known): the gate must NOT report them.
+    # parent object plan is known): the gate must NOT report a nested
+    # RequiresReplace. UseStateForUnknown, by contrast, is forbidden outside
+    # the top-level `id` (project default policy).
     nested_ok = go_source(
         '\t\t\t"c": schema.SingleNestedAttribute{Optional: true, Attributes: map[string]schema.Attribute{\n'
         '\t\t\t\t"d": schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{'
-        'stringplanmodifier.UseStateForUnknown()}},\n\t\t\t}},\n'
+        'stringplanmodifier.RequiresReplace()}},\n\t\t\t}},\n'
         '\t\t\t"f": schema.SingleNestedBlock{Attributes: map[string]schema.Attribute{\n'
         '\t\t\t\t"g": schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{'
         'stringplanmodifier.RequiresReplace()}},\n\t\t\t}},')
     got = check_md_hcl.check_schema_flags(nested_ok)
     if got:
-        problems.append(f"SCHEMA: a legal nested PlanModifiers declaration is reported: {got}")
+        problems.append(f"SCHEMA: a legal nested RequiresReplace declaration is reported: {got}")
+    expect("SCHEMA UseStateForUnknown on a non-id attribute",
+           check_md_hcl.check_schema_flags(go_source(
+               '\t\t\t"c": schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{'
+               'stringplanmodifier.UseStateForUnknown()}},')),
+           "not used by default")
+    expect("SCHEMA UseStateForUnknown on a nested attribute",
+           check_md_hcl.check_schema_flags(go_source(
+               '\t\t\t"c": schema.SingleNestedAttribute{Optional: true, Attributes: map[string]schema.Attribute{\n'
+               '\t\t\t\t"d": schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{'
+               'stringplanmodifier.UseStateForUnknown()}},\n\t\t\t}},')),
+           "not used by default")
     expect("SCHEMA flag-less attribute",
            check_md_hcl.check_schema_flags(go_source('\t\t\t"e": schema.StringAttribute{Description: "x"},')),
            "no Required / Optional / Computed flag")

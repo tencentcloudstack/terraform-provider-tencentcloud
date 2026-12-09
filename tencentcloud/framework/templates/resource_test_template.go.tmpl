@@ -498,9 +498,9 @@ func TestDemoWidgetReadNotFound(t *testing.T) {
 // cloud normalized it). Terraform core fails an apply whose final state
 // differs from a known plan value ("inconsistent result after apply"), so the
 // state must keep the planned name — an Update that adopted the cloud value
-// would fail the name assertion. The status is planned unknown (no
-// UseStateForUnknown on cloud-driven values), so it must come from the
-// read-back — an Update that skipped the read-back would leave it null.
+// would fail the name assertion. The status is planned unknown (default
+// policy: no UseStateForUnknown), so it must come from the read-back — an
+// Update that skipped the read-back would leave it null.
 // Cloud-side normalization of a known value surfaces through Read instead
 // (TestDemoWidgetReadDetectsTagsDrift).
 func TestDemoWidgetUpdateSuccess(t *testing.T) {
@@ -595,8 +595,8 @@ func TestDemoWidgetUpdateTimeoutsOnly(t *testing.T) {
 	})
 
 	plannedModel := demoWidgetTestModel()
-	// Cloud-driven Computed values carry no UseStateForUnknown, so core
-	// plans them unknown on every update — the read-back must resolve them.
+	// Computed values are planned unknown whenever the plan changes (default
+	// policy: no UseStateForUnknown) — the read-back must resolve them.
 	plannedModel.Status = types.StringUnknown()
 	plannedModel.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(
 		demoWidgetTimeoutsAttrTypes(),
