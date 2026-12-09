@@ -2095,6 +2095,7 @@ tencentcloud_tdmysql_dbs_backup
 tencentcloud_tdmysql_dbs_backup_policy_config
 tencentcloud_tdmysql_user
 tencentcloud_tdmysql_user_privilege_config
+tencentcloud_tdmysql_standby_db_instance
 
 TencentDB for DBbrain(dbbrain)
 Data Source
