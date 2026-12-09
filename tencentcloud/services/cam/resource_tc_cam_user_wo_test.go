@@ -3,54 +3,191 @@ package cam_test
 import (
 	"context"
 	"fmt"
-	"testing"
-
 	"github.com/agiledragon/gomonkey/v2"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	camv20190116 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cam/v20190116"
 	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 	tagv20180813 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tag/v20180813"
-
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
 	svccam "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cam"
+	tccam "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cam"
+	"testing"
 )
+
+// camUserWoSchema renders the resource schema once for the assertions below.
+func camUserWoSchema(t *testing.T) schema.Schema {
+	t.Helper()
+
+	r := tccam.NewCamUserWoResource()
+	resp := &resource.SchemaResponse{}
+	r.Schema(context.Background(), resource.SchemaRequest{}, resp)
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("Schema diagnostics: %v", resp.Diagnostics)
+	}
+	return resp.Schema
+}
+
+// TestCamUserWoResource_Metadata validates the resource type name, which must
+// stay in sync with the tencentcloud/framework/registry.go key.
+func TestCamUserWoResource_Metadata(t *testing.T) {
+	r := tccam.NewCamUserWoResource()
+
+	resp := &resource.MetadataResponse{}
+	r.Metadata(context.Background(), resource.MetadataRequest{ProviderTypeName: "tencentcloud"}, resp)
+
+	if resp.TypeName != "tencentcloud_cam_user_wo" {
+		t.Errorf("Metadata.TypeName = %q, want %q", resp.TypeName, "tencentcloud_cam_user_wo")
+	}
+}
+
+// TestCamUserWoResource_Schema_WriteOnlyPassword pins the write-only contract:
+// password_wo must be Optional + Sensitive + WriteOnly and must NOT be Computed,
+// because the framework rejects a write-only attribute that is also computed.
+func TestCamUserWoResource_Schema_WriteOnlyPassword(t *testing.T) {
+	sch := camUserWoSchema(t)
+
+	attr, ok := sch.Attributes["password_wo"].(schema.StringAttribute)
+	if !ok {
+		t.Fatalf("password_wo is not a StringAttribute, got %T", sch.Attributes["password_wo"])
+	}
+
+	if !attr.Optional {
+		t.Error("password_wo must be Optional")
+	}
+	if !attr.Sensitive {
+		t.Error("password_wo must be Sensitive")
+	}
+	if !attr.WriteOnly {
+		t.Error("password_wo must be WriteOnly: the whole point of the v2 resource")
+	}
+	if attr.Computed {
+		t.Error("password_wo must not be Computed: WriteOnly + Computed is rejected by the framework")
+	}
+	if attr.Required {
+		t.Error("password_wo must not be Required")
+	}
+	if attr.Default != nil {
+		t.Error("password_wo must not have a default: Default + WriteOnly is rejected by the framework")
+	}
+}
+
+// TestCamUserWoResource_Schema_NoUnsupportedWriteOnlyUsage asserts that no other
+// attribute is write-only and that the rotation counter and encryption outputs
+// keep their declared shape.
+func TestCamUserWoResource_Schema_NoUnsupportedWriteOnlyUsage(t *testing.T) {
+	sch := camUserWoSchema(t)
+
+	for name, a := range sch.Attributes {
+		sa, ok := a.(schema.StringAttribute)
+		if !ok {
+			continue
+		}
+		if sa.WriteOnly && name != "password_wo" {
+			t.Errorf("attribute %q is unexpectedly write-only", name)
+		}
+	}
+
+	if v, ok := sch.Attributes["password_wo_version"].(schema.Int64Attribute); !ok || !v.Optional {
+		t.Errorf("password_wo_version must be an optional Int64 attribute, got %T", sch.Attributes["password_wo_version"])
+	}
+
+	if v, ok := sch.Attributes["password"].(schema.StringAttribute); !ok || !v.Optional || !v.Computed || !v.Sensitive {
+		t.Errorf("password must be an Optional+Computed Sensitive StringAttribute, got %T", sch.Attributes["password"])
+	}
+
+	for _, name := range []string{"secret_id", "secret_key"} {
+		v, ok := sch.Attributes[name].(schema.StringAttribute)
+		if !ok || !v.Computed || !v.Sensitive {
+			t.Errorf("%s must be a Computed Sensitive StringAttribute, got %T", name, sch.Attributes[name])
+		}
+		if v.WriteOnly {
+			t.Errorf("%s must not be write-only: it is a create-time OUTPUT, not an input", name)
+		}
+	}
+
+	for _, name := range []string{"encrypted_secret_key", "key_fingerprint"} {
+		if v, ok := sch.Attributes[name].(schema.StringAttribute); !ok || !v.Computed {
+			t.Errorf("%s must be a Computed StringAttribute, got %T", name, sch.Attributes[name])
+		}
+	}
+
+	if v, ok := sch.Attributes["pgp_key"].(schema.StringAttribute); !ok || !v.Optional {
+		t.Errorf("pgp_key must be an optional StringAttribute, got %T", sch.Attributes["pgp_key"])
+	}
+}
+
+// TestCamUserWoResource_Schema_NoWriteOnlyInStateShape guards against a
+// write-only attribute leaking into the type Terraform round-trips in
+// plan/state: the framework nullifies it, so it must be present but nullable.
+func TestCamUserWoResource_Schema_NoWriteOnlyInStateShape(t *testing.T) {
+	sch := camUserWoSchema(t)
+
+	objType, ok := sch.Type().TerraformType(context.Background()).(tftypes.Object)
+	if !ok {
+		t.Fatalf("schema type is not an object type")
+	}
+
+	pwType, ok := objType.AttributeTypes["password_wo"]
+	if !ok {
+		t.Fatal("password_wo missing from the object type")
+	}
+	if !pwType.Is(tftypes.String) {
+		t.Errorf("password_wo type = %s, want string", pwType)
+	}
+}
+
+// TestCamUserWoResource_ConfigValidators ensures the password / password_wo
+// conflict guard is registered.
+func TestCamUserWoResource_ConfigValidators(t *testing.T) {
+	r := tccam.NewCamUserWoResource()
+
+	withValidators, ok := r.(resource.ResourceWithConfigValidators)
+	if !ok {
+		t.Fatal("CamUserWoResource must implement resource.ResourceWithConfigValidators")
+	}
+
+	validators := withValidators.ConfigValidators(context.Background())
+	if len(validators) == 0 {
+		t.Fatal("expected at least one config validator (password / password_wo conflict)")
+	}
+}
 
 const (
-	camUserV2TestName        = "cam-user-v2-test"
-	camUserV2TestRemark      = "test"
-	camUserV2TestPassword    = "Gail@1234"
-	camUserV2TestPhone       = "12345678910"
-	camUserV2TestPhoneUpdate = "13670093505"
-	camUserV2TestSecretId    = "AKIDEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLE0"
-	camUserV2TestSecretKey   = "EXAMPLEKEYEXAMPLEKEYEXAMPLEKEYEXAMPLEKEY00"
+	camUserWoTestName        = "cam-user-wo-test"
+	camUserWoTestRemark      = "test"
+	camUserWoTestPassword    = "Gail@1234"
+	camUserWoTestPhone       = "12345678910"
+	camUserWoTestPhoneUpdate = "13670093505"
+	camUserWoTestSecretId    = "AKIDEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLE0"
+	camUserWoTestSecretKey   = "EXAMPLEKEYEXAMPLEKEYEXAMPLEKEYEXAMPLEKEY00"
 )
 
-func camUserV2Str(v string) *string { return &v }
+func camUserWoStr(v string) *string { return &v }
 
-func camUserV2Uint64(v uint64) *uint64 { return &v }
+func camUserWoUint64(v uint64) *uint64 { return &v }
 
-// camUserV2TestContext wires the resource to a configured client; the SDK
+// camUserWoTestContext wires the resource to a configured client; the SDK
 // client methods are stubbed per test case.
-type camUserV2TestContext struct {
+type camUserWoTestContext struct {
 	resource resource.Resource
 	schema   schema.Schema
 	client   *connectivity.TencentCloudClient
 }
 
-func newCamUserV2TestContext(t *testing.T) *camUserV2TestContext {
+func newCamUserWoTestContext(t *testing.T) *camUserWoTestContext {
 	t.Helper()
 
 	connectivityClient := &connectivity.TencentCloudClient{
 		Region: "ap-guangzhou",
 	}
 
-	res := svccam.NewCamUserV2Resource()
+	res := svccam.NewCamUserWoResource()
 	configured, ok := res.(resource.ResourceWithConfigure)
 	if !ok {
 		t.Fatalf("resource does not implement resource.ResourceWithConfigure")
@@ -72,16 +209,16 @@ func newCamUserV2TestContext(t *testing.T) *camUserV2TestContext {
 		t.Fatalf("failed to build schema: %v", schemaResp.Diagnostics.Errors())
 	}
 
-	return &camUserV2TestContext{resource: res, schema: schemaResp.Schema, client: connectivityClient}
+	return &camUserWoTestContext{resource: res, schema: schemaResp.Schema, client: connectivityClient}
 }
 
-// camUserV2Model builds a fully-populated model. Every attribute is an
+// camUserWoModel builds a fully-populated model. Every attribute is an
 // explicit typed value: mixing zero values breaks tfsdk reflection.
-func camUserV2Model(password, passwordWo types.String, passwordWoVersion types.Int64) svccam.CamUserV2ResourceModel {
-	return svccam.CamUserV2ResourceModel{
+func camUserWoModel(password, passwordWo types.String, passwordWoVersion types.Int64) svccam.CamUserWoResourceModel {
+	return svccam.CamUserWoResourceModel{
 		Id:                 types.StringNull(),
-		Name:               types.StringValue(camUserV2TestName),
-		Remark:             types.StringValue(camUserV2TestRemark),
+		Name:               types.StringValue(camUserWoTestName),
+		Remark:             types.StringValue(camUserWoTestRemark),
 		ForceDelete:        types.BoolValue(false),
 		UseApi:             types.BoolValue(true),
 		ConsoleLogin:       types.BoolValue(true),
@@ -89,7 +226,7 @@ func camUserV2Model(password, passwordWo types.String, passwordWoVersion types.I
 		PasswordWo:         passwordWo,
 		PasswordWoVersion:  passwordWoVersion,
 		NeedResetPassword:  types.BoolValue(true),
-		PhoneNum:           types.StringValue(camUserV2TestPhone),
+		PhoneNum:           types.StringValue(camUserWoTestPhone),
 		CountryCode:        types.StringValue("86"),
 		Email:              types.StringValue("1234@qq.com"),
 		Uin:                types.Int64Null(),
@@ -103,20 +240,20 @@ func camUserV2Model(password, passwordWo types.String, passwordWoVersion types.I
 	}
 }
 
-// camUserV2State builds the state-side model of a user that already exists.
-func camUserV2State(t *testing.T, m svccam.CamUserV2ResourceModel) svccam.CamUserV2ResourceModel {
+// camUserWoState builds the state-side model of a user that already exists.
+func camUserWoState(t *testing.T, m svccam.CamUserWoResourceModel) svccam.CamUserWoResourceModel {
 	t.Helper()
 
-	m.Id = types.StringValue(camUserV2TestName)
+	m.Id = types.StringValue(camUserWoTestName)
 	m.Uin = types.Int64Value(100000000001)
 	m.Uid = types.Int64Value(200000000001)
-	m.SecretId = types.StringValue(camUserV2TestSecretId)
-	m.SecretKey = types.StringValue(camUserV2TestSecretKey)
+	m.SecretId = types.StringValue(camUserWoTestSecretId)
+	m.SecretKey = types.StringValue(camUserWoTestSecretKey)
 	m.PasswordWo = types.StringNull()
 	return m
 }
 
-func (c *camUserV2TestContext) plan(t *testing.T, m svccam.CamUserV2ResourceModel) tfsdk.Plan {
+func (c *camUserWoTestContext) plan(t *testing.T, m svccam.CamUserWoResourceModel) tfsdk.Plan {
 	t.Helper()
 
 	plan := tfsdk.Plan{Schema: c.schema}
@@ -126,7 +263,7 @@ func (c *camUserV2TestContext) plan(t *testing.T, m svccam.CamUserV2ResourceMode
 	return plan
 }
 
-func (c *camUserV2TestContext) state(t *testing.T, m svccam.CamUserV2ResourceModel) tfsdk.State {
+func (c *camUserWoTestContext) state(t *testing.T, m svccam.CamUserWoResourceModel) tfsdk.State {
 	t.Helper()
 
 	state := tfsdk.State{Schema: c.schema}
@@ -138,7 +275,7 @@ func (c *camUserV2TestContext) state(t *testing.T, m svccam.CamUserV2ResourceMod
 
 // config builds a tfsdk.Config from the same model, which is how the resource
 // reads write-only values (they are null in plan/state by construction).
-func (c *camUserV2TestContext) config(t *testing.T, m svccam.CamUserV2ResourceModel) tfsdk.Config {
+func (c *camUserWoTestContext) config(t *testing.T, m svccam.CamUserWoResourceModel) tfsdk.Config {
 	t.Helper()
 
 	// tfsdk.Config exposes no Set method: build the raw value through a State
@@ -150,39 +287,39 @@ func (c *camUserV2TestContext) config(t *testing.T, m svccam.CamUserV2ResourceMo
 	return tfsdk.Config{Schema: c.schema, Raw: state.Raw}
 }
 
-// patchCamUserV2Client stubs the versioned client accessor and returns the mock
+// patchCamUserWoClient stubs the versioned client accessor and returns the mock
 // SDK client whose methods the test patches next.
-func patchCamUserV2Client(patches *gomonkey.Patches, client *connectivity.TencentCloudClient) *camv20190116.Client {
+func patchCamUserWoClient(patches *gomonkey.Patches, client *connectivity.TencentCloudClient) *camv20190116.Client {
 	camClient := &camv20190116.Client{}
 	patches.ApplyMethodReturn(client, "UseCamV20190116Client", camClient)
 	return camClient
 }
 
-// stubCamUserV2GetUser stubs GetUser with a returned sub-user.
-func stubCamUserV2GetUser(patches *gomonkey.Patches, camClient *camv20190116.Client) {
+// stubCamUserWoGetUser stubs GetUser with a returned sub-user.
+func stubCamUserWoGetUser(patches *gomonkey.Patches, camClient *camv20190116.Client) {
 	patches.ApplyMethodFunc(camClient, "GetUser", func(req *camv20190116.GetUserRequest) (*camv20190116.GetUserResponse, error) {
 		return &camv20190116.GetUserResponse{Response: &camv20190116.GetUserResponseParams{
-			Name:         camUserV2Str(camUserV2TestName),
-			Uin:          camUserV2Uint64(100000000001),
-			Uid:          camUserV2Uint64(200000000001),
-			Remark:       camUserV2Str(camUserV2TestRemark),
-			ConsoleLogin: camUserV2Uint64(1),
-			PhoneNum:     camUserV2Str(camUserV2TestPhone),
-			CountryCode:  camUserV2Str("86"),
-			Email:        camUserV2Str("1234@qq.com"),
+			Name:         camUserWoStr(camUserWoTestName),
+			Uin:          camUserWoUint64(100000000001),
+			Uid:          camUserWoUint64(200000000001),
+			Remark:       camUserWoStr(camUserWoTestRemark),
+			ConsoleLogin: camUserWoUint64(1),
+			PhoneNum:     camUserWoStr(camUserWoTestPhone),
+			CountryCode:  camUserWoStr("86"),
+			Email:        camUserWoStr("1234@qq.com"),
 		}}, nil
 	})
 }
 
-// TestCamUserV2CreateWriteOnlyPassword verifies that the write-only password is
+// TestCamUserWoCreateWriteOnlyPassword verifies that the write-only password is
 // sent to the API from Config, stored as null in state, and that the create-time
 // secret_id / secret_key are captured.
-func TestCamUserV2CreateWriteOnlyPassword(t *testing.T) {
+func TestCamUserWoCreateWriteOnlyPassword(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newCamUserV2TestContext(t)
-	camClient := patchCamUserV2Client(patches, ctx.client)
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
 
 	var captured *camv20190116.AddUserRequest
 	patches.ApplyMethodFunc(camClient, "AddUser", func(req *camv20190116.AddUserRequest) (*camv20190116.AddUserResponse, error) {
@@ -192,23 +329,23 @@ func TestCamUserV2CreateWriteOnlyPassword(t *testing.T) {
 		// otherwise the "write-only value must not reach state" rule is never
 		// exercised.
 		response := &camv20190116.AddUserResponse{Response: &camv20190116.AddUserResponseParams{
-			Name:      camUserV2Str(camUserV2TestName),
-			Uin:       camUserV2Uint64(100000000001),
-			Uid:       camUserV2Uint64(200000000001),
-			SecretId:  camUserV2Str(camUserV2TestSecretId),
-			SecretKey: camUserV2Str(camUserV2TestSecretKey),
+			Name:      camUserWoStr(camUserWoTestName),
+			Uin:       camUserWoUint64(100000000001),
+			Uid:       camUserWoUint64(200000000001),
+			SecretId:  camUserWoStr(camUserWoTestSecretId),
+			SecretKey: camUserWoStr(camUserWoTestSecretKey),
 		}}
 		if req.Password != nil {
-			response.Response.Password = camUserV2Str(*req.Password)
+			response.Response.Password = camUserWoStr(*req.Password)
 		}
 		return response, nil
 	})
-	stubCamUserV2GetUser(patches, camClient)
+	stubCamUserWoGetUser(patches, camClient)
 
-	model := camUserV2Model(types.StringNull(), types.StringValue(camUserV2TestPassword), types.Int64Null())
+	model := camUserWoModel(types.StringNull(), types.StringValue(camUserWoTestPassword), types.Int64Null())
 
 	var createResp resource.CreateResponse
-	createResp.State = ctx.state(t, camUserV2State(t, model))
+	createResp.State = ctx.state(t, camUserWoState(t, model))
 	ctx.resource.Create(context.Background(), resource.CreateRequest{
 		Plan:   ctx.plan(t, model),
 		Config: ctx.config(t, model),
@@ -220,17 +357,17 @@ func TestCamUserV2CreateWriteOnlyPassword(t *testing.T) {
 	if captured == nil {
 		t.Fatal("AddUser request is nil")
 	}
-	if captured.Password == nil || *captured.Password != camUserV2TestPassword {
-		t.Errorf("AddUser password = %v, want the write-only value %q", captured.Password, camUserV2TestPassword)
+	if captured.Password == nil || *captured.Password != camUserWoTestPassword {
+		t.Errorf("AddUser password = %v, want the write-only value %q", captured.Password, camUserWoTestPassword)
 	}
-	if captured.Name == nil || *captured.Name != camUserV2TestName {
-		t.Errorf("AddUser name = %v, want %q", captured.Name, camUserV2TestName)
+	if captured.Name == nil || *captured.Name != camUserWoTestName {
+		t.Errorf("AddUser name = %v, want %q", captured.Name, camUserWoTestName)
 	}
 	if captured.UseApi == nil || *captured.UseApi != 1 {
 		t.Errorf("AddUser use_api = %v, want 1", captured.UseApi)
 	}
 
-	var got svccam.CamUserV2ResourceModel
+	var got svccam.CamUserWoResourceModel
 	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
@@ -238,19 +375,19 @@ func TestCamUserV2CreateWriteOnlyPassword(t *testing.T) {
 	if !got.PasswordWo.IsNull() {
 		t.Errorf("password_wo must be null in state, got %q", got.PasswordWo.ValueString())
 	}
-	if got.Id.ValueString() != camUserV2TestName {
-		t.Errorf("id = %q, want %q", got.Id.ValueString(), camUserV2TestName)
+	if got.Id.ValueString() != camUserWoTestName {
+		t.Errorf("id = %q, want %q", got.Id.ValueString(), camUserWoTestName)
 	}
-	if got.SecretId.ValueString() != camUserV2TestSecretId {
-		t.Errorf("secret_id = %q, want %q", got.SecretId.ValueString(), camUserV2TestSecretId)
+	if got.SecretId.ValueString() != camUserWoTestSecretId {
+		t.Errorf("secret_id = %q, want %q", got.SecretId.ValueString(), camUserWoTestSecretId)
 	}
-	if got.SecretKey.ValueString() != camUserV2TestSecretKey {
-		t.Errorf("secret_key = %q, want %q", got.SecretKey.ValueString(), camUserV2TestSecretKey)
+	if got.SecretKey.ValueString() != camUserWoTestSecretKey {
+		t.Errorf("secret_key = %q, want %q", got.SecretKey.ValueString(), camUserWoTestSecretKey)
 	}
 	// REGRESSION: the write-only value must never be copied into the persisted
 	// `password` argument. Only a cloud-generated password may land there.
-	if !got.Password.IsNull() && got.Password.ValueString() == camUserV2TestPassword {
-		t.Errorf("password leaked the write-only value %q into state", camUserV2TestPassword)
+	if !got.Password.IsNull() && got.Password.ValueString() == camUserWoTestPassword {
+		t.Errorf("password leaked the write-only value %q into state", camUserWoTestPassword)
 	}
 	if !got.Password.IsNull() && got.Password.ValueString() != "RandomPassword@123" {
 		t.Errorf("password = %v, want the cloud-generated value or null", got.Password.ValueString())
@@ -263,39 +400,39 @@ func TestCamUserV2CreateWriteOnlyPassword(t *testing.T) {
 	}
 }
 
-// TestCamUserV2CreateWriteOnlyPasswordLeaksNoPlaintext is the regression test
+// TestCamUserWoCreateWriteOnlyPasswordLeaksNoPlaintext is the regression test
 // for the reported "write-only password copied into password" defect: whatever
 // the cloud returns in AddUser, the write-only value must never appear in the
 // persisted `password` attribute, and `password_wo` must stay null.
-func TestCamUserV2CreateWriteOnlyPasswordLeaksNoPlaintext(t *testing.T) {
+func TestCamUserWoCreateWriteOnlyPasswordLeaksNoPlaintext(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newCamUserV2TestContext(t)
-	camClient := patchCamUserV2Client(patches, ctx.client)
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
 	patches.ApplyMethodFunc(camClient, "AddUser", func(req *camv20190116.AddUserRequest) (*camv20190116.AddUserResponse, error) {
 		// LIVE CONTRACT (verified against the real API): AddUser ECHOES the
 		// submitted password back in Response.Password. This is precisely what
 		// made the earlier "capture the returned password" logic leak the
 		// write-only secret into state, so the mock must echo, not omit.
 		response := &camv20190116.AddUserResponse{Response: &camv20190116.AddUserResponseParams{
-			Name:      camUserV2Str(camUserV2TestName),
-			Uin:       camUserV2Uint64(100000000001),
-			Uid:       camUserV2Uint64(200000000001),
-			SecretId:  camUserV2Str(camUserV2TestSecretId),
-			SecretKey: camUserV2Str(camUserV2TestSecretKey),
+			Name:      camUserWoStr(camUserWoTestName),
+			Uin:       camUserWoUint64(100000000001),
+			Uid:       camUserWoUint64(200000000001),
+			SecretId:  camUserWoStr(camUserWoTestSecretId),
+			SecretKey: camUserWoStr(camUserWoTestSecretKey),
 		}}
 		if req.Password != nil {
-			response.Response.Password = camUserV2Str(*req.Password)
+			response.Response.Password = camUserWoStr(*req.Password)
 		}
 		return response, nil
 	})
-	stubCamUserV2GetUser(patches, camClient)
+	stubCamUserWoGetUser(patches, camClient)
 
-	model := camUserV2Model(types.StringNull(), types.StringValue(camUserV2TestPassword), types.Int64Null())
+	model := camUserWoModel(types.StringNull(), types.StringValue(camUserWoTestPassword), types.Int64Null())
 
 	var createResp resource.CreateResponse
-	createResp.State = ctx.state(t, camUserV2State(t, model))
+	createResp.State = ctx.state(t, camUserWoState(t, model))
 	ctx.resource.Create(context.Background(), resource.CreateRequest{
 		Plan:   ctx.plan(t, model),
 		Config: ctx.config(t, model),
@@ -304,7 +441,7 @@ func TestCamUserV2CreateWriteOnlyPasswordLeaksNoPlaintext(t *testing.T) {
 		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
 	}
 
-	var got svccam.CamUserV2ResourceModel
+	var got svccam.CamUserWoResourceModel
 	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
@@ -323,37 +460,37 @@ func TestCamUserV2CreateWriteOnlyPasswordLeaksNoPlaintext(t *testing.T) {
 	}
 }
 
-// TestCamUserV2CreatePlainPasswordIsPersisted covers the OTHER password channel:
+// TestCamUserWoCreatePlainPasswordIsPersisted covers the OTHER password channel:
 // when the practitioner configures the plaintext `password` argument, its planned
 // value is known and the framework requires the final state to equal it, so it
 // MUST be written back. This guards the write-only fix from being over-applied
 // (returning null here would fail apply with "Provider produced inconsistent
 // result after apply").
-func TestCamUserV2CreatePlainPasswordIsPersisted(t *testing.T) {
+func TestCamUserWoCreatePlainPasswordIsPersisted(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newCamUserV2TestContext(t)
-	camClient := patchCamUserV2Client(patches, ctx.client)
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
 	patches.ApplyMethodFunc(camClient, "AddUser", func(req *camv20190116.AddUserRequest) (*camv20190116.AddUserResponse, error) {
-		if req.Password == nil || *req.Password != camUserV2TestPassword {
-			t.Errorf("AddUser password = %v, want the configured %q", req.Password, camUserV2TestPassword)
+		if req.Password == nil || *req.Password != camUserWoTestPassword {
+			t.Errorf("AddUser password = %v, want the configured %q", req.Password, camUserWoTestPassword)
 		}
 		return &camv20190116.AddUserResponse{Response: &camv20190116.AddUserResponseParams{
-			Name:      camUserV2Str(camUserV2TestName),
-			Uin:       camUserV2Uint64(100000000001),
-			Uid:       camUserV2Uint64(200000000001),
-			SecretId:  camUserV2Str(camUserV2TestSecretId),
-			SecretKey: camUserV2Str(camUserV2TestSecretKey),
+			Name:      camUserWoStr(camUserWoTestName),
+			Uin:       camUserWoUint64(100000000001),
+			Uid:       camUserWoUint64(200000000001),
+			SecretId:  camUserWoStr(camUserWoTestSecretId),
+			SecretKey: camUserWoStr(camUserWoTestSecretKey),
 			Password:  req.Password,
 		}}, nil
 	})
-	stubCamUserV2GetUser(patches, camClient)
+	stubCamUserWoGetUser(patches, camClient)
 
-	model := camUserV2Model(types.StringValue(camUserV2TestPassword), types.StringNull(), types.Int64Null())
+	model := camUserWoModel(types.StringValue(camUserWoTestPassword), types.StringNull(), types.Int64Null())
 
 	var createResp resource.CreateResponse
-	createResp.State = ctx.state(t, camUserV2State(t, model))
+	createResp.State = ctx.state(t, camUserWoState(t, model))
 	ctx.resource.Create(context.Background(), resource.CreateRequest{
 		Plan:   ctx.plan(t, model),
 		Config: ctx.config(t, model),
@@ -362,27 +499,27 @@ func TestCamUserV2CreatePlainPasswordIsPersisted(t *testing.T) {
 		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
 	}
 
-	var got svccam.CamUserV2ResourceModel
+	var got svccam.CamUserWoResourceModel
 	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	if got.Password.ValueString() != camUserV2TestPassword {
-		t.Errorf("password = %v, want the configured value %q (a known plan value must be preserved)", got.Password, camUserV2TestPassword)
+	if got.Password.ValueString() != camUserWoTestPassword {
+		t.Errorf("password = %v, want the configured value %q (a known plan value must be preserved)", got.Password, camUserWoTestPassword)
 	}
 	if !got.PasswordWo.IsNull() {
 		t.Errorf("password_wo must stay null, got %q", got.PasswordWo.ValueString())
 	}
 }
 
-// TestCamUserV2ReadKeepsUid is the regression test for the reported "uid is
+// TestCamUserWoReadKeepsUid is the regression test for the reported "uid is
 // always 0" defect: the refresh must record the uid GetUser reports.
-func TestCamUserV2ReadKeepsUid(t *testing.T) {
+func TestCamUserWoReadKeepsUid(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newCamUserV2TestContext(t)
-	camClient := patchCamUserV2Client(patches, ctx.client)
-	stubCamUserV2GetUser(patches, camClient)
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
+	stubCamUserWoGetUser(patches, camClient)
 
 	tagClient := &tagv20180813.Client{}
 	patches.ApplyMethodReturn(ctx.client, "UseTagClient", tagClient)
@@ -392,7 +529,7 @@ func TestCamUserV2ReadKeepsUid(t *testing.T) {
 		}, nil
 	})
 
-	current := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Null()))
+	current := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Null()))
 	current.Uid = types.Int64Value(0) // simulate the poisoned state the defect produced
 
 	var readResp resource.ReadResponse
@@ -402,7 +539,7 @@ func TestCamUserV2ReadKeepsUid(t *testing.T) {
 		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
 	}
 
-	var got svccam.CamUserV2ResourceModel
+	var got svccam.CamUserWoResourceModel
 	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
@@ -411,34 +548,34 @@ func TestCamUserV2ReadKeepsUid(t *testing.T) {
 	}
 }
 
-// TestCamUserV2CreateRandomPassword verifies that when neither password channel
+// TestCamUserWoCreateRandomPassword verifies that when neither password channel
 // is configured the cloud-generated password is captured into state, mirroring
 // the SDKv2 resource.
-func TestCamUserV2CreateRandomPassword(t *testing.T) {
+func TestCamUserWoCreateRandomPassword(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newCamUserV2TestContext(t)
-	camClient := patchCamUserV2Client(patches, ctx.client)
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
 
 	var captured *camv20190116.AddUserRequest
 	patches.ApplyMethodFunc(camClient, "AddUser", func(req *camv20190116.AddUserRequest) (*camv20190116.AddUserResponse, error) {
 		captured = req
 		return &camv20190116.AddUserResponse{Response: &camv20190116.AddUserResponseParams{
-			Name:      camUserV2Str(camUserV2TestName),
-			Uin:       camUserV2Uint64(100000000001),
-			Uid:       camUserV2Uint64(200000000001),
-			SecretId:  camUserV2Str(camUserV2TestSecretId),
-			SecretKey: camUserV2Str(camUserV2TestSecretKey),
-			Password:  camUserV2Str("RandomPassword@123"),
+			Name:      camUserWoStr(camUserWoTestName),
+			Uin:       camUserWoUint64(100000000001),
+			Uid:       camUserWoUint64(200000000001),
+			SecretId:  camUserWoStr(camUserWoTestSecretId),
+			SecretKey: camUserWoStr(camUserWoTestSecretKey),
+			Password:  camUserWoStr("RandomPassword@123"),
 		}}, nil
 	})
-	stubCamUserV2GetUser(patches, camClient)
+	stubCamUserWoGetUser(patches, camClient)
 
-	model := camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Null())
+	model := camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Null())
 
 	var createResp resource.CreateResponse
-	createResp.State = ctx.state(t, camUserV2State(t, model))
+	createResp.State = ctx.state(t, camUserWoState(t, model))
 	ctx.resource.Create(context.Background(), resource.CreateRequest{
 		Plan:   ctx.plan(t, model),
 		Config: ctx.config(t, model),
@@ -451,7 +588,7 @@ func TestCamUserV2CreateRandomPassword(t *testing.T) {
 		t.Errorf("AddUser password = %v, want nil so the cloud generates one", captured.Password)
 	}
 
-	var got svccam.CamUserV2ResourceModel
+	var got svccam.CamUserWoResourceModel
 	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
@@ -463,21 +600,21 @@ func TestCamUserV2CreateRandomPassword(t *testing.T) {
 	}
 }
 
-// TestCamUserV2CreateApiError verifies API failures surface as errors.
-func TestCamUserV2CreateApiError(t *testing.T) {
+// TestCamUserWoCreateApiError verifies API failures surface as errors.
+func TestCamUserWoCreateApiError(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newCamUserV2TestContext(t)
-	camClient := patchCamUserV2Client(patches, ctx.client)
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
 	patches.ApplyMethodFunc(camClient, "AddUser", func(req *camv20190116.AddUserRequest) (*camv20190116.AddUserResponse, error) {
 		return nil, fmt.Errorf("add user failed")
 	})
 
-	model := camUserV2Model(types.StringNull(), types.StringValue(camUserV2TestPassword), types.Int64Null())
+	model := camUserWoModel(types.StringNull(), types.StringValue(camUserWoTestPassword), types.Int64Null())
 
 	var createResp resource.CreateResponse
-	createResp.State = ctx.state(t, camUserV2State(t, model))
+	createResp.State = ctx.state(t, camUserWoState(t, model))
 	ctx.resource.Create(context.Background(), resource.CreateRequest{
 		Plan:   ctx.plan(t, model),
 		Config: ctx.config(t, model),
@@ -487,32 +624,32 @@ func TestCamUserV2CreateApiError(t *testing.T) {
 	}
 }
 
-// TestCamUserV2CreateEncryptedSecretKey verifies that pgp_key produces
+// TestCamUserWoCreateEncryptedSecretKey verifies that pgp_key produces
 // encrypted_secret_key / key_fingerprint while keeping the plaintext key only in
 // the (sensitive) state attribute.
-func TestCamUserV2CreateEncryptedSecretKey(t *testing.T) {
+func TestCamUserWoCreateEncryptedSecretKey(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newCamUserV2TestContext(t)
-	camClient := patchCamUserV2Client(patches, ctx.client)
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
 	patches.ApplyMethodFunc(camClient, "AddUser", func(req *camv20190116.AddUserRequest) (*camv20190116.AddUserResponse, error) {
 		return &camv20190116.AddUserResponse{Response: &camv20190116.AddUserResponseParams{
-			Name:      camUserV2Str(camUserV2TestName),
-			Uin:       camUserV2Uint64(100000000001),
-			Uid:       camUserV2Uint64(200000000001),
-			SecretId:  camUserV2Str(camUserV2TestSecretId),
-			SecretKey: camUserV2Str(camUserV2TestSecretKey),
-			Password:  camUserV2Str("RandomPassword@123"),
+			Name:      camUserWoStr(camUserWoTestName),
+			Uin:       camUserWoUint64(100000000001),
+			Uid:       camUserWoUint64(200000000001),
+			SecretId:  camUserWoStr(camUserWoTestSecretId),
+			SecretKey: camUserWoStr(camUserWoTestSecretKey),
+			Password:  camUserWoStr("RandomPassword@123"),
 		}}, nil
 	})
-	stubCamUserV2GetUser(patches, camClient)
+	stubCamUserWoGetUser(patches, camClient)
 
-	model := camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Null())
+	model := camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Null())
 	model.PgpKey = types.StringValue("not-a-valid-pgp-key")
 
 	var createResp resource.CreateResponse
-	createResp.State = ctx.state(t, camUserV2State(t, model))
+	createResp.State = ctx.state(t, camUserWoState(t, model))
 	ctx.resource.Create(context.Background(), resource.CreateRequest{
 		Plan:   ctx.plan(t, model),
 		Config: ctx.config(t, model),
@@ -522,15 +659,15 @@ func TestCamUserV2CreateEncryptedSecretKey(t *testing.T) {
 	}
 }
 
-// TestCamUserV2ReadWriteOnlyStaysNull verifies Read never back-fills the
+// TestCamUserWoReadWriteOnlyStaysNull verifies Read never back-fills the
 // write-only password and keeps create-time outputs untouched.
-func TestCamUserV2ReadWriteOnlyStaysNull(t *testing.T) {
+func TestCamUserWoReadWriteOnlyStaysNull(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newCamUserV2TestContext(t)
-	camClient := patchCamUserV2Client(patches, ctx.client)
-	stubCamUserV2GetUser(patches, camClient)
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
+	stubCamUserWoGetUser(patches, camClient)
 
 	// The tag read goes through the tag client; stub it so Read does not try to
 	// reach the network. An empty tag list leaves the state tags empty.
@@ -542,7 +679,7 @@ func TestCamUserV2ReadWriteOnlyStaysNull(t *testing.T) {
 		}, nil
 	})
 
-	current := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Null()))
+	current := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Null()))
 
 	var readResp resource.ReadResponse
 	readResp.State = ctx.state(t, current)
@@ -551,7 +688,7 @@ func TestCamUserV2ReadWriteOnlyStaysNull(t *testing.T) {
 		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
 	}
 
-	var got svccam.CamUserV2ResourceModel
+	var got svccam.CamUserWoResourceModel
 	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
@@ -559,27 +696,27 @@ func TestCamUserV2ReadWriteOnlyStaysNull(t *testing.T) {
 	if !got.PasswordWo.IsNull() {
 		t.Errorf("password_wo must stay null after Read, got %q", got.PasswordWo.ValueString())
 	}
-	if got.SecretKey.ValueString() != camUserV2TestSecretKey {
+	if got.SecretKey.ValueString() != camUserWoTestSecretKey {
 		t.Errorf("secret_key must be preserved across Read, got %q", got.SecretKey.ValueString())
 	}
-	if got.PhoneNum.ValueString() != camUserV2TestPhone {
-		t.Errorf("phone_num = %q, want %q", got.PhoneNum.ValueString(), camUserV2TestPhone)
+	if got.PhoneNum.ValueString() != camUserWoTestPhone {
+		t.Errorf("phone_num = %q, want %q", got.PhoneNum.ValueString(), camUserWoTestPhone)
 	}
 }
 
-// TestCamUserV2ReadNotFound verifies that a missing sub-user removes the
+// TestCamUserWoReadNotFound verifies that a missing sub-user removes the
 // resource from state instead of failing.
-func TestCamUserV2ReadNotFound(t *testing.T) {
+func TestCamUserWoReadNotFound(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newCamUserV2TestContext(t)
-	camClient := patchCamUserV2Client(patches, ctx.client)
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
 	patches.ApplyMethodFunc(camClient, "GetUser", func(req *camv20190116.GetUserRequest) (*camv20190116.GetUserResponse, error) {
 		return nil, sdkErrors.NewTencentCloudSDKError("ResourceNotFound.UserNotExist", "sub-user not found", "fake-request-id")
 	})
 
-	current := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Null()))
+	current := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Null()))
 
 	var readResp resource.ReadResponse
 	readResp.State = ctx.state(t, current)
@@ -593,15 +730,15 @@ func TestCamUserV2ReadNotFound(t *testing.T) {
 	}
 }
 
-// TestCamUserV2UpdateRotatesWriteOnlyPassword verifies the rotation contract:
+// TestCamUserWoUpdateRotatesWriteOnlyPassword verifies the rotation contract:
 // bumping password_wo_version pushes the write-only value from Config, while an
 // unchanged version must not reset the password.
-func TestCamUserV2UpdateRotatesWriteOnlyPassword(t *testing.T) {
+func TestCamUserWoUpdateRotatesWriteOnlyPassword(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newCamUserV2TestContext(t)
-	camClient := patchCamUserV2Client(patches, ctx.client)
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
 
 	var captured *camv20190116.UpdateUserRequest
 	patches.ApplyMethodFunc(camClient, "UpdateUser", func(req *camv20190116.UpdateUserRequest) (*camv20190116.UpdateUserResponse, error) {
@@ -609,11 +746,11 @@ func TestCamUserV2UpdateRotatesWriteOnlyPassword(t *testing.T) {
 		return &camv20190116.UpdateUserResponse{Response: &camv20190116.UpdateUserResponseParams{}}, nil
 	})
 
-	stateModel := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Value(1)))
+	stateModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(1)))
 	// The configuration carries the new write-only value; the plan/state never do.
-	configModel := camUserV2Model(types.StringNull(), types.StringValue("Rotated@4321"), types.Int64Value(2))
-	planModel := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Value(2)))
-	planModel.PhoneNum = types.StringValue(camUserV2TestPhoneUpdate)
+	configModel := camUserWoModel(types.StringNull(), types.StringValue("Rotated@4321"), types.Int64Value(2))
+	planModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(2)))
+	planModel.PhoneNum = types.StringValue(camUserWoTestPhoneUpdate)
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, stateModel)
@@ -632,35 +769,35 @@ func TestCamUserV2UpdateRotatesWriteOnlyPassword(t *testing.T) {
 	if captured.Password == nil || *captured.Password != "Rotated@4321" {
 		t.Errorf("UpdateUser password = %v, want the rotated write-only value", captured.Password)
 	}
-	if captured.PhoneNum == nil || *captured.PhoneNum != camUserV2TestPhoneUpdate {
-		t.Errorf("UpdateUser phone_num = %v, want %q", captured.PhoneNum, camUserV2TestPhoneUpdate)
+	if captured.PhoneNum == nil || *captured.PhoneNum != camUserWoTestPhoneUpdate {
+		t.Errorf("UpdateUser phone_num = %v, want %q", captured.PhoneNum, camUserWoTestPhoneUpdate)
 	}
 
-	var got svccam.CamUserV2ResourceModel
+	var got svccam.CamUserWoResourceModel
 	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
 	if !got.PasswordWo.IsNull() {
 		t.Errorf("password_wo must be null in state after update, got %q", got.PasswordWo.ValueString())
 	}
-	if got.SecretKey.ValueString() != camUserV2TestSecretKey {
+	if got.SecretKey.ValueString() != camUserWoTestSecretKey {
 		t.Errorf("secret_key must survive an update, got %q", got.SecretKey.ValueString())
 	}
 }
 
-// TestCamUserV2UpdateAfterImportDoesNotRotate reproduces the reported import
+// TestCamUserWoUpdateAfterImportDoesNotRotate reproduces the reported import
 // defect: `terraform import` leaves password_wo_version null in state (Read never
 // records it and the import passthrough only sets the id), while the
 // configuration still declares the counter. The null -> 1 transition is NOT a
 // rotation request, so the write interface must not be called at all - otherwise
 // the password is pushed again, which either trips the account's
 // reuse_password_limit rule or silently rewrites the same value.
-func TestCamUserV2UpdateAfterImportDoesNotRotate(t *testing.T) {
+func TestCamUserWoUpdateAfterImportDoesNotRotate(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newCamUserV2TestContext(t)
-	camClient := patchCamUserV2Client(patches, ctx.client)
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
 
 	var updateCalled bool
 	patches.ApplyMethodFunc(camClient, "UpdateUser", func(req *camv20190116.UpdateUserRequest) (*camv20190116.UpdateUserResponse, error) {
@@ -673,11 +810,11 @@ func TestCamUserV2UpdateAfterImportDoesNotRotate(t *testing.T) {
 
 	// State produced by `terraform import`: password_wo_version is null because
 	// neither ImportState nor Read records it.
-	stateModel := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Null()))
+	stateModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Null()))
 
 	// The configuration still declares the counter and the write-only password.
-	configModel := camUserV2Model(types.StringNull(), types.StringValue(camUserV2TestPassword), types.Int64Value(1))
-	planModel := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Value(1)))
+	configModel := camUserWoModel(types.StringNull(), types.StringValue(camUserWoTestPassword), types.Int64Value(1))
+	planModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(1)))
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, stateModel)
@@ -695,7 +832,7 @@ func TestCamUserV2UpdateAfterImportDoesNotRotate(t *testing.T) {
 	}
 
 	// The counter must be recorded so the next plan converges.
-	var got svccam.CamUserV2ResourceModel
+	var got svccam.CamUserWoResourceModel
 	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
@@ -707,14 +844,14 @@ func TestCamUserV2UpdateAfterImportDoesNotRotate(t *testing.T) {
 	}
 }
 
-// TestCamUserV2UpdateWithoutRotationKeepsPassword verifies that an unrelated
+// TestCamUserWoUpdateWithoutRotationKeepsPassword verifies that an unrelated
 // update does not re-send the write-only password.
-func TestCamUserV2UpdateWithoutRotationKeepsPassword(t *testing.T) {
+func TestCamUserWoUpdateWithoutRotationKeepsPassword(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newCamUserV2TestContext(t)
-	camClient := patchCamUserV2Client(patches, ctx.client)
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
 
 	var captured *camv20190116.UpdateUserRequest
 	patches.ApplyMethodFunc(camClient, "UpdateUser", func(req *camv20190116.UpdateUserRequest) (*camv20190116.UpdateUserResponse, error) {
@@ -722,10 +859,10 @@ func TestCamUserV2UpdateWithoutRotationKeepsPassword(t *testing.T) {
 		return &camv20190116.UpdateUserResponse{Response: &camv20190116.UpdateUserResponseParams{}}, nil
 	})
 
-	stateModel := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Value(1)))
-	configModel := camUserV2Model(types.StringNull(), types.StringValue("Rotated@4321"), types.Int64Value(1))
-	planModel := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Value(1)))
-	planModel.PhoneNum = types.StringValue(camUserV2TestPhoneUpdate)
+	stateModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(1)))
+	configModel := camUserWoModel(types.StringNull(), types.StringValue("Rotated@4321"), types.Int64Value(1))
+	planModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(1)))
+	planModel.PhoneNum = types.StringValue(camUserWoTestPhoneUpdate)
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, stateModel)
@@ -746,17 +883,17 @@ func TestCamUserV2UpdateWithoutRotationKeepsPassword(t *testing.T) {
 	}
 }
 
-// TestCamUserV2UpdateVersionWithoutValueFails verifies the guard that rejects a
+// TestCamUserWoUpdateVersionWithoutValueFails verifies the guard that rejects a
 // bumped rotation counter without a write-only value.
-func TestCamUserV2UpdateVersionWithoutValueFails(t *testing.T) {
+func TestCamUserWoUpdateVersionWithoutValueFails(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newCamUserV2TestContext(t)
-	patchCamUserV2Client(patches, ctx.client)
+	ctx := newCamUserWoTestContext(t)
+	patchCamUserWoClient(patches, ctx.client)
 
-	stateModel := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Value(1)))
-	planModel := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Value(2)))
+	stateModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(1)))
+	planModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(2)))
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, stateModel)
@@ -770,13 +907,13 @@ func TestCamUserV2UpdateVersionWithoutValueFails(t *testing.T) {
 	}
 }
 
-// TestCamUserV2Delete verifies Delete sends the force flag and succeeds.
-func TestCamUserV2Delete(t *testing.T) {
+// TestCamUserWoDelete verifies Delete sends the force flag and succeeds.
+func TestCamUserWoDelete(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newCamUserV2TestContext(t)
-	camClient := patchCamUserV2Client(patches, ctx.client)
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
 
 	var deleteCalled bool
 	patches.ApplyMethodFunc(camClient, "DeleteUser", func(req *camv20190116.DeleteUserRequest) (*camv20190116.DeleteUserResponse, error) {
@@ -790,7 +927,7 @@ func TestCamUserV2Delete(t *testing.T) {
 		return nil, sdkErrors.NewTencentCloudSDKError("ResourceNotFound.UserNotExist", "sub-user not found", "fake-request-id")
 	})
 
-	current := camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Null()))
+	current := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Null()))
 	current.ForceDelete = types.BoolValue(true)
 
 	var deleteResp resource.DeleteResponse
@@ -803,9 +940,9 @@ func TestCamUserV2Delete(t *testing.T) {
 	}
 }
 
-// TestCamUserV2ImportState verifies the passthrough import.
-func TestCamUserV2ImportState(t *testing.T) {
-	ctx := newCamUserV2TestContext(t)
+// TestCamUserWoImportState verifies the passthrough import.
+func TestCamUserWoImportState(t *testing.T) {
+	ctx := newCamUserWoTestContext(t)
 
 	importer, ok := ctx.resource.(resource.ResourceWithImportState)
 	if !ok {
@@ -813,17 +950,17 @@ func TestCamUserV2ImportState(t *testing.T) {
 	}
 
 	var importResp resource.ImportStateResponse
-	importResp.State = ctx.state(t, camUserV2State(t, camUserV2Model(types.StringNull(), types.StringNull(), types.Int64Null())))
-	importer.ImportState(context.Background(), resource.ImportStateRequest{ID: camUserV2TestName}, &importResp)
+	importResp.State = ctx.state(t, camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Null())))
+	importer.ImportState(context.Background(), resource.ImportStateRequest{ID: camUserWoTestName}, &importResp)
 	if importResp.Diagnostics.HasError() {
 		t.Fatalf("ImportState failed: %v", importResp.Diagnostics.Errors())
 	}
 
-	var got svccam.CamUserV2ResourceModel
+	var got svccam.CamUserWoResourceModel
 	if diags := importResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	if got.Id.ValueString() != camUserV2TestName {
-		t.Errorf("imported id = %q, want %q", got.Id.ValueString(), camUserV2TestName)
+	if got.Id.ValueString() != camUserWoTestName {
+		t.Errorf("imported id = %q, want %q", got.Id.ValueString(), camUserWoTestName)
 	}
 }

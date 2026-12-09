@@ -1,13 +1,13 @@
-Provides a resource to manage a CAM sub-user using the terraform-plugin-framework implementation.
+Provides a CAM sub-user resource that supports the write-only `password_wo` attribute.
 
-This is the framework-based counterpart of `tencentcloud_cam_user`. It additionally supports `password_wo`, a write-only password whose value is never persisted in Terraform plan or state, together with `password_wo_version` as its rotation trigger.
+`password_wo` is never persisted in the Terraform plan or state; `password_wo_version` acts as its rotation trigger.
 
 Example Usage
 
 Basic sub-user
 
 ```hcl
-resource "tencentcloud_cam_user_v2" "example" {
+resource "tencentcloud_cam_user_wo" "example" {
   name                = "tf-example"
   remark              = "Remark."
   console_login       = true
@@ -26,7 +26,7 @@ resource "tencentcloud_cam_user_v2" "example" {
 Write-only password
 
 ```hcl
-resource "tencentcloud_cam_user_v2" "wo" {
+resource "tencentcloud_cam_user_wo" "wo" {
   name          = "tf-example-wo"
   console_login = true
   use_api       = true
@@ -37,7 +37,7 @@ resource "tencentcloud_cam_user_v2" "wo" {
 Rotating the write-only password
 
 ```hcl
-resource "tencentcloud_cam_user_v2" "rotate" {
+resource "tencentcloud_cam_user_wo" "rotate" {
   name                = "tf-example-rotate"
   console_login       = true
   password_wo         = "Password@1234"
@@ -48,14 +48,14 @@ resource "tencentcloud_cam_user_v2" "rotate" {
 Encrypted secret key
 
 ```hcl
-resource "tencentcloud_cam_user_v2" "encrypted" {
+resource "tencentcloud_cam_user_wo" "encrypted" {
   name    = "tf-example-encrypted"
   use_api = true
   pgp_key = "keybase:some_person_that_exists"
 }
 
 output "encrypted_secret_key" {
-  value = tencentcloud_cam_user_v2.encrypted.encrypted_secret_key
+  value = tencentcloud_cam_user_wo.encrypted.encrypted_secret_key
 }
 ```
 
@@ -64,5 +64,5 @@ Import
 CAM user can be imported using the id, e.g.
 
 ```
-terraform import tencentcloud_cam_user_v2.example tf-example
+terraform import tencentcloud_cam_user_wo.example tf-example
 ```

@@ -2240,7 +2240,7 @@ func (me *CamService) UpdatePasswordRules(ctx context.Context, rules *cam.PassWo
 	return
 }
 
-// --- CAM user (framework resource tencentcloud_cam_user_v2) ---
+// --- CAM user (framework resource tencentcloud_cam_user_wo) ---
 
 // CreateCamUserSubUser creates a CAM sub-user. It returns the created sub-user
 // name (the resource id) together with the one-shot credentials the AddUser API

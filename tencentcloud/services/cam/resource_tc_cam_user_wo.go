@@ -33,45 +33,41 @@ import (
 // Compile-time interface assertions. The base resource.Resource interface is
 // checked implicitly by the factory return value.
 var (
-	_ resource.ResourceWithConfigure        = &CamUserV2Resource{}
-	_ resource.ResourceWithImportState      = &CamUserV2Resource{}
-	_ resource.ResourceWithConfigValidators = &CamUserV2Resource{}
+	_ resource.ResourceWithConfigure        = &CamUserWoResource{}
+	_ resource.ResourceWithImportState      = &CamUserWoResource{}
+	_ resource.ResourceWithConfigValidators = &CamUserWoResource{}
 )
 
-// NewCamUserV2Resource is the factory referenced by
+// NewCamUserWoResource is the factory referenced by
 // tencentcloud/framework/registry.go to register this resource.
 //
-// tencentcloud_cam_user_v2 is the terraform-plugin-framework counterpart of
-// the SDKv2 resource tencentcloud_cam_user. The two are independent resources
-// (separate type names, separate state); the v2 implementation exists because
-// the write-only attribute `password_wo` is only available through a
-// framework-based resource. Moving an existing cam_user instance over is a
-// state-only rename:
-//
-//	terraform state mv tencentcloud_cam_user.old tencentcloud_cam_user_v2.new
-func NewCamUserV2Resource() resource.Resource {
-	return &CamUserV2Resource{}
+// tencentcloud_cam_user_wo manages a CAM sub-user through the
+// terraform-plugin-framework. It supports the write-only attribute
+// `password_wo`, which keeps the plaintext password out of the state file;
+// that attribute requires a framework-based resource.
+func NewCamUserWoResource() resource.Resource {
+	return &CamUserWoResource{}
 }
 
-// camUserV2RetryTimeout bounds the eventual-consistency window that follows
+// camUserWoRetryTimeout bounds the eventual-consistency window that follows
 // AddUser: the sub-user is readable a moment after creation, so the initial
 // read is retried until it shows up.
-const camUserV2RetryTimeout = 60 * time.Second
+const camUserWoRetryTimeout = 60 * time.Second
 
-// CamUserV2Resource implements resource.Resource for tencentcloud_cam_user_v2.
-type CamUserV2Resource struct {
+// CamUserWoResource implements resource.Resource for tencentcloud_cam_user_wo.
+type CamUserWoResource struct {
 	fw.ResourceWithConfigure
 	fw.WithImportByID
 }
 
-// CamUserV2ResourceModel maps every schema attribute; each one appears here
+// CamUserWoResourceModel maps every schema attribute; each one appears here
 // exactly once, in schema order.
 //
 // PasswordWo is the write-only counterpart of Password. Terraform never
 // persists a write-only attribute in plan or state, so this field only carries
 // data during a single Create/Update operation (read from req.Config) and is
 // always types.StringNull() in plan/state.
-type CamUserV2ResourceModel struct {
+type CamUserWoResourceModel struct {
 	Id                 types.String `tfsdk:"id"`
 	Name               types.String `tfsdk:"name"`
 	Remark             types.String `tfsdk:"remark"`
@@ -95,11 +91,11 @@ type CamUserV2ResourceModel struct {
 	Tags               types.Map    `tfsdk:"tags"`
 }
 
-func (r *CamUserV2Resource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = "tencentcloud_cam_user_v2"
+func (r *CamUserWoResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = "tencentcloud_cam_user_wo"
 }
 
-func (r *CamUserV2Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (r *CamUserWoResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Provides a resource to manage a CAM sub-user (terraform-plugin-framework implementation). " +
 			"Compared with tencentcloud_cam_user this resource additionally supports the write-only attribute " +
@@ -175,7 +171,7 @@ func (r *CamUserV2Resource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Sensitive:   true,
 				Description: "Write-only password of the CAM user. The value is sent to the API but never persisted in Terraform plan or state, so it is safe to feed from an external secret manager. Conflicts with `password`. Requires Terraform CLI 1.11 and later.",
 				Validators: []validator.String{
-					camUserV2PasswordValidator{},
+					camUserWoPasswordValidator{},
 				},
 			},
 			// password_wo itself carries no diff (write-only values never enter
@@ -294,50 +290,50 @@ func (r *CamUserV2Resource) Schema(_ context.Context, _ resource.SchemaRequest, 
 // ConfigValidators rejects a configuration where both the plaintext and the
 // write-only password channel are populated: they are two spellings of the same
 // CAM field, and silently preferring one of them would be surprising.
-func (r *CamUserV2Resource) ConfigValidators(_ context.Context) []resource.ConfigValidator {
-	return []resource.ConfigValidator{camUserV2PasswordConflictValidator{}}
+func (r *CamUserWoResource) ConfigValidators(_ context.Context) []resource.ConfigValidator {
+	return []resource.ConfigValidator{camUserWoPasswordConflictValidator{}}
 }
 
 // Create handles `terraform apply` for a new CAM sub-user.
-func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan CamUserV2ResourceModel
+func (r *CamUserWoResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan CamUserWoResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	password, passwordSource, diags := resolveCamUserV2PasswordWrite(ctx, req.Config, req.Plan)
+	password, passwordSource, diags := resolveCamUserWoPasswordWrite(ctx, req.Config, req.Plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	addUserRequest := cam.NewAddUserRequest()
-	addUserRequest.Name = camUserV2StringPtr(plan.Name.ValueString())
+	addUserRequest.Name = camUserWoStringPtr(plan.Name.ValueString())
 
 	if !plan.Remark.IsUnknown() && !plan.Remark.IsNull() {
-		addUserRequest.Remark = camUserV2StringPtr(plan.Remark.ValueString())
+		addUserRequest.Remark = camUserWoStringPtr(plan.Remark.ValueString())
 	}
 	if !plan.UseApi.IsUnknown() && !plan.UseApi.IsNull() {
-		addUserRequest.UseApi = camUserV2BoolToUint64Ptr(plan.UseApi.ValueBool())
+		addUserRequest.UseApi = camUserWoBoolToUint64Ptr(plan.UseApi.ValueBool())
 	}
 	if !plan.ConsoleLogin.IsUnknown() && !plan.ConsoleLogin.IsNull() {
-		addUserRequest.ConsoleLogin = camUserV2BoolToUint64Ptr(plan.ConsoleLogin.ValueBool())
+		addUserRequest.ConsoleLogin = camUserWoBoolToUint64Ptr(plan.ConsoleLogin.ValueBool())
 	}
 	if !plan.NeedResetPassword.IsUnknown() && !plan.NeedResetPassword.IsNull() {
-		addUserRequest.NeedResetPassword = camUserV2BoolToUint64Ptr(plan.NeedResetPassword.ValueBool())
+		addUserRequest.NeedResetPassword = camUserWoBoolToUint64Ptr(plan.NeedResetPassword.ValueBool())
 	}
 	if !plan.PhoneNum.IsUnknown() && !plan.PhoneNum.IsNull() {
-		addUserRequest.PhoneNum = camUserV2StringPtr(plan.PhoneNum.ValueString())
+		addUserRequest.PhoneNum = camUserWoStringPtr(plan.PhoneNum.ValueString())
 	}
 	if !plan.CountryCode.IsUnknown() && !plan.CountryCode.IsNull() {
-		addUserRequest.CountryCode = camUserV2StringPtr(plan.CountryCode.ValueString())
+		addUserRequest.CountryCode = camUserWoStringPtr(plan.CountryCode.ValueString())
 	}
 	if !plan.Email.IsUnknown() && !plan.Email.IsNull() {
-		addUserRequest.Email = camUserV2StringPtr(plan.Email.ValueString())
+		addUserRequest.Email = camUserWoStringPtr(plan.Email.ValueString())
 	}
-	if passwordSource != camUserV2PasswordFromCloud {
-		addUserRequest.Password = camUserV2StringPtr(password)
+	if passwordSource != camUserWoPasswordFromCloud {
+		addUserRequest.Password = camUserWoStringPtr(password)
 	}
 
 	service := NewCamService(r.Client())
@@ -367,9 +363,9 @@ func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateReque
 	// write-only value. Trusting it would persist the "never persisted" secret in
 	// plaintext state. Only the cloud-GENERATED case may be recorded.
 	switch passwordSource {
-	case camUserV2PasswordFromWriteOnly:
+	case camUserWoPasswordFromWriteOnly:
 		plan.Password = types.StringNull()
-	case camUserV2PasswordFromPlainAttribute:
+	case camUserWoPasswordFromPlainAttribute:
 		// A configured `password` is a known planned value; the framework requires
 		// the final state to match it, so write it back verbatim.
 		plan.Password = types.StringValue(password)
@@ -389,7 +385,7 @@ func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateReque
 	uin, uid, err := r.waitUserReady(ctx, userId, createdUin, createdUid)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to read CAM user after creation",
-			fmt.Sprintf("The CAM user %q was created but could not be read back within %s: %v", userId, camUserV2RetryTimeout, err))
+			fmt.Sprintf("The CAM user %q was created but could not be read back within %s: %v", userId, camUserWoRetryTimeout, err))
 		return
 	}
 	plan.Uin = types.Int64Value(int64(uin))
@@ -403,7 +399,7 @@ func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateReque
 	// Settle every remaining Computed value: leaving an unknown in the final
 	// state makes Terraform reject the apply with "Provider produced
 	// inconsistent result after apply".
-	plan.Password = camUserV2SettleString(plan.Password)
+	plan.Password = camUserWoSettleString(plan.Password)
 	if plan.ForceDelete.IsUnknown() || plan.ForceDelete.IsNull() {
 		plan.ForceDelete = types.BoolValue(false)
 	}
@@ -413,16 +409,16 @@ func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateReque
 	if plan.NeedResetPassword.IsUnknown() || plan.NeedResetPassword.IsNull() {
 		plan.NeedResetPassword = types.BoolValue(true)
 	}
-	plan.Remark = camUserV2SettleString(plan.Remark)
-	plan.PhoneNum = camUserV2SettleString(plan.PhoneNum)
-	plan.CountryCode = camUserV2SettleString(plan.CountryCode)
-	plan.Email = camUserV2SettleString(plan.Email)
-	plan.SecretId = camUserV2SettleString(plan.SecretId)
-	plan.SecretKey = camUserV2SettleString(plan.SecretKey)
-	plan.PgpKey = camUserV2SettleString(plan.PgpKey)
-	plan.EncryptedSecretKey = camUserV2SettleString(plan.EncryptedSecretKey)
-	plan.KeyFingerprint = camUserV2SettleString(plan.KeyFingerprint)
-	plan.PasswordWoVersion = camUserV2SettleInt64(plan.PasswordWoVersion)
+	plan.Remark = camUserWoSettleString(plan.Remark)
+	plan.PhoneNum = camUserWoSettleString(plan.PhoneNum)
+	plan.CountryCode = camUserWoSettleString(plan.CountryCode)
+	plan.Email = camUserWoSettleString(plan.Email)
+	plan.SecretId = camUserWoSettleString(plan.SecretId)
+	plan.SecretKey = camUserWoSettleString(plan.SecretKey)
+	plan.PgpKey = camUserWoSettleString(plan.PgpKey)
+	plan.EncryptedSecretKey = camUserWoSettleString(plan.EncryptedSecretKey)
+	plan.KeyFingerprint = camUserWoSettleString(plan.KeyFingerprint)
+	plan.PasswordWoVersion = camUserWoSettleInt64(plan.PasswordWoVersion)
 	if plan.Tags.IsUnknown() || plan.Tags.IsNull() {
 		plan.Tags = types.MapValueMust(types.StringType, map[string]attr.Value{})
 	}
@@ -431,8 +427,8 @@ func (r *CamUserV2Resource) Create(ctx context.Context, req resource.CreateReque
 }
 
 // Read handles `terraform refresh` and post-apply state refresh.
-func (r *CamUserV2Resource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state CamUserV2ResourceModel
+func (r *CamUserWoResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state CamUserWoResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -462,10 +458,10 @@ func (r *CamUserV2Resource) Read(ctx context.Context, req resource.ReadRequest, 
 	state.Name = types.StringValue(userId)
 	state.Uin = fwHelper.Int64ValueFromUint(user.Uin)
 	state.Uid = fwHelper.Int64ValueFromUint(user.Uid)
-	state.Remark = camUserV2StringOrEmptyValue(user.Remark)
-	state.PhoneNum = camUserV2StringOrEmptyValue(user.PhoneNum)
-	state.CountryCode = camUserV2StringOrEmptyValue(user.CountryCode)
-	state.Email = camUserV2StringOrEmptyValue(user.Email)
+	state.Remark = camUserWoStringOrEmptyValue(user.Remark)
+	state.PhoneNum = camUserWoStringOrEmptyValue(user.PhoneNum)
+	state.CountryCode = camUserWoStringOrEmptyValue(user.CountryCode)
+	state.Email = camUserWoStringOrEmptyValue(user.Email)
 	if user.ConsoleLogin != nil {
 		state.ConsoleLogin = types.BoolValue(*user.ConsoleLogin != 0)
 	}
@@ -479,22 +475,22 @@ func (r *CamUserV2Resource) Read(ctx context.Context, req resource.ReadRequest, 
 	// Settle the Optional+Computed booleans that the read API does not report, so
 	// an import (or a state refreshed after a partial apply) never keeps an
 	// unknown / null value in state.
-	state.ForceDelete = camUserV2SettleBool(state.ForceDelete, false)
-	state.UseApi = camUserV2SettleBool(state.UseApi, true)
-	state.NeedResetPassword = camUserV2SettleBool(state.NeedResetPassword, true)
-	state.ConsoleLogin = camUserV2SettleBool(state.ConsoleLogin, false)
-	state.Password = camUserV2SettleString(state.Password)
-	state.SecretId = camUserV2SettleString(state.SecretId)
-	state.SecretKey = camUserV2SettleString(state.SecretKey)
-	state.PgpKey = camUserV2SettleString(state.PgpKey)
-	state.EncryptedSecretKey = camUserV2SettleString(state.EncryptedSecretKey)
-	state.KeyFingerprint = camUserV2SettleString(state.KeyFingerprint)
+	state.ForceDelete = camUserWoSettleBool(state.ForceDelete, false)
+	state.UseApi = camUserWoSettleBool(state.UseApi, true)
+	state.NeedResetPassword = camUserWoSettleBool(state.NeedResetPassword, true)
+	state.ConsoleLogin = camUserWoSettleBool(state.ConsoleLogin, false)
+	state.Password = camUserWoSettleString(state.Password)
+	state.SecretId = camUserWoSettleString(state.SecretId)
+	state.SecretKey = camUserWoSettleString(state.SecretKey)
+	state.PgpKey = camUserWoSettleString(state.PgpKey)
+	state.EncryptedSecretKey = camUserWoSettleString(state.EncryptedSecretKey)
+	state.KeyFingerprint = camUserWoSettleString(state.KeyFingerprint)
 	// password_wo_version is Optional-only (no Computed), so Terraform keeps the
 	// configured value in the post-import plan. Recording the known value here
 	// establishes the rotation baseline right after `terraform import`; Read never
 	// invents a value when the counter is null.
 	if !state.PasswordWoVersion.IsUnknown() {
-		state.PasswordWoVersion = camUserV2SettleInt64(state.PasswordWoVersion)
+		state.PasswordWoVersion = camUserWoSettleInt64(state.PasswordWoVersion)
 	}
 
 	if user.Uin != nil {
@@ -510,14 +506,14 @@ func (r *CamUserV2Resource) Read(ctx context.Context, req resource.ReadRequest, 
 }
 
 // Update handles in-place modifications.
-func (r *CamUserV2Resource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan CamUserV2ResourceModel
+func (r *CamUserWoResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan CamUserWoResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	var state CamUserV2ResourceModel
+	var state CamUserWoResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -543,34 +539,34 @@ func (r *CamUserV2Resource) Update(ctx context.Context, req resource.UpdateReque
 	// rule (and then never converges, because the failed apply does not record the
 	// counter) or silently rewrites the same value. The configured value is
 	// adopted as the baseline instead of being interpreted as intent.
-	woRotation := camUserV2PasswordWoRotationRequested(plan.PasswordWoVersion, state.PasswordWoVersion)
+	woRotation := camUserWoPasswordWoRotationRequested(plan.PasswordWoVersion, state.PasswordWoVersion)
 
 	updateUserRequest := cam.NewUpdateUserRequest()
-	updateUserRequest.Name = camUserV2StringPtr(userId)
+	updateUserRequest.Name = camUserWoStringPtr(userId)
 	hasChange := false
 
 	if !plan.Remark.Equal(state.Remark) && !plan.Remark.IsUnknown() {
-		updateUserRequest.Remark = camUserV2StringPtr(plan.Remark.ValueString())
+		updateUserRequest.Remark = camUserWoStringPtr(plan.Remark.ValueString())
 		hasChange = true
 	}
 	if !plan.ConsoleLogin.Equal(state.ConsoleLogin) && !plan.ConsoleLogin.IsUnknown() {
-		updateUserRequest.ConsoleLogin = camUserV2BoolToUint64Ptr(plan.ConsoleLogin.ValueBool())
+		updateUserRequest.ConsoleLogin = camUserWoBoolToUint64Ptr(plan.ConsoleLogin.ValueBool())
 		hasChange = true
 	}
 	if !plan.NeedResetPassword.Equal(state.NeedResetPassword) && !plan.NeedResetPassword.IsUnknown() {
-		updateUserRequest.NeedResetPassword = camUserV2BoolToUint64Ptr(plan.NeedResetPassword.ValueBool())
+		updateUserRequest.NeedResetPassword = camUserWoBoolToUint64Ptr(plan.NeedResetPassword.ValueBool())
 		hasChange = true
 	}
 	if !plan.PhoneNum.Equal(state.PhoneNum) && !plan.PhoneNum.IsUnknown() {
-		updateUserRequest.PhoneNum = camUserV2StringPtr(plan.PhoneNum.ValueString())
+		updateUserRequest.PhoneNum = camUserWoStringPtr(plan.PhoneNum.ValueString())
 		hasChange = true
 	}
 	if !plan.CountryCode.Equal(state.CountryCode) && !plan.CountryCode.IsUnknown() {
-		updateUserRequest.CountryCode = camUserV2StringPtr(plan.CountryCode.ValueString())
+		updateUserRequest.CountryCode = camUserWoStringPtr(plan.CountryCode.ValueString())
 		hasChange = true
 	}
 	if !plan.Email.Equal(state.Email) && !plan.Email.IsUnknown() {
-		updateUserRequest.Email = camUserV2StringPtr(plan.Email.ValueString())
+		updateUserRequest.Email = camUserWoStringPtr(plan.Email.ValueString())
 		hasChange = true
 	}
 
@@ -585,10 +581,10 @@ func (r *CamUserV2Resource) Update(ctx context.Context, req resource.UpdateReque
 			)
 			return
 		}
-		updateUserRequest.Password = camUserV2StringPtr(configWo.ValueString())
+		updateUserRequest.Password = camUserWoStringPtr(configWo.ValueString())
 		hasChange = true
 	case !plan.Password.Equal(state.Password) && !plan.Password.IsUnknown() && !plan.Password.IsNull():
-		updateUserRequest.Password = camUserV2StringPtr(plan.Password.ValueString())
+		updateUserRequest.Password = camUserWoStringPtr(plan.Password.ValueString())
 		hasChange = true
 	}
 
@@ -622,8 +618,8 @@ func (r *CamUserV2Resource) Update(ctx context.Context, req resource.UpdateReque
 			return
 		}
 		replaceTags, deleteTags := svctag.DiffTags(
-			camUserV2MapToInterfaceMap(state.Tags),
-			camUserV2MapToInterfaceMap(plan.Tags),
+			camUserWoMapToInterfaceMap(state.Tags),
+			camUserWoMapToInterfaceMap(plan.Tags),
 		)
 		tagService := svctag.NewTagService(r.Client())
 		resourceName := tccommon.BuildTagResourceName("cam", "uin", r.Client().Region, strconv.FormatUint(uin, 10))
@@ -645,7 +641,7 @@ func (r *CamUserV2Resource) Update(ctx context.Context, req resource.UpdateReque
 	// Record the rotation baseline so the next plan converges. Without this the
 	// counter would stay null after every update and each subsequent plan would
 	// keep re-deriving the same "rotation" decision.
-	plan.PasswordWoVersion = camUserV2SettleInt64(plan.PasswordWoVersion)
+	plan.PasswordWoVersion = camUserWoSettleInt64(plan.PasswordWoVersion)
 	// `password` is Optional+Computed: when the password is managed through
 	// password_wo the plaintext argument keeps whatever state holds, so the
 	// secret never has to be duplicated into a persisted argument.
@@ -657,8 +653,8 @@ func (r *CamUserV2Resource) Update(ctx context.Context, req resource.UpdateReque
 }
 
 // Delete handles `terraform destroy`.
-func (r *CamUserV2Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state CamUserV2ResourceModel
+func (r *CamUserWoResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state CamUserWoResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -667,9 +663,9 @@ func (r *CamUserV2Resource) Delete(ctx context.Context, req resource.DeleteReque
 	userId := state.Id.ValueString()
 
 	deleteUserRequest := cam.NewDeleteUserRequest()
-	deleteUserRequest.Name = camUserV2StringPtr(userId)
+	deleteUserRequest.Name = camUserWoStringPtr(userId)
 	if !state.ForceDelete.IsNull() && !state.ForceDelete.IsUnknown() {
-		deleteUserRequest.Force = camUserV2BoolToUint64Ptr(state.ForceDelete.ValueBool())
+		deleteUserRequest.Force = camUserWoBoolToUint64Ptr(state.ForceDelete.ValueBool())
 	}
 
 	service := NewCamService(r.Client())
@@ -681,10 +677,10 @@ func (r *CamUserV2Resource) Delete(ctx context.Context, req resource.DeleteReque
 	// Wait until the sub-user is confirmed gone. The polling goes through the
 	// service layer, so "confirmed absent" arrives as the shared
 	// fwHelper.ErrNotFound sentinel rather than an empty response.
-	_, err := fwHelper.RetryFramework(ctx, camUserV2RetryTimeout, func(error) bool { return true },
+	_, err := fwHelper.RetryFramework(ctx, camUserWoRetryTimeout, func(error) bool { return true },
 		func() (struct{}, error) {
 			getUserRequest := cam.NewGetUserRequest()
-			getUserRequest.Name = camUserV2StringPtr(userId)
+			getUserRequest.Name = camUserWoStringPtr(userId)
 
 			_, e := service.DescribeCamUserSubUser(ctx, getUserRequest)
 			if e != nil {
@@ -706,14 +702,14 @@ func (r *CamUserV2Resource) Delete(ctx context.Context, req resource.DeleteReque
 // The AddUser response already carries both values, so they are used as the
 // primary source: GetUser reports Uid, but relying on it alone leaves Uid at its
 // zero value whenever the read is incomplete or the response omits the field.
-func (r *CamUserV2Resource) waitUserReady(ctx context.Context, userId string, createdUin, createdUid *uint64) (uint64, uint64, error) {
+func (r *CamUserWoResource) waitUserReady(ctx context.Context, userId string, createdUin, createdUid *uint64) (uint64, uint64, error) {
 	service := NewCamService(r.Client())
 
-	out, err := fwHelper.RetryFramework(ctx, camUserV2RetryTimeout, func(err error) bool {
+	out, err := fwHelper.RetryFramework(ctx, camUserWoRetryTimeout, func(err error) bool {
 		return err != nil
 	}, func() (*cam.GetUserResponseParams, error) {
 		getUserRequest := cam.NewGetUserRequest()
-		getUserRequest.Name = camUserV2StringPtr(userId)
+		getUserRequest.Name = camUserWoStringPtr(userId)
 
 		user, e := service.DescribeCamUserSubUser(ctx, getUserRequest)
 		if e != nil {
@@ -748,7 +744,7 @@ func (r *CamUserV2Resource) waitUserReady(ctx context.Context, userId string, cr
 
 // encryptSecretKey fills encrypted_secret_key / key_fingerprint when pgp_key is
 // configured, so the plaintext secret_key never has to leave the provider.
-func (r *CamUserV2Resource) encryptSecretKey(_ context.Context, plan *CamUserV2ResourceModel) diag.Diagnostics {
+func (r *CamUserWoResource) encryptSecretKey(_ context.Context, plan *CamUserWoResourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 
 	if plan.PgpKey.IsNull() || plan.PgpKey.IsUnknown() || plan.PgpKey.ValueString() == "" {
@@ -784,10 +780,10 @@ func (r *CamUserV2Resource) encryptSecretKey(_ context.Context, plan *CamUserV2R
 }
 
 // applyTags creates the tag set on a freshly created sub-user.
-func (r *CamUserV2Resource) applyTags(ctx context.Context, userId string, uin uint64, tags types.Map) diag.Diagnostics {
+func (r *CamUserWoResource) applyTags(ctx context.Context, userId string, uin uint64, tags types.Map) diag.Diagnostics {
 	var diags diag.Diagnostics
 
-	replaceTags, _ := svctag.DiffTags(map[string]interface{}{}, camUserV2MapToInterfaceMap(tags))
+	replaceTags, _ := svctag.DiffTags(map[string]interface{}{}, camUserWoMapToInterfaceMap(tags))
 	if len(replaceTags) == 0 {
 		return diags
 	}
@@ -802,7 +798,7 @@ func (r *CamUserV2Resource) applyTags(ctx context.Context, userId string, uin ui
 }
 
 // readTags reads the current tag set of a sub-user and renders it as a Map.
-func (r *CamUserV2Resource) readTags(ctx context.Context, userId string, uin uint64) (types.Map, diag.Diagnostics) {
+func (r *CamUserWoResource) readTags(ctx context.Context, userId string, uin uint64) (types.Map, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	tagService := svctag.NewTagService(r.Client())
@@ -823,56 +819,56 @@ func (r *CamUserV2Resource) readTags(ctx context.Context, userId string, uin uin
 	return out, diags
 }
 
-// camUserV2PasswordSource identifies WHICH channel supplied the password for the
+// camUserWoPasswordSource identifies WHICH channel supplied the password for the
 // current operation. The distinction is required, not cosmetic: the two
 // channels have opposite state contracts.
-type camUserV2PasswordSource int
+type camUserWoPasswordSource int
 
 const (
-	// camUserV2PasswordFromCloud: neither channel is configured, so CAM
+	// camUserWoPasswordFromCloud: neither channel is configured, so CAM
 	// generates a random password and returns it in the AddUser response. That
 	// generated value may be recorded in the `password` argument, which is the
 	// behaviour inherited from tencentcloud_cam_user.
-	camUserV2PasswordFromCloud camUserV2PasswordSource = iota
-	// camUserV2PasswordFromPlainAttribute: the practitioner set `password`
+	camUserWoPasswordFromCloud camUserWoPasswordSource = iota
+	// camUserWoPasswordFromPlainAttribute: the practitioner set `password`
 	// itself. The planned value is known and the framework requires the final
 	// state to equal it, so it must be written back verbatim.
-	camUserV2PasswordFromPlainAttribute
-	// camUserV2PasswordFromWriteOnly: the practitioner set `password_wo`. The
+	camUserWoPasswordFromPlainAttribute
+	// camUserWoPasswordFromWriteOnly: the practitioner set `password_wo`. The
 	// value must never reach state - not even through the `password` argument.
-	camUserV2PasswordFromWriteOnly
+	camUserWoPasswordFromWriteOnly
 )
 
-// resolveCamUserV2PasswordWrite decides which channel supplies the password for
+// resolveCamUserWoPasswordWrite decides which channel supplies the password for
 // this operation. The write-only attribute always wins when present; it can only
 // be read from Config because plan and state null it out.
-func resolveCamUserV2PasswordWrite(ctx context.Context, config tfsdk.Config, plan tfsdk.Plan) (string, camUserV2PasswordSource, diag.Diagnostics) {
+func resolveCamUserWoPasswordWrite(ctx context.Context, config tfsdk.Config, plan tfsdk.Plan) (string, camUserWoPasswordSource, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	var configWo types.String
 	diags.Append(config.GetAttribute(ctx, path.Root("password_wo"), &configWo)...)
 	if diags.HasError() {
-		return "", camUserV2PasswordFromCloud, diags
+		return "", camUserWoPasswordFromCloud, diags
 	}
 	if !configWo.IsNull() && !configWo.IsUnknown() {
-		return configWo.ValueString(), camUserV2PasswordFromWriteOnly, diags
+		return configWo.ValueString(), camUserWoPasswordFromWriteOnly, diags
 	}
 
 	var planPassword types.String
 	diags.Append(plan.GetAttribute(ctx, path.Root("password"), &planPassword)...)
 	if diags.HasError() {
-		return "", camUserV2PasswordFromCloud, diags
+		return "", camUserWoPasswordFromCloud, diags
 	}
 	if !planPassword.IsNull() && !planPassword.IsUnknown() {
-		return planPassword.ValueString(), camUserV2PasswordFromPlainAttribute, diags
+		return planPassword.ValueString(), camUserWoPasswordFromPlainAttribute, diags
 	}
 
-	return "", camUserV2PasswordFromCloud, diags
+	return "", camUserWoPasswordFromCloud, diags
 }
 
-func camUserV2StringPtr(s string) *string { return &s }
+func camUserWoStringPtr(s string) *string { return &s }
 
-func camUserV2BoolToUint64Ptr(b bool) *uint64 {
+func camUserWoBoolToUint64Ptr(b bool) *uint64 {
 	v := uint64(0)
 	if b {
 		v = uint64(1)
@@ -880,44 +876,44 @@ func camUserV2BoolToUint64Ptr(b bool) *uint64 {
 	return &v
 }
 
-// camUserV2StringOrEmptyValue renders a cloud string as its value, using "" for
-// an omitted field. The SDKv2 resource declared remark / phone_num /
-// country_code / email with an empty-string default, so mirroring that keeps
-// `terraform state mv` from the SDKv2 resource diff-free.
-func camUserV2StringOrEmptyValue(p *string) types.String {
+// camUserWoStringOrEmptyValue renders a cloud string as its value, using "" for
+// an omitted field. remark / phone_num / country_code / email are documented
+// with an empty-string default, so an omitted value is rendered as "" rather
+// than null to avoid a spurious diff against the default.
+func camUserWoStringOrEmptyValue(p *string) types.String {
 	if p == nil {
 		return types.StringValue("")
 	}
 	return types.StringValue(*p)
 }
 
-// camUserV2SettleString replaces an unknown string with an empty value: a
+// camUserWoSettleString replaces an unknown string with an empty value: a
 // Computed attribute must never leave an unknown in the final state.
-func camUserV2SettleString(v types.String) types.String {
+func camUserWoSettleString(v types.String) types.String {
 	if v.IsUnknown() {
 		return types.StringValue("")
 	}
 	return v
 }
 
-// camUserV2SettleInt64 replaces an unknown Int64 with null: a value that the
+// camUserWoSettleInt64 replaces an unknown Int64 with null: a value that the
 // plan never resolved must not be persisted as unknown.
-func camUserV2SettleInt64(v types.Int64) types.Int64 {
+func camUserWoSettleInt64(v types.Int64) types.Int64 {
 	if v.IsUnknown() {
 		return types.Int64Null()
 	}
 	return v
 }
 
-// camUserV2SettleBool resolves an unknown / null bool to its documented default.
-func camUserV2SettleBool(v types.Bool, def bool) types.Bool {
+// camUserWoSettleBool resolves an unknown / null bool to its documented default.
+func camUserWoSettleBool(v types.Bool, def bool) types.Bool {
 	if v.IsUnknown() || v.IsNull() {
 		return types.BoolValue(def)
 	}
 	return v
 }
 
-func camUserV2MapToInterfaceMap(v types.Map) map[string]interface{} {
+func camUserWoMapToInterfaceMap(v types.Map) map[string]interface{} {
 	out := make(map[string]interface{})
 	if v.IsNull() || v.IsUnknown() {
 		return out
@@ -928,4 +924,90 @@ func camUserV2MapToInterfaceMap(v types.Map) map[string]interface{} {
 		}
 	}
 	return out
+}
+
+// camUserWoPasswordValidator reuses tccommon.ValidateAsConfigPassword so
+// `password_wo` accepts exactly the password shape that CAM enforces.
+type camUserWoPasswordValidator struct{}
+
+func (v camUserWoPasswordValidator) Description(_ context.Context) string {
+	return "The password must be 8-16 characters long and contain at least two of: numbers, letters, special characters."
+}
+
+func (v camUserWoPasswordValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v camUserWoPasswordValidator) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	_, errs := tccommon.ValidateAsConfigPassword(req.ConfigValue.ValueString(), req.Path.String())
+	for _, err := range errs {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid password", err.Error())
+	}
+}
+
+// camUserWoPasswordConflictValidator rejects a configuration that sets both the
+// plaintext `password` and the write-only `password_wo`: they map to the same
+// CAM field, and silently preferring one would be surprising.
+//
+// The check lives in a ConfigValidator rather than in ConflictsWith because a
+// write-only attribute must stay Optional-only (no Computed, no Default), and
+// expressing the conflict this way keeps the diagnostic on both attributes.
+type camUserWoPasswordConflictValidator struct{}
+
+func (v camUserWoPasswordConflictValidator) Description(_ context.Context) string {
+	return "Confirms that password and password_wo are not configured at the same time."
+}
+
+func (v camUserWoPasswordConflictValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v camUserWoPasswordConflictValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var password, passwordWo types.String
+
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("password"), &password)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("password_wo"), &passwordWo)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Unknown values cannot be compared: the conflict is validated again on the
+	// next plan once the value is known.
+	if password.IsUnknown() || passwordWo.IsUnknown() {
+		return
+	}
+
+	if !password.IsNull() && !passwordWo.IsNull() {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("password_wo"),
+			"Conflicting configuration arguments",
+			"\"password\": conflicts with password_wo. Use exactly one of them: `password` is persisted in "+
+				"state, `password_wo` is not persisted and is the recommended channel for a secret manager.",
+		)
+	}
+}
+
+// camUserWoPasswordWoRotationRequested reports whether the practitioner asked for
+// a password rotation by bumping password_wo_version.
+//
+// It is deliberately NOT a plain "plan != state" comparison:
+//   - a null PREVIOUS value means no baseline has ever been recorded (the
+//     resource was imported, or the state predates the counter). Terraform keeps
+//     the configured value in the plan there, and re-sending the password would
+//     trip the account's password-reuse rule or silently rewrite the same value
+//     on the first apply after `terraform import`. Adopting the configured value
+//     as the baseline is the only safe reading.
+//   - an unknown planned value is unresolved, so nothing can be decided yet.
+func camUserWoPasswordWoRotationRequested(plan, state types.Int64) bool {
+	if state.IsNull() || state.IsUnknown() {
+		return false
+	}
+	if plan.IsNull() || plan.IsUnknown() {
+		return false
+	}
+	return !plan.Equal(state)
 }
