@@ -742,14 +742,14 @@ func resourceTencentCloudCdwdorisInstanceUpdate(d *schema.ResourceData, meta int
 	}
 
 	if d.HasChange("fe_spec") {
-		if err := modifyCdwdorisInstanceSpec(ctx, d, meta, instanceId, NODE_TYPE_FE, "fe_spec"); err != nil {
+		if err := modifyCdwdorisInstanceSpec(ctx, d, meta, instanceId, SCALE_TYPE_MASTER, "fe_spec"); err != nil {
 			log.Printf("[CRITAL]%s update cdwdoris instance fe_spec failed, reason:%+v", logId, err)
 			return err
 		}
 	}
 
 	if d.HasChange("be_spec") {
-		if err := modifyCdwdorisInstanceSpec(ctx, d, meta, instanceId, NODE_TYPE_BE, "be_spec"); err != nil {
+		if err := modifyCdwdorisInstanceSpec(ctx, d, meta, instanceId, SCALE_TYPE_CORE, "be_spec"); err != nil {
 			log.Printf("[CRITAL]%s update cdwdoris instance be_spec failed, reason:%+v", logId, err)
 			return err
 		}
@@ -813,33 +813,8 @@ func resourceTencentCloudCdwdorisInstanceUpdate(d *schema.ResourceData, meta int
 			return err
 		}
 
-		// wait
-		waitRequest := cdwdorisv20211228.NewDescribeInstanceStateRequest()
-		waitRequest.InstanceId = &instanceId
-		err = resource.Retry(d.Timeout(schema.TimeoutUpdate), func() *resource.RetryError {
-			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseCdwdorisV20211228Client().DescribeInstanceStateWithContext(ctx, waitRequest)
-			if e != nil {
-				return tccommon.RetryError(e)
-			} else {
-				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s] ", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
-			}
-
-			if result == nil || result.Response == nil {
-				return resource.NonRetryableError(fmt.Errorf("Describe cdwdoris instance state failed, Response is nil"))
-			}
-
-			if result.Response.InstanceState == nil {
-				return resource.NonRetryableError(fmt.Errorf("Describe cdwdoris instance state failed, InstanceState is nil"))
-			}
-
-			if *result.Response.InstanceState != INSTANCE_STATE_SERVING {
-				return resource.RetryableError(fmt.Errorf("instance status is %s, retry...", *result.Response.InstanceState))
-			}
-
-			return nil
-		})
-
-		if err != nil {
+		// the change API is asynchronous: wait for it to finish
+		if err := waitCdwdorisInstanceServing(ctx, d, meta, instanceId); err != nil {
 			log.Printf("[CRITAL]%s modify cdwdoris instance workload group status failed, reason:%+v", logId, err)
 			return err
 		}
@@ -878,8 +853,6 @@ func modifyCdwdorisInstanceSpec(ctx context.Context, d *schema.ResourceData, met
 		haType = int64(v.(int))
 	}
 
-	changed := false
-
 	// spec name changed, adjust node specification
 	if newSpecName != oldSpecName && newSpecName != "" {
 		request := cdwdorisv20211228.NewScaleUpInstanceRequest()
@@ -889,8 +862,9 @@ func modifyCdwdorisInstanceSpec(ctx context.Context, d *schema.ResourceData, met
 		request.CheckAuth = helper.Bool(false)
 		err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
 			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseCdwdorisV20211228Client().ScaleUpInstanceWithContext(ctx, request)
-			if e != nil {
-				return tccommon.RetryError(e)
+			if e != nil || (result != nil && result.Response != nil && result.Response.ErrorMsg != nil && *result.Response.ErrorMsg != "") {
+				err := fmt.Errorf("scale up cdwdoris instance %s nodes failed, reason:%+v, ErrorMsg: %s", specKey, e, *result.Response.ErrorMsg)
+				return tccommon.RetryError(err)
 			}
 			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s] ", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
 			return nil
@@ -898,7 +872,11 @@ func modifyCdwdorisInstanceSpec(ctx context.Context, d *schema.ResourceData, met
 		if err != nil {
 			return fmt.Errorf("modify cdwdoris instance %s node name failed, reason:%+v", specKey, err)
 		}
-		changed = true
+
+		// the change APIs are asynchronous: wait for this one before the next one
+		if err := waitCdwdorisInstanceServing(ctx, d, meta, instanceId); err != nil {
+			return err
+		}
 	}
 
 	var delHosts []*string
@@ -917,8 +895,9 @@ func modifyCdwdorisInstanceSpec(ctx context.Context, d *schema.ResourceData, met
 		request.HaType = &haType
 		err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
 			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseCdwdorisV20211228Client().ScaleOutInstanceWithContext(ctx, request)
-			if e != nil {
-				return tccommon.RetryError(e)
+			if e != nil || (result != nil && result.Response != nil && result.Response.ErrorMsg != nil && *result.Response.ErrorMsg != "") {
+				err := fmt.Errorf("scale out cdwdoris instance %s nodes failed, reason:%+v, ErrorMsg: %s", specKey, e, *result.Response.ErrorMsg)
+				return tccommon.RetryError(err)
 			}
 			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s] ", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
 			return nil
@@ -926,7 +905,11 @@ func modifyCdwdorisInstanceSpec(ctx context.Context, d *schema.ResourceData, met
 		if err != nil {
 			return fmt.Errorf("scale out cdwdoris instance %s nodes failed, reason:%+v", specKey, err)
 		}
-		changed = true
+
+		// the change APIs are asynchronous: wait for this one before the next one
+		if err := waitCdwdorisInstanceServing(ctx, d, meta, instanceId); err != nil {
+			return err
+		}
 	}
 
 	// scale in: new count is less than old count
@@ -955,6 +938,25 @@ func modifyCdwdorisInstanceSpec(ctx context.Context, d *schema.ResourceData, met
 			}
 
 			removeCount := oldCount - newCount
+			if len(ips) == 0 {
+				// The role filter may match no node at all (for example an
+				// instance that has no data node yet): fall back to every node of
+				// the instance, so the last existing ip is removed by default.
+				fallbackParam := map[string]interface{}{
+					"InstanceId": &instanceId,
+				}
+				fallbackNodes, _, fallbackErr := service.DescribeCdwdorisInstanceNodesByFilter(ctx, fallbackParam)
+				if fallbackErr != nil {
+					return fmt.Errorf("describe cdwdoris instance nodes for scale-in failed, reason:%+v", fallbackErr)
+				}
+				for _, node := range fallbackNodes {
+					if node.Ip == nil {
+						continue
+					}
+					ips = append(ips, *node.Ip)
+				}
+			}
+
 			if removeCount > len(ips) {
 				return fmt.Errorf("scale-in %s node count %d is greater than available nodes %d, please set del_hosts manually", specKey, removeCount, len(ips))
 			}
@@ -971,8 +973,9 @@ func modifyCdwdorisInstanceSpec(ctx context.Context, d *schema.ResourceData, met
 		request.HaType = &haType
 		err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
 			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseCdwdorisV20211228Client().ReduceInstanceWithContext(ctx, request)
-			if e != nil {
-				return tccommon.RetryError(e)
+			if e != nil || (result != nil && result.Response != nil && result.Response.ErrorMsg != nil && *result.Response.ErrorMsg != "") {
+				err := fmt.Errorf("reduce cdwdoris instance %s nodes failed, reason:%+v, ErrorMsg: %s", specKey, e, *result.Response.ErrorMsg)
+				return tccommon.RetryError(err)
 			}
 			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s] ", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
 			return nil
@@ -980,36 +983,56 @@ func modifyCdwdorisInstanceSpec(ctx context.Context, d *schema.ResourceData, met
 		if err != nil {
 			return fmt.Errorf("scale in cdwdoris instance %s nodes failed, reason:%+v", specKey, err)
 		}
-		changed = true
+
+		// the change APIs are asynchronous: wait for this one before the next one
+		if err := waitCdwdorisInstanceServing(ctx, d, meta, instanceId); err != nil {
+			return err
+		}
 	}
 
-	// wait for the instance back to serving
-	if changed {
-		waitRequest := cdwdorisv20211228.NewDescribeInstanceStateRequest()
-		waitRequest.InstanceId = &instanceId
-		err := resource.Retry(d.Timeout(schema.TimeoutUpdate), func() *resource.RetryError {
-			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseCdwdorisV20211228Client().DescribeInstanceStateWithContext(ctx, waitRequest)
-			if e != nil {
-				return tccommon.RetryError(e)
-			}
+	return nil
+}
 
-			if result == nil || result.Response == nil {
-				return resource.NonRetryableError(fmt.Errorf("Describe cdwdoris instance state failed, Response is nil"))
-			}
+// waitCdwdorisInstanceServing blocks until the instance is back to the serving
+// state.
+//
+// The change APIs (ScaleUpInstance, ScaleOutInstance, ReduceInstance,
+// ModifyWorkloadGroupStatus) are asynchronous and the cloud side only accepts
+// the next change once the previous one has finished, so every caller waits
+// right after its own change instead of once for the whole update. This also
+// keeps a change that already succeeded visible, instead of hiding it behind a
+// failure of the next one.
+func waitCdwdorisInstanceServing(ctx context.Context, d *schema.ResourceData, meta interface{}, instanceId string) error {
+	var logId = tccommon.GetLogId(ctx)
 
-			if result.Response.InstanceState == nil {
-				return resource.NonRetryableError(fmt.Errorf("Describe cdwdoris instance state failed, InstanceState is nil"))
-			}
+	// give the cloud side a moment to switch the instance out of serving
+	time.Sleep(5 * time.Second)
 
-			if *result.Response.InstanceState != INSTANCE_STATE_SERVING {
-				return resource.RetryableError(fmt.Errorf("instance status is %s, retry...", *result.Response.InstanceState))
-			}
-
-			return nil
-		})
-		if err != nil {
-			return fmt.Errorf("wait for cdwdoris instance %s change done failed, reason:%+v", specKey, err)
+	waitRequest := cdwdorisv20211228.NewDescribeInstanceStateRequest()
+	waitRequest.InstanceId = &instanceId
+	err := resource.Retry(d.Timeout(schema.TimeoutUpdate), func() *resource.RetryError {
+		result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseCdwdorisV20211228Client().DescribeInstanceStateWithContext(ctx, waitRequest)
+		if e != nil {
+			return tccommon.RetryError(e)
 		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s] ", logId, waitRequest.GetAction(), waitRequest.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Describe cdwdoris instance state failed, Response is nil"))
+		}
+
+		if result.Response.InstanceState == nil {
+			return resource.NonRetryableError(fmt.Errorf("Describe cdwdoris instance state failed, InstanceState is nil"))
+		}
+
+		if *result.Response.InstanceState != INSTANCE_STATE_SERVING {
+			return resource.RetryableError(fmt.Errorf("instance status is %s, retry...", *result.Response.InstanceState))
+		}
+
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("wait for cdwdoris instance %s back to serving failed, reason:%+v", instanceId, err)
 	}
 
 	return nil
@@ -1113,8 +1136,9 @@ func resourceTencentCloudCdwdorisInstanceDelete(d *schema.ResourceData, meta int
 		if chargeType == CHARGE_TYPE_PREPAID {
 			err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
 				result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseCdwdorisV20211228Client().DestroyInstanceWithContext(ctx, request)
-				if e != nil {
-					return tccommon.RetryError(e)
+				if e != nil || (result != nil && result.Response != nil && result.Response.ErrorMsg != nil && *result.Response.ErrorMsg != "") {
+					err := fmt.Errorf("delete cdwdoris instance failed, reason:%+v, ErrorMsg: %s", e, *result.Response.ErrorMsg)
+					return tccommon.RetryError(err)
 				} else {
 					log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s] ", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
 				}

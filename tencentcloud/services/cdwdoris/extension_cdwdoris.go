@@ -40,6 +40,11 @@ const (
 )
 
 const (
+	SCALE_TYPE_MASTER = "MASTER" // FE
+	SCALE_TYPE_CORE   = "CORE"   // BE
+)
+
+const (
 	NODE_ROLE_DATA = "data"
 	FE_ROLE_MASTER = "MASTER"
 )
