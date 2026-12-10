@@ -87,11 +87,12 @@ func demoAccountQuotaTestModel() svdemo.DemoAccountQuotaResourceModel {
 	}
 }
 
-// demoAccountQuotaTestCreatePlan is the plan of a real CREATE: every Computed attribute (`id`
-// included) is UNKNOWN there — the framework marks a config-null top-level
-// Computed attribute unknown — so the apply path must resolve each of them; a
-// plan that already carries the expected values would let an apply that sets
-// nothing still pass the assertions.
+// demoAccountQuotaTestCreatePlan is the plan of a real CREATE: the Computed
+// update_time / modifier are UNKNOWN there — the framework marks a config-null
+// top-level Computed attribute unknown — so the apply path must resolve them;
+// the `id` is minted by Create itself with fwHelper.BuildToken(), not by the
+// read-back. A plan that already carries the expected values would let an
+// apply that sets nothing still pass the assertions.
 func demoAccountQuotaTestCreatePlan() svdemo.DemoAccountQuotaResourceModel {
 	m := demoAccountQuotaTestModel()
 	m.Id = types.StringUnknown()

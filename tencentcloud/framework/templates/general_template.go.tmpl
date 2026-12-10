@@ -300,10 +300,10 @@ func (r *DemoWidgetResource) Create(ctx context.Context, req resource.CreateRequ
 	plan.Id = types.StringValue(widgetId)
 
 	// TEMPLATE: Computed attributes are unknown at this point and a state
-	// cannot hold unknown values. `planned` keeps the plan as planned (its
-	// unknowns tell applyDemoWidgetReadBack which attributes may adopt a
-	// cloud value); `plan` itself is normalized (unknown -> null) and
-	// persisted below.
+	// cannot hold unknown values. Two copies: `plan` is normalized (unknown
+	// -> null) and persisted below ONLY to leave a destroyable resource in
+	// state on a partial failure; the final state is written from `planned`
+	// after applyDemoWidgetReadBack fills the unknowns from the read-back.
 	planned := plan
 	normalizeDemoWidgetComputedUnknowns(&plan)
 
@@ -553,9 +553,9 @@ func (r *DemoWidgetResource) Delete(ctx context.Context, req resource.DeleteRequ
 //   - USER-CONFIGURABLE attributes (Required, locators included, or Optional
 //     without RequiresReplace) and the cloud-echoed RequiresReplace attribute
 //     tags (Optional+Computed+UseStateForUnknown, see Schema): a cloud-omitted
-//     field keeps the previous value (fwHelper.StringValueOrPrev), otherwise
-//     Terraform fails the post-apply consistency check with "was <value>, but
-//     now null";
+//     field keeps the previous value — scalars with fwHelper.*ValueOrPrev,
+//     collections with fwHelper.*FromPointersOrPrev — otherwise Terraform
+//     fails the post-apply consistency check with "was <value>, but now null";
 //   - COMPUTED-only attributes (status/create_on): they are never
 //     configured, so the truthful refreshed value — including null — is
 //     recorded as-is (fwHelper.StringPointerValueOrNull). StringValueOrPrev

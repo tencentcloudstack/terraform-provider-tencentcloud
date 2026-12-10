@@ -13,12 +13,15 @@ It reports, in one summary (exit code 1 = fix and rerun):
     SCHEMA    attribute flag combinations that Terraform / the framework
               reject when the schema is loaded (Required+Computed,
               Required+Optional, flag-less attributes), the project's hard
-              rule that NO attribute carries a Default (API defaults are
+              rule that NO attribute carries a Default and no `*/schema/*default`
+              package is imported (API defaults are
               described in Description only), and the UseStateForUnknown
               decision table (not used by default: recommended on a stable
               Optional+Computed+RequiresReplace attribute, used as needed on
-              stable identifier attributes, reported anywhere else). Nested RequiresReplace/other modifiers are
-              legal and are NOT reported (see check_md_hcl.check_schema_flags).
+              stable identifier attributes, reported anywhere else).
+              Nested RequiresReplace
+              and other non-UseStateForUnknown modifiers are legal and NOT reported;
+              a nested UseStateForUnknown IS reported (see check_md_hcl.check_schema_flags).
               It also checks the schema-vs-write-path consistency of a managed
               resource (conventions 7.0 rule 17, check_md_hcl.
               check_write_coverage): an attribute Update modifies must not

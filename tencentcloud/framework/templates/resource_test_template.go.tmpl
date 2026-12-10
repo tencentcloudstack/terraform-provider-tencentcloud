@@ -103,8 +103,8 @@ func demoWidgetTestModel() svdemo.DemoWidgetResourceModel {
 		Id:     types.StringValue(demoWidgetTestId),
 		Name:   types.StringValue(demoWidgetTestName),
 		ZoneId: types.StringValue(demoWidgetTestZoneId),
-		// Every remaining model field gets an explicit typed null — one per
-		// field, none skipped (Computed ones are filled by the refresh).
+		// Fields not exercised by this fixture get an explicit typed null
+		// (status / create_on here); remark / tags carry fixture values.
 		Remark:   types.StringValue(demoWidgetTestRemark),
 		Tags:     types.ListValueMust(types.StringType, []attr.Value{types.StringValue(demoWidgetTestTagA), types.StringValue(demoWidgetTestTagB)}),
 		Status:   types.StringNull(),
@@ -152,8 +152,8 @@ func demoWidgetTimeoutsAttrTypes() map[string]attr.Type {
 	}
 }
 
-// assertDemoWidgetModel asserts the identity and the key user-configurable
-// fields (id / name / status / tags).
+// assertDemoWidgetModel asserts the identity (id), the configurable
+// name / tags and the read-back status.
 func assertDemoWidgetModel(t *testing.T, m svdemo.DemoWidgetResourceModel) {
 	t.Helper()
 
@@ -584,7 +584,8 @@ func TestDemoWidgetReadApiError(t *testing.T) {
 // state must keep the planned name — an Update that adopted the cloud value
 // would fail the name assertion. The status is planned unknown (default
 // policy: no UseStateForUnknown), so it must come from the read-back — an
-// Update that skipped the read-back would leave it null.
+// Update that skipped the read-back would fail the state write with an
+// unknown value.
 // Cloud-side normalization of a known value surfaces through Read instead
 // (TestDemoWidgetReadDetectsTagsDrift).
 func TestDemoWidgetUpdateSuccess(t *testing.T) {

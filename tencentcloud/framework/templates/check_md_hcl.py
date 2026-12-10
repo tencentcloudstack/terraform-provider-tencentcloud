@@ -28,9 +28,13 @@ example is resolved along its PATH, so the checker also reports:
       it runs even where the `terraform` binary is absent; the binary, when
       installed, additionally checks indentation);
     - attribute flags Terraform / the framework reject (Required+Computed,
-      Required+Optional, flag-less attributes) and a `Default` on any
-      attribute (nested `PlanModifiers` are legal — the framework executes
-      them while the parent object plan is known — so they are NOT reported);
+      Required+Optional, flag-less attributes), a `Default` on any attribute
+      and any `*/schema/*default` import, the UseStateForUnknown decision
+      table (conventions section 2 rule 5), and the schema-vs-write-path
+      consistency of a managed resource (conventions section 7.0 rule 17);
+      nested non-UseStateForUnknown `PlanModifiers` are legal — the framework
+      executes them while the parent object plan is known — so they are NOT
+      reported;
     - md structure: blank line after every heading, ```hcl for the example,
       a BARE ``` for the `terraform import` command (no `$` prefix, the
       resource's own type name), the one-line description without underscores,
@@ -44,12 +48,14 @@ Usage (repository root):
     python3 tencentcloud/framework/templates/check_md_hcl.py <file.go> [...]
     python3 tencentcloud/framework/templates/check_md_hcl.py --draft <file.go> [--write]   # generate the whole sibling md from the Go schema (placeholders `<name>` to replace)
     python3 tencentcloud/framework/templates/check_md_hcl.py --skeleton <file.go>   # HCL form of every field, BEFORE writing the md
-    python3 tencentcloud/framework/templates/check_md_hcl.py --all     # every framework resource with a sibling md (informational audit)
+    python3 tencentcloud/framework/templates/check_md_hcl.py --all     # audit every shipped framework md + the template/skill doc examples (informational)
 
 For each <file.go> the sibling `<stem>.md` is checked. Exit code 0 = no
-problem. Run it on every generated resource BEFORE `make doc` (conventions
-section 7.D step 2); `verify_templates.py` runs the self-test and the
-template / skill-doc examples.
+problem. In the normal flow run `check_generated.py` instead (conventions
+section 7.D step 2 wraps this engine's MD section); run THIS script directly
+only for --draft / --skeleton / --all or single-file debugging.
+`verify_templates.py` runs the self-test and the template / skill-doc
+examples.
 """
 import json
 import pathlib
@@ -1101,9 +1107,10 @@ def check_schema_flags(go_src):
     rejected by Terraform core, a flag-less attribute by the framework. The
     fourth is the project's own hard rule: NO attribute carries a `Default`
     (an API-side default is described in Description only). It also enforces
-    the UseStateForUnknown default policy: none at all, except the top-level
-    `id` (see conventions section 2 item 5). Blocks carry no flags and are
-    skipped.
+    the UseStateForUnknown decision table (conventions section 2 rule 5):
+    not used by default; allowed on a stable Optional+Computed+RequiresReplace
+    attribute and on stable identifier attributes (id / *_id / arn / *_arn),
+    reported elsewhere. Blocks carry no flags and are skipped.
 
     Nested `PlanModifiers` are NOT a defect by themselves: the framework
     executes them when the parent object/block plan is known and non-null
@@ -1226,7 +1233,7 @@ def _go_plan_closure(src, entry_body, var="plan"):
 
 def check_write_coverage(go_src):
     """Consistency between the schema and the write path of a managed resource
-    (conventions section 7.0 rules 14-15), checked mechanically:
+    (conventions section 7.0 rule 17), checked mechanically:
 
     PICK-ONE  an attribute whose change Update acts on (`!plan.X.Equal(state.X)`
               is a trigger of a write API) must not carry RequiresReplace:
