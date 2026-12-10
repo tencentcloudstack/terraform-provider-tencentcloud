@@ -396,11 +396,13 @@ func ResourceTencentCloudTeoSecurityPolicyConfig() *schema.Resource {
 												"enabled": {
 													Type:        schema.TypeString,
 													Optional:    true,
+													Computed:    true,
 													Description: "Whether the semantic analysis rule is enabled. Valid values: `on`, `off`.",
 												},
 												"rule_actions": {
 													Type:        schema.TypeList,
 													Optional:    true,
+													Computed:    true,
 													Description: "Specific configuration of rule items under semantic analysis.",
 													Elem: &schema.Resource{
 														Schema: map[string]*schema.Schema{
@@ -2097,16 +2099,19 @@ func ResourceTencentCloudTeoSecurityPolicyConfig() *schema.Resource {
 															"enabled": {
 																Type:        schema.TypeString,
 																Optional:    true,
+																Computed:    true,
 																Description: "Whether the account protection feature is enabled. Valid values: `on`, `off`. Defaults to `off`.",
 															},
 															"request_purpose": {
 																Type:        schema.TypeString,
 																Optional:    true,
+																Computed:    true,
 																Description: "The request purpose, used to identify the business operation scenario of the request, e.g. `ACCOUNT.LOGIN`, `ACCOUNT.REGISTER`, `PAYMENT.MAKE_PAYMENT`.",
 															},
 															"user_id_source": {
 																Type:        schema.TypeString,
 																Optional:    true,
+																Computed:    true,
 																Description: "The location of the user identifier in the request source, where key is replaced by the actual parameter name, e.g. `http.request.cookies[\"key\"]`, `http.request.headers[\"key\"]`, `http.request.uri.args[\"key\"]`.",
 															},
 															"user_risk_profile": {
