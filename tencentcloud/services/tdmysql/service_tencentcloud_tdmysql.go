@@ -808,3 +808,453 @@ func (me *TdmysqlService) DescribeSpecs(ctx context.Context, request *tdmysqlv20
 
 	return
 }
+
+// CreateCloneInstance wraps CreateCloneInstance: the caller builds the clone
+// request; this method performs the retried call and returns the created
+// instance id together with the async flow id (FlowId *int64 in the vendored
+// SDK response struct) the wait helper below polls.
+func (me *TdmysqlService) CreateCloneInstance(ctx context.Context, request *tdmysqlv20211122.CreateCloneInstanceRequest) (instanceId string, flowId int64, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tdmysqlv20211122.CreateCloneInstanceResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTdmysqlV20211122Client().CreateCloneInstance(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create tdmysql clone instance failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create tdmysql clone instance failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.InstanceId == nil {
+		err = fmt.Errorf("api %s returns empty instance id", request.GetAction())
+		return
+	}
+
+	instanceId = *response.Response.InstanceId
+	if response.Response.FlowId != nil {
+		flowId = *response.Response.FlowId
+	}
+
+	return
+}
+
+// ModifyInstanceNetwork wraps ModifyInstanceNetwork: the caller builds the
+// modify request; this method only performs the retried call. The API is
+// async per the codegen input, but the vendored response struct carries no
+// flow id field, so the caller waits on the instance status instead.
+func (me *TdmysqlService) ModifyInstanceNetwork(ctx context.Context, request *tdmysqlv20211122.ModifyInstanceNetworkRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTdmysqlV20211122Client().ModifyInstanceNetwork(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify tdmysql instance network failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify tdmysql instance network failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// ModifyCloneDBInstance wraps ModifyDBInstance for the clone instance
+// resource: the caller builds the modify request with DryRun=false; this
+// method performs the retried call and returns the async flow id (FlowId
+// *int64 in the vendored SDK response struct) the wait helper polls.
+func (me *TdmysqlService) ModifyCloneDBInstance(ctx context.Context, request *tdmysqlv20211122.ModifyDBInstanceRequest) (flowId int64, err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTdmysqlV20211122Client().ModifyDBInstance(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify tdmysql db instance failed, Response is nil."))
+		}
+
+		if result.Response.FlowId != nil {
+			flowId = *result.Response.FlowId
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify tdmysql db instance failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// ExpandCloneInstance wraps ExpandInstance: the caller builds the expand
+// request; this method performs the retried call and returns the async flow
+// id (FlowId *int64 in the vendored SDK response struct) the wait helper
+// polls.
+func (me *TdmysqlService) ExpandCloneInstance(ctx context.Context, request *tdmysqlv20211122.ExpandInstanceRequest) (flowId int64, err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTdmysqlV20211122Client().ExpandInstance(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("expand tdmysql instance failed, Response is nil."))
+		}
+
+		if result.Response.FlowId != nil {
+			flowId = *result.Response.FlowId
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s expand tdmysql instance failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// ModifyCloneDBInstanceVPort wraps ModifyDBInstanceVPort: the caller builds
+// the modify request; this method performs the retried call and returns the
+// async flow id (FlowId *int64 in the vendored SDK response struct). The
+// codegen input marks this API synchronous, so the caller drops the flow id.
+func (me *TdmysqlService) ModifyCloneDBInstanceVPort(ctx context.Context, request *tdmysqlv20211122.ModifyDBInstanceVPortRequest) (flowId int64, err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTdmysqlV20211122Client().ModifyDBInstanceVPort(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify tdmysql db instance vport failed, Response is nil."))
+		}
+
+		if result.Response.FlowId != nil {
+			flowId = *result.Response.FlowId
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify tdmysql db instance vport failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// ModifyCloneInstanceName wraps ModifyInstanceName: the caller builds the
+// modify request; this method only performs the retried call (synchronous
+// API, no task id in the vendored response struct).
+func (me *TdmysqlService) ModifyCloneInstanceName(ctx context.Context, request *tdmysqlv20211122.ModifyInstanceNameRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTdmysqlV20211122Client().ModifyInstanceName(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify tdmysql instance name failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify tdmysql instance name failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// ModifyCloneDBInstanceSecurityGroups wraps ModifyDBInstanceSecurityGroups:
+// the caller builds the modify request; this method only performs the
+// retried call (synchronous API, no task id in the vendored response struct).
+func (me *TdmysqlService) ModifyCloneDBInstanceSecurityGroups(ctx context.Context, request *tdmysqlv20211122.ModifyDBInstanceSecurityGroupsRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTdmysqlV20211122Client().ModifyDBInstanceSecurityGroups(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify tdmysql db instance security groups failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify tdmysql db instance security groups failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// IsolateCloneDBInstance wraps IsolateDBInstance for the clone instance
+// resource: the caller builds the isolate request; this method performs the
+// retried call and verifies the instance is reported in SuccessInstanceIds.
+func (me *TdmysqlService) IsolateCloneDBInstance(ctx context.Context, request *tdmysqlv20211122.IsolateDBInstanceRequest, instanceId string) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTdmysqlV20211122Client().IsolateDBInstance(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("isolate tdmysql db instance failed, Response is nil."))
+		}
+
+		for _, id := range result.Response.SuccessInstanceIds {
+			if id != nil && *id == instanceId {
+				return nil
+			}
+		}
+
+		return resource.NonRetryableError(fmt.Errorf("isolate tdmysql db instance failed, instanceId %s not in SuccessInstanceIds.", instanceId))
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s isolate tdmysql db instance failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DestroyCloneDBInstance wraps DestroyInstances for the clone instance
+// resource: the caller builds the destroy request; this method performs the
+// retried call and verifies the instance is reported in SuccessInstanceIds.
+func (me *TdmysqlService) DestroyCloneDBInstance(ctx context.Context, request *tdmysqlv20211122.DestroyInstancesRequest, instanceId string) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTdmysqlV20211122Client().DestroyInstances(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("destroy tdmysql db instance failed, Response is nil."))
+		}
+
+		for _, id := range result.Response.SuccessInstanceIds {
+			if id != nil && *id == instanceId {
+				return nil
+			}
+		}
+
+		return resource.NonRetryableError(fmt.Errorf("destroy tdmysql db instance failed, instanceId %s not in SuccessInstanceIds.", instanceId))
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s destroy tdmysql db instance failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// WaitTdmysqlCloneInstanceFlowResult is the task-id FLOW wait for tdmysql
+// clone instance tasks: it polls DescribeFlow until the flow reaches a
+// terminal state (success / paused / failed are terminal per the extension
+// constants; paused is treated as terminal-failure like the users flow).
+func (me *TdmysqlService) WaitTdmysqlCloneInstanceFlowResult(ctx context.Context, flowId int64, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tdmysqlv20211122.NewDescribeFlowRequest()
+	)
+
+	request.FlowId = helper.Int64(flowId)
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTdmysqlV20211122Client().DescribeFlow(request)
+		if e != nil {
+			// Error codes get ZERO second-guessing: retry classification is
+			// tccommon.RetryError's job.
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil || response.Response.Status == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeFlow task %d returns empty status", flowId))
+		}
+
+		switch *response.Response.Status {
+		case FLOW_STATUS_SUCCESS:
+			return nil
+		case FLOW_STATUS_FAILED, FLOW_STATUS_PAUSED:
+			return resource.NonRetryableError(fmt.Errorf("tdmysql clone instance flow %d failed, status is %s", flowId, *response.Response.Status))
+		default:
+			return resource.RetryableError(fmt.Errorf("tdmysql clone instance flow %d status is %s", flowId, *response.Response.Status))
+		}
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, flow[%d], reason[%s]\n", logId, request.GetAction(), flowId, err.Error())
+	}
+
+	return
+}
+
+// WaitTdmysqlCloneInstanceIsolated is the instance-status wait for the
+// isolate stage of clone instance deletion: it polls
+// DescribeDBInstanceDetail until the instance status is isolated. The empty
+// response guard stays NON-terminal there (the resource must still exist).
+func (me *TdmysqlService) WaitTdmysqlCloneInstanceIsolated(ctx context.Context, instanceId string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tdmysqlv20211122.NewDescribeDBInstanceDetailRequest()
+	)
+
+	request.InstanceId = helper.String(instanceId)
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTdmysqlV20211122Client().DescribeDBInstanceDetail(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil || response.Response.Status == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeDBInstanceDetail instance %s returns empty status", instanceId))
+		}
+
+		if *response.Response.Status == DB_INSTANCE_STATUS_ISOLATED {
+			return nil
+		}
+
+		return resource.RetryableError(fmt.Errorf("waiting for tdmysql clone instance %s to be isolated, status is %s.", instanceId, *response.Response.Status))
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, instance[%s], reason[%s]\n", logId, request.GetAction(), instanceId, err.Error())
+	}
+
+	return
+}
+
+// WaitTdmysqlCloneInstanceRunning is the instance-status wait after an
+// in-place network change of a clone instance (ModifyInstanceNetwork): that
+// API answers no flow id, so the instance status is the only progress signal
+// — it polls DescribeDBInstanceDetail until the status is running (same rule
+// as the SDKv2 resource_tc_tdmysql_db_instance.go update flow).
+func (me *TdmysqlService) WaitTdmysqlCloneInstanceRunning(ctx context.Context, instanceId string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tdmysqlv20211122.NewDescribeDBInstanceDetailRequest()
+	)
+
+	request.InstanceId = helper.String(instanceId)
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTdmysqlV20211122Client().DescribeDBInstanceDetail(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil || response.Response.Status == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeDBInstanceDetail instance %s returns empty status", instanceId))
+		}
+
+		if *response.Response.Status == DB_INSTANCE_STATUS_RUNNING {
+			return nil
+		}
+
+		return resource.RetryableError(fmt.Errorf("waiting for tdmysql clone instance %s to be running, status is %s.", instanceId, *response.Response.Status))
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, instance[%s], reason[%s]\n", logId, request.GetAction(), instanceId, err.Error())
+	}
+
+	return
+}
+
+// WaitTdmysqlCloneInstanceDestroyed is the instance-status wait for the
+// destroy stage of clone instance deletion: it polls
+// DescribeDBInstanceDetail until the destroy is confirmed. The SDK answers
+// FailedOperation.DBQueryInstanceError once the instance is gone — that
+// error code is the terminal "destroyed" state (same rule as the SDKv2
+// resource_tc_tdmysql_db_instance.go delete flow); other errors keep the
+// standard tccommon.RetryError classification.
+func (me *TdmysqlService) WaitTdmysqlCloneInstanceDestroyed(ctx context.Context, instanceId string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tdmysqlv20211122.NewDescribeDBInstanceDetailRequest()
+	)
+
+	request.InstanceId = helper.String(instanceId)
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTdmysqlV20211122Client().DescribeDBInstanceDetail(request)
+		if e != nil {
+			if fwHelper.IsSDKErrorCode(e, DESTROY_DB_INSTANCE_SUCCESS_ERROR_CODE) {
+				return nil
+			}
+
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil {
+			return nil
+		}
+
+		return resource.RetryableError(fmt.Errorf("waiting for tdmysql clone instance %s to be destroyed, status is %s.", instanceId, fwHelper.StringOrEmpty(response.Response.Status)))
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, instance[%s], reason[%s]\n", logId, request.GetAction(), instanceId, err.Error())
+	}
+
+	return
+}
