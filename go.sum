@@ -911,8 +911,8 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdn v1.3.173 h1:BNlVsMG
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdn v1.3.173/go.mod h1:81Xy8cA0qx83Lz+JmEWnh92T4QiyIVeLRxGF77KJsmQ=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwch v1.1.7 h1:QhV9ZnvepxNsuphfoJ78ipnwOYV0BFrK68zr7FMOHbE=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwch v1.1.7/go.mod h1:sji/Zh97gdtTVfeMqMQ/VQ39F6Y9MpxmP1Rx+HIUbKU=
-github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwdoris v1.3.188 h1:UbQxvNSxN0W0vp6uny7/whzUqYd18gcIhMVmsQLpcKw=
-github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwdoris v1.3.188/go.mod h1:MtrU8F2I8zNGuQQ2KNFXqMRTngcKol05dRpPc7HgCJs=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwdoris v1.3.218 h1:iQ+u2YEV7gfAy6iWZklWp2u7OugHpdCcfKlgl+0yF/o=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwdoris v1.3.218/go.mod h1:U4SRgLErDSGutcq3+98ogx79Oisz5u39VRaKLLCjTec=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwpg v1.0.1126 h1:DnjwVXbDFcdreCDn6US+UoP6pEeMHcWNlz74fWaNffQ=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwpg v1.0.1126/go.mod h1:xLd4uvQefvY5QwslyD2ZGPbk1gYArk7W653yxc9nyII=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cfs v1.3.224 h1:90iY0zFRy15wZ/SVHi7yXuqzQ4d64TI+tbAe/VMdd/Y=
