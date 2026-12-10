@@ -1185,6 +1185,109 @@ func TestCamUserWoUpdateRemovingVersionSwitchesToPlainPassword(t *testing.T) {
 	}
 }
 
+// TestCamUserWoSwitchFromPasswordClearsPlaintext covers moving a resource from
+// the plaintext `password` channel to the write-only one. Update copies state
+// into the new state for the attributes it does not touch, so the previous
+// plaintext had to be cleared explicitly: keeping it leaves the old secret
+// readable through `state show` or an output, defeating the point of switching.
+func TestCamUserWoSwitchFromPasswordClearsPlaintext(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
+
+	var passwordSent *string
+	patches.ApplyMethodFunc(camClient, "UpdateUser", func(req *camv20190116.UpdateUserRequest) (*camv20190116.UpdateUserResponse, error) {
+		passwordSent = req.Password
+		return &camv20190116.UpdateUserResponse{Response: &camv20190116.UpdateUserResponseParams{}}, nil
+	})
+
+	// Existing resource whose password came from the plaintext argument.
+	stateModel := camUserWoState(t, camUserWoModel(types.StringValue(camUserWoTestPassword), types.StringNull(), types.Int64Null()))
+	// Switch to the write-only channel. `password` is Optional+Computed with no
+	// UseStateForUnknown, so an omitted value is UNKNOWN in the plan - mirror that
+	// here instead of using null, otherwise the test cannot tell "clear the stale
+	// secret" apart from "copy the previous state value".
+	planModel := camUserWoState(t, camUserWoModel(types.StringUnknown(), types.StringNull(), types.Int64Value(1)))
+	configModel := camUserWoModel(types.StringNull(), types.StringValue("New#WoPass222"), types.Int64Value(1))
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:   ctx.plan(t, planModel),
+		State:  ctx.state(t, stateModel),
+		Config: ctx.config(t, configModel),
+	}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("switching to password_wo must not fail: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if passwordSent == nil || *passwordSent != "New#WoPass222" {
+		t.Fatalf("the write-only password must still be pushed, got %v", passwordSent)
+	}
+
+	var got svccam.CamUserWoResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if !got.Password.IsNull() {
+		t.Errorf("password = %q, want null: the previous plaintext must not survive the switch to password_wo",
+			got.Password.ValueString())
+	}
+	if !got.PasswordWo.IsNull() {
+		t.Error("password_wo must never be persisted in state")
+	}
+}
+
+// TestCamUserWoReturnToOriginalPasswordPushesAgain guards a consequence of the
+// bug above. `removingWoVersion` decides whether to push a password with
+// `!plan.Password.Equal(state.Password)`. When the stale plaintext was left in
+// state, returning to that same password compared equal and the push was
+// skipped entirely, silently leaving the write-only password in place.
+func TestCamUserWoReturnToOriginalPasswordPushesAgain(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCamUserWoTestContext(t)
+	camClient := patchCamUserWoClient(patches, ctx.client)
+
+	var passwordSent *string
+	patches.ApplyMethodFunc(camClient, "UpdateUser", func(req *camv20190116.UpdateUserRequest) (*camv20190116.UpdateUserResponse, error) {
+		passwordSent = req.Password
+		return &camv20190116.UpdateUserResponse{Response: &camv20190116.UpdateUserResponseParams{}}, nil
+	})
+
+	// The resource is on the write-only channel, so state holds no plaintext.
+	stateModel := camUserWoState(t, camUserWoModel(types.StringNull(), types.StringNull(), types.Int64Value(1)))
+	// Practitioners remove the counter and restore their original plaintext.
+	planModel := camUserWoState(t, camUserWoModel(types.StringValue(camUserWoTestPassword), types.StringNull(), types.Int64Null()))
+	configModel := camUserWoModel(types.StringValue(camUserWoTestPassword), types.StringNull(), types.Int64Null())
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:   ctx.plan(t, planModel),
+		State:  ctx.state(t, stateModel),
+		Config: ctx.config(t, configModel),
+	}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("returning to a plaintext password must not fail: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if passwordSent == nil || *passwordSent != camUserWoTestPassword {
+		t.Fatalf("the configured password must be pushed, got %v", passwordSent)
+	}
+
+	var got svccam.CamUserWoResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Password.IsNull() || got.Password.ValueString() != camUserWoTestPassword {
+		t.Errorf("password = %v, want the configured plaintext password", got.Password)
+	}
+}
+
 // TestCamUserWoUpdateRemovingVersionNeverPersistsUnknownPassword is the state
 // side of leaving the write-only channel. `password` is Optional+Computed with
 // no UseStateForUnknown, so an omitted value is UNKNOWN in the plan; writing it

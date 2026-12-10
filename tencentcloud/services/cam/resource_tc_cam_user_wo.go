@@ -658,11 +658,16 @@ func (r *CamUserWoResource) Update(ctx context.Context, req resource.UpdateReque
 	// counter would stay null after every update and each subsequent plan would
 	// keep re-deriving the same "rotation" decision.
 	plan.PasswordWoVersion = camUserWoSettleInt64(plan.PasswordWoVersion)
-	// `password` is Optional+Computed: when the password is managed through
-	// password_wo the plaintext argument keeps whatever state holds, so the
-	// secret never has to be duplicated into a persisted argument.
+	// Once `password_wo` takes over, `password` must not keep a plaintext value.
+	// The earlier behaviour copied `state.Password` here, which assumed the state
+	// value was already null (a resource managed through the write-only channel
+	// from the start). Switching from `password` to `password_wo` breaks that
+	// assumption: the old plaintext stays in state, readable through `state show`
+	// and `output`, which is exactly what the practitioner moved away from.
+	// Clearing it also keeps the `removingWoVersion` comparison against
+	// `state.Password` meaningful instead of matching a stale secret.
 	if woRotation || (!configWo.IsNull() && !configWo.IsUnknown()) {
-		plan.Password = state.Password
+		plan.Password = types.StringNull()
 	}
 	// The two conditions above miss every path where neither a rotation nor a
 	// write-only value is configured - notably leaving the write-only channel by
