@@ -1065,6 +1065,106 @@ func TestAccCdwdorisInstance_ScaleInFeSpecFallbackLastHost(t *testing.T) {
 	assert.Equal(t, "10.0.0.3", *capturedDelHosts[0])
 }
 
+func TestAccCdwdorisInstance_ReadKeepsDelHosts(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	patches.ApplyMethodFunc(&cdwdoris.CdwdorisService{}, "DescribeCdwdorisInstanceById", func(_ context.Context, instanceId string) (*cdwdorisv20211228.InstanceInfo, error) {
+		return &cdwdorisv20211228.InstanceInfo{
+			InstanceId:   ptrStringCdwdoris("cdwdoris-del-hosts-123"),
+			InstanceName: ptrStringCdwdoris("tf-example"),
+			Version:      ptrStringCdwdoris("2.1"),
+			Zone:         ptrStringCdwdoris("ap-guangzhou-6"),
+			VpcId:        ptrStringCdwdoris("vpc-test"),
+			SubnetId:     ptrStringCdwdoris("subnet-test"),
+			HA:           ptrStringCdwdoris("true"),
+			HaType:       ptrInt64Cdwdoris(1),
+			MasterSummary: &cdwdorisv20211228.NodesSummary{
+				Spec:     ptrStringCdwdoris("S_4_16_P"),
+				NodeSize: ptrInt64Cdwdoris(3),
+				Disk:     ptrInt64Cdwdoris(200),
+			},
+			CoreSummary: &cdwdorisv20211228.NodesSummary{
+				Spec:     ptrStringCdwdoris("S_4_16_P"),
+				NodeSize: ptrInt64Cdwdoris(3),
+				Disk:     ptrInt64Cdwdoris(200),
+			},
+		}, nil
+	})
+
+	patches.ApplyMethodFunc(&cdwdoris.CdwdorisService{}, "DescribeCdwdorisWorkloadGroupsById", func(_ context.Context, instanceId string) (*cdwdorisv20211228.DescribeWorkloadGroupResponseParams, error) {
+		return &cdwdorisv20211228.DescribeWorkloadGroupResponseParams{
+			Status: ptrStringCdwdoris("close"),
+		}, nil
+	})
+
+	res := cdwdoris.ResourceTencentCloudCdwdorisInstance()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"zone":                  "ap-guangzhou-6",
+		"ha_flag":               true,
+		"ha_type":               1,
+		"case_sensitive":        0,
+		"enable_multi_zones":    false,
+		"workload_group_status": "close",
+		"fe_spec": []interface{}{
+			map[string]interface{}{
+				"spec_name": "S_4_16_P",
+				"count":     3,
+				"disk_size": 200,
+				"del_hosts": []interface{}{"10.0.0.9", "10.0.0.8"},
+			},
+		},
+		"be_spec": []interface{}{
+			map[string]interface{}{
+				"spec_name": "S_4_16_P",
+				"count":     3,
+				"disk_size": 200,
+				"del_hosts": []interface{}{"10.0.0.7"},
+			},
+		},
+	})
+	d.SetId("cdwdoris-del-hosts-123")
+
+	err := res.Read(d, newMockMetaCdwdoris())
+	assert.NoError(t, err)
+	// the cloud API does not return del_hosts, the value already known by terraform
+	// must survive the refresh, otherwise the plan would always show a diff
+	assert.Equal(t, 2, d.Get("fe_spec.0.del_hosts.#"))
+	assert.Equal(t, 1, d.Get("be_spec.0.del_hosts.#"))
+	assert.Equal(t, "10.0.0.9", d.Get("fe_spec.0.del_hosts.0"))
+	assert.Equal(t, "10.0.0.7", d.Get("be_spec.0.del_hosts.0"))
+}
+
+func TestAccCdwdorisInstance_ModifyDiskSizeError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	var scaleOutCalled, reduceCalled, scaleUpCalled bool
+	var capturedType string
+	var capturedNodeCount uint64
+	var capturedSpecName string
+
+	mockSpecUpdateApis(patches, &scaleOutCalled, &reduceCalled, &scaleUpCalled, nil, &capturedType, &capturedNodeCount, &capturedSpecName, nil)
+
+	res := cdwdoris.ResourceTencentCloudCdwdorisInstance()
+	oldState := &terraform.InstanceState{
+		ID:         "cdwdoris-spec-123",
+		Attributes: specAttrMap("be_spec", "S_4_16_P", 3),
+	}
+	diff := specDiff("be_spec", "S_4_16_P", "S_4_16_P", 3, 3, nil)
+	// disk_size changed only: no API supports it, the update must fail instead of
+	// being silently reverted by the following read
+	diff.Attributes["be_spec.0.disk_size"] = &terraform.ResourceAttrDiff{Old: "200", New: "400"}
+	diff.Meta = specDiffMeta()
+
+	_, diags := res.Apply(context.Background(), oldState, diff, newMockMetaCdwdoris())
+	assert.True(t, diags.HasError())
+	assert.Contains(t, fmt.Sprintf("%v", diags), "be_spec.0.disk_size")
+	assert.False(t, scaleOutCalled)
+	assert.False(t, reduceCalled)
+	assert.False(t, scaleUpCalled)
+}
+
 func TestAccCdwdorisInstance_ModifyFeSpecName(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()

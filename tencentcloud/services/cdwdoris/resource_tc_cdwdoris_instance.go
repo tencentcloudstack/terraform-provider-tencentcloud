@@ -853,6 +853,15 @@ func modifyCdwdorisInstanceSpec(ctx context.Context, d *schema.ResourceData, met
 		haType = int64(v.(int))
 	}
 
+	// disk_size cannot be adjusted by any cdwdoris API, so fail fast instead of
+	// ignoring the change: otherwise the update succeeds silently and the read
+	// right after it restores the old disk size, leaving a permanent diff.
+	oldDiskSize, _ := oldSpec["disk_size"].(int)
+	newDiskSize, _ := newSpec["disk_size"].(int)
+	if oldDiskSize > 0 && newDiskSize > 0 && oldDiskSize != newDiskSize {
+		return fmt.Errorf("argument `%s.0.disk_size` cannot be changed, %d -> %d", specKey, oldDiskSize, newDiskSize)
+	}
+
 	// spec name changed, adjust node specification
 	if newSpecName != oldSpecName && newSpecName != "" {
 		request := cdwdorisv20211228.NewScaleUpInstanceRequest()
