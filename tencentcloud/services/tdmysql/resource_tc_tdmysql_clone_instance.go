@@ -15,10 +15,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
@@ -85,7 +83,6 @@ type TdmysqlCloneInstanceResourceModel struct {
 	HybridNodeNum    types.Int64            `tfsdk:"hybrid_node_num"`
 	AZMode           types.Int64            `tfsdk:"az_mode"`
 	PrimaryAZ        types.String           `tfsdk:"primary_az"`
-	WaitSwitch       types.Int64            `tfsdk:"wait_switch"`
 }
 
 func (r *TdmysqlCloneInstanceResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -94,7 +91,7 @@ func (r *TdmysqlCloneInstanceResource) Metadata(_ context.Context, _ resource.Me
 
 func (r *TdmysqlCloneInstanceResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Provides a resource to manage a TDSQL-C for MySQL clone instance.",
+		Description: "Provides a resource to manage a TDSQL Boundless(tdmysql) clone instance.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
@@ -113,37 +110,22 @@ func (r *TdmysqlCloneInstanceResource) Schema(ctx context.Context, _ resource.Sc
 			"vpc_id": schema.StringAttribute{
 				Required:    true,
 				Description: "The vpc id of the string type.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
-				},
 			},
 			"subnet_id": schema.StringAttribute{
 				Required:    true,
 				Description: "The subnet id of the string type.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
-				},
 			},
 			"spec_code": schema.StringAttribute{
 				Required:    true,
-				Description: "The purchase specification.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
-				},
+				Description: "The purchase specification. Updated in place through the ModifyDBInstance API.",
 			},
 			"disk": schema.Int64Attribute{
 				Required:    true,
-				Description: "Storage node disk capacity in GB.",
-				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.RequiresReplace(),
-				},
+				Description: "Storage node disk capacity in GB. Updated in place through the ModifyDBInstance API.",
 			},
 			"storage_node_num": schema.Int64Attribute{
 				Required:    true,
-				Description: "The number of storage nodes.",
-				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.RequiresReplace(),
-				},
+				Description: "The number of storage nodes. Updated in place through the ExpandInstance API.",
 			},
 			"source_instance_id": schema.StringAttribute{
 				Required:    true,
@@ -186,22 +168,18 @@ func (r *TdmysqlCloneInstanceResource) Schema(ctx context.Context, _ resource.Sc
 			"storage_node_cpu": schema.Int64Attribute{
 				Optional:    true,
 				Description: "Number of storage node CPU cores.",
-				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.RequiresReplace(),
-				},
 			},
 			"storage_node_mem": schema.Int64Attribute{
 				Optional:    true,
 				Description: "Storage node memory size.",
-				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.RequiresReplace(),
-				},
 			},
 			"create_version": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Creation version.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
+					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
 			"vport": schema.Int64Attribute{
@@ -230,18 +208,16 @@ func (r *TdmysqlCloneInstanceResource) Schema(ctx context.Context, _ resource.Sc
 			},
 			"zones": schema.ListAttribute{
 				Optional:    true,
+				Computed:    true,
 				ElementType: types.StringType,
-				Description: "Multi availability zone list, Zones[0] is the primary availability zone.",
+				Description: "Multi availability zone list, Zones[0] is the primary availability zone. Updated in place through the ExpandInstance API.",
 				PlanModifiers: []planmodifier.List{
-					listplanmodifier.RequiresReplace(),
+					listplanmodifier.UseStateForUnknown(),
 				},
 			},
 			"full_replications": schema.Int64Attribute{
 				Optional:    true,
-				Description: "Number of all-capability replicas, range 1-3. Updated in place through the ModifyDBInstance API.",
-				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.RequiresReplace(),
-				},
+				Description: "Number of all-capability replicas, range 1-3. Updated in place through the ExpandInstance API.",
 			},
 			"instance_mode": schema.StringAttribute{
 				Optional:    true,
@@ -254,15 +230,10 @@ func (r *TdmysqlCloneInstanceResource) Schema(ctx context.Context, _ resource.Sc
 				Optional:    true,
 				ElementType: types.StringType,
 				Description: "List of security group ids. Updated in place through the ModifyDBInstanceSecurityGroups API.",
-				PlanModifiers: []planmodifier.Set{
-					setplanmodifier.RequiresReplace(),
-				},
 			},
-			// TODO(human): the ModifyInstanceNetwork API updates vpc_id/subnet_id in place, but both
-			// attributes also act as create-time location inputs of CreateCloneInstance; confirm with
-			// the product team whether an in-place network change should keep RequiresReplace on them
-			// (current implementation: replacement on change, ModifyInstanceNetwork kept as a guarded
-			// in-place hook for the vip_release_delay/vip inputs only).
+			// vpc_id / subnet_id are create-time location inputs of CreateCloneInstance AND
+			// in-place update inputs of ModifyInstanceNetwork: a change of either triggers
+			// ModifyInstanceNetwork (same rule as the SDKv2 resource_tc_tdmysql_db_instance.go).
 			"vip_release_delay": schema.Int64Attribute{
 				Optional:    true,
 				Description: "VIP retention duration in hours, ranging from 0 to 168; 0 means immediate release with a one-minute release delay. If this parameter is not passed, the VIP is released by default after 24 hours.",
@@ -285,23 +256,13 @@ func (r *TdmysqlCloneInstanceResource) Schema(ctx context.Context, _ resource.Sc
 			},
 			"az_mode": schema.Int64Attribute{
 				Optional:    true,
-				Description: "Availability zone mode, 1: single availability zone, 3: multi availability zone primary AZ mode. Updated in place through the ModifyDBInstance API.",
-				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.RequiresReplace(),
-				},
+				Description: "Availability zone mode, 1: single availability zone, 3: multi availability zone primary AZ mode. Updated in place through the ExpandInstance API.",
 			},
 			"primary_az": schema.StringAttribute{
 				Optional:    true,
 				Description: "Primary availability zone, effective when AZMode is 3. Updated in place through the ModifyDBInstance API.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
-				},
-			},
-			"wait_switch": schema.Int64Attribute{
-				Optional:    true,
-				Description: "Switch time: 0 execute immediately (default); 1 execute the flash cut action within the maintenance window.",
-				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.RequiresReplace(),
 				},
 			},
 		},
@@ -392,7 +353,7 @@ func (r *TdmysqlCloneInstanceResource) Create(ctx context.Context, req resource.
 	instanceId, flowId, err := service.CreateCloneInstance(ctx, createCloneInstanceRequest)
 	if err != nil {
 		resp.Diagnostics.AddError(
-			"Error creating TDSQL-C for MySQL clone instance",
+			"Error creating TDSQL Boundless(tdmysql) clone instance",
 			fmt.Sprintf("CreateCloneInstance failed: %v", err),
 		)
 
@@ -402,7 +363,7 @@ func (r *TdmysqlCloneInstanceResource) Create(ctx context.Context, req resource.
 	// Never write an empty id into state.
 	if instanceId == "" {
 		resp.Diagnostics.AddError(
-			"Error creating TDSQL-C for MySQL clone instance",
+			"Error creating TDSQL Boundless(tdmysql) clone instance",
 			"CreateCloneInstance returned an empty instance id.",
 		)
 
@@ -430,7 +391,7 @@ func (r *TdmysqlCloneInstanceResource) Create(ctx context.Context, req resource.
 	// AFTER the identity was persisted above.
 	if err := service.WaitTdmysqlCloneInstanceFlowResult(ctx, flowId, timeout); err != nil {
 		resp.Diagnostics.AddError(
-			"Error waiting for TDSQL-C for MySQL clone instance task",
+			"Error waiting for TDSQL Boundless(tdmysql) clone instance task",
 			fmt.Sprintf("clone instance task wait failed: %v", err),
 		)
 
@@ -440,13 +401,13 @@ func (r *TdmysqlCloneInstanceResource) Create(ctx context.Context, req resource.
 	// Read-back.
 	instance, err := service.DescribeTdmysqlDbInstanceById(ctx, instanceId)
 	if err != nil {
-		resp.Diagnostics.AddError("Error reading TDSQL-C for MySQL clone instance after create", err.Error())
+		resp.Diagnostics.AddError("Error reading TDSQL Boundless(tdmysql) clone instance after create", err.Error())
 		return
 	}
 
 	if instance == nil {
 		resp.Diagnostics.AddError(
-			"TDSQL-C for MySQL clone instance not readable after create",
+			"TDSQL Boundless(tdmysql) clone instance not readable after create",
 			fmt.Sprintf("instance %s was created but cannot be read back", instanceId),
 		)
 
@@ -456,7 +417,7 @@ func (r *TdmysqlCloneInstanceResource) Create(ctx context.Context, req resource.
 	// The apply path merges the read-back into the PLANNED model: known
 	// planned values stay verbatim, only unknown ones adopt the cloud value
 	// (see applyTdmysqlCloneInstanceReadBack).
-	applyTdmysqlCloneInstanceReadBack(&planned, instance)
+	applyTdmysqlCloneInstanceReadBack(ctx, &planned, instance, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &planned)...)
 }
 
@@ -474,7 +435,7 @@ func (r *TdmysqlCloneInstanceResource) Read(ctx context.Context, req resource.Re
 
 	instance, err := service.DescribeTdmysqlDbInstanceById(ctx, instanceId)
 	if err != nil {
-		resp.Diagnostics.AddError("Error reading TDSQL-C for MySQL clone instance", err.Error())
+		resp.Diagnostics.AddError("Error reading TDSQL Boundless(tdmysql) clone instance", err.Error())
 		return
 	}
 
@@ -484,7 +445,7 @@ func (r *TdmysqlCloneInstanceResource) Read(ctx context.Context, req resource.Re
 	if instance == nil || instance.InstanceId == nil {
 		resp.Diagnostics.AddWarning(
 			"Resource not found",
-			fmt.Sprintf("TDSQL-C for MySQL clone instance %s not found, removing from state.", instanceId),
+			fmt.Sprintf("TDSQL Boundless(tdmysql) clone instance %s not found, removing from state.", instanceId),
 		)
 
 		resp.State.RemoveResource(ctx)
@@ -496,11 +457,12 @@ func (r *TdmysqlCloneInstanceResource) Read(ctx context.Context, req resource.Re
 }
 
 // Update handles in-place modifications. Each write API is called only when
-// an attribute it covers changed:
-//   - ModifyInstanceNetwork: vip_release_delay / vip;
+// an attribute it covers changed (same grouping as the SDKv2
+// resource_tc_tdmysql_db_instance.go update flow):
+//   - ModifyInstanceNetwork: vpc_id, subnet_id, vip_release_delay, vip;
 //   - ModifyDBInstance: hybrid_node_cpu, hybrid_node_mem, hybrid_node_num,
-//     storage_type, spec_code, full_replications;
-//   - ExpandInstance: storage_node_num;
+//     storage_type, spec_code, disk;
+//   - ExpandInstance: storage_node_num, zones, az_mode, full_replications;
 //   - ModifyDBInstanceVPort: vport;
 //   - ModifyInstanceName: instance_name;
 //   - ModifyDBInstanceSecurityGroups: security_group_ids.
@@ -530,7 +492,9 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 		return
 	}
 
-	if !plan.VipReleaseDelay.Equal(state.VipReleaseDelay) || !plan.Vip.Equal(state.Vip) {
+	// A network relocation (vpc_id / subnet_id) and the VIP inputs share one API.
+	if !plan.VpcId.Equal(state.VpcId) || !plan.SubnetId.Equal(state.SubnetId) ||
+		!plan.VipReleaseDelay.Equal(state.VipReleaseDelay) || !plan.Vip.Equal(state.Vip) {
 		modifyInstanceNetworkRequest := tdmysqlv20211122.NewModifyInstanceNetworkRequest()
 		modifyInstanceNetworkRequest.InstanceId = fwHelper.String(instanceId)
 		modifyInstanceNetworkRequest.VpcId = fwHelper.StringPointerFromValue(plan.VpcId)
@@ -540,22 +504,29 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 
 		if err := service.ModifyInstanceNetwork(ctx, modifyInstanceNetworkRequest); err != nil {
 			resp.Diagnostics.AddError(
-				"Error updating TDSQL-C for MySQL clone instance network",
+				"Error updating TDSQL Boundless(tdmysql) clone instance network",
 				fmt.Sprintf("ModifyInstanceNetwork failed: %v", err),
 			)
 
 			return
 		}
 
-		// TODO(human): ModifyInstanceNetwork is an async API but its vendored
-		// response struct carries no flow id, and the in-progress instance
-		// status values are not documented; confirm the expected post-change
-		// status with the product team and add a status wait here if needed.
+		// ModifyInstanceNetwork answers no flow id: the instance status is the
+		// only progress signal, so wait until the instance is running again
+		// before any further write API (same rule as the SDKv2 resource).
+		if err := service.WaitTdmysqlCloneInstanceRunning(ctx, instanceId, timeout); err != nil {
+			resp.Diagnostics.AddError(
+				"Error waiting for TDSQL Boundless(tdmysql) clone instance after network change",
+				fmt.Sprintf("instance network change wait failed: %v", err),
+			)
+
+			return
+		}
 	}
 
 	if !plan.HybridNodeCpu.Equal(state.HybridNodeCpu) || !plan.HybridNodeMem.Equal(state.HybridNodeMem) ||
 		!plan.HybridNodeNum.Equal(state.HybridNodeNum) || (!plan.StorageType.Equal(state.StorageType) && !plan.StorageType.IsUnknown()) ||
-		!plan.SpecCode.Equal(state.SpecCode) || !plan.FullReplications.Equal(state.FullReplications) {
+		!plan.SpecCode.Equal(state.SpecCode) || !plan.Disk.Equal(state.Disk) {
 		modifyDBInstanceRequest := tdmysqlv20211122.NewModifyDBInstanceRequest()
 		modifyDBInstanceRequest.InstanceId = fwHelper.String(instanceId)
 		// DryRun is required by the API and must be false for a real change.
@@ -566,12 +537,11 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 		modifyDBInstanceRequest.Disk = fwHelper.Int64PointerFromValue(plan.Disk)
 		modifyDBInstanceRequest.StorageType = fwHelper.StringPointerFromValue(plan.StorageType)
 		modifyDBInstanceRequest.SpecCode = fwHelper.StringPointerFromValue(plan.SpecCode)
-		modifyDBInstanceRequest.FullReplications = fwHelper.Int64PointerFromValue(plan.FullReplications)
 
 		flowId, err := service.ModifyCloneDBInstance(ctx, modifyDBInstanceRequest)
 		if err != nil {
 			resp.Diagnostics.AddError(
-				"Error modifying TDSQL-C for MySQL clone instance",
+				"Error modifying TDSQL Boundless(tdmysql) clone instance",
 				fmt.Sprintf("ModifyDBInstance failed: %v", err),
 			)
 
@@ -580,7 +550,7 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 
 		if err := service.WaitTdmysqlCloneInstanceFlowResult(ctx, flowId, timeout); err != nil {
 			resp.Diagnostics.AddError(
-				"Error waiting for TDSQL-C for MySQL clone instance modification",
+				"Error waiting for TDSQL Boundless(tdmysql) clone instance modification",
 				fmt.Sprintf("instance modification wait failed: %v", err),
 			)
 
@@ -588,15 +558,25 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 		}
 	}
 
-	if !plan.StorageNodeNum.Equal(state.StorageNodeNum) {
+	// ExpandInstance carries the cluster-shape inputs. An unknown planned zones
+	// (Optional+Computed, no user change) means "recompute" — it must NOT
+	// trigger the write API.
+	if !plan.StorageNodeNum.Equal(state.StorageNodeNum) || (!plan.Zones.Equal(state.Zones) && !plan.Zones.IsUnknown()) ||
+		!plan.AZMode.Equal(state.AZMode) || !plan.FullReplications.Equal(state.FullReplications) {
 		expandInstanceRequest := tdmysqlv20211122.NewExpandInstanceRequest()
 		expandInstanceRequest.InstanceId = fwHelper.String(instanceId)
 		expandInstanceRequest.StorageNodeNum = fwHelper.Int64PointerFromValue(plan.StorageNodeNum)
+		expandInstanceRequest.Zones = fwHelper.PointersFromList[string](ctx, plan.Zones, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		expandInstanceRequest.AZMode = fwHelper.Int64PointerFromValue(plan.AZMode)
+		expandInstanceRequest.FullReplications = fwHelper.Int64PointerFromValue(plan.FullReplications)
 
 		flowId, err := service.ExpandCloneInstance(ctx, expandInstanceRequest)
 		if err != nil {
 			resp.Diagnostics.AddError(
-				"Error expanding TDSQL-C for MySQL clone instance",
+				"Error expanding TDSQL Boundless(tdmysql) clone instance",
 				fmt.Sprintf("ExpandInstance failed: %v", err),
 			)
 
@@ -605,7 +585,7 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 
 		if err := service.WaitTdmysqlCloneInstanceFlowResult(ctx, flowId, timeout); err != nil {
 			resp.Diagnostics.AddError(
-				"Error waiting for TDSQL-C for MySQL clone instance expansion",
+				"Error waiting for TDSQL Boundless(tdmysql) clone instance expansion",
 				fmt.Sprintf("instance expansion wait failed: %v", err),
 			)
 
@@ -622,7 +602,7 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 
 		if _, err := service.ModifyCloneDBInstanceVPort(ctx, modifyDBInstanceVPortRequest); err != nil {
 			resp.Diagnostics.AddError(
-				"Error updating TDSQL-C for MySQL clone instance port",
+				"Error updating TDSQL Boundless(tdmysql) clone instance port",
 				fmt.Sprintf("ModifyDBInstanceVPort failed: %v", err),
 			)
 
@@ -637,7 +617,7 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 
 		if err := service.ModifyCloneInstanceName(ctx, modifyInstanceNameRequest); err != nil {
 			resp.Diagnostics.AddError(
-				"Error updating TDSQL-C for MySQL clone instance name",
+				"Error updating TDSQL Boundless(tdmysql) clone instance name",
 				fmt.Sprintf("ModifyInstanceName failed: %v", err),
 			)
 
@@ -655,7 +635,7 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 
 		if err := service.ModifyCloneDBInstanceSecurityGroups(ctx, modifyDBInstanceSecurityGroupsRequest); err != nil {
 			resp.Diagnostics.AddError(
-				"Error updating TDSQL-C for MySQL clone instance security groups",
+				"Error updating TDSQL Boundless(tdmysql) clone instance security groups",
 				fmt.Sprintf("ModifyDBInstanceSecurityGroups failed: %v", err),
 			)
 
@@ -666,13 +646,13 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 	// Read-back.
 	instance, err := service.DescribeTdmysqlDbInstanceById(ctx, instanceId)
 	if err != nil {
-		resp.Diagnostics.AddError("Error reading TDSQL-C for MySQL clone instance after update", err.Error())
+		resp.Diagnostics.AddError("Error reading TDSQL Boundless(tdmysql) clone instance after update", err.Error())
 		return
 	}
 
 	if instance == nil {
 		resp.Diagnostics.AddError(
-			"TDSQL-C for MySQL clone instance not readable after update",
+			"TDSQL Boundless(tdmysql) clone instance not readable after update",
 			fmt.Sprintf("instance %s cannot be read back", instanceId),
 		)
 
@@ -680,7 +660,7 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 	}
 
 	plan.Id = state.Id
-	applyTdmysqlCloneInstanceReadBack(&plan, instance)
+	applyTdmysqlCloneInstanceReadBack(ctx, &plan, instance, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -709,7 +689,7 @@ func (r *TdmysqlCloneInstanceResource) Delete(ctx context.Context, req resource.
 
 	if err := service.IsolateCloneDBInstance(ctx, isolateDBInstanceRequest, instanceId); err != nil {
 		resp.Diagnostics.AddError(
-			"Error isolating TDSQL-C for MySQL clone instance",
+			"Error isolating TDSQL Boundless(tdmysql) clone instance",
 			fmt.Sprintf("IsolateDBInstance failed: %v", err),
 		)
 
@@ -718,7 +698,7 @@ func (r *TdmysqlCloneInstanceResource) Delete(ctx context.Context, req resource.
 
 	if err := service.WaitTdmysqlCloneInstanceIsolated(ctx, instanceId, timeout); err != nil {
 		resp.Diagnostics.AddError(
-			"Error waiting for TDSQL-C for MySQL clone instance isolation",
+			"Error waiting for TDSQL Boundless(tdmysql) clone instance isolation",
 			fmt.Sprintf("instance isolation wait failed: %v", err),
 		)
 
@@ -730,7 +710,7 @@ func (r *TdmysqlCloneInstanceResource) Delete(ctx context.Context, req resource.
 
 	if err := service.DestroyCloneDBInstance(ctx, destroyInstancesRequest, instanceId); err != nil {
 		resp.Diagnostics.AddError(
-			"Error destroying TDSQL-C for MySQL clone instance",
+			"Error destroying TDSQL Boundless(tdmysql) clone instance",
 			fmt.Sprintf("DestroyInstances failed: %v", err),
 		)
 
@@ -739,7 +719,7 @@ func (r *TdmysqlCloneInstanceResource) Delete(ctx context.Context, req resource.
 
 	if err := service.WaitTdmysqlCloneInstanceDestroyed(ctx, instanceId, timeout); err != nil {
 		resp.Diagnostics.AddError(
-			"Error waiting for TDSQL-C for MySQL clone instance destruction",
+			"Error waiting for TDSQL Boundless(tdmysql) clone instance destruction",
 			fmt.Sprintf("instance destruction wait failed: %v", err),
 		)
 
@@ -789,7 +769,7 @@ func refreshTdmysqlCloneInstanceModel(ctx context.Context, m *TdmysqlCloneInstan
 // state to equal the plan wherever the plan was KNOWN, so a KNOWN planned
 // value (user-set) stays VERBATIM and only an UNKNOWN planned value adopts
 // the cloud value.
-func applyTdmysqlCloneInstanceReadBack(m *TdmysqlCloneInstanceResourceModel, instance *tdmysqlv20211122.DescribeDBInstanceDetailResponseParams) {
+func applyTdmysqlCloneInstanceReadBack(ctx context.Context, m *TdmysqlCloneInstanceResourceModel, instance *tdmysqlv20211122.DescribeDBInstanceDetailResponseParams, diags *diag.Diagnostics) {
 	if instance == nil {
 		return
 	}
@@ -804,6 +784,14 @@ func applyTdmysqlCloneInstanceReadBack(m *TdmysqlCloneInstanceResourceModel, ins
 
 	if m.StorageType.IsUnknown() {
 		m.StorageType = fwHelper.StringPointerValueOrNull(instance.StorageType)
+	}
+
+	if m.CreateVersion.IsUnknown() {
+		m.CreateVersion = fwHelper.StringPointerValueOrNull(instance.CreateVersion)
+	}
+
+	if m.Zones.IsUnknown() {
+		m.Zones = fwHelper.ListFromPointers[string](ctx, types.StringType, instance.Zones, diags)
 	}
 }
 
@@ -821,6 +809,14 @@ func normalizeTdmysqlCloneInstanceComputedUnknowns(m *TdmysqlCloneInstanceResour
 
 	if m.StorageType.IsUnknown() {
 		m.StorageType = types.StringNull()
+	}
+
+	if m.CreateVersion.IsUnknown() {
+		m.CreateVersion = types.StringNull()
+	}
+
+	if m.Zones.IsUnknown() {
+		m.Zones = types.ListNull(types.StringType)
 	}
 }
 

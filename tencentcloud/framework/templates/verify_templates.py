@@ -485,6 +485,46 @@ def run(args, label):
     return proc.returncode
 
 
+_TIME_NS = {"ns": 1, "us": 10 ** 3, "ms": 10 ** 6, "s": 10 ** 9, "m": 60 * 10 ** 9, "h": 3600 * 10 ** 9}
+
+
+def _duration_ns(text):
+    """`15m` / `30s` / `1h` -> nanoseconds; None when it is not a duration."""
+    m = re.fullmatch(r"(\d+)(ns|us|ms|s|m|h)", text)
+    return int(m.group(1)) * _TIME_NS[m.group(2)] if m else None
+
+
+def check_timeout_defaults():
+    """The built-in timeout is declared ONCE (a `N * time.<unit>` constant) and
+    repeated in the timeouts descriptions ("Default is `15m`.") and in the md
+    the draft generator derives from them. The copies must agree: edit the
+    constant without the text and the schema documentation lies to the user."""
+    problems = []
+    for tmpl in sorted(TPL.glob("*_template.go.tmpl")):
+        if "_test_" in tmpl.name:
+            continue
+        text = tmpl.read_text()
+        consts = re.findall(r"^const default\w+ = (\d+) \* time\.(\w+)$", text, re.M)
+        stated = re.findall(r"Default is `([^`]+)`", text)
+        if not consts and not stated:
+            continue
+        if len(consts) != 1:
+            problems.append(f"{tmpl.name}: expected exactly one `const default... = N * time.<unit>`, found {consts}")
+            continue
+        value, name = consts[0]
+        want_ns = int(value) * _TIME_NS[{"Nanosecond": "ns", "Microsecond": "us", "Millisecond": "ms",
+                                         "Second": "s", "Minute": "m", "Hour": "h"}.get(name, "")]
+        for item in stated:
+            if _duration_ns(item) != want_ns:
+                problems.append(f"{tmpl.name}: description says \"Default is `{item}`\" but the constant is {value} * time.{name}")
+        if not stated:
+            problems.append(f"{tmpl.name}: declares {consts[0]} but no description states \"Default is `...`\"")
+    print(f"--- timeout default constant vs descriptions: {len(problems)} problem(s)")
+    for line in problems:
+        print("   ", line)
+    return len(problems)
+
+
 def check_doc_references():
     """Closed loop between the skill docs and the tooling: every script /
     template a skill doc tells the agent to run or read must exist, and every
@@ -531,6 +571,16 @@ STALE_DOC_PHRASES = (
     "全局配置",
     "GLOBAL CONFIG",
     "GLOBAL:",
+    # the UseStateForUnknown rule is a decision table (conventions 2 rule 5);
+    # these were the wording of the older "only id" policy
+    "预批准",
+    "pre-approved",
+    "默认一律不加",
+    # the shared workflow / gate rules live in tf-fw-codegen-common and
+    # conventions; a sub-skill restating them is how the copies drifted
+    "编译零容忍",
+    "use_skill",
+    "--draft --write",
 )
 NON_RESOURCE_TEMPLATES = ("action_template.go.tmpl", "datasource_template.go.tmpl",
                           "ephemeral_resource_template.go.tmpl")
@@ -626,8 +676,9 @@ def check_negative_gates():
            "Default is forbidden")
     # Nested PlanModifiers are LEGAL (the framework executes them while the
     # parent object plan is known): the gate must NOT report a nested
-    # RequiresReplace. UseStateForUnknown, by contrast, is forbidden outside
-    # the top-level `id` (project default policy).
+    # RequiresReplace. UseStateForUnknown, by contrast, is reported outside
+    # the decision table's allowed cases (conventions rule 5): a stable
+    # Optional+Computed+RequiresReplace attribute and identifier attributes.
     nested_ok = go_source(
         '\t\t\t"c": schema.SingleNestedAttribute{Optional: true, Attributes: map[string]schema.Attribute{\n'
         '\t\t\t\t"d": schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{'
@@ -643,6 +694,13 @@ def check_negative_gates():
                '\t\t\t"c": schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{'
                'stringplanmodifier.UseStateForUnknown()}},')),
            "not used by default")
+    allowed_usfu = check_md_hcl.check_schema_flags(go_source(
+        '\t\t\t"arn": schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{'
+        'stringplanmodifier.UseStateForUnknown()}},\n'
+        '\t\t\t"zone_id": schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{'
+        'stringplanmodifier.RequiresReplace(), stringplanmodifier.UseStateForUnknown()}},'))
+    if allowed_usfu:
+        problems.append(f"SCHEMA: a UseStateForUnknown allowed by the decision table is reported: {allowed_usfu}")
     expect("SCHEMA UseStateForUnknown on a nested attribute",
            check_md_hcl.check_schema_flags(go_source(
                '\t\t\t"c": schema.SingleNestedAttribute{Optional: true, Attributes: map[string]schema.Attribute{\n'
@@ -687,6 +745,7 @@ def main():
         failed += check_validator() != 0
         failed += check_md_hcl_gate() != 0
         failed += check_helper_docs() != 0
+        failed += check_timeout_defaults() != 0
         failed += check_doc_references() != 0
         failed += check_doc_invariants() != 0
         failed += check_negative_gates() != 0

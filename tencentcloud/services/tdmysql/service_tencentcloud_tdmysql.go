@@ -1183,6 +1183,43 @@ func (me *TdmysqlService) WaitTdmysqlCloneInstanceIsolated(ctx context.Context, 
 	return
 }
 
+// WaitTdmysqlCloneInstanceRunning is the instance-status wait after an
+// in-place network change of a clone instance (ModifyInstanceNetwork): that
+// API answers no flow id, so the instance status is the only progress signal
+// — it polls DescribeDBInstanceDetail until the status is running (same rule
+// as the SDKv2 resource_tc_tdmysql_db_instance.go update flow).
+func (me *TdmysqlService) WaitTdmysqlCloneInstanceRunning(ctx context.Context, instanceId string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tdmysqlv20211122.NewDescribeDBInstanceDetailRequest()
+	)
+
+	request.InstanceId = helper.String(instanceId)
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTdmysqlV20211122Client().DescribeDBInstanceDetail(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil || response.Response.Status == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeDBInstanceDetail instance %s returns empty status", instanceId))
+		}
+
+		if *response.Response.Status == DB_INSTANCE_STATUS_RUNNING {
+			return nil
+		}
+
+		return resource.RetryableError(fmt.Errorf("waiting for tdmysql clone instance %s to be running, status is %s.", instanceId, *response.Response.Status))
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, instance[%s], reason[%s]\n", logId, request.GetAction(), instanceId, err.Error())
+	}
+
+	return
+}
+
 // WaitTdmysqlCloneInstanceDestroyed is the instance-status wait for the
 // destroy stage of clone instance deletion: it polls
 // DescribeDBInstanceDetail until the destroy is confirmed. The SDK answers

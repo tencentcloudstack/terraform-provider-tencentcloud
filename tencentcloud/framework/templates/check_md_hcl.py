@@ -62,6 +62,9 @@ sys.dont_write_bytecode = True
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import check_go_symbols  # noqa: E402  (strip_comments, for reading Go method bodies)
+
 KIND_BY_TYPE = {
     "SingleNestedAttribute": "obj", "ObjectAttribute": "obj",
     "MapAttribute": "obj", "MapNestedAttribute": "obj",
@@ -255,6 +258,8 @@ def _go_node(tk):
             "optional": _go_true(fields.get("Optional")), "computed": _go_true(fields.get("Computed")),
             "children": {}, "elem": None, "elem_type": _go_last_word(fields.get("ElementType")),
             "requires_replace": "RequiresReplace" in _go_text(fields.get("PlanModifiers")),
+            "uses_state_for_unknown": "UseStateForUnknown" in _go_text(fields.get("PlanModifiers")),
+            "write_only": _go_true(fields.get("WriteOnly")),
             "plan_modifiers": _go_text(fields.get("PlanModifiers")),
             "has_default": any(k.startswith("Default") for k in fields)}  # Default / DefaultValue / ...
     if name in _MAP_KINDS:
@@ -1116,14 +1121,28 @@ def check_schema_flags(go_src):
             p = f"{path}.{name}" if path else name
             kind = node.get("kind")
             if "UseStateForUnknown" in (node.get("plan_modifiers") or ""):
-                # Project default: NO UseStateForUnknown at all, except the
-                # top-level `id` (stable identity). Interfaces differ in which
-                # fields they echo, so a blanket modifier invites stale plans
-                # and "inconsistent result after apply". Accept "(known after
-                # apply)" and resolve it in the apply read-back.
-                if nested or name != "id":
-                    problems.append(f"`{p}`: UseStateForUnknown is not used by default (only the top-level `id` "
-                                    "is pre-approved) — accept (known after apply) and resolve it in the apply read-back")
+                # Decision table (conventions section 2 rule 5): NOT used by
+                # default. The mechanical sides of the table:
+                #  - recommended on a top-level Optional+Computed+RequiresReplace
+                #    attribute (rule 6): without it an omitted value is planned
+                #    UNKNOWN, differs from the known prior state, RequiresReplace
+                #    fires and EVERY plan replaces the resource (verified against
+                #    Terraform v1.15);
+                #  - as needed on stable identifier attributes (id / *_id / arn
+                #    / *_arn);
+                #  - reported anywhere else — ordinary Computed, ordinary
+                #    Optional+Computed, nested: a blanket modifier invites
+                #    stale plans and "inconsistent result after apply". Accept
+                #    "(known after apply)" and resolve it in the apply read-back.
+                # Whether an API value is stable cannot be checked mechanically:
+                # a reported attribute needs a documented reason or no modifier.
+                identifier = re.fullmatch(r"(?:[a-z0-9]+_)?(?:id|arn)", name) is not None
+                stable_oc_rr = node.get("optional") and node.get("computed") and node.get("requires_replace")
+                if nested or not (identifier or stable_oc_rr):
+                    problems.append(f"`{p}`: UseStateForUnknown is not used by default — it is recommended on a stable "
+                                    "Optional+Computed+RequiresReplace attribute and used as needed on stable identifier "
+                                    "attributes (id / *_id / arn / *_arn); elsewhere accept (known after apply) and "
+                                    "resolve it in the apply read-back")
             if kind is None or (node.get("type") or "").endswith("Block"):
                 pass
             elif not (node.get("required") or node.get("optional") or node.get("computed")):
@@ -1146,6 +1165,141 @@ def check_schema_flags(go_src):
     return problems
 
 
+def _go_blank(src):
+    """Source with comments, raw strings and string literals blanked (braces
+    in prose or in strings must not confuse brace / paren counting)."""
+    text = check_go_symbols.strip_comments(src)
+    text = re.sub(r"`[^`]*`", "``", text)
+    return re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', text)
+
+
+def _go_block(text, start):
+    """`{ ... }` block starting at text[start] (a `{`)."""
+    depth = 0
+    for i in range(start, len(text)):
+        depth += text[i] == "{"
+        depth -= text[i] == "}"
+        if depth == 0:
+            return text[start:i + 1]
+    return text[start:]
+
+
+def _go_method_body(src, method):
+    """Body of `func (r *T) <method>(ctx context.Context, ...) { ... }`
+    (None when the file has no such method)."""
+    text = _go_blank(src)
+    m = re.search(r"\nfunc \([a-z]+ \*?\w+\) %s\(ctx context.Context" % method, text)
+    return _go_block(text, text.index("{", m.start())) if m else None
+
+
+def _go_plan_closure(src, entry_body, var="plan"):
+    """The entry method body plus every function body it (transitively) hands
+    `var` / `&var` to (default `plan`) — the shared `applyXxx(ctx, service,
+    &plan, ...)` of a config resource, an `expandXxx(ctx, plan, ...)` helper,
+    the `refreshXxx(ctx, &state, ...)` of Read ... Attribute access then lives
+    in those helpers, so the analysis must follow them."""
+    text, seen, todo, bodies = _go_blank(src), set(), [entry_body], []
+    while todo and len(seen) < 64:
+        body = todo.pop()
+        bodies.append(body)
+        for m in re.finditer(r"(?<![&\w.])&?%s\b" % var, body):
+            i, depth = m.start(), 0
+            while i > 0:  # walk back to the `(` of the call that receives plan
+                ch = body[i - 1]
+                if ch in ")]":
+                    depth += 1
+                elif ch in "([":
+                    if depth == 0:
+                        break
+                    depth -= 1
+                i -= 1
+            called = re.search(r"([A-Za-z_]\w*)$", body[:i - 1]) if i > 0 else None
+            key = called.group(1) if called else None
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            f = re.search(r"\nfunc (?:\([a-z]+ \*?\w+\) )?%s\(" % key, text)
+            if f:  # methods of the framework (resp.State.Set) are not in this file
+                todo.append(_go_block(text, text.index("{", f.start())))
+    return "".join(bodies)
+
+
+def check_write_coverage(go_src):
+    """Consistency between the schema and the write path of a managed resource
+    (conventions section 7.0 rules 14-15), checked mechanically:
+
+    PICK-ONE  an attribute whose change Update acts on (`!plan.X.Equal(state.X)`
+              is a trigger of a write API) must not carry RequiresReplace:
+              Terraform replaces the resource instead, so the Update code is
+              dead and the description "updated in place" is a lie. (A
+              RequiresReplace locator merely CARRIED in a request as addressing
+              context is fine and is not reported.)
+    LOST      a RequiresReplace attribute Create does not send: a changed value
+              replaces the resource and is still never applied.
+    DROPPED   a settable attribute no write request ever sends: the cloud never
+              sees the value while state records it.
+
+    Resources only (a datasource / action / ephemeral has no Update)."""
+    facts, root = go_facts(go_src), parse_schema(go_src)
+    if root is None or facts["kind"] != "resource":
+        return []
+    create_body, update_body = _go_method_body(go_src, "Create"), _go_method_body(go_src, "Update")
+    if not create_body or not update_body:
+        return []
+    create, update = _go_plan_closure(go_src, create_body), _go_plan_closure(go_src, update_body)
+
+    problems, fields = [], {}
+    for fname, tag in re.findall(r"\n\s*(\w+)\s+[\w.\[\]*]+\s+`tfsdk:\"(\w+)\"`", go_src):
+        fields[tag] = fname
+    for name, node in root["children"].items():
+        kind, field = node.get("kind"), fields.get(name)
+        if kind is None or kind == "block" or name in ("id", "timeouts") or not field:
+            continue
+        if not (node.get("required") or node.get("optional")):  # Computed-only output
+            continue
+        if node.get("write_only"):  # never in the plan: Create/Update read it from req.Config
+            continue
+        read = r"\bplan\.%s\b(?![ \t]*=[^=])" % field  # a READ, not `plan.X = ...`
+        in_create = re.search(read, create)
+        in_update = re.search(read, update)
+        guarded = re.search(r"plan\.%s\.Equal\(state\.%s\)" % (field, field), update_body)
+        if guarded and node.get("requires_replace"):
+            problems.append(f"`{name}`: RequiresReplace, yet Update modifies it when it changes — pick ONE: in-place "
+                            "update (drop RequiresReplace) or replacement (drop the Update code); as written the Update "
+                            "code is dead and a change needlessly replaces the resource")
+        if node.get("requires_replace") and not in_create:
+            problems.append(f"`{name}`: RequiresReplace, yet Create does not send it — a changed value replaces the "
+                            "resource and is STILL not applied to the cloud (state records a value the cloud never got)")
+        if not in_create and not in_update:
+            problems.append(f"`{name}`: settable, but no write request ever sends it — the value is silently dropped")
+        # A RequiresReplace attribute must not differ from its prior state
+        # when the user did NOT touch it — otherwise every plan replaces the
+        # resource (both shapes verified against Terraform v1.15):
+        #   PERPETUAL-1: Optional+Computed is planned UNKNOWN whenever the
+        #     config omits it (and the plan has any change), unknown != the
+        #     known prior state => RequiresReplace fires on every plan.
+        #   PERPETUAL-2: a plain Optional attribute is planned NULL when the
+        #     config omits it; if Read refreshes the cloud value into state,
+        #     "cloud value -> null" is a change => replacement on every plan.
+        if (node.get("optional") and node.get("computed") and node.get("requires_replace")
+                and not node.get("uses_state_for_unknown")):
+            problems.append(f"`{name}`: Optional+Computed+RequiresReplace WITHOUT UseStateForUnknown — when the config "
+                            "omits it Terraform plans it unknown, which differs from the known prior state, so "
+                            "RequiresReplace fires and EVERY plan replaces the resource")
+        read_body = _go_plan_closure(go_src, _go_method_body(go_src, "Read") or "", var="state")
+        if node.get("optional") and not node.get("computed") and node.get("requires_replace") and re.search(
+                r"\b\w+\.%s\s*=[^=\n]*(OrPrev|ValueOrNull|ValueOrEmpty)\(" % field, read_body):
+            problems.append(f"`{name}`: Optional+RequiresReplace, yet Read refreshes the cloud value into it — when "
+                            "the config omits it the plan shows `<cloud value> -> null` and EVERY plan replaces the "
+                            "resource; stop refreshing it in Read (keep it user-set only)")
+        if not in_create and in_update and not node.get("requires_replace"):
+            problems.append(f"`{name}`: update-only (sent by Update, not by Create) — a value configured at creation is "
+                            "recorded in state but never applied: later plans see no change. Either send it right "
+                            "after the create (a create-time apply of the update API) or confirm the API really "
+                            "lacks it and mark it TODO(human)")
+    return problems
+
+
 def check_pair(go_path, md_path=None):
     go_path = pathlib.Path(go_path)
     md_path = pathlib.Path(md_path) if md_path else go_path.with_suffix(".md")
@@ -1154,6 +1308,7 @@ def check_pair(go_path, md_path=None):
     # the schema / flag checks never need the md: report them even when the
     # sibling md is still missing, so one run lists everything to fix
     out = [f"{go_path}: schema: {p}" for p in check_schema_flags(go_src)]
+    out += [f"{go_path}: schema: {p}" for p in check_write_coverage(go_src)]
     if not md_path.exists():
         return out + [f"{md_path}: sibling md missing"]
     md_text = md_path.read_text()
@@ -1355,6 +1510,51 @@ def selftest_schema():
         assert not re.search(r"^\s*(\w*DefaultValue|Default)\s*:", src, re.M), f"{tmpl.name} declares a Default"
         assert not re.search(r"resource/schema/\w*default\"", src), f"{tmpl.name} imports a default package"
         assert check_schema_flags(src) == [], (tmpl.name, check_schema_flags(src))
+
+    # the write-coverage checker must catch every schema-vs-Update contradiction
+    general = (REPO / "tencentcloud/framework/templates/general_template.go.tmpl").read_text()
+    assert check_write_coverage(general) == [], check_write_coverage(general)
+    remark_decl = '\t\t\t"remark": schema.StringAttribute{\n\t\t\t\tOptional:    true,\n\t\t\t\tComputed:    true,\n'
+    remark_field = '\tRemark   types.String `tfsdk:"remark"`    // Optional + Computed\n'
+    assert general.count(remark_decl) == 1 and general.count(remark_field) == 1
+
+    def mutated(decl_extra="", new_attr=None, extra_update_line=""):
+        src = general.replace(remark_decl, remark_decl + decl_extra)
+        if new_attr:  # (name, decl, go type): declared in the schema + the model, referenced nowhere
+            src = src.replace(remark_field, remark_field + f'\tNew{new_attr[0].title()} {new_attr[2]} `tfsdk:"{new_attr[0]}"`\n')
+            src = src.replace(remark_decl, f'\t\t\t"{new_attr[0]}": schema.StringAttribute{{{new_attr[1]}}},\n' + remark_decl)
+        return src.replace("\t\tmodifyWidgetRequest.Remark = fwHelper.StringPointerFromValue(plan.Remark)\n",
+                            "\t\tmodifyWidgetRequest.Remark = fwHelper.StringPointerFromValue(plan.Remark)\n" + extra_update_line)
+
+    for label, (src, needle) in {
+        "RequiresReplace on an attribute Update modifies": (
+            mutated(decl_extra='\t\t\t\tPlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},\n'),
+            "`remark`: RequiresReplace, yet Update modifies it"),
+        "RequiresReplace attribute Create never sends": (
+            mutated(new_attr=("lost", "Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}", "types.String")),
+            "`lost`: RequiresReplace, yet Create does not send it"),
+        "settable attribute no request ever sends": (
+            mutated(new_attr=("dropped", "Optional: true", "types.String")),
+            "`dropped`: settable, but no write request ever sends it"),
+        "update-only attribute": (
+            general.replace("\tcreateWidgetRequest.Remark = fwHelper.StringPointerFromValue(plan.Remark)\n", ""),
+            "`remark`: update-only (sent by Update, not by Create)"),
+        "a RequiresReplace locator merely carried in an update request is fine": (
+            mutated(extra_update_line='\t\tmodifyWidgetRequest.ZoneId = fwHelper.StringPointerFromValue(plan.ZoneId)\n'), None),
+        "Optional+Computed+RequiresReplace without UseStateForUnknown": (
+            general.replace("\t\t\t\t\tlistplanmodifier.UseStateForUnknown(),\n", ""),
+            "`tags`: Optional+Computed+RequiresReplace WITHOUT UseStateForUnknown"),
+        "plain Optional+RequiresReplace refreshed by Read": (
+            general.replace('\t\t\t\tComputed:    true,\n\t\t\t\tElementType: types.StringType,\n\t\t\t\tDescription: "Tag list.",',
+                            '\t\t\t\tElementType: types.StringType,\n\t\t\t\tDescription: "Tag list.",')
+                   .replace("\t\t\t\t\tlistplanmodifier.UseStateForUnknown(),\n", ""),
+            "`tags`: Optional+RequiresReplace, yet Read refreshes"),
+    }.items():
+        got = check_write_coverage(src)
+        if needle is None:
+            assert not any("`zone_id`" in g for g in got), (label, got)
+        else:
+            assert any(needle in g for g in got), f"selftest: write-coverage checker missed `{label}`: {got}"
 
     # the writing guide must state the right form for every kind of field
     guide = "\n".join(schema_skeleton(go_src))

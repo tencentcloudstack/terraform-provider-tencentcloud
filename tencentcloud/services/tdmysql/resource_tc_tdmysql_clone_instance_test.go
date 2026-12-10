@@ -96,7 +96,6 @@ func tdmysqlCloneInstanceTestModel() svtdmysql.TdmysqlCloneInstanceResourceModel
 		InstanceMode:     types.StringNull(),
 		AZMode:           types.Int64Null(),
 		PrimaryAZ:        types.StringNull(),
-		WaitSwitch:       types.Int64Null(),
 		Timeouts: resourcetimeouts.Value{Object: types.ObjectValueMust(
 			tdmysqlCloneInstanceTimeoutsAttrTypes(),
 			map[string]attr.Value{
@@ -116,6 +115,8 @@ func tdmysqlCloneInstanceTestUnknownComputed(m svtdmysql.TdmysqlCloneInstanceRes
 	m.InstanceName = types.StringUnknown()
 	m.Vport = types.Int64Unknown()
 	m.StorageType = types.StringUnknown()
+	m.CreateVersion = types.StringUnknown()
+	m.Zones = types.ListUnknown(types.StringType)
 
 	return m
 }
@@ -503,6 +504,192 @@ func TestTdmysqlCloneInstanceUpdateSuccess(t *testing.T) {
 	}
 	if got.Vport.ValueInt64() != 3308 {
 		t.Errorf("vport = %d, want the read-back value 3308 (planned unknown)", got.Vport.ValueInt64())
+	}
+}
+
+// TestTdmysqlCloneInstanceUpdateInPlacePaths verifies the in-place capability
+// synced from the SDKv2 tencentcloud_tdmysql_db_instance update flow: each
+// change reaches exactly the write API that owns it (a vpc_id / subnet_id
+// relocation -> ModifyInstanceNetwork; disk -> ModifyDBInstance;
+// storage_node_num / zones / az_mode / full_replications -> ExpandInstance)
+// and no other write API is called.
+func TestTdmysqlCloneInstanceUpdateInPlacePaths(t *testing.T) {
+	type capturedRequests struct {
+		network *tdmysqlv20211122.ModifyInstanceNetworkRequest
+		modify  *tdmysqlv20211122.ModifyDBInstanceRequest
+		expand  *tdmysqlv20211122.ExpandInstanceRequest
+	}
+
+	cases := []struct {
+		name   string
+		mutate func(m *svtdmysql.TdmysqlCloneInstanceResourceModel)
+		want   string // the ONLY write API that may be called ("" = none)
+		check  func(t *testing.T, c capturedRequests)
+	}{
+		{
+			name:   "vpc_id relocation",
+			want:   "ModifyInstanceNetwork",
+			mutate: func(m *svtdmysql.TdmysqlCloneInstanceResourceModel) { m.VpcId = types.StringValue("vpc-87654321") },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.network == nil || c.network.VpcId == nil || *c.network.VpcId != "vpc-87654321" {
+					t.Errorf("network request vpc_id = %v, want the planned vpc-87654321", c.network)
+				}
+			},
+		},
+		{
+			name: "subnet_id relocation",
+			want: "ModifyInstanceNetwork",
+			mutate: func(m *svtdmysql.TdmysqlCloneInstanceResourceModel) {
+				m.SubnetId = types.StringValue("subnet-87654321")
+			},
+			check: func(t *testing.T, c capturedRequests) {
+				if c.network == nil || c.network.SubnetId == nil || *c.network.SubnetId != "subnet-87654321" {
+					t.Errorf("network request subnet_id = %v, want the planned subnet-87654321", c.network)
+				}
+			},
+		},
+		{
+			name:   "disk",
+			want:   "ModifyDBInstance",
+			mutate: func(m *svtdmysql.TdmysqlCloneInstanceResourceModel) { m.Disk = types.Int64Value(500) },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.modify == nil || c.modify.Disk == nil || *c.modify.Disk != 500 {
+					t.Errorf("modify request disk = %v, want the planned 500", c.modify)
+				}
+			},
+		},
+		{
+			name: "zones",
+			want: "ExpandInstance",
+			mutate: func(m *svtdmysql.TdmysqlCloneInstanceResourceModel) {
+				m.Zones = types.ListValueMust(types.StringType, []attr.Value{types.StringValue("ap-guangzhou-1"), types.StringValue("ap-guangzhou-2")})
+			},
+			check: func(t *testing.T, c capturedRequests) {
+				if c.expand == nil || len(c.expand.Zones) != 2 || *c.expand.Zones[0] != "ap-guangzhou-1" || *c.expand.Zones[1] != "ap-guangzhou-2" {
+					t.Errorf("expand request zones = %v, want the planned 2-element list", c.expand)
+				}
+			},
+		},
+		{
+			name:   "az_mode",
+			want:   "ExpandInstance",
+			mutate: func(m *svtdmysql.TdmysqlCloneInstanceResourceModel) { m.AZMode = types.Int64Value(3) },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.expand == nil || c.expand.AZMode == nil || *c.expand.AZMode != 3 {
+					t.Errorf("expand request az_mode = %v, want the planned 3", c.expand)
+				}
+			},
+		},
+		{
+			name:   "full_replications",
+			want:   "ExpandInstance",
+			mutate: func(m *svtdmysql.TdmysqlCloneInstanceResourceModel) { m.FullReplications = types.Int64Value(2) },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.expand == nil || c.expand.FullReplications == nil || *c.expand.FullReplications != 2 {
+					t.Errorf("expand request full_replications = %v, want the planned 2", c.expand)
+				}
+			},
+		},
+		{
+			// zones is Optional+Computed: an unknown planned value is "the user
+			// did not change it", never a trigger of the write API.
+			name:   "unknown zones is not a change",
+			want:   "",
+			mutate: func(m *svtdmysql.TdmysqlCloneInstanceResourceModel) { m.Zones = types.ListUnknown(types.StringType) },
+			check:  func(t *testing.T, c capturedRequests) {},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			patches := gomonkey.NewPatches()
+			defer patches.Reset()
+
+			ctx := newTdmysqlCloneInstanceTestContext(t)
+			tdmysqlClient := patchTdmysqlCloneInstanceSdkClient(patches, ctx.client)
+
+			calls := map[string]int{}
+			var captured capturedRequests
+			record := func(api string) { calls[api]++ }
+			patches.ApplyMethodFunc(tdmysqlClient, "ModifyInstanceNetwork", func(req *tdmysqlv20211122.ModifyInstanceNetworkRequest) (*tdmysqlv20211122.ModifyInstanceNetworkResponse, error) {
+				record("ModifyInstanceNetwork")
+				captured.network = req
+
+				return &tdmysqlv20211122.ModifyInstanceNetworkResponse{Response: &tdmysqlv20211122.ModifyInstanceNetworkResponseParams{
+					RequestId: tdmysqlCloneInstanceStr("fake-request-id"),
+				}}, nil
+			})
+			patches.ApplyMethodFunc(tdmysqlClient, "ModifyDBInstance", func(req *tdmysqlv20211122.ModifyDBInstanceRequest) (*tdmysqlv20211122.ModifyDBInstanceResponse, error) {
+				record("ModifyDBInstance")
+				captured.modify = req
+
+				return &tdmysqlv20211122.ModifyDBInstanceResponse{Response: &tdmysqlv20211122.ModifyDBInstanceResponseParams{
+					FlowId:    tdmysqlCloneInstanceInt64(tdmysqlCloneInstanceTestFlow),
+					RequestId: tdmysqlCloneInstanceStr("fake-request-id"),
+				}}, nil
+			})
+			patches.ApplyMethodFunc(tdmysqlClient, "ExpandInstance", func(req *tdmysqlv20211122.ExpandInstanceRequest) (*tdmysqlv20211122.ExpandInstanceResponse, error) {
+				record("ExpandInstance")
+				captured.expand = req
+
+				return &tdmysqlv20211122.ExpandInstanceResponse{Response: &tdmysqlv20211122.ExpandInstanceResponseParams{
+					FlowId:    tdmysqlCloneInstanceInt64(tdmysqlCloneInstanceTestFlow),
+					RequestId: tdmysqlCloneInstanceStr("fake-request-id"),
+				}}, nil
+			})
+			// the remaining write APIs must stay untouched; each call is recorded
+			patches.ApplyMethodFunc(tdmysqlClient, "ModifyDBInstanceVPort", func(req *tdmysqlv20211122.ModifyDBInstanceVPortRequest) (*tdmysqlv20211122.ModifyDBInstanceVPortResponse, error) {
+				record("ModifyDBInstanceVPort")
+
+				return &tdmysqlv20211122.ModifyDBInstanceVPortResponse{Response: &tdmysqlv20211122.ModifyDBInstanceVPortResponseParams{
+					RequestId: tdmysqlCloneInstanceStr("fake-request-id"),
+				}}, nil
+			})
+			patches.ApplyMethodFunc(tdmysqlClient, "ModifyInstanceName", func(req *tdmysqlv20211122.ModifyInstanceNameRequest) (*tdmysqlv20211122.ModifyInstanceNameResponse, error) {
+				record("ModifyInstanceName")
+
+				return &tdmysqlv20211122.ModifyInstanceNameResponse{Response: &tdmysqlv20211122.ModifyInstanceNameResponseParams{
+					RequestId: tdmysqlCloneInstanceStr("fake-request-id"),
+				}}, nil
+			})
+			patches.ApplyMethodFunc(tdmysqlClient, "ModifyDBInstanceSecurityGroups", func(req *tdmysqlv20211122.ModifyDBInstanceSecurityGroupsRequest) (*tdmysqlv20211122.ModifyDBInstanceSecurityGroupsResponse, error) {
+				record("ModifyDBInstanceSecurityGroups")
+
+				return &tdmysqlv20211122.ModifyDBInstanceSecurityGroupsResponse{Response: &tdmysqlv20211122.ModifyDBInstanceSecurityGroupsResponseParams{
+					RequestId: tdmysqlCloneInstanceStr("fake-request-id"),
+				}}, nil
+			})
+			// the flow wait succeeds at once; the instance is running for the
+			// post-network-change status wait and the final read-back
+			stubTdmysqlCloneInstanceFlowStatus(patches, tdmysqlClient, "success")
+			patches.ApplyMethodFunc(tdmysqlClient, "DescribeDBInstanceDetail", func(req *tdmysqlv20211122.DescribeDBInstanceDetailRequest) (*tdmysqlv20211122.DescribeDBInstanceDetailResponse, error) {
+				return &tdmysqlv20211122.DescribeDBInstanceDetailResponse{Response: tdmysqlCloneInstanceDetail()}, nil
+			})
+
+			plannedModel := tdmysqlCloneInstanceTestModel()
+			tc.mutate(&plannedModel)
+
+			var updateResp resource.UpdateResponse
+			updateResp.State = ctx.state(t, tdmysqlCloneInstanceTestModel())
+			ctx.resource.Update(context.Background(),
+				resource.UpdateRequest{
+					Plan:  ctx.plan(t, plannedModel),
+					State: ctx.state(t, tdmysqlCloneInstanceTestModel()),
+				}, &updateResp)
+			if updateResp.Diagnostics.HasError() {
+				t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+			}
+
+			for api, count := range calls {
+				if (api == tc.want && count != 1) || (api != tc.want && count != 0) {
+					t.Errorf("write API %s called %d time(s), want it called only for %q", api, count, tc.want)
+				}
+			}
+			if tc.want != "" && calls[tc.want] != 1 {
+				t.Errorf("write API %q was not called", tc.want)
+			}
+			tc.check(t, captured)
+		})
 	}
 }
 

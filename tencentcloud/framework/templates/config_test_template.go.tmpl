@@ -67,9 +67,11 @@ func demoWidgetConfigTestSettings() *demov20230101.WidgetSettings {
 }
 
 // demoWidgetConfigTestModel builds the terraform model used for plan/state.
-// TEMPLATE: every unset attribute carries an EXPLICIT TYPED null value — the
-// raw zero value breaks tfsdk Plan/State reflection with "Value Conversion
-// Error". One typed null per model field, none skipped; a nested object is
+// TEMPLATE: every unset attribute of a STATE model carries an EXPLICIT TYPED
+// null value — the raw zero value breaks tfsdk State reflection with "Value
+// Conversion Error". A CREATE / UPDATE plan instead marks the Computed
+// attributes unknown (see the *TestCreatePlan / *TestUpdatePlan helpers). A
+// nested object is
 // types.ObjectNull(<AttrTypes map>) or a real value built with
 // types.ObjectValueMust (test-only: the literal is known to be valid).
 func demoWidgetConfigTestModel() svdemo.DemoWidgetConfigResourceModel {
@@ -84,6 +86,31 @@ func demoWidgetConfigTestModel() svdemo.DemoWidgetConfigResourceModel {
 		UpdateTime: types.StringNull(),
 		Modifier:   types.StringNull(),
 	}
+}
+
+// demoWidgetConfigTestCreatePlan is the plan of a real CREATE: every Computed attribute (`id`
+// included) is UNKNOWN there — the framework marks a config-null top-level
+// Computed attribute unknown — so the apply path must resolve each of them; a
+// plan that already carries the expected values would let an apply that sets
+// nothing still pass the assertions.
+func demoWidgetConfigTestCreatePlan() svdemo.DemoWidgetConfigResourceModel {
+	m := demoWidgetConfigTestModel()
+	m.Id = types.StringUnknown()
+	m.UpdateTime = types.StringUnknown()
+	m.Modifier = types.StringUnknown()
+
+	return m
+}
+
+// demoWidgetConfigTestUpdatePlan is the plan of a real UPDATE: the config leaves update_time /
+// modifier out, so the framework plans them UNKNOWN (no UseStateForUnknown by
+// default); `id` keeps its prior state value.
+func demoWidgetConfigTestUpdatePlan() svdemo.DemoWidgetConfigResourceModel {
+	m := demoWidgetConfigTestModel()
+	m.UpdateTime = types.StringUnknown()
+	m.Modifier = types.StringUnknown()
+
+	return m
 }
 
 // patchDemoWidgetConfigSdkClient stubs the versioned client accessor and
@@ -188,7 +215,7 @@ func TestDemoWidgetConfigCreateSuccess(t *testing.T) {
 	})
 	stubDemoWidgetConfigDescribe(patches, demoClient, demoWidgetConfigTestSettings())
 
-	model := demoWidgetConfigTestModel()
+	model := demoWidgetConfigTestCreatePlan()
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
@@ -420,7 +447,7 @@ func TestDemoWidgetConfigUpdateSuccess(t *testing.T) {
 	updateResp.State = ctx.state(t, demoWidgetConfigTestModel())
 	ctx.resource.Update(context.Background(),
 		resource.UpdateRequest{
-			Plan:  ctx.plan(t, demoWidgetConfigTestModel()),
+			Plan:  ctx.plan(t, demoWidgetConfigTestUpdatePlan()),
 			State: ctx.state(t, demoWidgetConfigTestModel()),
 		}, &updateResp)
 	if updateResp.Diagnostics.HasError() {
@@ -466,7 +493,7 @@ func TestDemoWidgetConfigUpdateKeepsPlannedValues(t *testing.T) {
 	updateResp.State = ctx.state(t, demoWidgetConfigTestModel())
 	ctx.resource.Update(context.Background(),
 		resource.UpdateRequest{
-			Plan:  ctx.plan(t, demoWidgetConfigTestModel()),
+			Plan:  ctx.plan(t, demoWidgetConfigTestUpdatePlan()),
 			State: ctx.state(t, demoWidgetConfigTestModel()),
 		}, &updateResp)
 	if updateResp.Diagnostics.HasError() {

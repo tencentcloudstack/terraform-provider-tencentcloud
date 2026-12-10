@@ -3,9 +3,9 @@
 //
 // Structural skeleton shared with general_template.go.tmpl; the differences
 // are all attachment-specific and marked with TEMPLATE notes below:
-//   - Create = bind API(s); Delete = unbind API(s); Update is a no-op body
-//     (every mutable attribute is RequiresReplace — attachments are
-//     force-recreated, never updated in place);
+//   - Create = bind API(s); Delete = unbind API(s); Update is unreachable in
+//     practice (every configurable attribute is RequiresReplace —
+//     attachments are force-recreated, never updated in place);
 //   - the composite id comes from the codegen JSON's resource_id
 //     (`#`-joined SDK field names, e.g. "InstanceId#DiskId"): one Required
 //     id attribute per segment, joined via fwHelper.IdFormat in the given
@@ -34,7 +34,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -95,10 +94,11 @@ func (r *DemoWidgetAttachmentResource) Schema(_ context.Context, _ resource.Sche
 	resp.Schema = schema.Schema{
 		Description: "Provides a resource to attach a Demo widget to a gadget.",
 		Attributes: map[string]schema.Attribute{
-			// TEMPLATE: `id` is the ONE pre-approved UseStateForUnknown
-			// exception (a stable identity that never changes after creation).
-			// Every other attribute follows the default policy: NO
-			// UseStateForUnknown at all (conventions.md section 2).
+			// TEMPLATE: UseStateForUnknown is NOT used by default; it is used as
+			// needed on stable identifier attributes such as `id` / ARN
+			// (decision table in conventions.md section 2). No other attribute
+			// carries UseStateForUnknown (RequiresReplace on the locators and
+			// bind_mode is unrelated).
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "ID of the attachment, formatted as `gadget_id#widget_id`.",
@@ -292,19 +292,17 @@ func (r *DemoWidgetAttachmentResource) Read(ctx context.Context, req resource.Re
 		return
 	}
 
-	resp.Diagnostics.Append(refreshDemoWidgetAttachmentModel(ctx, &state, item)...)
+	refreshDemoWidgetAttachmentModel(&state, item)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-// Update is required by the resource.Resource interface. Every mutable
+// Update is required by the resource.Resource interface. Every configurable
 // attribute is RequiresReplace, so Terraform destroys and recreates the
-// attachment instead of calling this; it persists the plan unchanged.
+// attachment instead of calling this; if it is ever reached, it persists a
+// null-normalized copy of the plan (a state can never hold an unknown value).
 // TEMPLATE: fw.WithNoUpdate (embed it INSTEAD of writing this method) is the
 // alternative that turns an unexpected Update call into an explicit error
-// diagnostic; keep the no-op body below when a silent plan-persisting Update
-// is preferred. The unknown Computed values are normalized to null first — a
-// state can never hold an unknown value, so persisting the raw plan would fail
-// if this method is ever reached.
+// diagnostic.
 func (r *DemoWidgetAttachmentResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan DemoWidgetAttachmentResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -375,21 +373,21 @@ func (r *DemoWidgetAttachmentResource) ImportState(ctx context.Context, req reso
 }
 
 // refreshDemoWidgetAttachmentModel copies cloud-owned fields into the model.
-// User-configurable attributes keep the previous value when the cloud omits
-// them (fwHelper.StringValueOrPrev); Computed-only attributes (bound_at /
+// The Required locators keep the previous value when the cloud omits them
+// (fwHelper.StringValueOrPrev); Computed-only attributes (bound_at /
 // bound_status) record the truthful refreshed value, including null.
-func refreshDemoWidgetAttachmentModel(_ context.Context, m *DemoWidgetAttachmentResourceModel, item *demov20230101.WidgetBinding) diag.Diagnostics {
-	if item == nil {
-		return nil
-	}
-
+//
+// TEMPLATE: bind_mode is a PLAIN Optional + RequiresReplace attribute — Read
+// must NOT assign it from the cloud. With the config omitting it the plan is
+// null, so a cloud value in state would read as "<cloud value> -> null" and
+// replace the resource on EVERY plan. To refresh such an attribute it must
+// instead be Optional+Computed WITH UseStateForUnknown (see the general
+// template `tags`; conventions section 2 rule 6; checked by check_generated.py).
+func refreshDemoWidgetAttachmentModel(m *DemoWidgetAttachmentResourceModel, item *demov20230101.WidgetBinding) {
 	m.GadgetId = fwHelper.StringValueOrPrev(item.GadgetId, m.GadgetId)
 	m.WidgetId = fwHelper.StringValueOrPrev(item.WidgetId, m.WidgetId)
-	m.BindMode = fwHelper.StringValueOrPrev(item.BindMode, m.BindMode)
 	m.BoundAt = fwHelper.StringPointerValueOrNull(item.BoundAt)
 	m.BoundStatus = fwHelper.StringPointerValueOrNull(item.BoundStatus)
-
-	return nil
 }
 
 // applyDemoWidgetAttachmentReadBack merges the post-bind read-back into the
@@ -399,10 +397,6 @@ func refreshDemoWidgetAttachmentModel(_ context.Context, m *DemoWidgetAttachment
 // (resolved to a known value or null — never persisted as unknown). Cloud
 // drift of known values surfaces through Read in the next plan.
 func applyDemoWidgetAttachmentReadBack(m *DemoWidgetAttachmentResourceModel, item *demov20230101.WidgetBinding) {
-	if item == nil {
-		return
-	}
-
 	if m.BoundAt.IsUnknown() {
 		m.BoundAt = fwHelper.StringPointerValueOrNull(item.BoundAt)
 	}
