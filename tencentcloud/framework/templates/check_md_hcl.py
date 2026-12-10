@@ -1288,6 +1288,10 @@ def check_write_coverage(go_src):
         #   PERPETUAL-2: a plain Optional attribute is planned NULL when the
         #     config omits it; if Read refreshes the cloud value into state,
         #     "cloud value -> null" is a change => replacement on every plan.
+        #     With RequiresReplaceIfConfigured instead of RequiresReplace the
+        #     config-null case never triggers replacement, so the noise stays a
+        #     diff (no replacement) — allowed but discouraged; still flagged
+        #     because the cloud-echo difference is unresolvable noise.
         if (node.get("optional") and node.get("computed") and node.get("requires_replace")
                 and not node.get("uses_state_for_unknown")):
             problems.append(f"`{name}`: Optional+Computed+RequiresReplace WITHOUT UseStateForUnknown — when the config "
@@ -1297,8 +1301,10 @@ def check_write_coverage(go_src):
         if node.get("optional") and not node.get("computed") and node.get("requires_replace") and re.search(
                 r"\b\w+\.%s\s*=[^=\n]*(OrPrev|ValueOrNull|ValueOrEmpty)\(" % field, read_body):
             problems.append(f"`{name}`: Optional+RequiresReplace, yet Read refreshes the cloud value into it — when "
-                            "the config omits it the plan shows `<cloud value> -> null` and EVERY plan replaces the "
-                            "resource; stop refreshing it in Read (keep it user-set only)")
+                            "the config omits it the plan shows `<cloud value> -> null` on every plan (and with "
+                            "RequiresReplace it also replaces the resource); stop refreshing it in Read (keep it "
+                            "user-set only), or switch the modifier to RequiresReplaceIfConfigured() so a "
+                            "config-null change never replaces")
         if not in_create and in_update and not node.get("requires_replace"):
             problems.append(f"`{name}`: update-only (sent by Update, not by Create) — a value configured at creation is "
                             "recorded in state but never applied: later plans see no change. Either send it right "

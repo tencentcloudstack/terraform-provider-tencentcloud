@@ -18,6 +18,12 @@
 //   - import support (fw.WithImportByID or custom ImportState)
 
 // TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
+//   - Replace plan modifiers: `RequiresReplace()` when a change replaces the
+//     resource regardless of configuration (Required fields); for OPTIONAL
+//     attributes prefer `RequiresReplaceIfConfigured()` (config-null never
+//     triggers replacement — framework semantics: config != null AND
+//     plan != state). SDKv2 mapping: Optional+ForceNew and
+//     Optional+Computed+ForceNew map to RequiresReplaceIfConfigured().
 //   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
 //     the whole schema ("cannot set both Computed and Required"). "User sets it
 //     and the cloud echoes it" is Optional+Computed.

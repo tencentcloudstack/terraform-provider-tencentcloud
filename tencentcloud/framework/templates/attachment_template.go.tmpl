@@ -21,6 +21,12 @@
 // `_attachment`). Factory naming: New<Product><Name>AttachmentResource.
 
 // TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
+//   - Replace plan modifiers: `RequiresReplace()` when a change replaces the
+//     resource regardless of configuration (Required fields); for OPTIONAL
+//     attributes prefer `RequiresReplaceIfConfigured()` (config-null never
+//     triggers replacement — framework semantics: config != null AND
+//     plan != state). SDKv2 mapping: Optional+ForceNew and
+//     Optional+Computed+ForceNew map to RequiresReplaceIfConfigured().
 //   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
 //     the whole schema ("cannot set both Computed and Required"). "User sets it
 //     and the cloud echoes it" is Optional+Computed.
@@ -126,7 +132,9 @@ func (r *DemoWidgetAttachmentResource) Schema(_ context.Context, _ resource.Sche
 				Optional:    true,
 				Description: "Bind mode. Valid values: `standard`, `exclusive`.",
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
+					// optional attribute: only a user-configured change replaces
+					// the attachment (conventions section 2 rule 9)
+					stringplanmodifier.RequiresReplaceIfConfigured(),
 				},
 			},
 			// TEMPLATE: HARD RULE — Computed MINIMALISM. The DEFAULT Computed
@@ -377,12 +385,14 @@ func (r *DemoWidgetAttachmentResource) ImportState(ctx context.Context, req reso
 // (fwHelper.StringValueOrPrev); Computed-only attributes (bound_at /
 // bound_status) record the truthful refreshed value, including null.
 //
-// TEMPLATE: bind_mode is a PLAIN Optional + RequiresReplace attribute — Read
-// must NOT assign it from the cloud. With the config omitting it the plan is
-// null, so a cloud value in state would read as "<cloud value> -> null" and
-// replace the resource on EVERY plan. To refresh such an attribute it must
-// instead be Optional+Computed WITH UseStateForUnknown (see the general
-// template `tags`; conventions section 2 rule 6; checked by check_generated.py).
+// TEMPLATE: bind_mode is a PLAIN Optional attribute with
+// RequiresReplaceIfConfigured — Read must NOT assign it from the cloud. With
+// the config omitting it the plan is null, so a cloud value in state would
+// read as "<cloud value> -> null": the diff is noise on every plan and (if
+// Update ever covered it) a phantom write. If a field like this must be
+// refreshed from the cloud, it has to be Optional+Computed WITH
+// UseStateForUnknown instead (see the general template `tags`;
+// conventions section 2 rule 6; checked by check_generated.py).
 func refreshDemoWidgetAttachmentModel(m *DemoWidgetAttachmentResourceModel, item *demov20230101.WidgetBinding) {
 	m.GadgetId = fwHelper.StringValueOrPrev(item.GadgetId, m.GadgetId)
 	m.WidgetId = fwHelper.StringValueOrPrev(item.WidgetId, m.WidgetId)
