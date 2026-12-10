@@ -80,9 +80,6 @@ func tdmysqlCloneInstanceTestModel() svtdmysql.TdmysqlCloneInstanceResourceModel
 		StorageType:      types.StringNull(),
 		VipReleaseDelay:  types.Int64Null(),
 		Vip:              types.StringNull(),
-		HybridNodeCpu:    types.Int64Null(),
-		HybridNodeMem:    types.Int64Null(),
-		HybridNodeNum:    types.Int64Null(),
 		ResourceTags:     types.ListNull(types.ObjectType{AttrTypes: tdmysqlCloneInstanceResourceTagsAttrTypes()}),
 		Zones:            types.ListNull(types.StringType),
 		SecurityGroupIds: types.SetNull(types.StringType),
@@ -559,6 +556,20 @@ func TestTdmysqlCloneInstanceUpdateInPlacePaths(t *testing.T) {
 			},
 		},
 		{
+			// SDKv2 parity: a changed storage_node_cpu reaches the API through
+			// the same request field the SDKv2 resource writes
+			// via the ModifyDBInstance HybridNodeCpu request field — the same
+			// field the SDKv2 resource writes.
+			name:   "storage_node_cpu",
+			want:   "ModifyDBInstance",
+			mutate: func(m *svtdmysql.TdmysqlCloneInstanceResourceModel) { m.StorageNodeCpu = types.Int64Value(8) },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.modify == nil || c.modify.HybridNodeCpu == nil || *c.modify.HybridNodeCpu != 8 {
+					t.Errorf("modify request hybrid_node_cpu = %v, want the planned storage_node_cpu 8", c.modify)
+				}
+			},
+		},
+		{
 			name: "zones",
 			want: "ExpandInstance",
 			mutate: func(m *svtdmysql.TdmysqlCloneInstanceResourceModel) {
@@ -589,6 +600,14 @@ func TestTdmysqlCloneInstanceUpdateInPlacePaths(t *testing.T) {
 					t.Errorf("expand request full_replications = %v, want the planned 2", c.expand)
 				}
 			},
+		},
+		{
+			// full_replications is Optional+Computed: an unknown planned value
+			// (the user did not change it) must NOT trigger the write API.
+			name:   "unknown full_replications is not a change",
+			want:   "",
+			mutate: func(m *svtdmysql.TdmysqlCloneInstanceResourceModel) { m.FullReplications = types.Int64Unknown() },
+			check:  func(t *testing.T, c capturedRequests) {},
 		},
 		{
 			// zones is Optional+Computed: an unknown planned value is "the user

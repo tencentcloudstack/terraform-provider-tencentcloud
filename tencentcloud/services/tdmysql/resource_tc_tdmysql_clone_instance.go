@@ -78,9 +78,6 @@ type TdmysqlCloneInstanceResourceModel struct {
 	SecurityGroupIds types.Set              `tfsdk:"security_group_ids"`
 	VipReleaseDelay  types.Int64            `tfsdk:"vip_release_delay"`
 	Vip              types.String           `tfsdk:"vip"`
-	HybridNodeCpu    types.Int64            `tfsdk:"hybrid_node_cpu"`
-	HybridNodeMem    types.Int64            `tfsdk:"hybrid_node_mem"`
-	HybridNodeNum    types.Int64            `tfsdk:"hybrid_node_num"`
 	AZMode           types.Int64            `tfsdk:"az_mode"`
 	PrimaryAZ        types.String           `tfsdk:"primary_az"`
 }
@@ -167,11 +164,11 @@ func (r *TdmysqlCloneInstanceResource) Schema(ctx context.Context, _ resource.Sc
 			},
 			"storage_node_cpu": schema.Int64Attribute{
 				Optional:    true,
-				Description: "Number of storage node CPU cores.",
+				Description: "Number of storage node CPU cores. Updated in place through the ModifyDBInstance API.",
 			},
 			"storage_node_mem": schema.Int64Attribute{
 				Optional:    true,
-				Description: "Storage node memory size.",
+				Description: "Storage node memory size. Updated in place through the ModifyDBInstance API.",
 			},
 			"create_version": schema.StringAttribute{
 				Optional:    true,
@@ -217,6 +214,7 @@ func (r *TdmysqlCloneInstanceResource) Schema(ctx context.Context, _ resource.Sc
 			},
 			"full_replications": schema.Int64Attribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Number of all-capability replicas, range 1-3. Updated in place through the ExpandInstance API.",
 			},
 			"instance_mode": schema.StringAttribute{
@@ -241,18 +239,6 @@ func (r *TdmysqlCloneInstanceResource) Schema(ctx context.Context, _ resource.Sc
 			"vip": schema.StringAttribute{
 				Optional:    true,
 				Description: "Specify the vip to change; if left empty, a random vip is used.",
-			},
-			"hybrid_node_cpu": schema.Int64Attribute{
-				Optional:    true,
-				Description: "Number of peer node CPU cores; if not passed, the current value is kept. Updated in place through the ModifyDBInstance API.",
-			},
-			"hybrid_node_mem": schema.Int64Attribute{
-				Optional:    true,
-				Description: "Peer node memory size in GB; if not passed, the current value is kept. Updated in place through the ModifyDBInstance API.",
-			},
-			"hybrid_node_num": schema.Int64Attribute{
-				Optional:    true,
-				Description: "Number of peer nodes; if not passed, the current value is kept. Updated in place through the ModifyDBInstance API.",
 			},
 			"az_mode": schema.Int64Attribute{
 				Optional:    true,
@@ -460,8 +446,9 @@ func (r *TdmysqlCloneInstanceResource) Read(ctx context.Context, req resource.Re
 // an attribute it covers changed (same grouping as the SDKv2
 // resource_tc_tdmysql_db_instance.go update flow):
 //   - ModifyInstanceNetwork: vpc_id, subnet_id, vip_release_delay, vip;
-//   - ModifyDBInstance: hybrid_node_cpu, hybrid_node_mem, hybrid_node_num,
-//     storage_type, spec_code, disk;
+//   - ModifyDBInstance: storage_type, spec_code, disk,
+//     storage_node_cpu, storage_node_mem (the HybridNode* request fields —
+//     SDKv2 parity);
 //   - ExpandInstance: storage_node_num, zones, az_mode, full_replications;
 //   - ModifyDBInstanceVPort: vport;
 //   - ModifyInstanceName: instance_name;
@@ -524,16 +511,18 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 		}
 	}
 
-	if !plan.HybridNodeCpu.Equal(state.HybridNodeCpu) || !plan.HybridNodeMem.Equal(state.HybridNodeMem) ||
-		!plan.HybridNodeNum.Equal(state.HybridNodeNum) || (!plan.StorageType.Equal(state.StorageType) && !plan.StorageType.IsUnknown()) ||
-		!plan.SpecCode.Equal(state.SpecCode) || !plan.Disk.Equal(state.Disk) {
+	// Update groups follow the SDKv2 resource_tc_tdmysql_db_instance.go flow:
+	// storage_node_cpu / storage_node_mem are sent through the same
+	// HybridNode* request fields the SDKv2 resource writes.
+	if (!plan.StorageType.Equal(state.StorageType) && !plan.StorageType.IsUnknown()) ||
+		!plan.SpecCode.Equal(state.SpecCode) || !plan.Disk.Equal(state.Disk) ||
+		!plan.StorageNodeCpu.Equal(state.StorageNodeCpu) || !plan.StorageNodeMem.Equal(state.StorageNodeMem) {
 		modifyDBInstanceRequest := tdmysqlv20211122.NewModifyDBInstanceRequest()
 		modifyDBInstanceRequest.InstanceId = fwHelper.String(instanceId)
 		// DryRun is required by the API and must be false for a real change.
 		modifyDBInstanceRequest.DryRun = fwHelper.Bool(false)
-		modifyDBInstanceRequest.HybridNodeCpu = fwHelper.Int64PointerFromValue(plan.HybridNodeCpu)
-		modifyDBInstanceRequest.HybridNodeMem = fwHelper.Int64PointerFromValue(plan.HybridNodeMem)
-		modifyDBInstanceRequest.HybridNodeNum = fwHelper.Int64PointerFromValue(plan.HybridNodeNum)
+		modifyDBInstanceRequest.HybridNodeCpu = fwHelper.Int64PointerFromValue(plan.StorageNodeCpu)
+		modifyDBInstanceRequest.HybridNodeMem = fwHelper.Int64PointerFromValue(plan.StorageNodeMem)
 		modifyDBInstanceRequest.Disk = fwHelper.Int64PointerFromValue(plan.Disk)
 		modifyDBInstanceRequest.StorageType = fwHelper.StringPointerFromValue(plan.StorageType)
 		modifyDBInstanceRequest.SpecCode = fwHelper.StringPointerFromValue(plan.SpecCode)
@@ -558,11 +547,12 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 		}
 	}
 
-	// ExpandInstance carries the cluster-shape inputs. An unknown planned zones
-	// (Optional+Computed, no user change) means "recompute" — it must NOT
-	// trigger the write API.
+	// ExpandInstance carries the cluster-shape inputs. An unknown planned
+	// zones / full_replications (Optional+Computed, no user change) means
+	// "recompute" — it must NOT trigger the write API.
 	if !plan.StorageNodeNum.Equal(state.StorageNodeNum) || (!plan.Zones.Equal(state.Zones) && !plan.Zones.IsUnknown()) ||
-		!plan.AZMode.Equal(state.AZMode) || !plan.FullReplications.Equal(state.FullReplications) {
+		!plan.AZMode.Equal(state.AZMode) ||
+		(!plan.FullReplications.Equal(state.FullReplications) && !plan.FullReplications.IsUnknown()) {
 		expandInstanceRequest := tdmysqlv20211122.NewExpandInstanceRequest()
 		expandInstanceRequest.InstanceId = fwHelper.String(instanceId)
 		expandInstanceRequest.StorageNodeNum = fwHelper.Int64PointerFromValue(plan.StorageNodeNum)
@@ -752,8 +742,10 @@ func refreshTdmysqlCloneInstanceModel(ctx context.Context, m *TdmysqlCloneInstan
 	m.Disk = fwHelper.Int64ValueOrPrev(instance.Disk, m.Disk)
 	m.StorageNodeNum = fwHelper.Int64ValueOrPrev(instance.StorageNodeNum, m.StorageNodeNum)
 	m.ResourceTags = flattenTdmysqlCloneResourceTagsOrPrev(ctx, instance.ResourceTags, m.ResourceTags, &diags)
-	m.StorageNodeCpu = fwHelper.Int64ValueOrPrev(instance.StorageNodeCpu, m.StorageNodeCpu)
-	m.StorageNodeMem = fwHelper.Int64ValueOrPrev(instance.StorageNodeMem, m.StorageNodeMem)
+	// storage_node_cpu / storage_node_mem are create-time inputs (like zone):
+	// Read never refreshes them. A cloud value in state against a config-null
+	// plan would show "<cloud value> -> null" on EVERY plan and, now that
+	// Update covers them, would call ModifyDBInstance on every apply.
 	m.InstanceType = fwHelper.StringValueOrPrev(instance.InstanceType, m.InstanceType)
 	m.StorageType = fwHelper.StringValueOrPrev(instance.StorageType, m.StorageType)
 	m.Zones = fwHelper.ListFromPointersOrPrev(ctx, types.StringType, instance.Zones, m.Zones, &diags)
@@ -793,6 +785,10 @@ func applyTdmysqlCloneInstanceReadBack(ctx context.Context, m *TdmysqlCloneInsta
 	if m.Zones.IsUnknown() {
 		m.Zones = fwHelper.ListFromPointers[string](ctx, types.StringType, instance.Zones, diags)
 	}
+
+	if m.FullReplications.IsUnknown() {
+		m.FullReplications = fwHelper.Int64ValueOrNull(instance.FullReplications)
+	}
 }
 
 // normalizeTdmysqlCloneInstanceComputedUnknowns rewrites unknown computed
@@ -817,6 +813,10 @@ func normalizeTdmysqlCloneInstanceComputedUnknowns(m *TdmysqlCloneInstanceResour
 
 	if m.Zones.IsUnknown() {
 		m.Zones = types.ListNull(types.StringType)
+	}
+
+	if m.FullReplications.IsUnknown() {
+		m.FullReplications = types.Int64Null()
 	}
 }
 

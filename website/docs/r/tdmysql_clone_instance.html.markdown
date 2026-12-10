@@ -19,7 +19,7 @@ resource "tencentcloud_tdmysql_clone_instance" "example" {
   vpc_id             = "vpc-i5yyodl9"
   subnet_id          = "subnet-hhi88a58"
   spec_code          = "4c8g"
-  disk               = 400
+  disk               = 200
   source_instance_id = "tdsql3-j3ojkgbh82"
   storage_node_num   = 2
   storage_node_cpu   = 4
@@ -28,8 +28,9 @@ resource "tencentcloud_tdmysql_clone_instance" "example" {
   vport              = 3306
   instance_type      = "hybrid"
   storage_type       = "CLOUD_HSSD"
+  instance_name      = "tf-example"
   instance_mode      = "enhanced"
-  security_group_ids = ["sg-8gbd3tj9", "sg-2g6p85pr", "sg-hvnj11z7"]
+  security_group_ids = ["sg-8gbd3tj9", "sg-2g6p85pr"]
   recover_time       = "2026-12-09 17:23:06"
 
   timeouts {
@@ -55,9 +56,6 @@ The following arguments are supported:
 * `backup_name` - (Optional, String) Backup rollback name.
 * `create_version` - (Optional, String) Creation version.
 * `full_replications` - (Optional, Int) Number of all-capability replicas, range 1-3. Updated in place through the ExpandInstance API.
-* `hybrid_node_cpu` - (Optional, Int) Number of peer node CPU cores; if not passed, the current value is kept. Updated in place through the ModifyDBInstance API.
-* `hybrid_node_mem` - (Optional, Int) Peer node memory size in GB; if not passed, the current value is kept. Updated in place through the ModifyDBInstance API.
-* `hybrid_node_num` - (Optional, Int) Number of peer nodes; if not passed, the current value is kept. Updated in place through the ModifyDBInstance API.
 * `instance_mode` - (Optional, String) Instance mode, normal: standard; enhanced: enhanced.
 * `instance_name` - (Optional, String) Instance name, 1-60 characters, which can contain Chinese and English letters, digits, - and _. Updated in place through the ModifyInstanceName API.
 * `instance_type` - (Optional, String) Instance architecture type, separate: separated architecture; hybrid: peer architecture.
@@ -65,8 +63,8 @@ The following arguments are supported:
 * `recover_time` - (Optional, String) Recovery time point.
 * `resource_tags` - (Optional, List) Array of tag key-value pairs. No update API covers this attribute, so a change forces replacement.
 * `security_group_ids` - (Optional, Set) List of security group ids. Updated in place through the ModifyDBInstanceSecurityGroups API.
-* `storage_node_cpu` - (Optional, Int) Number of storage node CPU cores.
-* `storage_node_mem` - (Optional, Int) Storage node memory size.
+* `storage_node_cpu` - (Optional, Int) Number of storage node CPU cores. Updated in place through the ModifyDBInstance API.
+* `storage_node_mem` - (Optional, Int) Storage node memory size. Updated in place through the ModifyDBInstance API.
 * `storage_type` - (Optional, String) Disk type, CLOUD_HSSD enhanced SSD, CLOUD_TCS local SSD disk. Updated in place through the ModifyDBInstance API.
 * `timeouts` - (Optional, Object) The timeouts block allows you to specify the timeout for the create/update/delete operations.
 * `vip_release_delay` - (Optional, Int) VIP retention duration in hours, ranging from 0 to 168; 0 means immediate release with a one-minute release delay. If this parameter is not passed, the VIP is released by default after 24 hours.
