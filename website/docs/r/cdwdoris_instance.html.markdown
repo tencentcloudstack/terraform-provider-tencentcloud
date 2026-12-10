@@ -11,6 +11,20 @@ description: |-
 
 Provides a resource to create a CDWDoris instance
 
+~> **NOTE:** Modifying `fe_spec` and `be_spec` (scale out, scale in and `spec_name` change) is only supported for instances with `is_ssc = false`.
+~> **NOTE:** `ha_flag`, `ha_type` and `fe_spec.count` are coupled and must be consistent, otherwise the cloud API rejects the request with an invalid parameter error.
+
+| `ha_flag` | `ha_type` | Meaning | `fe_spec.count` |
+| --------- | --------- | ------- | --------------- |
+| `false`   | `0`       | Non-high availability, only one FE is deployed | must be `1` |
+| `true`    | `1`       | Read high availability | `>= 3` and odd |
+| `true`    | `2`       | Read and write high availability | `>= 5` and odd |
+
+- `ha_flag` tells whether high availability is enabled: use `false` together with `ha_type = 0`, and `true` together with `ha_type = 1` or `2`.
+- `ha_type` decides how many FEs have to be deployed, while `fe_spec.count` is the FE count of the instance, so it must satisfy the requirement of the `ha_type` in use.
+- `ha_flag` is immutable after creation. `ha_type` has no dedicated update API, it is only sent on creation and along with FE scale out/in.
+- When `fe_spec.count` is changed later (scale out/in), the resulting FE count must still satisfy the `ha_type` in use and stay odd for `ha_type = 1`/`2`.
+
 ## Example Usage
 
 ### Create a POSTPAID instance(SSC)
