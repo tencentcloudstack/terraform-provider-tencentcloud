@@ -7,7 +7,7 @@
 //           package as sv<product>.
 //
 // Run command (the -gcflags disable inlining, which gomonkey needs):
-//   go test ./tencentcloud/services/<product>/ -run "Test<Name>" -v -count=1 -gcflags="all=-l"
+//   go test -p 2 ./tencentcloud/services/<product>/ -run "Test<Name>" -v -count=1 -gcflags="all=-l"
 //
 // Key shape (an ephemeral resource has NO state and NO id):
 //   - the input is a tfsdk.Config whose Raw value is a tftypes object
@@ -130,13 +130,15 @@ func newDemoTempCredentialTestContext(t *testing.T) *demoTempCredentialTestConte
 	return &demoTempCredentialTestContext{resource: res, schema: schemaResp.Schema, client: client}
 }
 
-// open runs Open against the given raw config; the result starts as a null
-// value of the schema type, exactly like the framework seeds it.
+// open runs Open against the given raw config. The result starts as a COPY
+// of the raw config, exactly like the framework seeds it
+// (`openResp.Result.Raw = req.Config.Raw.Copy()`), so an output attribute the
+// Open implementation forgets to set keeps its config value (or null).
 func (c *demoTempCredentialTestContext) open(raw tftypes.Value) *ephemeral.OpenResponse {
 	resp := &ephemeral.OpenResponse{
 		Result: tfsdk.EphemeralResultData{
 			Schema: c.schema,
-			Raw:    tftypes.NewValue(c.schema.Type().TerraformType(context.Background()), nil),
+			Raw:    raw.Copy(),
 		},
 	}
 	c.resource.Open(context.Background(), ephemeral.OpenRequest{Config: tfsdk.Config{Schema: c.schema, Raw: raw}}, resp)

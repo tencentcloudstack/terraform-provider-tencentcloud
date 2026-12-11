@@ -62,6 +62,10 @@ Resource
 tencentcloud_ags_sandbox_tool
 tencentcloud_ags_sandbox_instance
 
+Application Load Balancer(ALB)
+Resource
+tencentcloud_alb_load_balancer
+
 Anti-DDoS(antiddos)
 Data Source
 tencentcloud_antiddos_basic_device_status
@@ -309,6 +313,7 @@ tencentcloud_cam_user_permission_boundary_attachment
 tencentcloud_cam_role_permission_boundary_attachment
 tencentcloud_cam_message_receiver
 tencentcloud_cam_update_password_rule_config
+tencentcloud_cam_user_wo
 
 Customer Identity and Access Management(CIAM)
 Resource
@@ -2087,6 +2092,7 @@ tencentcloud_tdmysql_db_engines
 tencentcloud_tdmysql_specs
 
 Resource
+tencentcloud_tdmysql_clone_instance
 tencentcloud_tdmysql_db_instance
 tencentcloud_tdmysql_dbs_backup
 tencentcloud_tdmysql_dbs_backup_policy_config
@@ -2959,6 +2965,14 @@ tencentcloud_fwm_edge_acl_rule
 tencentcloud_fwm_security_group_rule
 tencentcloud_fwm_nat_acl_rule
 tencentcloud_fwm_vpc_acl_rule
+tencentcloud_fwm_strategy_order_config
+tencentcloud_fwm_edge_acl_rule_order_config
+tencentcloud_fwm_security_group_rule_order_config
+tencentcloud_fwm_nat_acl_rule_order_config
+tencentcloud_fwm_vpc_acl_rule_order_config
+
+Action
+tencentcloud_fwm_dispatch_strategy
 
 Web & Agents Development Platform(Makers)
 Action

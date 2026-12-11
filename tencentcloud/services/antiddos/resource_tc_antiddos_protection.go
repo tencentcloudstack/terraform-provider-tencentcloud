@@ -3,6 +3,7 @@ package antiddos
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -159,6 +160,8 @@ func (r *AntiddosProtectionResource) Create(ctx context.Context, req resource.Cr
 		},
 	}
 
+	// Asynchronous processing on the business side, with a 5-second wait.
+	time.Sleep(5 * time.Second)
 	protections, err := service.DescribeProtections(ctx, describeProtectionsRequest)
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading Anti-DDoS protection instance after create", err.Error())
