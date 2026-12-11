@@ -325,6 +325,11 @@ func (r *AntiddosProtectionResource) Delete(ctx context.Context, req resource.De
 // User-configurable attributes keep their previous value when the cloud omits
 // them, so the post-apply consistency check never sees "was <value>, but now
 // null".
+//
+// `protection_level` is deliberately never refreshed: it is Optional +
+// RequiresReplace and no write API can change it, so echoing the cloud value
+// would make a config-omitted attribute plan as `<cloud value> -> null` (a
+// replacement) on every run. It stays exactly as the user configured it.
 func refreshAntiddosProtectionModel(ctx context.Context, m *AntiddosProtectionResourceModel, item *antiddosv20250903.ProtectionInfo) diag.Diagnostics {
 	if item == nil {
 		return nil
@@ -333,7 +338,6 @@ func refreshAntiddosProtectionModel(ctx context.Context, m *AntiddosProtectionRe
 	var diags diag.Diagnostics
 
 	m.Name = fwHelper.StringValueOrPrev(item.Name, m.Name)
-	m.ProtectionLevel = fwHelper.StringValueOrPrev(item.ProtectionLevel, m.ProtectionLevel)
 	m.Tags = flattenAntiddosProtectionTags(ctx, item.Tags, m.Tags, &diags)
 
 	return diags
