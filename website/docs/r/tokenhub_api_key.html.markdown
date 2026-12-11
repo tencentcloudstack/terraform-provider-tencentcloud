@@ -83,9 +83,9 @@ This resource interacts with the following TencentCloud APIs:
 
 ## Import
 
-TokenHub API key can be imported using the id, e.g.
+TokenHub API key can be imported using the composite id `<ApiKeyId>#<Platform>`, e.g.
 
 ```
-terraform import tencentcloud_tokenhub_api_key.example api-key-12345
+terraform import tencentcloud_tokenhub_api_key.example api-key-12345#maas
 ```
 

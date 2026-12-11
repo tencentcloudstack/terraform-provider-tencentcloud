@@ -24,7 +24,10 @@ import (
 )
 
 const (
-	tokenhubApiKeyTestId             = "api-key-12345"
+	// tokenhubApiKeyTestApiKeyId is the plain cloud id the SDK answers with;
+	// tokenhubApiKeyTestId is the composite state id built from it.
+	tokenhubApiKeyTestApiKeyId       = "api-key-12345"
+	tokenhubApiKeyTestId             = tokenhubApiKeyTestApiKeyId + "#" + tokenhubApiKeyTestPlatform
 	tokenhubApiKeyTestName           = "tf-example-api-key"
 	tokenhubApiKeyTestRenamedName    = "tf-example-api-key-renamed"
 	tokenhubApiKeyTestNormalizedName = "tf-example-api-key-normalized"
@@ -124,7 +127,7 @@ func tokenhubApiKeyTestItem(t *testing.T) *tokenhubv20260322.DescribeApiKeyRespo
 	t.Helper()
 
 	return &tokenhubv20260322.DescribeApiKeyResponseParams{
-		ApiKeyId: tokenhubApiKeyTestStr(tokenhubApiKeyTestId),
+		ApiKeyId: tokenhubApiKeyTestStr(tokenhubApiKeyTestApiKeyId),
 		Name:     tokenhubApiKeyTestStr(tokenhubApiKeyTestName),
 		Remark:   tokenhubApiKeyTestStr("created by terraform"),
 		Platform: tokenhubApiKeyTestStr(tokenhubApiKeyTestPlatform),
@@ -237,7 +240,7 @@ func TestTokenhubApiKeyCreateSuccess(t *testing.T) {
 		captured = req
 
 		return &tokenhubv20260322.CreateApiKeyResponse{Response: &tokenhubv20260322.CreateApiKeyResponseParams{
-			ApiKeyId:  tokenhubApiKeyTestStr(tokenhubApiKeyTestId),
+			ApiKeyId:  tokenhubApiKeyTestStr(tokenhubApiKeyTestApiKeyId),
 			RequestId: tokenhubApiKeyTestStr("fake-request-id"),
 		}}, nil
 	})
@@ -316,7 +319,7 @@ func TestTokenhubApiKeyCreateOmittedOptionals(t *testing.T) {
 		}
 
 		return &tokenhubv20260322.CreateApiKeyResponse{Response: &tokenhubv20260322.CreateApiKeyResponseParams{
-			ApiKeyId:  tokenhubApiKeyTestStr(tokenhubApiKeyTestId),
+			ApiKeyId:  tokenhubApiKeyTestStr(tokenhubApiKeyTestApiKeyId),
 			RequestId: tokenhubApiKeyTestStr("fake-request-id"),
 		}}, nil
 	})
@@ -419,8 +422,8 @@ func TestTokenhubApiKeyReadSuccess(t *testing.T) {
 		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
 	}
 
-	if gotApiKeyId != tokenhubApiKeyTestId {
-		t.Errorf("DescribeApiKey called with %q, want %q", gotApiKeyId, tokenhubApiKeyTestId)
+	if gotApiKeyId != tokenhubApiKeyTestApiKeyId {
+		t.Errorf("DescribeApiKey called with %q, want %q", gotApiKeyId, tokenhubApiKeyTestApiKeyId)
 	}
 	if gotPlatform != tokenhubApiKeyTestPlatform {
 		t.Errorf("DescribeApiKey called with platform %q, want %q", gotPlatform, tokenhubApiKeyTestPlatform)
@@ -550,9 +553,9 @@ func TestTokenhubApiKeyReadSubCodeNotFound(t *testing.T) {
 	}
 }
 
-// TestTokenhubApiKeyImportState verifies that import seeds the platform the
-// describe API requires: without it the Read that follows the import fails with
-// MissingParameter and no id can ever be imported.
+// TestTokenhubApiKeyImportState verifies that import splits the composite id and
+// seeds the platform from its second segment: the configuration requires the
+// attribute, and the Read that follows the import needs it to address the key.
 func TestTokenhubApiKeyImportState(t *testing.T) {
 	ctx := newTokenhubApiKeyTestContext(t)
 
@@ -587,29 +590,35 @@ func TestTokenhubApiKeyImportState(t *testing.T) {
 		t.Errorf("id = %q, want %q", got.Id.ValueString(), tokenhubApiKeyTestId)
 	}
 	if got.Platform.ValueString() != tokenhubApiKeyTestPlatform {
-		t.Errorf("platform = %q, want the documented default %q", got.Platform.ValueString(), tokenhubApiKeyTestPlatform)
+		t.Errorf("platform = %q, want the id segment %q", got.Platform.ValueString(), tokenhubApiKeyTestPlatform)
 	}
 }
 
-// TestTokenhubApiKeyReadFallsBackToDefaultPlatform verifies that a state
-// without a platform (an import before the refresh) still addresses the key
-// with the documented default instead of sending an empty field.
-func TestTokenhubApiKeyReadFallsBackToDefaultPlatform(t *testing.T) {
+// TestTokenhubApiKeyReadPlatformFromId verifies that Read takes the platform
+// from the composite id, not from the state attribute: the two segments of the
+// id are exactly the two values DescribeApiKey requires, so a state attribute
+// that disagrees (or is null) must never be able to address the wrong key or
+// omit the required field.
+func TestTokenhubApiKeyReadPlatformFromId(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
 	ctx := newTokenhubApiKeyTestContext(t)
 	tokenhubClient := patchTokenhubApiKeySdkClient(patches, ctx.client)
 
-	var gotPlatform string
+	var gotPlatform, gotApiKeyId string
 	patches.ApplyMethodFunc(tokenhubClient, "DescribeApiKey", func(req *tokenhubv20260322.DescribeApiKeyRequest) (*tokenhubv20260322.DescribeApiKeyResponse, error) {
 		if req.Platform != nil {
 			gotPlatform = *req.Platform
+		}
+		if req.ApiKeyId != nil {
+			gotApiKeyId = *req.ApiKeyId
 		}
 
 		return &tokenhubv20260322.DescribeApiKeyResponse{Response: tokenhubApiKeyTestItem(t)}, nil
 	})
 
+	// The state attribute is null: the platform must still come from the id.
 	model := tokenhubApiKeyTestModel(t)
 	model.Platform = types.StringNull()
 
@@ -620,7 +629,69 @@ func TestTokenhubApiKeyReadFallsBackToDefaultPlatform(t *testing.T) {
 		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
 	}
 	if gotPlatform != tokenhubApiKeyTestPlatform {
-		t.Errorf("DescribeApiKey called with platform %q, want the documented default %q", gotPlatform, tokenhubApiKeyTestPlatform)
+		t.Errorf("DescribeApiKey called with platform %q, want the id segment %q", gotPlatform, tokenhubApiKeyTestPlatform)
+	}
+	if gotApiKeyId != tokenhubApiKeyTestApiKeyId {
+		t.Errorf("DescribeApiKey called with api_key_id %q, want the id segment %q", gotApiKeyId, tokenhubApiKeyTestApiKeyId)
+	}
+
+	// The refresh records the platform it addressed the key with.
+	var got svtokenhub.TokenhubApiKeyResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Platform.ValueString() != tokenhubApiKeyTestPlatform {
+		t.Errorf("platform = %q, want %q", got.Platform.ValueString(), tokenhubApiKeyTestPlatform)
+	}
+	if got.Id.ValueString() != tokenhubApiKeyTestId {
+		t.Errorf("id = %q, want the composite %q", got.Id.ValueString(), tokenhubApiKeyTestId)
+	}
+}
+
+// TestTokenhubApiKeyMalformedId verifies that a state id without the two
+// segments is reported as an actionable error instead of being sent to the
+// cloud as a wrong ApiKeyId, in every operation that addresses the key.
+func TestTokenhubApiKeyMalformedId(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTokenhubApiKeyTestContext(t)
+	tokenhubClient := patchTokenhubApiKeySdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tokenhubClient, "DescribeApiKey", func(req *tokenhubv20260322.DescribeApiKeyRequest) (*tokenhubv20260322.DescribeApiKeyResponse, error) {
+		t.Error("DescribeApiKey must not be called when the id cannot be parsed")
+
+		return nil, fmt.Errorf("unexpected call")
+	})
+	patches.ApplyMethodFunc(tokenhubClient, "DeleteApiKey", func(req *tokenhubv20260322.DeleteApiKeyRequest) (*tokenhubv20260322.DeleteApiKeyResponse, error) {
+		t.Error("DeleteApiKey must not be called when the id cannot be parsed")
+
+		return nil, fmt.Errorf("unexpected call")
+	})
+
+	broken := tokenhubApiKeyTestModel(t)
+	broken.Id = types.StringValue(tokenhubApiKeyTestApiKeyId) // single segment, no platform
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, broken)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, broken)}, &readResp)
+	if !readResp.Diagnostics.HasError() {
+		t.Error("Read should reject a single-segment id")
+	}
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, broken)}, &deleteResp)
+	if !deleteResp.Diagnostics.HasError() {
+		t.Error("Delete should reject a single-segment id")
+	}
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, broken)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:  ctx.plan(t, broken),
+		State: ctx.state(t, broken),
+	}, &updateResp)
+	if !updateResp.Diagnostics.HasError() {
+		t.Error("Update should reject a single-segment id")
 	}
 }
 
@@ -706,8 +777,8 @@ func TestTokenhubApiKeyUpdateSuccess(t *testing.T) {
 	if capturedInfo == nil {
 		t.Fatal("ModifyApiKeyInfo request is nil")
 	}
-	if capturedInfo.ApiKeyId == nil || *capturedInfo.ApiKeyId != tokenhubApiKeyTestId {
-		t.Errorf("info request api_key_id = %v, want %q", capturedInfo.ApiKeyId, tokenhubApiKeyTestId)
+	if capturedInfo.ApiKeyId == nil || *capturedInfo.ApiKeyId != tokenhubApiKeyTestApiKeyId {
+		t.Errorf("info request api_key_id = %v, want %q", capturedInfo.ApiKeyId, tokenhubApiKeyTestApiKeyId)
 	}
 	if capturedInfo.ApiKeyName == nil || *capturedInfo.ApiKeyName != tokenhubApiKeyTestRenamedName {
 		t.Errorf("info request api_key_name = %v, want the planned %q", capturedInfo.ApiKeyName, tokenhubApiKeyTestRenamedName)
@@ -744,11 +815,12 @@ func TestTokenhubApiKeyUpdateSuccess(t *testing.T) {
 	}
 }
 
-// TestTokenhubApiKeyUpdateFallsBackToDefaultPlatform verifies that an update on
-// a state without a platform (import before the first refresh, a refresh
-// failure, or a hand-written state) still addresses the key with the documented
-// default in every request it sends, instead of omitting the required field.
-func TestTokenhubApiKeyUpdateFallsBackToDefaultPlatform(t *testing.T) {
+// TestTokenhubApiKeyUpdatePlatformFromId verifies that every update request
+// addresses the key with the two segments of the composite id. The platform is
+// a value the cloud requires on each call, and taking it from the id (rather
+// than from a state attribute that can be null) is what makes it impossible to
+// lose.
+func TestTokenhubApiKeyUpdatePlatformFromId(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
@@ -790,19 +862,18 @@ func TestTokenhubApiKeyUpdateFallsBackToDefaultPlatform(t *testing.T) {
 	}
 
 	if gotBindingsPlatform != tokenhubApiKeyTestPlatform {
-		t.Errorf("ModifyApiKeyBindings called with platform %q, want the documented default %q", gotBindingsPlatform, tokenhubApiKeyTestPlatform)
+		t.Errorf("ModifyApiKeyBindings called with platform %q, want the id segment %q", gotBindingsPlatform, tokenhubApiKeyTestPlatform)
 	}
 	if gotDescribePlatform != tokenhubApiKeyTestPlatform {
-		t.Errorf("DescribeApiKey called with platform %q, want the documented default %q", gotDescribePlatform, tokenhubApiKeyTestPlatform)
+		t.Errorf("DescribeApiKey called with platform %q, want the id segment %q", gotDescribePlatform, tokenhubApiKeyTestPlatform)
 	}
 }
 
-// TestTokenhubApiKeyDeleteFallsBackToDefaultPlatform verifies that a destroy on
-// a state without a platform (terraform destroy -refresh=false, a failed
-// refresh, or a hand-written state) still addresses the key with the documented
-// default: the cloud rejects the request with `MissingParameter: Platform`
-// otherwise.
-func TestTokenhubApiKeyDeleteFallsBackToDefaultPlatform(t *testing.T) {
+// TestTokenhubApiKeyDeletePlatformFromId verifies that a destroy takes both
+// addressing values from the composite id: the cloud rejects the request with
+// `MissingParameter: Platform` when the field is absent, and an id whose second
+// segment is the platform makes that impossible.
+func TestTokenhubApiKeyDeletePlatformFromId(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
@@ -830,7 +901,7 @@ func TestTokenhubApiKeyDeleteFallsBackToDefaultPlatform(t *testing.T) {
 	}
 
 	if gotPlatform != tokenhubApiKeyTestPlatform {
-		t.Errorf("DeleteApiKey called with platform %q, want the documented default %q", gotPlatform, tokenhubApiKeyTestPlatform)
+		t.Errorf("DeleteApiKey called with platform %q, want the id segment %q", gotPlatform, tokenhubApiKeyTestPlatform)
 	}
 }
 
@@ -958,8 +1029,8 @@ func TestTokenhubApiKeyDeleteSuccess(t *testing.T) {
 	if captured == nil {
 		t.Fatal("DeleteApiKey request is nil")
 	}
-	if captured.ApiKeyId == nil || *captured.ApiKeyId != tokenhubApiKeyTestId {
-		t.Errorf("delete request api_key_id = %v, want %q", captured.ApiKeyId, tokenhubApiKeyTestId)
+	if captured.ApiKeyId == nil || *captured.ApiKeyId != tokenhubApiKeyTestApiKeyId {
+		t.Errorf("delete request api_key_id = %v, want %q", captured.ApiKeyId, tokenhubApiKeyTestApiKeyId)
 	}
 	if captured.Platform == nil || *captured.Platform != tokenhubApiKeyTestPlatform {
 		t.Errorf("delete request platform = %v, want %q", captured.Platform, tokenhubApiKeyTestPlatform)

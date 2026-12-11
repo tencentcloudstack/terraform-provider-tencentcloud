@@ -80,7 +80,7 @@ func (r *TokenhubApiKeyResource) Schema(_ context.Context, _ resource.SchemaRequ
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
-				Description: "ID of the API key.",
+				Description: "ID of the API key, in the format of `<ApiKeyId>#<Platform>`.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
@@ -190,23 +190,31 @@ func tokenhubApiKeyQuotaAttrTypes() map[string]attr.Type {
 // permanent diff against a configuration that omits it.
 const defaultTokenhubApiKeyMonthStartDay = int64(1)
 
-// defaultTokenhubApiKeyPlatform is the platform DescribeApiKey requires on
-// every call. The attribute is Required, so a state written by Terraform always
-// carries it; an imported state does not (import only knows the id), and the
-// describe API rejects the call with `MissingParameter` when the field is
-// absent. ImportState therefore records the documented default, and
-// tokenhubApiKeyPlatformPointer keeps the same fallback for any state that
-// still lacks the value.
-const defaultTokenhubApiKeyPlatform = "maas"
+// tokenhubApiKeyIdFormat joins the two values every addressing API (describe /
+// modify / delete) requires into the composite resource id. The order is
+// <ApiKeyId>#<Platform> because the key id is the subject and the platform
+// qualifies it.
+func tokenhubApiKeyIdFormat(apiKeyId, platform string) string {
+	return fwHelper.IdFormat(apiKeyId, platform)
+}
 
-// tokenhubApiKeyPlatformPointer returns the platform to address the key with,
-// falling back to the documented default when the state does not carry one.
-func tokenhubApiKeyPlatformPointer(v types.String) *string {
-	if v.IsNull() || v.IsUnknown() || v.ValueString() == "" {
-		return fwHelper.String(defaultTokenhubApiKeyPlatform)
+// tokenhubApiKeyIdParse splits the composite resource id back into the two
+// values the addressing APIs require.
+//
+// Carrying the platform inside the id is what makes the platform impossible to
+// lose: an imported state only knows the id, and the API rejects a call without
+// `Platform` with `MissingParameter`. With the composite id the platform is
+// always available from the id itself, so no state-value fallback is needed.
+func tokenhubApiKeyIdParse(id string) (apiKeyId string, platform string, errRet error) {
+	parts, err := fwHelper.IdParseErr(id, 2)
+	if err != nil {
+		errRet = err
+		return
 	}
 
-	return fwHelper.StringPointerFromValue(v)
+	apiKeyId = parts[0]
+	platform = parts[1]
+	return
 }
 
 // tokenhubApiKeySetClears reports whether the planned set asks the cloud to
@@ -298,7 +306,10 @@ func (r *TokenhubApiKeyResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
-	plan.Id = types.StringValue(apiKeyId)
+	// Every addressing API needs both the key id and the platform, so the
+	// composite id carries both: <ApiKeyId>#<Platform>. The platform is a
+	// Required attribute, so the plan always holds a known value here.
+	plan.Id = types.StringValue(tokenhubApiKeyIdFormat(apiKeyId, plan.Platform.ValueString()))
 
 	// Computed attributes are unknown at this point and a state cannot hold
 	// unknown values. The defensive persist below stores a normalized COPY
@@ -351,11 +362,19 @@ func (r *TokenhubApiKeyResource) Read(ctx context.Context, req resource.ReadRequ
 		return
 	}
 
-	apiKeyId := state.Id.ValueString()
+	apiKeyId, platform, err := tokenhubApiKeyIdParse(state.Id.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Invalid TokenHub API key id",
+			fmt.Sprintf("the id must be in the format `<ApiKeyId>#<Platform>`, got %q: %v", state.Id.ValueString(), err),
+		)
+
+		return
+	}
 
 	describeApiKeyRequest := tokenhubv20260322.NewDescribeApiKeyRequest()
 	describeApiKeyRequest.ApiKeyId = fwHelper.String(apiKeyId)
-	describeApiKeyRequest.Platform = tokenhubApiKeyPlatformPointer(state.Platform)
+	describeApiKeyRequest.Platform = fwHelper.String(platform)
 
 	service := NewTokenhubService(r.Client())
 
@@ -394,7 +413,7 @@ func (r *TokenhubApiKeyResource) Read(ctx context.Context, req resource.ReadRequ
 		return
 	}
 
-	resp.Diagnostics.Append(refreshTokenhubApiKeyModel(ctx, &state, item)...)
+	resp.Diagnostics.Append(refreshTokenhubApiKeyModel(ctx, &state, item, platform)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -414,7 +433,15 @@ func (r *TokenhubApiKeyResource) Update(ctx context.Context, req resource.Update
 		return
 	}
 
-	apiKeyId := state.Id.ValueString()
+	apiKeyId, platform, err := tokenhubApiKeyIdParse(state.Id.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Invalid TokenHub API key id",
+			fmt.Sprintf("the id must be in the format `<ApiKeyId>#<Platform>`, got %q: %v", state.Id.ValueString(), err),
+		)
+
+		return
+	}
 
 	service := NewTokenhubService(r.Client())
 
@@ -427,7 +454,7 @@ func (r *TokenhubApiKeyResource) Update(ctx context.Context, req resource.Update
 	if infoChanged || whitelistChanged {
 		modifyApiKeyInfoRequest := tokenhubv20260322.NewModifyApiKeyInfoRequest()
 		modifyApiKeyInfoRequest.ApiKeyId = fwHelper.String(apiKeyId)
-		modifyApiKeyInfoRequest.Platform = tokenhubApiKeyPlatformPointer(state.Platform)
+		modifyApiKeyInfoRequest.Platform = fwHelper.String(platform)
 		modifyApiKeyInfoRequest.ApiKeyName = fwHelper.StringPointerFromValue(plan.ApiKeyName)
 		modifyApiKeyInfoRequest.Remark = fwHelper.StringPointerFromValue(plan.Remark)
 		modifyApiKeyInfoRequest.IpWhitelist = fwHelper.PointersFromSet[string](ctx, plan.IpWhitelist, &resp.Diagnostics)
@@ -476,7 +503,7 @@ func (r *TokenhubApiKeyResource) Update(ctx context.Context, req resource.Update
 	if tokenhubApiKeyStringChanged(plan.Status, state.Status) {
 		modifyApiKeyStatusRequest := tokenhubv20260322.NewModifyApiKeyStatusRequest()
 		modifyApiKeyStatusRequest.ApiKeyId = fwHelper.String(apiKeyId)
-		modifyApiKeyStatusRequest.Platform = tokenhubApiKeyPlatformPointer(state.Platform)
+		modifyApiKeyStatusRequest.Platform = fwHelper.String(platform)
 		modifyApiKeyStatusRequest.Status = fwHelper.StringPointerFromValue(plan.Status)
 
 		if err := service.ModifyApiKeyStatus(ctx, modifyApiKeyStatusRequest); err != nil {
@@ -495,7 +522,7 @@ func (r *TokenhubApiKeyResource) Update(ctx context.Context, req resource.Update
 	if bindingsChanged {
 		modifyApiKeyBindingsRequest := tokenhubv20260322.NewModifyApiKeyBindingsRequest()
 		modifyApiKeyBindingsRequest.ApiKeyId = fwHelper.String(apiKeyId)
-		modifyApiKeyBindingsRequest.Platform = tokenhubApiKeyPlatformPointer(state.Platform)
+		modifyApiKeyBindingsRequest.Platform = fwHelper.String(platform)
 		modifyApiKeyBindingsRequest.BindType = fwHelper.StringPointerFromValue(plan.BindType)
 		modifyApiKeyBindingsRequest.Bindings = expandTokenhubApiKeyBindings(ctx, plan.Bindings, &resp.Diagnostics)
 		if resp.Diagnostics.HasError() {
@@ -514,7 +541,7 @@ func (r *TokenhubApiKeyResource) Update(ctx context.Context, req resource.Update
 
 	describeApiKeyRequest := tokenhubv20260322.NewDescribeApiKeyRequest()
 	describeApiKeyRequest.ApiKeyId = fwHelper.String(apiKeyId)
-	describeApiKeyRequest.Platform = tokenhubApiKeyPlatformPointer(state.Platform)
+	describeApiKeyRequest.Platform = fwHelper.String(platform)
 
 	item, err := service.DescribeApiKey(ctx, describeApiKeyRequest)
 	if err != nil {
@@ -548,9 +575,19 @@ func (r *TokenhubApiKeyResource) Delete(ctx context.Context, req resource.Delete
 		return
 	}
 
+	apiKeyId, platform, err := tokenhubApiKeyIdParse(state.Id.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Invalid TokenHub API key id",
+			fmt.Sprintf("the id must be in the format `<ApiKeyId>#<Platform>`, got %q: %v", state.Id.ValueString(), err),
+		)
+
+		return
+	}
+
 	deleteApiKeyRequest := tokenhubv20260322.NewDeleteApiKeyRequest()
-	deleteApiKeyRequest.ApiKeyId = fwHelper.String(state.Id.ValueString())
-	deleteApiKeyRequest.Platform = tokenhubApiKeyPlatformPointer(state.Platform)
+	deleteApiKeyRequest.ApiKeyId = fwHelper.String(apiKeyId)
+	deleteApiKeyRequest.Platform = fwHelper.String(platform)
 
 	service := NewTokenhubService(r.Client())
 
@@ -564,35 +601,55 @@ func (r *TokenhubApiKeyResource) Delete(ctx context.Context, req resource.Delete
 	}
 }
 
-// ImportState supports `terraform import` with the API key id. DescribeApiKey
-// requires the `platform` field, so the import state records the documented
-// default value; the Read that Terraform runs right after the import then
-// refreshes every attribute, including the platform reported by the cloud.
-// Implementing this by hand (instead of embedding fw.WithImportByID) is the
-// only way to seed a second attribute at import time.
+// ImportState supports `terraform import` with the composite
+// `<ApiKeyId>#<Platform>` id. Both segments are attributes the configuration
+// requires, so the import state seeds both; the Read Terraform runs right after
+// the import then refreshes every other attribute.
 func (r *TokenhubApiKeyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("platform"), defaultTokenhubApiKeyPlatform)...)
+	apiKeyId, platform, err := tokenhubApiKeyIdParse(req.ID)
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Invalid import id",
+			fmt.Sprintf("the import id must be in the format `<ApiKeyId>#<Platform>`: %v", err),
+		)
+
+		return
+	}
+
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), tokenhubApiKeyIdFormat(apiKeyId, platform))...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("platform"), platform)...)
 }
 
 // refreshTokenhubApiKeyModel copies the cloud-side values into the model
 // during a Read refresh: the cloud truth is recorded and drift becomes
 // visible. User-configurable attributes keep the previous value when the cloud
 // omits them.
-func refreshTokenhubApiKeyModel(ctx context.Context, m *TokenhubApiKeyResourceModel, item *tokenhubv20260322.DescribeApiKeyResponseParams) diag.Diagnostics {
+//
+// The id is rebuilt from the addressing values instead of adopting the cloud id
+// alone: the composite id carries both the key id and the platform, and a
+// describe answer that omits one of them must not lose the other.
+func refreshTokenhubApiKeyModel(ctx context.Context, m *TokenhubApiKeyResourceModel, item *tokenhubv20260322.DescribeApiKeyResponseParams, addressedPlatform string) diag.Diagnostics {
 	var diags diag.Diagnostics
 
 	if item == nil {
 		return diags
 	}
 
-	if item.ApiKeyId != nil && *item.ApiKeyId != "" {
-		m.Id = types.StringValue(*item.ApiKeyId)
+	apiKeyId := m.Id.ValueString()
+	if parsedApiKeyId, _, err := tokenhubApiKeyIdParse(m.Id.ValueString()); err == nil {
+		apiKeyId = parsedApiKeyId
 	}
+
+	platform := addressedPlatform
+	if item.Platform != nil && *item.Platform != "" {
+		platform = *item.Platform
+	}
+
+	m.Id = types.StringValue(tokenhubApiKeyIdFormat(apiKeyId, platform))
 
 	// The write side calls the field ApiKeyName, the read side calls it Name.
 	m.ApiKeyName = fwHelper.StringValueOrPrev(item.Name, m.ApiKeyName)
-	m.Platform = fwHelper.StringValueOrPrev(item.Platform, m.Platform)
+	m.Platform = types.StringValue(platform)
 	m.BindType = fwHelper.StringValueOrPrev(item.BindType, m.BindType)
 	m.Remark = fwHelper.StringValueOrPrev(item.Remark, m.Remark)
 	m.Status = fwHelper.StringValueOrPrev(item.Status, m.Status)
