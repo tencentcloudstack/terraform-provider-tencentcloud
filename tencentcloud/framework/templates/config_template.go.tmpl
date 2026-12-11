@@ -10,33 +10,16 @@
 // structure, retry shape, diagnostics, formatting) — every concrete field
 // below is a PLACEHOLDER to be replaced by the real resource's analysis.
 //
-// TEMPLATE: HARD RULES for the CONFIG schema (full text: conventions.md
-// section 2 — violations are generation defects, checked mechanically):
-//   - Attribute flags: ONLY Required / Optional / Optional+Computed /
-//     Computed; Required+Computed and Optional+Required are FORBIDDEN.
-//   - Plan modifiers: a top-level attribute's own modifiers ALWAYS run. A
-//     modifier declared on a CHILD of a `*NestedAttribute` / `*NestedBlock`
-//     runs only while the parent object's plan is known and non-null (the
-//     framework recurses via NestedAttributeObjectPlanModify) — it cannot
-//     cover "the whole object was omitted". Prefer the PARENT attribute for
-//     immutability, and note that nested Optional+Computed leaves need no
-//     `UseStateForUnknown`: a null-config nested leaf is not marked unknown
-//     (server_planresourcechange skips paths inside an atomic attribute), so
-//     its plan keeps the prior state value.
-//   - Every attribute is a snake_case conversion of an api.update
-//     WRITE-request field key — read-API inputs NEVER enter the schema.
-//   - Apply flatten must satisfy plan-equality: an unknown plan (the
-//     practitioner referenced a not-yet-known value) adopts the cloud value,
-//     known plans are kept VERBATIM; never persist an unknown value
-//     (conventions section 2).
+// TEMPLATE: schema hard rules (full text: conventions.md section 2, checked
+// mechanically by check_generated.py): no Required+Computed, no Default on any
+// attribute; schema attributes are snake_case conversions of write-request
+// field keys only; apply flatten must satisfy plan-equality. Plan modifiers
+// on a nested child only run while the parent object's plan is known and
+// non-null, so immutability goes on the PARENT attribute.
 //
-// TEMPLATE: FORM B (account-level / global singleton: JSON resource_id is the
-// literal fwHelper.BuildToken() because the UPDATE write request carries NO
-// unique-instance locator at all): do NOT derive it from this file by hand —
-// use the dedicated, compile-verified global_config_template.go.tmpl +
-// global_config_test_template.go.tmpl (no locator attribute, id minted with
-// fwHelper.BuildToken() at the end of Create, Read never uses or recomputes
-// the id).
+// TEMPLATE: FORM B (account-level / global singleton: the write request
+// carries no locator input) is NOT derived from this file — use
+// global_config_template.go.tmpl instead.
 //
 // Use this template when the codegen JSON has resource_type = "config".
 // The essence of config: the API REQUEST parameters carry BOTH the locator
@@ -51,6 +34,18 @@
 // with its parent resource.
 
 // TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
+//   - Replace plan modifiers — DEFAULT to `RequiresReplaceIfConfigured()`,
+//     be RELUCTANT with `RequiresReplace()`: `RequiresReplace()` replaces the
+//     resource on ANY difference (configured or not), so a cloud-echoed drift
+//     on such an attribute destroys the resource on every unrelated apply;
+//     reserve it for Required fields (config is always present, so the plan
+//     is always the config value) or fields that must always follow the
+//     cloud. `RequiresReplaceIfConfigured()` replaces only a USER-CONFIGURED
+//     change (framework semantics: config != null AND plan != state), which
+//     also makes a cloud-echo Read safe (config-null never triggers
+//     replacement). SDKv2 mapping: Required+ForceNew -> RequiresReplace();
+//     Optional+ForceNew and Optional+Computed+ForceNew ->
+//     RequiresReplaceIfConfigured().
 //   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
 //     the whole schema ("cannot set both Computed and Required"). "User sets it
 //     and the cloud echoes it" is Optional+Computed.
@@ -103,9 +98,10 @@ func NewDemoWidgetConfigResource() resource.Resource {
 type DemoWidgetConfigResource struct {
 	fw.ResourceWithConfigure
 	// TEMPLATE: fw.WithImportByID is right here because the state id IS
-	// the single locator value — `terraform import ... ins-12345`.
-	// Composite locators need a custom ImportState that splits the id and
-	// sets every segment attribute (see the attachment template).
+	// the single locator value — `terraform import ... ins-12345`. A
+	// composite locator must instead DROP this embed and hand-write
+	// ImportState (split the id, set every segment attribute — see the
+	// attachment template); the two must never coexist.
 	fw.WithImportByID
 }
 
@@ -156,6 +152,12 @@ func (r *DemoWidgetConfigResource) Schema(_ context.Context, _ resource.SchemaRe
 			"Create and update both call the UpdateWidgetConfig API, read calls DescribeWidgetConfig. " +
 			"Destroying this resource only removes it from state; the cloud-side configuration lives and dies with its instance.",
 		Attributes: map[string]schema.Attribute{
+			// TEMPLATE: UseStateForUnknown is NOT used by default; it is used as
+			// needed on stable identifier attributes such as `id` / ARN (here
+			// the id is the locator and never changes). No other attribute
+			// carries UseStateForUnknown (the RequiresReplace on the locator
+			// below is unrelated), and a plan may show "(known after apply)"
+			// (decision table in conventions.md section 2).
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "ID of the widget configuration, same as the locator attribute.",
@@ -286,9 +288,9 @@ func (r *DemoWidgetConfigResource) Read(ctx context.Context, req resource.ReadRe
 		return
 	}
 
-	// TEMPLATE: split the locator back out of the state id. Composite ids
-	// use fwHelper.IdParseErr(state.Id.ValueString(), n) and address the
-	// configuration with every segment.
+	// The state id IS the single locator value. A composite id is split
+	// with fwHelper.IdParseErr(state.Id.ValueString(), n), and every segment
+	// goes into the request.
 	instanceId := state.Id.ValueString()
 
 	service := NewDemoService(r.Client())

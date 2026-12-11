@@ -12,10 +12,28 @@ It reports, in one summary (exit code 1 = fix and rerun):
               (check_go_symbols.py)
     SCHEMA    attribute flag combinations that Terraform / the framework
               reject when the schema is loaded (Required+Computed,
-              Required+Optional, flag-less attributes) and the project's hard
-              rule that NO attribute carries a Default (API defaults are
-              described in Description only). Nested PlanModifiers are legal
-              and are NOT reported (see check_md_hcl.check_schema_flags)
+              Required+Optional, flag-less attributes), the project's hard
+              rule that NO attribute carries a Default and no `*/schema/*default`
+              package is imported (API defaults are
+              described in Description only), and the UseStateForUnknown
+              decision table (not used by default: recommended on a stable
+              Optional+Computed+RequiresReplace attribute, used as needed on
+              stable identifier attributes, reported anywhere else).
+              Nested RequiresReplace
+              and other non-UseStateForUnknown modifiers are legal and NOT reported;
+              a nested UseStateForUnknown IS reported (see check_md_hcl.check_schema_flags).
+              It also checks the schema-vs-write-path consistency of a managed
+              resource (conventions 7.0 rule 17, check_md_hcl.
+              check_write_coverage): an attribute Update modifies must not
+              carry RequiresReplace, a RequiresReplace attribute must be sent
+              by Create, every settable attribute must reach a write request,
+              and an update-only attribute is flagged because a value set at
+              creation is never applied). A configurable RequiresReplace
+              attribute must be plan-stable when the user does not touch it
+              (conventions 2 rule 6): Optional+Computed+RequiresReplace
+              needs UseStateForUnknown, and a plain Optional+RequiresReplace
+              attribute must not be refreshed by Read — otherwise EVERY plan
+              replaces the resource
     MD        the sibling md vs its Go schema: every field's HCL form at its
               real path, unknown / missing Required / Computed-only fields,
               the action `config { }` wrapper, Import section vs the Go file,

@@ -10,16 +10,17 @@ Example Usage
 
 ```hcl
 resource "tencentcloud_mongodb_instance" "example" {
-  instance_name  = "tf-example"
-  memory         = 4
-  volume         = 100
-  engine_version = "MONGO_40_WT"
-  machine_type   = "HIO10G"
-  available_zone = "ap-guangzhou-6"
-  vpc_id         = "vpc-i5yyodl9"
-  subnet_id      = "subnet-hhi88a58"
-  project_id     = 0
-  password       = "Password@2026"
+  instance_name   = "tf-example"
+  memory          = 4
+  volume          = 100
+  engine_version  = "MONGO_40_WT"
+  machine_type    = "HIO10G"
+  available_zone  = "ap-guangzhou-6"
+  vpc_id          = "vpc-i5yyodl9"
+  subnet_id       = "subnet-hhi88a58"
+  project_id      = 0
+  password        = "Password@2026"
+  security_groups = ["sg-8gbd3tj9", "sg-2g6p85pr"]
 }
 ```
 
@@ -27,17 +28,18 @@ Update the CPU specification of the MongoDB instance.
 
 ```hcl
 resource "tencentcloud_mongodb_instance" "example" {
-  instance_name  = "tf-example"
-  memory         = 4
-  volume         = 100
-  engine_version = "MONGO_40_WT"
-  machine_type   = "HIO10G"
-  available_zone = "ap-guangzhou-6"
-  vpc_id         = "vpc-i5yyodl9"
-  subnet_id      = "subnet-hhi88a58"
-  project_id     = 0
-  password       = "Password@2026"
-  cpu            = 2
+  instance_name   = "tf-example"
+  memory          = 4
+  volume          = 100
+  engine_version  = "MONGO_40_WT"
+  machine_type    = "HIO10G"
+  available_zone  = "ap-guangzhou-6"
+  vpc_id          = "vpc-i5yyodl9"
+  subnet_id       = "subnet-hhi88a58"
+  project_id      = 0
+  password        = "Password@2026"
+  cpu             = 2
+  security_groups = ["sg-8gbd3tj9", "sg-2g6p85pr"]
 }
 ```
 
@@ -56,11 +58,12 @@ resource "tencentcloud_mongodb_instance" "example" {
     "ap-guangzhou-3",
     "ap-guangzhou-4",
   ]
-  hidden_zone = "ap-guangzhou-4"
-  vpc_id     = "vpc-i5yyodl9"
-  subnet_id  = "subnet-hhi88a58"
-  project_id = 0
-  password   = "Password@2026"
+  hidden_zone     = "ap-guangzhou-4"
+  vpc_id          = "vpc-i5yyodl9"
+  subnet_id       = "subnet-hhi88a58"
+  project_id      = 0
+  password        = "Password@2026"
+  security_groups = ["sg-8gbd3tj9", "sg-2g6p85pr"]
 }
 ```
 
@@ -81,6 +84,7 @@ resource "tencentcloud_mongodb_instance" "example" {
   password              = "Password@2026"
   data_encryption       = "TDE"
   encryption_key_source = "auto"
+  security_groups       = ["sg-8gbd3tj9", "sg-2g6p85pr"]
 }
 ```
 
@@ -103,6 +107,7 @@ resource "tencentcloud_mongodb_instance" "example" {
   encryption_key_source = "manual"
   key_id                = "kms-alias"
   kms_region            = "ap-guangzhou"
+  security_groups       = ["sg-8gbd3tj9", "sg-2g6p85pr"]
 }
 ```
 
