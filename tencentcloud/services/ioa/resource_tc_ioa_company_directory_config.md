@@ -27,9 +27,9 @@ resource "tencentcloud_ioa_company_directory_config" "example" {
 }
 ```
 
-Encrypting the `config` Value with SM2
+Encrypting the config Value with SM2
 
-`config` must be the directory configuration JSON encrypted with your SM2 public key and then hex encoded; The example below encrypts it at plan time through the `hashicorp/external` data source, which invokes `resource_tc_ioa_company_directory_config_sm2_encrypt.sh`. That helper script ships next to this document in the provider source tree: copy it into your module (the snippet expects `${path.module}/resource_tc_ioa_company_directory_config_sm2_encrypt.sh`) or point `program` at its path.
+config must be the directory configuration JSON encrypted with your SM2 public key and then hex encoded; The example below encrypts it at plan time through the hashicorp/external data source, which invokes resource_tc_ioa_company_directory_config_sm2_encrypt.sh. That helper script ships next to this document in the provider source tree: copy it into your module (the snippet expects ${path.module}/resource_tc_ioa_company_directory_config_sm2_encrypt.sh) or point program at its path.
 
 ```hcl
 terraform {
@@ -92,12 +92,12 @@ output "sm2_ciphertext_hex" {
 
 Usage notes:
 
-* The script requires `jq`, `xxd` and an SM2-capable OpenSSL (`1.1.1` or `3.x`, non-FIPS build). Set `OPENSSL_BIN` when the binary is neither on `PATH` nor at `/usr/local/openssl3/bin/openssl`.
-* `sm2_public_key` accepts 130 hex characters starting with `04`, or 128 hex characters (the `04` prefix is added automatically).
-* `secret_text` is the plaintext configuration JSON (see the `config` argument reference), for example `{"azure_tenant_id":"...","client_id":"...","client_secret":"...","cloud_type":"Global","group_ids":"..."}`. Keep it out of version control, e.g. pass it via `TF_VAR_secret_text` or a git-ignored `*.tfvars`.
-* `output_format` selects the ciphertext layout: `asn1` (default) is the DER-encoded SM2CipherText hex accepted by `@tencent/tencentsm` 3.x and the Go `tjfoc/gmsm`/`emmansun/gmsm` ASN.1 decoders; `c1c3c2` is the flat `C1||C3||C2` hex layout expected by legacy decoders.
-* `add_04_prefix` only affects the `c1c3c2` output: set it to `true` when the decryptor (for example the `tjfoc/gmsm` raw `Decrypt`) expects the `04` prefix.
-* `data.external.sm2_encrypt.result["ciphertext_hex"]` (also exported as `sm2_ciphertext_hex`) is the value to pass to `config`:
+* The script requires jq, xxd and an SM2-capable OpenSSL (1.1.1 or 3.x, non-FIPS build). Set OPENSSL_BIN when the binary is neither on PATH nor at /usr/local/openssl3/bin/openssl.
+* sm2_public_key accepts 130 hex characters starting with 04, or 128 hex characters (the 04 prefix is added automatically).
+* secret_text is the plaintext configuration JSON (see the config argument reference), for example {"azure_tenant_id":"...","client_id":"...","client_secret":"...","cloud_type":"Global","group_ids":"..."}. Keep it out of version control, e.g. pass it via TF_VAR_secret_text or a git-ignored *.tfvars.
+* output_format selects the ciphertext layout: asn1 (default) is the DER-encoded SM2CipherText hex accepted by @tencent/tencentsm 3.x and the Go tjfoc/gmsm/emmansun/gmsm ASN.1 decoders; c1c3c2 is the flat C1||C3||C2 hex layout expected by legacy decoders.
+* add_04_prefix only affects the c1c3c2 output: set it to true when the decryptor (for example the tjfoc/gmsm raw Decrypt) expects the 04 prefix.
+* data.external.sm2_encrypt.result["ciphertext_hex"] (also exported as sm2_ciphertext_hex) is the value to pass to config:
 
 ```hcl
 resource "tencentcloud_ioa_company_directory_config" "example" {
@@ -112,7 +112,7 @@ resource "tencentcloud_ioa_company_directory_config" "example" {
 }
 ```
 
-* SM2 encryption is randomized, so the same plaintext yields a different ciphertext on each run and `config` shows a diff on every plan. Add `lifecycle { ignore_changes = [config] }` when the configuration JSON stays unchanged, or feed `config` from a ciphertext computed once outside Terraform.
+* SM2 encryption is randomized, so the same plaintext yields a different ciphertext on each run and config shows a diff on every plan. Add lifecycle { ignore_changes = [config] } when the configuration JSON stays unchanged, or feed config from a ciphertext computed once outside Terraform.
 
 Import
 
