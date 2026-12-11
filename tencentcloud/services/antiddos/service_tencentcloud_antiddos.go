@@ -2918,3 +2918,87 @@ func (me *AntiddosService) ModifyDDoSProtectionPolicy(ctx context.Context, reque
 
 	return
 }
+
+func (me *AntiddosService) ModifyProtectionResource(ctx context.Context, request *antiddosv20250903.ModifyProtectionResourceRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAntiddosV20250903Client().ModifyProtectionResource(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify antiddos protection resource failed, Response is nil"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+
+	return
+}
+
+func (me *AntiddosService) DescribeProtectionResources(ctx context.Context, request *antiddosv20250903.DescribeProtectionResourcesRequest) (resourceInfos []*antiddosv20250903.ResourceInfo, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *antiddosv20250903.DescribeProtectionResourcesResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	resourceInfos = make([]*antiddosv20250903.ResourceInfo, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseAntiddosV20250903Client().DescribeProtectionResources(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe antiddos protection resources failed, Response is nil"))
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			response = result
+			return nil
+		})
+		if err != nil {
+			errRet = err
+			return nil, err
+		}
+
+		if len(response.Response.ResourceInfos) < 1 {
+			break
+		}
+
+		resourceInfos = append(resourceInfos, response.Response.ResourceInfos...)
+		if len(response.Response.ResourceInfos) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
