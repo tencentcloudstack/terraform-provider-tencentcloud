@@ -74,8 +74,10 @@ func (r *AntiddosProtectionResource) Schema(_ context.Context, _ resource.Schema
 			},
 			"protection_level": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Protection level of the protection instance. Valid values: `advanced` (enhanced protection), `ultimate` (premium protection, only available when the current main account has subscribed to any extension pack). Different subscription plans provide different protection levels, and the protected resource types and protection capacity differ accordingly. For details, see the DDoS protection capacity description documentation.",
 				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
 					stringplanmodifier.RequiresReplace(),
 				},
 			},
@@ -326,10 +328,12 @@ func (r *AntiddosProtectionResource) Delete(ctx context.Context, req resource.De
 // them, so the post-apply consistency check never sees "was <value>, but now
 // null".
 //
-// `protection_level` is deliberately never refreshed: it is Optional +
-// RequiresReplace and no write API can change it, so echoing the cloud value
-// would make a config-omitted attribute plan as `<cloud value> -> null` (a
-// replacement) on every run. It stays exactly as the user configured it.
+// `protection_level` is Optional + Computed precisely so it CAN be refreshed:
+// recording the cloud value is what makes `terraform import` converge (without
+// it the state holds null while the config holds e.g. `advanced`, and the
+// RequiresReplace modifier then plans a destroy/recreate of a live instance).
+// With Computed in place, a configuration that omits the attribute keeps the
+// refreshed value instead of planning null.
 func refreshAntiddosProtectionModel(ctx context.Context, m *AntiddosProtectionResourceModel, item *antiddosv20250903.ProtectionInfo) diag.Diagnostics {
 	if item == nil {
 		return nil
@@ -338,6 +342,7 @@ func refreshAntiddosProtectionModel(ctx context.Context, m *AntiddosProtectionRe
 	var diags diag.Diagnostics
 
 	m.Name = fwHelper.StringValueOrPrev(item.Name, m.Name)
+	m.ProtectionLevel = fwHelper.StringValueOrPrev(item.ProtectionLevel, m.ProtectionLevel)
 	m.Tags = flattenAntiddosProtectionTags(ctx, item.Tags, m.Tags, &diags)
 
 	return diags

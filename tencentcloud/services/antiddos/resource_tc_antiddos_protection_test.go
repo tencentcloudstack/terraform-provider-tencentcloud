@@ -342,6 +342,46 @@ func TestAntiddosProtectionReadSuccess(t *testing.T) {
 	assertAntiddosProtectionModel(t, got)
 }
 
+// TestAntiddosProtectionReadBackfillsProtectionLevel verifies that Read records
+// the cloud protection_level even when the state does not carry one, which is
+// the state right after `terraform import`. Without the backfill the imported
+// state holds null, and `protection_level` being Optional+RequiresReplace would
+// make the next plan replace the live instance.
+func TestAntiddosProtectionReadBackfillsProtectionLevel(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAntiddosProtectionTestContext(t)
+	antiddosClient := patchAntiddosProtectionSdkClient(patches, ctx.client)
+	stubAntiddosProtectionDescribe(patches, antiddosClient, []*antiddosv20250903.ProtectionInfo{antiddosProtectionTestItem()}, nil)
+
+	// Import shape: only the id is known, every other attribute is null.
+	model := svcantiddos.AntiddosProtectionResourceModel{
+		Id:              types.StringValue(antiddosProtectionTestId),
+		Name:            types.StringNull(),
+		ProtectionLevel: types.StringNull(),
+		Tags:            types.ListNull(types.ObjectType{AttrTypes: antiddosProtectionTagAttrTypes()}),
+	}
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svcantiddos.AntiddosProtectionResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.ProtectionLevel.ValueString() != antiddosProtectionTestLevel {
+		t.Errorf("protection_level = %q, want the cloud value %q", got.ProtectionLevel.ValueString(), antiddosProtectionTestLevel)
+	}
+	if got.Name.ValueString() != antiddosProtectionTestName {
+		t.Errorf("name = %q, want the cloud value %q", got.Name.ValueString(), antiddosProtectionTestName)
+	}
+}
+
 // TestAntiddosProtectionReadDetectsTagsDrift verifies that a tag change made
 // outside Terraform is recorded from the cloud side instead of keeping the
 // previous state value.
