@@ -417,6 +417,7 @@ var antiddosResourceProtectionsTrafficSignatureAttributes = map[string]schema.At
 	"traffic_signature_keys": schema.ListAttribute{
 		Optional:    true,
 		Computed:    true,
+		Sensitive:   true,
 		ElementType: types.StringType,
 		Description: "Traffic signature keys.",
 	},
