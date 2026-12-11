@@ -19,74 +19,74 @@ import (
 )
 
 const (
-	antiddosResourceProtectionsTestProtectionId = "prot-3t4pafh3u10f"
-	antiddosResourceProtectionsTestSensitivity  = "medium"
-	antiddosResourceProtectionsTestCloudTcp     = "on"
-	antiddosResourceProtectionsTestPlanTcp      = "off"
+	antiddosProtectionPolicyTestProtectionId = "prot-3t4pafh3u10f"
+	antiddosProtectionPolicyTestSensitivity  = "medium"
+	antiddosProtectionPolicyTestCloudTcp     = "on"
+	antiddosProtectionPolicyTestPlanTcp      = "off"
 )
 
-// antiddosResourceProtectionsStr returns a pointer to the given string.
-func antiddosResourceProtectionsStr(v string) *string { return &v }
+// antiddosProtectionPolicyStr returns a pointer to the given string.
+func antiddosProtectionPolicyStr(v string) *string { return &v }
 
-// antiddosResourceProtectionsUint64 returns a pointer to the given uint64.
-func antiddosResourceProtectionsUint64(v uint64) *uint64 { return &v }
+// antiddosProtectionPolicyUint64 returns a pointer to the given uint64.
+func antiddosProtectionPolicyUint64(v uint64) *uint64 { return &v }
 
-// antiddosResourceProtectionsTestCloudPolicy builds the policy the cloud
+// antiddosProtectionPolicyTestCloudPolicy builds the policy the cloud
 // reports. It deliberately differs from the configured policy (sensitivity
 // level and TCP protocol blocking) so the assertions below can tell the
 // planned value and the cloud value apart.
-func antiddosResourceProtectionsTestCloudPolicy() *antiddosv20250903.ProtectionPolicy {
+func antiddosProtectionPolicyTestCloudPolicy() *antiddosv20250903.ProtectionPolicy {
 	return &antiddosv20250903.ProtectionPolicy{
 		DefaultProtection: &antiddosv20250903.DefaultProtectionConfig{
-			SensitivityLevel: antiddosResourceProtectionsStr(antiddosResourceProtectionsTestSensitivity),
+			SensitivityLevel: antiddosProtectionPolicyStr(antiddosProtectionPolicyTestSensitivity),
 		},
 		GeoBlocking: &antiddosv20250903.GeoBlockingConfig{
-			GeoCode: []*string{antiddosResourceProtectionsStr("AF")},
+			GeoCode: []*string{antiddosProtectionPolicyStr("AF")},
 		},
 		ProtocolBlocking: &antiddosv20250903.ProtocolBlockingConfig{
-			TCPProtocol:   antiddosResourceProtectionsStr(antiddosResourceProtectionsTestCloudTcp),
-			UDPProtocol:   antiddosResourceProtectionsStr("off"),
-			ICMPProtocol:  antiddosResourceProtectionsStr("off"),
-			OtherProtocol: antiddosResourceProtectionsStr("off"),
+			TCPProtocol:   antiddosProtectionPolicyStr(antiddosProtectionPolicyTestCloudTcp),
+			UDPProtocol:   antiddosProtectionPolicyStr("off"),
+			ICMPProtocol:  antiddosProtectionPolicyStr("off"),
+			OtherProtocol: antiddosProtectionPolicyStr("off"),
 		},
 		ConnectionProtection: &antiddosv20250903.ConnectionProtectionConfig{
-			SourceIPNewConnectionLimit:             antiddosResourceProtectionsUint64(100),
-			SourceIPConcurrentConnectionLimit:      antiddosResourceProtectionsUint64(0),
-			DestinationIPNewConnectionLimit:        antiddosResourceProtectionsUint64(0),
-			DestinationIPConcurrentConnectionLimit: antiddosResourceProtectionsUint64(0),
+			SourceIPNewConnectionLimit:             antiddosProtectionPolicyUint64(100),
+			SourceIPConcurrentConnectionLimit:      antiddosProtectionPolicyUint64(0),
+			DestinationIPNewConnectionLimit:        antiddosProtectionPolicyUint64(0),
+			DestinationIPConcurrentConnectionLimit: antiddosProtectionPolicyUint64(0),
 			AbnormalConnectionLimit: &antiddosv20250903.AbnormalConnectionLimit{
-				AbnormalConnectThreshold: antiddosResourceProtectionsUint64(0),
+				AbnormalConnectThreshold: antiddosProtectionPolicyUint64(0),
 				AbnormalConnectCondition: &antiddosv20250903.AbnormalConnectCondition{
-					SynRatioThreshold: antiddosResourceProtectionsUint64(0),
-					SynCountThreshold: antiddosResourceProtectionsUint64(0),
-					ConnectTimeout:    antiddosResourceProtectionsUint64(0),
-					EmptyConnection:   antiddosResourceProtectionsStr("off"),
+					SynRatioThreshold: antiddosProtectionPolicyUint64(0),
+					SynCountThreshold: antiddosProtectionPolicyUint64(0),
+					ConnectTimeout:    antiddosProtectionPolicyUint64(0),
+					EmptyConnection:   antiddosProtectionPolicyStr("off"),
 				},
 			},
 		},
 	}
 }
 
-// antiddosResourceProtectionsTestPolicy builds the protection_policy object.
+// antiddosProtectionPolicyTestPolicy builds the protection_policy object.
 // Only default_protection is unknown (the create-time shape of a user-omitted
 // Optional+Computed sub-policy) and protocol_blocking is known: the apply
 // read-back must adopt the cloud value for the former and keep the planned
 // value for the latter. geo_blocking stays null, so the apply read-back must
 // keep it null even though the cloud reports it.
-func antiddosResourceProtectionsTestPolicy(tcpProtocol string) types.Object {
-	policyAttrTypes := svantiddos.AntiddosResourceProtectionsProtectionPolicyAttrTypes()
+func antiddosProtectionPolicyTestPolicy(tcpProtocol string) types.Object {
+	policyAttrTypes := svantiddos.AntiddosProtectionPolicyProtectionPolicyAttrTypes()
 
 	return types.ObjectValueMust(policyAttrTypes, map[string]attr.Value{
-		"default_protection": types.ObjectUnknown(svantiddos.AntiddosResourceProtectionsDefaultProtectionAttrTypes()),
-		"ip_acl_rules":       types.ObjectNull(svantiddos.AntiddosResourceProtectionsIPAclRulesAttrTypes()),
-		"port_acl_rules":     types.ObjectNull(svantiddos.AntiddosResourceProtectionsPortAclRulesAttrTypes()),
-		"speed_limit_rules":  types.ObjectNull(svantiddos.AntiddosResourceProtectionsSpeedLimitRulesAttrTypes()),
+		"default_protection": types.ObjectUnknown(svantiddos.AntiddosProtectionPolicyDefaultProtectionAttrTypes()),
+		"ip_acl_rules":       types.ObjectNull(svantiddos.AntiddosProtectionPolicyIPAclRulesAttrTypes()),
+		"port_acl_rules":     types.ObjectNull(svantiddos.AntiddosProtectionPolicyPortAclRulesAttrTypes()),
+		"speed_limit_rules":  types.ObjectNull(svantiddos.AntiddosProtectionPolicySpeedLimitRulesAttrTypes()),
 		"packet_filter_rules": types.ObjectNull(
-			svantiddos.AntiddosResourceProtectionsPacketFilterRulesAttrTypes(),
+			svantiddos.AntiddosProtectionPolicyPacketFilterRulesAttrTypes(),
 		),
-		"geo_blocking": types.ObjectNull(svantiddos.AntiddosResourceProtectionsGeoBlockingAttrTypes()),
+		"geo_blocking": types.ObjectNull(svantiddos.AntiddosProtectionPolicyGeoBlockingAttrTypes()),
 		"protocol_blocking": types.ObjectValueMust(
-			svantiddos.AntiddosResourceProtectionsProtocolBlockingAttrTypes(),
+			svantiddos.AntiddosProtectionPolicyProtocolBlockingAttrTypes(),
 			map[string]attr.Value{
 				"tcp_protocol":   types.StringValue(tcpProtocol),
 				"udp_protocol":   types.StringNull(),
@@ -95,46 +95,46 @@ func antiddosResourceProtectionsTestPolicy(tcpProtocol string) types.Object {
 			},
 		),
 		"connection_protection": types.ObjectNull(
-			svantiddos.AntiddosResourceProtectionsConnectionProtectionAttrTypes(),
+			svantiddos.AntiddosProtectionPolicyConnectionProtectionAttrTypes(),
 		),
-		"traffic_signature": types.ObjectNull(svantiddos.AntiddosResourceProtectionsTrafficSignatureAttrTypes()),
+		"traffic_signature": types.ObjectNull(svantiddos.AntiddosProtectionPolicyTrafficSignatureAttrTypes()),
 	})
 }
 
-// antiddosResourceProtectionsTestModel builds the plan/state model.
-func antiddosResourceProtectionsTestModel() svantiddos.AntiddosResourceProtectionsResourceModel {
-	return svantiddos.AntiddosResourceProtectionsResourceModel{
+// antiddosProtectionPolicyTestModel builds the plan/state model.
+func antiddosProtectionPolicyTestModel() svantiddos.AntiddosProtectionPolicyResourceModel {
+	return svantiddos.AntiddosProtectionPolicyResourceModel{
 		Id:               types.StringNull(),
-		ProtectionId:     types.StringValue(antiddosResourceProtectionsTestProtectionId),
-		ProtectionPolicy: antiddosResourceProtectionsTestPolicy(antiddosResourceProtectionsTestPlanTcp),
+		ProtectionId:     types.StringValue(antiddosProtectionPolicyTestProtectionId),
+		ProtectionPolicy: antiddosProtectionPolicyTestPolicy(antiddosProtectionPolicyTestPlanTcp),
 	}
 }
 
-// antiddosResourceProtectionsTestModelWithTcp builds the plan/state model with
+// antiddosProtectionPolicyTestModelWithTcp builds the plan/state model with
 // the given protocol_blocking.tcp_protocol value.
-func antiddosResourceProtectionsTestModelWithTcp(tcpProtocol string) svantiddos.AntiddosResourceProtectionsResourceModel {
-	model := antiddosResourceProtectionsTestModel()
-	model.ProtectionPolicy = antiddosResourceProtectionsTestPolicy(tcpProtocol)
+func antiddosProtectionPolicyTestModelWithTcp(tcpProtocol string) svantiddos.AntiddosProtectionPolicyResourceModel {
+	model := antiddosProtectionPolicyTestModel()
+	model.ProtectionPolicy = antiddosProtectionPolicyTestPolicy(tcpProtocol)
 
 	return model
 }
 
-// antiddosResourceProtectionsTestContext wires the resource to a configured
+// antiddosProtectionPolicyTestContext wires the resource to a configured
 // client.
-type antiddosResourceProtectionsTestContext struct {
+type antiddosProtectionPolicyTestContext struct {
 	resource resource.Resource
 	schema   schema.Schema
 	client   *connectivity.TencentCloudClient
 }
 
-// newAntiddosResourceProtectionsTestContext builds the test harness: factory +
+// newAntiddosProtectionPolicyTestContext builds the test harness: factory +
 // Configure(client injection) + schema.
-func newAntiddosResourceProtectionsTestContext(t *testing.T) *antiddosResourceProtectionsTestContext {
+func newAntiddosProtectionPolicyTestContext(t *testing.T) *antiddosProtectionPolicyTestContext {
 	t.Helper()
 
 	client := &connectivity.TencentCloudClient{}
 
-	res := svantiddos.NewAntiddosResourceProtectionsResource()
+	res := svantiddos.NewAntiddosProtectionPolicyResource()
 	configured, ok := res.(resource.ResourceWithConfigure)
 	if !ok {
 		t.Fatalf("resource does not implement resource.ResourceWithConfigure")
@@ -156,11 +156,11 @@ func newAntiddosResourceProtectionsTestContext(t *testing.T) *antiddosResourcePr
 		t.Fatalf("failed to build schema: %v", schemaResp.Diagnostics.Errors())
 	}
 
-	return &antiddosResourceProtectionsTestContext{resource: res, schema: schemaResp.Schema, client: client}
+	return &antiddosProtectionPolicyTestContext{resource: res, schema: schemaResp.Schema, client: client}
 }
 
 // plan builds a tfsdk.Plan carrying the given model.
-func (c *antiddosResourceProtectionsTestContext) plan(t *testing.T, m svantiddos.AntiddosResourceProtectionsResourceModel) tfsdk.Plan {
+func (c *antiddosProtectionPolicyTestContext) plan(t *testing.T, m svantiddos.AntiddosProtectionPolicyResourceModel) tfsdk.Plan {
 	t.Helper()
 
 	plan := tfsdk.Plan{Schema: c.schema}
@@ -172,7 +172,7 @@ func (c *antiddosResourceProtectionsTestContext) plan(t *testing.T, m svantiddos
 }
 
 // state builds a tfsdk.State carrying the given model.
-func (c *antiddosResourceProtectionsTestContext) state(t *testing.T, m svantiddos.AntiddosResourceProtectionsResourceModel) tfsdk.State {
+func (c *antiddosProtectionPolicyTestContext) state(t *testing.T, m svantiddos.AntiddosProtectionPolicyResourceModel) tfsdk.State {
 	t.Helper()
 
 	state := tfsdk.State{Schema: c.schema}
@@ -183,30 +183,30 @@ func (c *antiddosResourceProtectionsTestContext) state(t *testing.T, m svantiddo
 	return state
 }
 
-// patchAntiddosResourceProtectionsClient stubs the versioned client accessor and
+// patchAntiddosProtectionPolicyClient stubs the versioned client accessor and
 // returns the mock SDK client whose methods the test patches next.
-func patchAntiddosResourceProtectionsClient(patches *gomonkey.Patches, client *connectivity.TencentCloudClient) *antiddosv20250903.Client {
+func patchAntiddosProtectionPolicyClient(patches *gomonkey.Patches, client *connectivity.TencentCloudClient) *antiddosv20250903.Client {
 	sdkClient := &antiddosv20250903.Client{}
 	patches.ApplyMethodReturn(client, "UseAntiddosV20250903Client", sdkClient)
 
 	return sdkClient
 }
 
-// stubAntiddosResourceProtectionsDescribe stubs the singleton policy describe.
-func stubAntiddosResourceProtectionsDescribe(patches *gomonkey.Patches, sdkClient *antiddosv20250903.Client, policy *antiddosv20250903.ProtectionPolicy) {
+// stubAntiddosProtectionPolicyDescribe stubs the singleton policy describe.
+func stubAntiddosProtectionPolicyDescribe(patches *gomonkey.Patches, sdkClient *antiddosv20250903.Client, policy *antiddosv20250903.ProtectionPolicy) {
 	patches.ApplyMethodFunc(sdkClient, "DescribeDDoSProtectionPolicy", func(request *antiddosv20250903.DescribeDDoSProtectionPolicyRequest) (*antiddosv20250903.DescribeDDoSProtectionPolicyResponse, error) {
 		return &antiddosv20250903.DescribeDDoSProtectionPolicyResponse{
 			Response: &antiddosv20250903.DescribeDDoSProtectionPolicyResponseParams{
 				ProtectionPolicy: policy,
-				RequestId:        antiddosResourceProtectionsStr("fake-request-id"),
+				RequestId:        antiddosProtectionPolicyStr("fake-request-id"),
 			},
 		}, nil
 	})
 }
 
-// antiddosResourceProtectionsSubObject returns the given sub-policy of a
+// antiddosProtectionPolicySubObject returns the given sub-policy of a
 // protection_policy object value.
-func antiddosResourceProtectionsSubObject(t *testing.T, policy types.Object, name string) types.Object {
+func antiddosProtectionPolicySubObject(t *testing.T, policy types.Object, name string) types.Object {
 	t.Helper()
 
 	if policy.IsNull() || policy.IsUnknown() {
@@ -232,16 +232,16 @@ func antiddosResourceProtectionsSubObject(t *testing.T, policy types.Object, nam
 	return object
 }
 
-// TestAntiddosResourceProtectionsCreateSuccess verifies Create takes the state
+// TestAntiddosProtectionPolicyCreateSuccess verifies Create takes the state
 // id from the locator input, sends only the configured sub-policies, adopts the
 // cloud value of an omitted sub-policy and keeps the planned value of a
 // configured one.
-func TestAntiddosResourceProtectionsCreateSuccess(t *testing.T) {
+func TestAntiddosProtectionPolicyCreateSuccess(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newAntiddosResourceProtectionsTestContext(t)
-	sdkClient := patchAntiddosResourceProtectionsClient(patches, ctx.client)
+	ctx := newAntiddosProtectionPolicyTestContext(t)
+	sdkClient := patchAntiddosProtectionPolicyClient(patches, ctx.client)
 
 	var captured *antiddosv20250903.ModifyDDoSProtectionPolicyRequest
 	patches.ApplyMethodFunc(sdkClient, "ModifyDDoSProtectionPolicy", func(request *antiddosv20250903.ModifyDDoSProtectionPolicyRequest) (*antiddosv20250903.ModifyDDoSProtectionPolicyResponse, error) {
@@ -249,13 +249,13 @@ func TestAntiddosResourceProtectionsCreateSuccess(t *testing.T) {
 
 		return &antiddosv20250903.ModifyDDoSProtectionPolicyResponse{
 			Response: &antiddosv20250903.ModifyDDoSProtectionPolicyResponseParams{
-				RequestId: antiddosResourceProtectionsStr("fake-request-id"),
+				RequestId: antiddosProtectionPolicyStr("fake-request-id"),
 			},
 		}, nil
 	})
-	stubAntiddosResourceProtectionsDescribe(patches, sdkClient, antiddosResourceProtectionsTestCloudPolicy())
+	stubAntiddosProtectionPolicyDescribe(patches, sdkClient, antiddosProtectionPolicyTestCloudPolicy())
 
-	model := antiddosResourceProtectionsTestModel()
+	model := antiddosProtectionPolicyTestModel()
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
@@ -266,8 +266,8 @@ func TestAntiddosResourceProtectionsCreateSuccess(t *testing.T) {
 	if captured == nil {
 		t.Fatal("ModifyDDoSProtectionPolicy request is nil")
 	}
-	if captured.ProtectionId == nil || *captured.ProtectionId != antiddosResourceProtectionsTestProtectionId {
-		t.Errorf("request protection_id = %v, want %q: the locator must be sent", captured.ProtectionId, antiddosResourceProtectionsTestProtectionId)
+	if captured.ProtectionId == nil || *captured.ProtectionId != antiddosProtectionPolicyTestProtectionId {
+		t.Errorf("request protection_id = %v, want %q: the locator must be sent", captured.ProtectionId, antiddosProtectionPolicyTestProtectionId)
 	}
 	if captured.ProtectionPolicy == nil {
 		t.Fatal("request protection_policy is nil")
@@ -279,54 +279,54 @@ func TestAntiddosResourceProtectionsCreateSuccess(t *testing.T) {
 	// The configured sub-policy must be transmitted field by field.
 	if captured.ProtectionPolicy.ProtocolBlocking == nil ||
 		captured.ProtectionPolicy.ProtocolBlocking.TCPProtocol == nil ||
-		*captured.ProtectionPolicy.ProtocolBlocking.TCPProtocol != antiddosResourceProtectionsTestPlanTcp {
-		t.Errorf("request protocol_blocking = %+v, want tcp_protocol %q", captured.ProtectionPolicy.ProtocolBlocking, antiddosResourceProtectionsTestPlanTcp)
+		*captured.ProtectionPolicy.ProtocolBlocking.TCPProtocol != antiddosProtectionPolicyTestPlanTcp {
+		t.Errorf("request protocol_blocking = %+v, want tcp_protocol %q", captured.ProtectionPolicy.ProtocolBlocking, antiddosProtectionPolicyTestPlanTcp)
 	}
 	if captured.ProtectionPolicy.GeoBlocking != nil {
 		t.Errorf("request geo_blocking = %+v, want it omitted (null plan)", captured.ProtectionPolicy.GeoBlocking)
 	}
 
-	var got svantiddos.AntiddosResourceProtectionsResourceModel
+	var got svantiddos.AntiddosProtectionPolicyResourceModel
 	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	if got.Id.ValueString() != antiddosResourceProtectionsTestProtectionId {
-		t.Errorf("id = %q, want the locator value %q", got.Id.ValueString(), antiddosResourceProtectionsTestProtectionId)
+	if got.Id.ValueString() != antiddosProtectionPolicyTestProtectionId {
+		t.Errorf("id = %q, want the locator value %q", got.Id.ValueString(), antiddosProtectionPolicyTestProtectionId)
 	}
 
-	defaultProtection := antiddosResourceProtectionsSubObject(t, got.ProtectionPolicy, "default_protection")
+	defaultProtection := antiddosProtectionPolicySubObject(t, got.ProtectionPolicy, "default_protection")
 	if defaultProtection.IsNull() {
 		t.Fatal("default_protection is null after apply: the unknown planned value must adopt the cloud value")
 	}
-	if level := defaultProtection.Attributes()["sensitivity_level"].(types.String); level.ValueString() != antiddosResourceProtectionsTestSensitivity {
-		t.Errorf("default_protection.sensitivity_level = %q, want the cloud value %q", level.ValueString(), antiddosResourceProtectionsTestSensitivity)
+	if level := defaultProtection.Attributes()["sensitivity_level"].(types.String); level.ValueString() != antiddosProtectionPolicyTestSensitivity {
+		t.Errorf("default_protection.sensitivity_level = %q, want the cloud value %q", level.ValueString(), antiddosProtectionPolicyTestSensitivity)
 	}
 
-	protocolBlocking := antiddosResourceProtectionsSubObject(t, got.ProtectionPolicy, "protocol_blocking")
-	if tcp := protocolBlocking.Attributes()["tcp_protocol"].(types.String); tcp.ValueString() != antiddosResourceProtectionsTestPlanTcp {
+	protocolBlocking := antiddosProtectionPolicySubObject(t, got.ProtectionPolicy, "protocol_blocking")
+	if tcp := protocolBlocking.Attributes()["tcp_protocol"].(types.String); tcp.ValueString() != antiddosProtectionPolicyTestPlanTcp {
 		t.Errorf("protocol_blocking.tcp_protocol = %q, want the planned value %q (the cloud value must not be adopted)",
-			tcp.ValueString(), antiddosResourceProtectionsTestPlanTcp)
+			tcp.ValueString(), antiddosProtectionPolicyTestPlanTcp)
 	}
 
-	geoBlocking := antiddosResourceProtectionsSubObject(t, got.ProtectionPolicy, "geo_blocking")
+	geoBlocking := antiddosProtectionPolicySubObject(t, got.ProtectionPolicy, "geo_blocking")
 	if !geoBlocking.IsNull() {
 		t.Errorf("geo_blocking = %v, want null: a null planned sub-policy must stay null", geoBlocking)
 	}
 }
 
-// TestAntiddosResourceProtectionsCreateApiError verifies a write failure
+// TestAntiddosProtectionPolicyCreateApiError verifies a write failure
 // surfaces as an error diagnostic.
-func TestAntiddosResourceProtectionsCreateApiError(t *testing.T) {
+func TestAntiddosProtectionPolicyCreateApiError(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newAntiddosResourceProtectionsTestContext(t)
-	sdkClient := patchAntiddosResourceProtectionsClient(patches, ctx.client)
+	ctx := newAntiddosProtectionPolicyTestContext(t)
+	sdkClient := patchAntiddosProtectionPolicyClient(patches, ctx.client)
 	patches.ApplyMethodFunc(sdkClient, "ModifyDDoSProtectionPolicy", func(request *antiddosv20250903.ModifyDDoSProtectionPolicyRequest) (*antiddosv20250903.ModifyDDoSProtectionPolicyResponse, error) {
 		return nil, fmt.Errorf("modify failed")
 	})
 
-	model := antiddosResourceProtectionsTestModel()
+	model := antiddosProtectionPolicyTestModel()
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
@@ -335,14 +335,14 @@ func TestAntiddosResourceProtectionsCreateApiError(t *testing.T) {
 	}
 }
 
-// TestAntiddosResourceProtectionsReadSuccess verifies Read addresses the policy
+// TestAntiddosProtectionPolicyReadSuccess verifies Read addresses the policy
 // by the state id and records the cloud-reported values.
-func TestAntiddosResourceProtectionsReadSuccess(t *testing.T) {
+func TestAntiddosProtectionPolicyReadSuccess(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newAntiddosResourceProtectionsTestContext(t)
-	sdkClient := patchAntiddosResourceProtectionsClient(patches, ctx.client)
+	ctx := newAntiddosProtectionPolicyTestContext(t)
+	sdkClient := patchAntiddosProtectionPolicyClient(patches, ctx.client)
 
 	var gotProtectionId string
 	patches.ApplyMethodFunc(sdkClient, "DescribeDDoSProtectionPolicy", func(request *antiddosv20250903.DescribeDDoSProtectionPolicyRequest) (*antiddosv20250903.DescribeDDoSProtectionPolicyResponse, error) {
@@ -352,14 +352,14 @@ func TestAntiddosResourceProtectionsReadSuccess(t *testing.T) {
 
 		return &antiddosv20250903.DescribeDDoSProtectionPolicyResponse{
 			Response: &antiddosv20250903.DescribeDDoSProtectionPolicyResponseParams{
-				ProtectionPolicy: antiddosResourceProtectionsTestCloudPolicy(),
-				RequestId:        antiddosResourceProtectionsStr("fake-request-id"),
+				ProtectionPolicy: antiddosProtectionPolicyTestCloudPolicy(),
+				RequestId:        antiddosProtectionPolicyStr("fake-request-id"),
 			},
 		}, nil
 	})
 
-	model := antiddosResourceProtectionsTestModel()
-	model.Id = types.StringValue(antiddosResourceProtectionsTestProtectionId)
+	model := antiddosProtectionPolicyTestModel()
+	model.Id = types.StringValue(antiddosProtectionPolicyTestProtectionId)
 
 	var readResp resource.ReadResponse
 	readResp.State = ctx.state(t, model)
@@ -368,43 +368,43 @@ func TestAntiddosResourceProtectionsReadSuccess(t *testing.T) {
 		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
 	}
 
-	if gotProtectionId != antiddosResourceProtectionsTestProtectionId {
-		t.Errorf("DescribeDDoSProtectionPolicy called with %q, want %q", gotProtectionId, antiddosResourceProtectionsTestProtectionId)
+	if gotProtectionId != antiddosProtectionPolicyTestProtectionId {
+		t.Errorf("DescribeDDoSProtectionPolicy called with %q, want %q", gotProtectionId, antiddosProtectionPolicyTestProtectionId)
 	}
 
-	var got svantiddos.AntiddosResourceProtectionsResourceModel
+	var got svantiddos.AntiddosProtectionPolicyResourceModel
 	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
 
-	defaultProtection := antiddosResourceProtectionsSubObject(t, got.ProtectionPolicy, "default_protection")
-	if level := defaultProtection.Attributes()["sensitivity_level"].(types.String); level.ValueString() != antiddosResourceProtectionsTestSensitivity {
-		t.Errorf("default_protection.sensitivity_level = %q, want the cloud value %q", level.ValueString(), antiddosResourceProtectionsTestSensitivity)
+	defaultProtection := antiddosProtectionPolicySubObject(t, got.ProtectionPolicy, "default_protection")
+	if level := defaultProtection.Attributes()["sensitivity_level"].(types.String); level.ValueString() != antiddosProtectionPolicyTestSensitivity {
+		t.Errorf("default_protection.sensitivity_level = %q, want the cloud value %q", level.ValueString(), antiddosProtectionPolicyTestSensitivity)
 	}
 
-	protocolBlocking := antiddosResourceProtectionsSubObject(t, got.ProtectionPolicy, "protocol_blocking")
-	if tcp := protocolBlocking.Attributes()["tcp_protocol"].(types.String); tcp.ValueString() != antiddosResourceProtectionsTestCloudTcp {
-		t.Errorf("protocol_blocking.tcp_protocol = %q, want the cloud value %q", tcp.ValueString(), antiddosResourceProtectionsTestCloudTcp)
+	protocolBlocking := antiddosProtectionPolicySubObject(t, got.ProtectionPolicy, "protocol_blocking")
+	if tcp := protocolBlocking.Attributes()["tcp_protocol"].(types.String); tcp.ValueString() != antiddosProtectionPolicyTestCloudTcp {
+		t.Errorf("protocol_blocking.tcp_protocol = %q, want the cloud value %q", tcp.ValueString(), antiddosProtectionPolicyTestCloudTcp)
 	}
 
-	geoBlocking := antiddosResourceProtectionsSubObject(t, got.ProtectionPolicy, "geo_blocking")
+	geoBlocking := antiddosProtectionPolicySubObject(t, got.ProtectionPolicy, "geo_blocking")
 	if geoBlocking.IsNull() {
 		t.Fatal("geo_blocking is null after refresh: Read must record the cloud value")
 	}
 }
 
-// TestAntiddosResourceProtectionsReadNotFound verifies that a describe answer
+// TestAntiddosProtectionPolicyReadNotFound verifies that a describe answer
 // without the policy object drops the resource from state.
-func TestAntiddosResourceProtectionsReadNotFound(t *testing.T) {
+func TestAntiddosProtectionPolicyReadNotFound(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newAntiddosResourceProtectionsTestContext(t)
-	sdkClient := patchAntiddosResourceProtectionsClient(patches, ctx.client)
-	stubAntiddosResourceProtectionsDescribe(patches, sdkClient, nil)
+	ctx := newAntiddosProtectionPolicyTestContext(t)
+	sdkClient := patchAntiddosProtectionPolicyClient(patches, ctx.client)
+	stubAntiddosProtectionPolicyDescribe(patches, sdkClient, nil)
 
-	model := antiddosResourceProtectionsTestModel()
-	model.Id = types.StringValue(antiddosResourceProtectionsTestProtectionId)
+	model := antiddosProtectionPolicyTestModel()
+	model.Id = types.StringValue(antiddosProtectionPolicyTestProtectionId)
 
 	var readResp resource.ReadResponse
 	readResp.State = ctx.state(t, model)
@@ -417,20 +417,20 @@ func TestAntiddosResourceProtectionsReadNotFound(t *testing.T) {
 	}
 }
 
-// TestAntiddosResourceProtectionsReadApiError verifies a describe failure
+// TestAntiddosProtectionPolicyReadApiError verifies a describe failure
 // surfaces as an error diagnostic and keeps the state.
-func TestAntiddosResourceProtectionsReadApiError(t *testing.T) {
+func TestAntiddosProtectionPolicyReadApiError(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newAntiddosResourceProtectionsTestContext(t)
-	sdkClient := patchAntiddosResourceProtectionsClient(patches, ctx.client)
+	ctx := newAntiddosProtectionPolicyTestContext(t)
+	sdkClient := patchAntiddosProtectionPolicyClient(patches, ctx.client)
 	patches.ApplyMethodFunc(sdkClient, "DescribeDDoSProtectionPolicy", func(request *antiddosv20250903.DescribeDDoSProtectionPolicyRequest) (*antiddosv20250903.DescribeDDoSProtectionPolicyResponse, error) {
 		return nil, fmt.Errorf("describe failed")
 	})
 
-	model := antiddosResourceProtectionsTestModel()
-	model.Id = types.StringValue(antiddosResourceProtectionsTestProtectionId)
+	model := antiddosProtectionPolicyTestModel()
+	model.Id = types.StringValue(antiddosProtectionPolicyTestProtectionId)
 
 	var readResp resource.ReadResponse
 	readResp.State = ctx.state(t, model)
@@ -440,14 +440,14 @@ func TestAntiddosResourceProtectionsReadApiError(t *testing.T) {
 	}
 }
 
-// TestAntiddosResourceProtectionsUpdateSuccess verifies Update shares the write
+// TestAntiddosProtectionPolicyUpdateSuccess verifies Update shares the write
 // path and keeps the id of the existing state.
-func TestAntiddosResourceProtectionsUpdateSuccess(t *testing.T) {
+func TestAntiddosProtectionPolicyUpdateSuccess(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	ctx := newAntiddosResourceProtectionsTestContext(t)
-	sdkClient := patchAntiddosResourceProtectionsClient(patches, ctx.client)
+	ctx := newAntiddosProtectionPolicyTestContext(t)
+	sdkClient := patchAntiddosProtectionPolicyClient(patches, ctx.client)
 
 	var captured *antiddosv20250903.ModifyDDoSProtectionPolicyRequest
 	patches.ApplyMethodFunc(sdkClient, "ModifyDDoSProtectionPolicy", func(request *antiddosv20250903.ModifyDDoSProtectionPolicyRequest) (*antiddosv20250903.ModifyDDoSProtectionPolicyResponse, error) {
@@ -455,16 +455,16 @@ func TestAntiddosResourceProtectionsUpdateSuccess(t *testing.T) {
 
 		return &antiddosv20250903.ModifyDDoSProtectionPolicyResponse{
 			Response: &antiddosv20250903.ModifyDDoSProtectionPolicyResponseParams{
-				RequestId: antiddosResourceProtectionsStr("fake-request-id"),
+				RequestId: antiddosProtectionPolicyStr("fake-request-id"),
 			},
 		}, nil
 	})
-	stubAntiddosResourceProtectionsDescribe(patches, sdkClient, antiddosResourceProtectionsTestCloudPolicy())
+	stubAntiddosProtectionPolicyDescribe(patches, sdkClient, antiddosProtectionPolicyTestCloudPolicy())
 
-	stateModel := antiddosResourceProtectionsTestModel()
-	stateModel.Id = types.StringValue(antiddosResourceProtectionsTestProtectionId)
-	planModel := antiddosResourceProtectionsTestModelWithTcp(antiddosResourceProtectionsTestCloudTcp)
-	planModel.Id = types.StringValue(antiddosResourceProtectionsTestProtectionId)
+	stateModel := antiddosProtectionPolicyTestModel()
+	stateModel.Id = types.StringValue(antiddosProtectionPolicyTestProtectionId)
+	planModel := antiddosProtectionPolicyTestModelWithTcp(antiddosProtectionPolicyTestCloudTcp)
+	planModel.Id = types.StringValue(antiddosProtectionPolicyTestProtectionId)
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, stateModel)
@@ -482,27 +482,27 @@ func TestAntiddosResourceProtectionsUpdateSuccess(t *testing.T) {
 	}
 	if captured.ProtectionPolicy == nil || captured.ProtectionPolicy.ProtocolBlocking == nil ||
 		captured.ProtectionPolicy.ProtocolBlocking.TCPProtocol == nil ||
-		*captured.ProtectionPolicy.ProtocolBlocking.TCPProtocol != antiddosResourceProtectionsTestCloudTcp {
+		*captured.ProtectionPolicy.ProtocolBlocking.TCPProtocol != antiddosProtectionPolicyTestCloudTcp {
 		t.Fatalf("request protection_policy = %+v, want the planned protocol_blocking tcp_protocol %q",
-			captured.ProtectionPolicy, antiddosResourceProtectionsTestCloudTcp)
+			captured.ProtectionPolicy, antiddosProtectionPolicyTestCloudTcp)
 	}
 
-	var got svantiddos.AntiddosResourceProtectionsResourceModel
+	var got svantiddos.AntiddosProtectionPolicyResourceModel
 	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	if got.Id.ValueString() != antiddosResourceProtectionsTestProtectionId {
-		t.Errorf("id = %q, want %q", got.Id.ValueString(), antiddosResourceProtectionsTestProtectionId)
+	if got.Id.ValueString() != antiddosProtectionPolicyTestProtectionId {
+		t.Errorf("id = %q, want %q", got.Id.ValueString(), antiddosProtectionPolicyTestProtectionId)
 	}
 }
 
-// TestAntiddosResourceProtectionsDeleteIsNoop verifies Delete calls no API: the
+// TestAntiddosProtectionPolicyDeleteIsNoop verifies Delete calls no API: the
 // protection policy lives and dies with its protection instance.
-func TestAntiddosResourceProtectionsDeleteIsNoop(t *testing.T) {
-	ctx := newAntiddosResourceProtectionsTestContext(t)
+func TestAntiddosProtectionPolicyDeleteIsNoop(t *testing.T) {
+	ctx := newAntiddosProtectionPolicyTestContext(t)
 
-	model := antiddosResourceProtectionsTestModel()
-	model.Id = types.StringValue(antiddosResourceProtectionsTestProtectionId)
+	model := antiddosProtectionPolicyTestModel()
+	model.Id = types.StringValue(antiddosProtectionPolicyTestProtectionId)
 
 	var deleteResp resource.DeleteResponse
 	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, model)}, &deleteResp)

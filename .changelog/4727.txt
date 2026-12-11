@@ -1,3 +1,3 @@
 ```release-note:new-resource
-tencentcloud_antiddos_resource_protections
+tencentcloud_antiddos_protection_policy
 ```

@@ -3,7 +3,7 @@ Provides a resource to manage the DDoS protection policy of an Anti-DDoS protect
 Example Usage
 
 ```hcl
-resource "tencentcloud_antiddos_resource_protections" "example" {
+resource "tencentcloud_antiddos_protection_policy" "example" {
   protection_id = "prot-3ygvb71q88oe"
   protection_policy = {
     connection_protection = {
@@ -123,8 +123,8 @@ resource "tencentcloud_antiddos_resource_protections" "example" {
 
 Import
 
-Anti-DDoS resource protections can be imported using the id, e.g.
+Anti-DDoS protection policy can be imported using the id, e.g.
 
 ```
-terraform import tencentcloud_antiddos_resource_protections.example prot-3t4pafh3u10f
+terraform import tencentcloud_antiddos_protection_policy.example prot-3t4pafh3u10f
 ```

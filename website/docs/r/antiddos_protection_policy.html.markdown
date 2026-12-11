@@ -1,20 +1,20 @@
 ---
 subcategory: "Anti-DDoS(antiddos)"
 layout: "tencentcloud"
-page_title: "TencentCloud: tencentcloud_antiddos_resource_protections"
-sidebar_current: "docs-tencentcloud-resource-antiddos_resource_protections"
+page_title: "TencentCloud: tencentcloud_antiddos_protection_policy"
+sidebar_current: "docs-tencentcloud-resource-antiddos_protection_policy"
 description: |-
   Provides a resource to manage the DDoS protection policy of an Anti-DDoS protection instance.
 ---
 
-# tencentcloud_antiddos_resource_protections
+# tencentcloud_antiddos_protection_policy
 
 Provides a resource to manage the DDoS protection policy of an Anti-DDoS protection instance.
 
 ## Example Usage
 
 ```hcl
-resource "tencentcloud_antiddos_resource_protections" "example" {
+resource "tencentcloud_antiddos_protection_policy" "example" {
   protection_id = "prot-3ygvb71q88oe"
   protection_policy = {
     connection_protection = {
@@ -312,9 +312,9 @@ This resource interacts with the following TencentCloud APIs:
 
 ## Import
 
-Anti-DDoS resource protections can be imported using the id, e.g.
+Anti-DDoS protection policy can be imported using the id, e.g.
 
 ```
-terraform import tencentcloud_antiddos_resource_protections.example prot-3t4pafh3u10f
+terraform import tencentcloud_antiddos_protection_policy.example prot-3t4pafh3u10f
 ```
 
