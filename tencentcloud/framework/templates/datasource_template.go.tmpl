@@ -21,18 +21,11 @@
 //     Read via config.Id = types.StringValue(fwHelper.BuildToken())
 
 // TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
-//   - Replace plan modifiers — DEFAULT to `RequiresReplaceIfConfigured()`,
-//     be RELUCTANT with `RequiresReplace()`: `RequiresReplace()` replaces the
-//     resource on ANY difference (configured or not), so a cloud-echoed drift
-//     on such an attribute destroys the resource on every unrelated apply;
-//     reserve it for Required fields (config is always present, so the plan
-//     is always the config value) or fields that must always follow the
-//     cloud. `RequiresReplaceIfConfigured()` replaces only a USER-CONFIGURED
-//     change (framework semantics: config != null AND plan != state), which
-//     also makes a cloud-echo Read safe (config-null never triggers
-//     replacement). SDKv2 mapping: Required+ForceNew -> RequiresReplace();
-//     Optional+ForceNew and Optional+Computed+ForceNew ->
-//     RequiresReplaceIfConfigured().
+//   - Replace plan modifiers — informational for this type (a data source
+//     schema has no plan modifiers to replace anything). The project-wide
+//     standard for resources: Required / plain Optional ->
+//     `RequiresReplace()`; Optional+Computed ->
+//     `RequiresReplaceIfConfigured()`; Computed -> none.
 //   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
 //     the whole schema ("cannot set both Computed and Required"). "User sets it
 //     and the cloud echoes it" is Optional+Computed.

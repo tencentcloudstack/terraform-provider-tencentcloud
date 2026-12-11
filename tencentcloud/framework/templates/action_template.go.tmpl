@@ -33,15 +33,9 @@
 // TEMPLATE: SCHEMA HARD RULES:
 //   - Replace plan modifiers (RULE OF THE SHARED HEADER — informational here):
 //     an ACTION attribute cannot carry any modifier (the next rule), so this
-//     bullet only documents the project-wide selection rule for the other
-//     five types — DEFAULT to RequiresReplaceIfConfigured(), be RELUCTANT
-//     with RequiresReplace() (it replaces the resource on ANY difference, so
-//     a cloud-echoed drift destroys the resource on every unrelated apply;
-//     reserve it for Required fields or fields that must always follow the
-//     cloud). RequiresReplaceIfConfigured() replaces only a USER-CONFIGURED
-//     change (config != null AND plan != state).
-//     SDKv2 mapping: Optional+ForceNew and Optional+Computed+ForceNew map to
-//     RequiresReplaceIfConfigured().
+//     bullet only documents the project-wide standard for the other five
+//     types: Required / plain Optional -> RequiresReplace(); Optional+Computed
+//     -> RequiresReplaceIfConfigured(); Computed -> none.
 //   - NEVER `Computed` / `Default` / `PlanModifiers` / `Sensitive` on an
 //     action attribute — the action schema struct has no such fields, so the
 //     code does not compile (there is no "user sets it and the cloud echoes
