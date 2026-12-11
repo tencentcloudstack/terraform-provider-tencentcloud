@@ -63,7 +63,7 @@ The `quotas` object supports the following:
 
 In addition to all arguments above, the following attributes are exported:
 
-* `id` - ID of the API key.
+* `id` - ID of the API key, in the format of `<ApiKeyId>#<Platform>`.
 
 ## API Reference
 
