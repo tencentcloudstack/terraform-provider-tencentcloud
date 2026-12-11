@@ -1514,6 +1514,9 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/thpc/v20230321
 ## explicit; go 1.14
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke/v20180525
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke/v20220501
+# github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tokenhub v1.3.228
+## explicit; go 1.14
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tokenhub/v20260322
 # github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/trocket v1.3.129
 ## explicit; go 1.14
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/trocket/v20230308

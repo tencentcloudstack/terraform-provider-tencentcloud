@@ -1149,6 +1149,8 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/thpc v1.0.998 h1:f4/n0d
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/thpc v1.0.998/go.mod h1:fyi/HUwCwVe2NCCCjz8k/C5GwPu3QazCZO+OBJ3MhLk=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke v1.3.221 h1:o57lf2/6lZ59x1yY0Hptek8Y3oLCoikMVHisFREHeWY=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke v1.3.221/go.mod h1:Q1QeIJCLQrDk00BacI8riMP58jtWZno8nXT23ekjSkk=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tokenhub v1.3.228 h1:kGyxnf7X1LFvkOv6V00dSSW7EWWn+PjSHJYCfllK8Bo=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tokenhub v1.3.228/go.mod h1:9boUM0yysHZonWoNigLsp/h4f2tyhF+SIrfPP4P5y8U=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/trocket v1.3.129 h1:qY2+yxWhTeHw3d4C2zpaWuRDb+C2jGVqTEhQ6Gqujy0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/trocket v1.3.129/go.mod h1:o5fYk3eP1FIPVuJzblKpppsDZnL4XYiv/qkWdA5cW2Y=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tse v1.3.157 h1:U1Yukt4K0FFkRw3A7xBuEuKa6y12maAclki3EVwMPZw=
