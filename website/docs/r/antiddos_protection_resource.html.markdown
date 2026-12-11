@@ -43,9 +43,6 @@ This resource interacts with the following TencentCloud APIs:
   - [DescribeProtectionResources](https://www.tencentcloud.com/document/api/1213/86647)
   - [ModifyProtectionResource](https://www.tencentcloud.com/document/api/1213/86645)
 * Read: [DescribeProtectionResources](https://www.tencentcloud.com/document/api/1213/86647)
-* Update:
-  - [DescribeSandboxInstances](https://www.tencentcloud.com/search/?wd=DescribeSandboxInstances&type=document&lang=en)
-  - [UpdateSandboxInstance](https://www.tencentcloud.com/search/?wd=UpdateSandboxInstance&type=document&lang=en)
 * Delete: [ModifyProtectionResource](https://www.tencentcloud.com/document/api/1213/86645)
 
 ## Import

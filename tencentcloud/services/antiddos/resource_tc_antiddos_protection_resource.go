@@ -27,8 +27,7 @@ const (
 
 // Compile-time interface assertions. Only assert the extension interfaces; the
 // base resource.Resource interface is checked implicitly by the factory return
-// value. fw.WithNoUpdate provides Update: every attribute is RequiresReplace,
-// so an in-place update must never happen.
+// value.
 var (
 	_ resource.ResourceWithConfigure   = &AntiddosProtectionResourceResource{}
 	_ resource.ResourceWithImportState = &AntiddosProtectionResourceResource{}
@@ -44,7 +43,6 @@ func NewAntiddosProtectionResourceResource() resource.Resource {
 // tencentcloud_antiddos_protection_resource.
 type AntiddosProtectionResourceResource struct {
 	fw.ResourceWithConfigure
-	fw.WithNoUpdate
 }
 
 // AntiddosProtectionResourceResourceModel maps the schema attributes.
@@ -173,6 +171,22 @@ func (r *AntiddosProtectionResourceResource) Create(ctx context.Context, req res
 	}
 
 	refreshAntiddosProtectionResourceModel(&plan, item)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// Update is required by the resource.Resource interface. Every attribute is
+// RequiresReplace, so Terraform destroys and recreates the binding instead of
+// calling this; it only persists the plan unchanged. The no-op body is
+// preferred over fw.WithNoUpdate so the doc generator resolves this file's
+// Update (which calls no cloud API) instead of falling back to an unrelated
+// resource's Update method.
+func (r *AntiddosProtectionResourceResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan AntiddosProtectionResourceResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
