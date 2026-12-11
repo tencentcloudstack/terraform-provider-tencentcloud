@@ -1233,7 +1233,7 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ags/v20250920
 # github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb v1.3.218
 ## explicit; go 1.14
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030
-# github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos v1.3.131
+# github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos v1.3.222
 ## explicit; go 1.14
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos/v20200309
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos/v20250903
