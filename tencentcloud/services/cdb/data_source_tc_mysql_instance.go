@@ -157,6 +157,11 @@ func DataSourceTencentCloudMysqlInstance() *schema.Resource {
 							Computed:    true,
 							Description: "CPU count.",
 						},
+						"instance_nodes": {
+							Type:        schema.TypeInt,
+							Computed:    true,
+							Description: "Number of nodes of the instance.",
+						},
 						"memory_size": {
 							Type:        schema.TypeInt,
 							Computed:    true,
@@ -387,6 +392,7 @@ func dataSourceTencentCloudMysqlInstanceRead(d *schema.ResourceData, meta interf
 			"auto_renew_flag": item.AutoRenew,
 			"engine_version":  item.EngineVersion,
 			"cpu_core_count":  item.Cpu,
+			"instance_nodes":  item.InstanceNodes,
 			"memory_size":     item.Memory,
 			"volume_size":     item.Volume,
 			"internet_status": item.WanStatus,

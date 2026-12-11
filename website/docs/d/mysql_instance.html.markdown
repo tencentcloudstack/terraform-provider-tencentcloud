@@ -54,6 +54,7 @@ In addition to all arguments above, the following attributes are exported:
   * `engine_version` - The version number of the database engine to use. Supported versions include `5.5`/`5.6`/`5.7`/`8.0`.
   * `init_flag` - Initialization mark. Available values: `0` - Uninitialized; `1` - Initialized.
   * `instance_name` - Name of mysql instance.
+  * `instance_nodes` - Number of nodes of the instance.
   * `instance_role` - Instance type. Supported values include: `master` - master instance, `dr` - disaster recovery instance, and `ro` - read-only instance.
   * `internet_host` - Public network domain name.
   * `internet_port` - Public network port.
