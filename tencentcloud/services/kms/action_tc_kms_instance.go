@@ -72,11 +72,11 @@ func (a *KmsInstance) Schema(_ context.Context, _ action.SchemaRequest, resp *ac
 				Description: "Prepaid instance charge info.",
 				Attributes: map[string]schema.Attribute{
 					"period": schema.Int64Attribute{
-						Required:    true,
+						Optional:    true,
 						Description: "Purchase duration in months. Valid range: `1` to `100`.",
 					},
 					"renew_flag": schema.Int64Attribute{
-						Required:    true,
+						Optional:    true,
 						Description: "Auto-renewal flag. `0`: not set, `1`: auto-renew, `2`: no auto-renew.",
 					},
 				},
@@ -147,7 +147,9 @@ func (a *KmsInstance) Invoke(ctx context.Context, req action.InvokeRequest, resp
 		if !prepaid.RenewFlag.IsNull() && !prepaid.RenewFlag.IsUnknown() {
 			sdkPrepaid.RenewFlag = helper.Int64Uint64(prepaid.RenewFlag.ValueInt64())
 		}
-		request.InstanceChargePrepaid = sdkPrepaid
+		if sdkPrepaid.Period != nil || sdkPrepaid.RenewFlag != nil {
+			request.InstanceChargePrepaid = sdkPrepaid
+		}
 	}
 
 	if !data.Tags.IsNull() && !data.Tags.IsUnknown() {

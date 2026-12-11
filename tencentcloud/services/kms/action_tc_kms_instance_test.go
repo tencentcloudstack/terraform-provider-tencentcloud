@@ -340,8 +340,8 @@ func TestKmsInstance_MetadataAndSchema(t *testing.T) {
 	assert.True(t, ok)
 	assert.Contains(t, prepaidBlock.Attributes, "period")
 	assert.Contains(t, prepaidBlock.Attributes, "renew_flag")
-	assert.True(t, prepaidBlock.Attributes["period"].IsRequired())
-	assert.True(t, prepaidBlock.Attributes["renew_flag"].IsRequired())
+	assert.True(t, prepaidBlock.Attributes["period"].IsOptional())
+	assert.True(t, prepaidBlock.Attributes["renew_flag"].IsOptional())
 
 	tagsBlock, ok := blocks["tags"].(action_schema.ListNestedBlock)
 	assert.True(t, ok)

@@ -7,7 +7,7 @@
 //           package as sv<product>.
 //
 // Run command (the -gcflags disable inlining, which gomonkey needs):
-//   go test ./tencentcloud/services/<product>/ -run "Test<Name>" -v -count=1 -gcflags="all=-l"
+//   go test -p 2 ./tencentcloud/services/<product>/ -run "Test<Name>" -v -count=1 -gcflags="all=-l"
 //
 // Key shape (differs from the data-source test template!):
 //   - plan/state are built via tfsdk.Plan / tfsdk.State carrying the schema,
@@ -52,6 +52,7 @@ const (
 	demoWidgetTestRenamedName    = "tf-example-widget-renamed"
 	demoWidgetTestNormalizedName = "tf-example-widget-normalized"
 	demoWidgetTestZoneId         = "zone-12345"
+	demoWidgetTestRemark         = "created by terraform"
 	demoWidgetTestTaskId         = "task-12345"
 	demoWidgetTestTagA           = "tag-a"
 	demoWidgetTestTagB           = "tag-b"
@@ -71,6 +72,7 @@ func demoWidgetTestItem() *demov20230101.Widget {
 		WidgetId: demoWidgetStr(demoWidgetTestId),
 		Name:     demoWidgetStr(demoWidgetTestName),
 		ZoneId:   demoWidgetStr(demoWidgetTestZoneId),
+		Remark:   demoWidgetStr(demoWidgetTestRemark),
 		Status:   demoWidgetStr("Running"),
 		CreateOn: demoWidgetStr("2024-01-01T00:00:00Z"),
 		Tags:     []*string{demoWidgetStr(demoWidgetTestTagA), demoWidgetStr(demoWidgetTestTagB)},
@@ -101,9 +103,9 @@ func demoWidgetTestModel() svdemo.DemoWidgetResourceModel {
 		Id:     types.StringValue(demoWidgetTestId),
 		Name:   types.StringValue(demoWidgetTestName),
 		ZoneId: types.StringValue(demoWidgetTestZoneId),
-		// Every remaining model field gets an explicit typed null — one per
-		// field, none skipped (Computed ones are filled by the refresh).
-		Remark:   types.StringNull(),
+		// Fields not exercised by this fixture get an explicit typed null
+		// (status / create_on here); remark / tags carry fixture values.
+		Remark:   types.StringValue(demoWidgetTestRemark),
 		Tags:     types.ListValueMust(types.StringType, []attr.Value{types.StringValue(demoWidgetTestTagA), types.StringValue(demoWidgetTestTagB)}),
 		Status:   types.StringNull(),
 		CreateOn: types.StringNull(),
@@ -123,6 +125,21 @@ func demoWidgetTestModel() svdemo.DemoWidgetResourceModel {
 	}
 }
 
+// demoWidgetTestUnknownComputed marks the attributes the framework plans as
+// unknown (MarkComputedNilsAsUnknown) on a create / update: the user-omitted
+// Optional+Computed remark and the cloud-owned Computed values. The apply path
+// must resolve each of them from the read-back; a state that is not built from
+// the read-back keeps them null and fails the assertions.
+// TEMPLATE: a plan built with typed NULLs for these attributes would hide the
+// merge entirely (null is a KNOWN plan value that must stay verbatim).
+func demoWidgetTestUnknownComputed(m svdemo.DemoWidgetResourceModel) svdemo.DemoWidgetResourceModel {
+	m.Remark = types.StringUnknown()
+	m.Status = types.StringUnknown()
+	m.CreateOn = types.StringUnknown()
+
+	return m
+}
+
 // demoWidgetTimeoutsAttrTypes mirrors the attribute types of the timeouts
 // block declared by the resource schema.
 // TEMPLATE: CONDITIONAL — only for resources with a timeouts block; the
@@ -135,7 +152,8 @@ func demoWidgetTimeoutsAttrTypes() map[string]attr.Type {
 	}
 }
 
-// assertDemoWidgetModel asserts every model field.
+// assertDemoWidgetModel asserts the identity (id), the configurable
+// name / tags and the read-back status.
 func assertDemoWidgetModel(t *testing.T, m svdemo.DemoWidgetResourceModel) {
 	t.Helper()
 
@@ -269,7 +287,7 @@ func TestDemoWidgetCreateSuccess(t *testing.T) {
 		}}, nil
 	})
 
-	model := demoWidgetTestModel()
+	model := demoWidgetTestUnknownComputed(demoWidgetTestModel())
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
@@ -295,6 +313,64 @@ func TestDemoWidgetCreateSuccess(t *testing.T) {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
 	assertDemoWidgetModel(t, got)
+}
+
+// TestDemoWidgetCreateOmittedTagsAdoptsCloud verifies the Optional+Computed
+// shape of tags: when the config omits them the plan is unknown, the create
+// request carries none, and the state adopts the cloud value — an unknown
+// value never reaches the state.
+func TestDemoWidgetCreateOmittedTagsAdoptsCloud(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newDemoWidgetTestContext(t)
+	demoClient := patchDemoWidgetSdkClient(patches, ctx.client)
+
+	var captured *demov20230101.CreateWidgetRequest
+	patches.ApplyMethodFunc(demoClient, "CreateWidget", func(req *demov20230101.CreateWidgetRequest) (*demov20230101.CreateWidgetResponse, error) {
+		captured = req
+
+		return &demov20230101.CreateWidgetResponse{Response: &demov20230101.CreateWidgetResponseParams{
+			WidgetId:  demoWidgetStr(demoWidgetTestId),
+			TaskId:    demoWidgetStr(demoWidgetTestTaskId),
+			RequestId: demoWidgetStr("fake-request-id"),
+		}}, nil
+	})
+	stubDemoWidgetTaskStatus(patches, demoClient, "SUCCESS")
+	patches.ApplyMethodFunc(demoClient, "DescribeWidgets", func(req *demov20230101.DescribeWidgetsRequest) (*demov20230101.DescribeWidgetsResponse, error) {
+		return &demov20230101.DescribeWidgetsResponse{Response: &demov20230101.DescribeWidgetsResponseParams{
+			WidgetSet: []*demov20230101.Widget{demoWidgetTestItem()},
+			RequestId: demoWidgetStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := demoWidgetTestUnknownComputed(demoWidgetTestModel())
+	model.Tags = types.ListUnknown(types.StringType)
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("CreateWidget request is nil")
+	}
+	if len(captured.Tags) != 0 {
+		t.Errorf("create request tags = %v, want none (omitted from the config)", captured.Tags)
+	}
+
+	var got svdemo.DemoWidgetResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	var tags []string
+	if diags := got.Tags.ElementsAs(context.Background(), &tags, false); diags.HasError() {
+		t.Fatalf("tags: %v", diags.Errors())
+	}
+	if len(tags) != 2 || tags[0] != demoWidgetTestTagA || tags[1] != demoWidgetTestTagB {
+		t.Errorf("tags = %v, want the cloud value [%q %q] (planned unknown)", tags, demoWidgetTestTagA, demoWidgetTestTagB)
+	}
 }
 
 // TestDemoWidgetCreateEmptyId verifies that Create fails loudly when the API
@@ -474,14 +550,44 @@ func TestDemoWidgetReadNotFound(t *testing.T) {
 	}
 }
 
+// TestDemoWidgetReadApiError verifies a transport failure surfaces as an
+// error diagnostic and keeps the resource in state (only a CONFIRMED
+// not-found may remove it). A plain fmt.Errorf is non-retryable, so the
+// service retry returns at once.
+func TestDemoWidgetReadApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newDemoWidgetTestContext(t)
+	demoClient := patchDemoWidgetSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(demoClient, "DescribeWidgets", func(req *demov20230101.DescribeWidgetsRequest) (*demov20230101.DescribeWidgetsResponse, error) {
+		return nil, fmt.Errorf("describe failed")
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, demoWidgetTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, demoWidgetTestModel())}, &readResp)
+	if !readResp.Diagnostics.HasError() {
+		t.Fatal("Read should fail on a transport error")
+	}
+	if readResp.State.Raw.IsNull() {
+		t.Error("state must be kept on a transport error: only a confirmed not-found removes it")
+	}
+}
+
 // TestDemoWidgetUpdateSuccess verifies Update sends the PLANNED value to the
-// modify request, waits for the task, and records the POST-update cloud state
-// from the read-back — not the plan.
-// TEMPLATE: the describe stub reports a value DIFFERENT from the plan (the
-// cloud normalized it). Only a state built from the read-back can equal it: an
-// Update that skips the read-back would persist the plan value and fail the
-// final assertion. A stub that merely echoes the plan could not tell the two
-// apart.
+// modify request, waits for the task, keeps every KNOWN planned value
+// verbatim and resolves the UNKNOWN Computed values from the read-back.
+// TEMPLATE: the describe stub reports a name DIFFERENT from the plan (the
+// cloud normalized it). Terraform core fails an apply whose final state
+// differs from a known plan value ("inconsistent result after apply"), so the
+// state must keep the planned name — an Update that adopted the cloud value
+// would fail the name assertion. The status is planned unknown (default
+// policy: no UseStateForUnknown), so it must come from the read-back — an
+// Update that skipped the read-back would fail the state write with an
+// unknown value.
+// Cloud-side normalization of a known value surfaces through Read instead
+// (TestDemoWidgetReadDetectsTagsDrift).
 func TestDemoWidgetUpdateSuccess(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
@@ -502,6 +608,9 @@ func TestDemoWidgetUpdateSuccess(t *testing.T) {
 	patches.ApplyMethodFunc(demoClient, "DescribeWidgets", func(req *demov20230101.DescribeWidgetsRequest) (*demov20230101.DescribeWidgetsResponse, error) {
 		normalized := demoWidgetTestItem()
 		normalized.Name = demoWidgetStr(demoWidgetTestNormalizedName)
+		// the cloud echoes a remark that differs from the plan: a KNOWN planned
+		// value must still be written back verbatim
+		normalized.Remark = demoWidgetStr("cloud-normalized-remark")
 
 		return &demov20230101.DescribeWidgetsResponse{Response: &demov20230101.DescribeWidgetsResponseParams{
 			WidgetSet: []*demov20230101.Widget{normalized},
@@ -511,6 +620,7 @@ func TestDemoWidgetUpdateSuccess(t *testing.T) {
 
 	plannedModel := demoWidgetTestModel()
 	plannedModel.Name = types.StringValue(demoWidgetTestRenamedName)
+	plannedModel.Status = types.StringUnknown()
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, demoWidgetTestModel())
@@ -532,6 +642,9 @@ func TestDemoWidgetUpdateSuccess(t *testing.T) {
 	if captured.Name == nil || *captured.Name != demoWidgetTestRenamedName {
 		t.Errorf("update request name = %v, want the planned %q", captured.Name, demoWidgetTestRenamedName)
 	}
+	if captured.Remark == nil || *captured.Remark != demoWidgetTestRemark {
+		t.Errorf("update request remark = %v, want the planned %q", captured.Remark, demoWidgetTestRemark)
+	}
 
 	var got svdemo.DemoWidgetResourceModel
 	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
@@ -540,8 +653,14 @@ func TestDemoWidgetUpdateSuccess(t *testing.T) {
 	if got.Id.ValueString() != demoWidgetTestId {
 		t.Errorf("id = %q, want the unchanged %q", got.Id.ValueString(), demoWidgetTestId)
 	}
-	if got.Name.ValueString() != demoWidgetTestNormalizedName {
-		t.Errorf("name = %q, want the read-back cloud value %q", got.Name.ValueString(), demoWidgetTestNormalizedName)
+	if got.Name.ValueString() != demoWidgetTestRenamedName {
+		t.Errorf("name = %q, want the planned value %q (never the diverging cloud value)", got.Name.ValueString(), demoWidgetTestRenamedName)
+	}
+	if got.Remark.ValueString() != demoWidgetTestRemark {
+		t.Errorf("remark = %q, want the planned value %q (never the diverging cloud value)", got.Remark.ValueString(), demoWidgetTestRemark)
+	}
+	if got.Status.ValueString() != "Running" {
+		t.Errorf("status = %q, want the read-back value Running (planned unknown)", got.Status.ValueString())
 	}
 }
 
@@ -570,6 +689,12 @@ func TestDemoWidgetUpdateTimeoutsOnly(t *testing.T) {
 	})
 
 	plannedModel := demoWidgetTestModel()
+	// Computed and config-omitted Optional+Computed values are planned unknown
+	// whenever the plan changes (default policy: no UseStateForUnknown). The
+	// unknown remark is NOT a change: it must not trigger the modify API, and
+	// the read-back resolves it.
+	plannedModel.Status = types.StringUnknown()
+	plannedModel.Remark = types.StringUnknown()
 	plannedModel.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(
 		demoWidgetTimeoutsAttrTypes(),
 		map[string]attr.Value{
