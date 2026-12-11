@@ -1300,7 +1300,9 @@ func (me *CvmService) ModifyInstanceChargeType(ctx context.Context, instanceId s
 	request := cvm.NewModifyInstancesChargeTypeRequest()
 	request.InstanceIds = []*string{&instanceId}
 	request.InstanceChargeType = &chargeType
-	if chargeType == CVM_CHARGE_TYPE_PREPAID {
+	// Same prepaid-like set as the create path: both PREPAID and UNDERWRITE
+	// accept the InstanceChargePrepaid parameters.
+	if chargeType == CVM_CHARGE_TYPE_PREPAID || chargeType == CVM_CHARGE_TYPE_UNDERWRITE {
 		request.InstanceChargePrepaid = &cvm.InstanceChargePrepaid{}
 		if period != -1 {
 			request.InstanceChargePrepaid.Period = helper.IntInt64(period)

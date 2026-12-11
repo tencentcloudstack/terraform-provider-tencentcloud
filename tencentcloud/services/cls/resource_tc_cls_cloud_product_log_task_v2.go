@@ -125,6 +125,165 @@ func ResourceTencentCloudClsCloudProductLogTaskV2() *schema.Resource {
 				},
 				Description: "Tag description list. Up to 10 tag key-value pairs are supported, and each tag key can only be bound to the same resource once. Tags are bound to the associated log topic.",
 			},
+
+			"topic_config": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				ForceNew:    true,
+				MaxItems:    1,
+				Description: "Log topic information. When creating a cloud product log task with `topic_name` specified, a log topic with these attributes will be created.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"encryption": {
+							Type:        schema.TypeInt,
+							Optional:    true,
+							Description: "Encryption-related parameters. Supported for encryption-enabled regions and allowlisted users; cannot be passed in other scenarios. Valid values: `0` (no encryption), `1` (kms-cls cloud product key encryption). Default value: `0`.",
+						},
+
+						"partition_count": {
+							Type:        schema.TypeInt,
+							Optional:    true,
+							Description: "Number of log topic partitions. Default: 1, maximum: 10.",
+						},
+
+						"auto_split": {
+							Type:        schema.TypeBool,
+							Optional:    true,
+							Description: "Whether to enable automatic split. Default value: `true`.",
+						},
+
+						"max_split_partitions": {
+							Type:        schema.TypeInt,
+							Optional:    true,
+							Description: "Maximum number of partitions allowed for the topic if automatic split is enabled. Default value: `50`.",
+						},
+
+						"storage_type": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: "Log topic storage type. Valid values: `hot` (standard storage), `cold` (infrequent storage). Default value: `hot`. Not supported for metric topics.",
+						},
+
+						"period": {
+							Type:        schema.TypeInt,
+							Optional:    true,
+							Description: "Retention period, unit: days. Log topic (standard storage): 1 to 3600 days, value `3640` means permanent retention. Log topic (infrequent storage): 7 to 3600 days, value `3640` means permanent retention. Metric topic: 1 to 3600 days, value `3640` means permanent retention.",
+						},
+
+						"hot_period": {
+							Type:        schema.TypeInt,
+							Optional:    true,
+							Description: "`0`: turn off log settling. Non-`0`: the number of days of standard storage after enabling log settling. `hot_period` must be greater than or equal to 7 and less than `period`. Only effective when `storage_type` is `hot`. Not supported for metric topics.",
+						},
+
+						"billing_mode": {
+							Type:        schema.TypeInt,
+							Optional:    true,
+							Description: "Billing mode. Valid values: `0` (pay by usage), `1` (pay by original log volume, currently only available for a small number of customers).",
+						},
+
+						"describes": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: "Log topic description.",
+						},
+
+						"is_source_from": {
+							Type:        schema.TypeBool,
+							Optional:    true,
+							Description: "Whether to record the public network source IP and the server receiving time.",
+						},
+
+						"is_web_tracking": {
+							Type:        schema.TypeBool,
+							Optional:    true,
+							Description: "Free authentication switch. `false`: closed; `true`: enabled. Default value: `false`. When enabled, anonymous access to the log topic will be supported for specified operations.",
+						},
+
+						"topic_id": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: "Custom topic ID, format: `custom-part-appid`. If not specified, an ID will be generated automatically. The custom part supports lowercase letters, digits and `-`, must not start or end with `-`, and is 3 to 40 characters long. The user APPID should be appended at the end with `-`, which can be queried at https://console.cloud.tencent.com/developer. If specified, it must be unique across all regions.",
+						},
+
+						"custom_kms_info": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							MaxItems:    1,
+							Description: "User-defined KMS key information. If empty, the default key (alias `KMS-CLS`) is used. Only valid when `encryption` is `1`.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"kms_region": {
+										Type:        schema.TypeString,
+										Optional:    true,
+										Description: "KMS region. Refer to Tencent Cloud KMS documentation for supported regions. Format: `ap-guangzhou`.",
+									},
+
+									"kms_key_id": {
+										Type:        schema.TypeString,
+										Optional:    true,
+										Description: "KMS key ID.",
+									},
+								},
+							},
+						},
+
+						"extends": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							MaxItems:    1,
+							Description: "Topic extension information.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"anonymous_access": {
+										Type:        schema.TypeList,
+										Optional:    true,
+										MaxItems:    1,
+										Description: "Log topic authentication free configuration information. Note: this field may return null, indicating that no valid value can be obtained.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"operations": {
+													Type:        schema.TypeList,
+													Optional:    true,
+													Description: "Operation list, supporting trackLog (JS/HTTP upload log) and realtimeProducer (kafka protocol upload log).",
+													Elem:        &schema.Schema{Type: schema.TypeString},
+												},
+
+												"conditions": {
+													Type:        schema.TypeList,
+													Optional:    true,
+													Description: "Condition list.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"attributes": {
+																Type:        schema.TypeString,
+																Optional:    true,
+																Description: "Condition attribute, currently only VpcID is supported.",
+															},
+
+															"rule": {
+																Type:        schema.TypeInt,
+																Optional:    true,
+																Description: "Conditional rule, `1`: equal, `2`: not equal.",
+															},
+
+															"condition_value": {
+																Type:        schema.TypeString,
+																Optional:    true,
+																Description: "The value of the corresponding conditional attribute.",
+															},
+														},
+													},
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
 		},
 	}
 }
@@ -195,6 +354,116 @@ func resourceTencentCloudClsCloudProductLogTaskV2Create(d *schema.ResourceData, 
 				Key:   &key,
 				Value: &value,
 			})
+		}
+	}
+
+	if v, ok := d.GetOk("topic_config"); ok {
+		topicConfigList := v.([]interface{})
+		if len(topicConfigList) > 0 {
+			topicConfigMap := topicConfigList[0].(map[string]interface{})
+			topicConfig := clsv20201016.CloudProductTopicConfig{}
+
+			if val, ok := topicConfigMap["encryption"]; ok {
+				topicConfig.Encryption = helper.IntUint64(val.(int))
+			}
+
+			if val, ok := topicConfigMap["partition_count"]; ok {
+				topicConfig.PartitionCount = helper.IntInt64(val.(int))
+			}
+
+			if val, ok := topicConfigMap["auto_split"]; ok {
+				topicConfig.AutoSplit = helper.Bool(val.(bool))
+			}
+
+			if val, ok := topicConfigMap["max_split_partitions"]; ok {
+				topicConfig.MaxSplitPartitions = helper.IntInt64(val.(int))
+			}
+
+			if val, ok := topicConfigMap["storage_type"]; ok {
+				topicConfig.StorageType = helper.String(val.(string))
+			}
+
+			if val, ok := topicConfigMap["period"]; ok {
+				topicConfig.Period = helper.IntInt64(val.(int))
+			}
+
+			if val, ok := topicConfigMap["hot_period"]; ok {
+				topicConfig.HotPeriod = helper.IntUint64(val.(int))
+			}
+
+			if val, ok := topicConfigMap["billing_mode"]; ok {
+				topicConfig.BillingMode = helper.IntUint64(val.(int))
+			}
+
+			if val, ok := topicConfigMap["describes"]; ok {
+				topicConfig.Describes = helper.String(val.(string))
+			}
+
+			if val, ok := topicConfigMap["is_source_from"]; ok {
+				topicConfig.IsSourceFrom = helper.Bool(val.(bool))
+			}
+
+			if val, ok := topicConfigMap["is_web_tracking"]; ok {
+				topicConfig.IsWebTracking = helper.Bool(val.(bool))
+			}
+
+			if val, ok := topicConfigMap["topic_id"]; ok {
+				topicConfig.TopicId = helper.String(val.(string))
+			}
+
+			if customKmsInfoList, ok := topicConfigMap["custom_kms_info"].([]interface{}); ok && len(customKmsInfoList) > 0 {
+				customKmsInfoMap := customKmsInfoList[0].(map[string]interface{})
+				customKmsInfo := clsv20201016.CustomKmsInfo{}
+				if val, ok := customKmsInfoMap["kms_region"]; ok {
+					customKmsInfo.KmsRegion = helper.String(val.(string))
+				}
+
+				if val, ok := customKmsInfoMap["kms_key_id"]; ok {
+					customKmsInfo.KmsKeyId = helper.String(val.(string))
+				}
+
+				topicConfig.CustomKmsInfo = &customKmsInfo
+			}
+
+			if extendsList, ok := topicConfigMap["extends"].([]interface{}); ok && len(extendsList) > 0 {
+				extendsMap := extendsList[0].(map[string]interface{})
+				topicExtendInfo := clsv20201016.TopicExtendInfo{}
+				if anonymousAccessList, ok := extendsMap["anonymous_access"].([]interface{}); ok && len(anonymousAccessList) > 0 {
+					anonymousAccessMap := anonymousAccessList[0].(map[string]interface{})
+					anonymousInfo := clsv20201016.AnonymousInfo{}
+					if val, ok := anonymousAccessMap["operations"]; ok {
+						for _, operation := range val.([]interface{}) {
+							anonymousInfo.Operations = append(anonymousInfo.Operations, helper.String(operation.(string)))
+						}
+					}
+
+					if val, ok := anonymousAccessMap["conditions"]; ok {
+						for _, condition := range val.([]interface{}) {
+							conditionMap := condition.(map[string]interface{})
+							conditionInfo := clsv20201016.ConditionInfo{}
+							if cv, ok := conditionMap["attributes"]; ok {
+								conditionInfo.Attributes = helper.String(cv.(string))
+							}
+
+							if cv, ok := conditionMap["rule"]; ok {
+								conditionInfo.Rule = helper.IntUint64(cv.(int))
+							}
+
+							if cv, ok := conditionMap["condition_value"]; ok {
+								conditionInfo.ConditionValue = helper.String(cv.(string))
+							}
+
+							anonymousInfo.Conditions = append(anonymousInfo.Conditions, &conditionInfo)
+						}
+					}
+
+					topicExtendInfo.AnonymousAccess = &anonymousInfo
+				}
+
+				topicConfig.Extends = &topicExtendInfo
+			}
+
+			request.TopicConfig = &topicConfig
 		}
 	}
 

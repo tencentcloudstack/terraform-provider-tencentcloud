@@ -2017,27 +2017,39 @@ func (r *CreateUserPersonalResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateWebhookTriggerRequestParams struct {
-	// 实例 Id
+	// <p>实例 Id</p>
 	RegistryId *string `json:"RegistryId,omitnil,omitempty" name:"RegistryId"`
 
-	// 触发器参数
+	// <p>触发器参数</p>
 	Trigger *WebhookTrigger `json:"Trigger,omitnil,omitempty" name:"Trigger"`
 
-	// 命名空间
+	// <p>命名空间</p>
 	Namespace *string `json:"Namespace,omitnil,omitempty" name:"Namespace"`
+
+	// <p>产品名称，非空时创建的 webhook 将被隐藏</p>
+	Product *string `json:"Product,omitnil,omitempty" name:"Product"`
+
+	// <p>预热目标地域，AGS 镜像预热的目标地域，非 AGS 触发器为空</p>
+	PreheatRegion *string `json:"PreheatRegion,omitnil,omitempty" name:"PreheatRegion"`
 }
 
 type CreateWebhookTriggerRequest struct {
 	*tchttp.BaseRequest
 	
-	// 实例 Id
+	// <p>实例 Id</p>
 	RegistryId *string `json:"RegistryId,omitnil,omitempty" name:"RegistryId"`
 
-	// 触发器参数
+	// <p>触发器参数</p>
 	Trigger *WebhookTrigger `json:"Trigger,omitnil,omitempty" name:"Trigger"`
 
-	// 命名空间
+	// <p>命名空间</p>
 	Namespace *string `json:"Namespace,omitnil,omitempty" name:"Namespace"`
+
+	// <p>产品名称，非空时创建的 webhook 将被隐藏</p>
+	Product *string `json:"Product,omitnil,omitempty" name:"Product"`
+
+	// <p>预热目标地域，AGS 镜像预热的目标地域，非 AGS 触发器为空</p>
+	PreheatRegion *string `json:"PreheatRegion,omitnil,omitempty" name:"PreheatRegion"`
 }
 
 func (r *CreateWebhookTriggerRequest) ToJsonString() string {
@@ -2055,6 +2067,8 @@ func (r *CreateWebhookTriggerRequest) FromJsonString(s string) error {
 	delete(f, "RegistryId")
 	delete(f, "Trigger")
 	delete(f, "Namespace")
+	delete(f, "Product")
+	delete(f, "PreheatRegion")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateWebhookTriggerRequest has unknown keys!", "")
 	}
@@ -2063,7 +2077,7 @@ func (r *CreateWebhookTriggerRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateWebhookTriggerResponseParams struct {
-	// 新建的触发器
+	// <p>新建的触发器</p>
 	Trigger *WebhookTrigger `json:"Trigger,omitnil,omitempty" name:"Trigger"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -5553,6 +5567,95 @@ func (r *DescribeRegionsResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type DescribeReplicationExecutionsRequestParams struct {
+	// 实例ID
+	RegistryId *string `json:"RegistryId,omitnil,omitempty" name:"RegistryId"`
+
+	// 策略ID
+	PolicyId *int64 `json:"PolicyId,omitnil,omitempty" name:"PolicyId"`
+
+	// 复制实例ID
+	ReplicationInstanceId *string `json:"ReplicationInstanceId,omitnil,omitempty" name:"ReplicationInstanceId"`
+
+	// 页数，默认为1
+	Page *int64 `json:"Page,omitnil,omitempty" name:"Page"`
+
+	// 每页展示个数，默认为100
+	PageSize *int64 `json:"PageSize,omitnil,omitempty" name:"PageSize"`
+}
+
+type DescribeReplicationExecutionsRequest struct {
+	*tchttp.BaseRequest
+	
+	// 实例ID
+	RegistryId *string `json:"RegistryId,omitnil,omitempty" name:"RegistryId"`
+
+	// 策略ID
+	PolicyId *int64 `json:"PolicyId,omitnil,omitempty" name:"PolicyId"`
+
+	// 复制实例ID
+	ReplicationInstanceId *string `json:"ReplicationInstanceId,omitnil,omitempty" name:"ReplicationInstanceId"`
+
+	// 页数，默认为1
+	Page *int64 `json:"Page,omitnil,omitempty" name:"Page"`
+
+	// 每页展示个数，默认为100
+	PageSize *int64 `json:"PageSize,omitnil,omitempty" name:"PageSize"`
+}
+
+func (r *DescribeReplicationExecutionsRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeReplicationExecutionsRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "RegistryId")
+	delete(f, "PolicyId")
+	delete(f, "ReplicationInstanceId")
+	delete(f, "Page")
+	delete(f, "PageSize")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeReplicationExecutionsRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeReplicationExecutionsResponseParams struct {
+	// 镜像分发执行记录列表
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	ReplicationExecutionList []*ReplicationExecution `json:"ReplicationExecutionList,omitnil,omitempty" name:"ReplicationExecutionList"`
+
+	// 执行记录总数
+	TotalCount *int64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeReplicationExecutionsResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeReplicationExecutionsResponseParams `json:"Response"`
+}
+
+func (r *DescribeReplicationExecutionsResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeReplicationExecutionsResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type DescribeReplicationInstanceCreateTasksRequestParams struct {
 	// 同步实例Id，见实例返回列表中的同步实例ID
 	ReplicationRegistryId *string `json:"ReplicationRegistryId,omitnil,omitempty" name:"ReplicationRegistryId"`
@@ -5866,6 +5969,88 @@ func (r *DescribeReplicationPoliciesResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DescribeReplicationPoliciesResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeReplicationTasksRequestParams struct {
+	// 实例ID
+	RegistryId *string `json:"RegistryId,omitnil,omitempty" name:"RegistryId"`
+
+	// 执行记录ID
+	ExecutionId *int64 `json:"ExecutionId,omitnil,omitempty" name:"ExecutionId"`
+
+	// 页数，默认为1
+	Page *int64 `json:"Page,omitnil,omitempty" name:"Page"`
+
+	// 每页展示个数，默认为100
+	PageSize *int64 `json:"PageSize,omitnil,omitempty" name:"PageSize"`
+}
+
+type DescribeReplicationTasksRequest struct {
+	*tchttp.BaseRequest
+	
+	// 实例ID
+	RegistryId *string `json:"RegistryId,omitnil,omitempty" name:"RegistryId"`
+
+	// 执行记录ID
+	ExecutionId *int64 `json:"ExecutionId,omitnil,omitempty" name:"ExecutionId"`
+
+	// 页数，默认为1
+	Page *int64 `json:"Page,omitnil,omitempty" name:"Page"`
+
+	// 每页展示个数，默认为100
+	PageSize *int64 `json:"PageSize,omitnil,omitempty" name:"PageSize"`
+}
+
+func (r *DescribeReplicationTasksRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeReplicationTasksRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "RegistryId")
+	delete(f, "ExecutionId")
+	delete(f, "Page")
+	delete(f, "PageSize")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeReplicationTasksRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeReplicationTasksResponseParams struct {
+	// 任务列表
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	ReplicationTaskList []*ReplicationTask `json:"ReplicationTaskList,omitnil,omitempty" name:"ReplicationTaskList"`
+
+	// 任务列表总数
+	TotalCount *int64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeReplicationTasksResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeReplicationTasksResponseParams `json:"Response"`
+}
+
+func (r *DescribeReplicationTasksResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeReplicationTasksResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -9304,27 +9489,39 @@ func (r *ModifyUserPasswordPersonalResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type ModifyWebhookTriggerRequestParams struct {
-	// 实例Id
+	// <p>实例Id</p>
 	RegistryId *string `json:"RegistryId,omitnil,omitempty" name:"RegistryId"`
 
-	// 触发器参数
+	// <p>触发器参数</p>
 	Trigger *WebhookTrigger `json:"Trigger,omitnil,omitempty" name:"Trigger"`
 
-	// 命名空间
+	// <p>命名空间</p>
 	Namespace *string `json:"Namespace,omitnil,omitempty" name:"Namespace"`
+
+	// <p>产品名称，非空时创建的 webhook 将被隐藏</p>
+	Product *string `json:"Product,omitnil,omitempty" name:"Product"`
+
+	// <p>预热目标地域，AGS 镜像预热的目标地域，非 AGS 触发器为空</p>
+	PreheatRegion *string `json:"PreheatRegion,omitnil,omitempty" name:"PreheatRegion"`
 }
 
 type ModifyWebhookTriggerRequest struct {
 	*tchttp.BaseRequest
 	
-	// 实例Id
+	// <p>实例Id</p>
 	RegistryId *string `json:"RegistryId,omitnil,omitempty" name:"RegistryId"`
 
-	// 触发器参数
+	// <p>触发器参数</p>
 	Trigger *WebhookTrigger `json:"Trigger,omitnil,omitempty" name:"Trigger"`
 
-	// 命名空间
+	// <p>命名空间</p>
 	Namespace *string `json:"Namespace,omitnil,omitempty" name:"Namespace"`
+
+	// <p>产品名称，非空时创建的 webhook 将被隐藏</p>
+	Product *string `json:"Product,omitnil,omitempty" name:"Product"`
+
+	// <p>预热目标地域，AGS 镜像预热的目标地域，非 AGS 触发器为空</p>
+	PreheatRegion *string `json:"PreheatRegion,omitnil,omitempty" name:"PreheatRegion"`
 }
 
 func (r *ModifyWebhookTriggerRequest) ToJsonString() string {
@@ -9342,6 +9539,8 @@ func (r *ModifyWebhookTriggerRequest) FromJsonString(s string) error {
 	delete(f, "RegistryId")
 	delete(f, "Trigger")
 	delete(f, "Namespace")
+	delete(f, "Product")
+	delete(f, "PreheatRegion")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyWebhookTriggerRequest has unknown keys!", "")
 	}
@@ -9613,6 +9812,36 @@ func (r *RenewInstanceResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
+type ReplicationExecution struct {
+	// 执行记录ID
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	ExecutionID *int64 `json:"ExecutionID,omitnil,omitempty" name:"ExecutionID"`
+
+	// 策略ID
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	PolicyID *int64 `json:"PolicyID,omitnil,omitempty" name:"PolicyID"`
+
+	// 执行状态
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// 执行任务总数
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Total *int64 `json:"Total,omitnil,omitempty" name:"Total"`
+
+	// 执行任务成功数
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Succeed *int64 `json:"Succeed,omitnil,omitempty" name:"Succeed"`
+
+	// 开始时间
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
+
+	// 结束时间
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
+}
+
 type ReplicationFilter struct {
 	// 类型（name、tag和resource）
 	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
@@ -9642,43 +9871,46 @@ type ReplicationLog struct {
 }
 
 type ReplicationPolicyInfo struct {
-	// 策略ID
+	// <p>策略ID</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	ID *int64 `json:"ID,omitnil,omitempty" name:"ID"`
 
-	// 策略名字
+	// <p>策略名字</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 策略描述信息
+	// <p>策略描述信息</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
 
-	// 策略过滤条件
+	// <p>策略过滤条件</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Filters []*PolicyFilter `json:"Filters,omitnil,omitempty" name:"Filters"`
 
-	// 是否覆盖对端同名镜像
+	// <p>是否覆盖对端同名镜像</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Override *bool `json:"Override,omitnil,omitempty" name:"Override"`
 
-	// 是否开启
+	// <p>是否删除对端同名镜像</p>
+	Deletion *bool `json:"Deletion,omitnil,omitempty" name:"Deletion"`
+
+	// <p>是否开启</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Enabled *bool `json:"Enabled,omitnil,omitempty" name:"Enabled"`
 
-	// 源信息
+	// <p>源信息</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	SrcResource *string `json:"SrcResource,omitnil,omitempty" name:"SrcResource"`
 
-	// 目的资源
+	// <p>目的资源</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	DestResource *string `json:"DestResource,omitnil,omitempty" name:"DestResource"`
 
-	// 创建时间
+	// <p>创建时间</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	CreationTime *string `json:"CreationTime,omitnil,omitempty" name:"CreationTime"`
 
-	// 更新时间
+	// <p>更新时间</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	UpdateTime *string `json:"UpdateTime,omitnil,omitempty" name:"UpdateTime"`
 }
@@ -9704,20 +9936,53 @@ type ReplicationRegistry struct {
 }
 
 type ReplicationRule struct {
-	// 同步规则名称
+	// <p>同步规则名称</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 目标命名空间
+	// <p>目标命名空间</p>
 	DestNamespace *string `json:"DestNamespace,omitnil,omitempty" name:"DestNamespace"`
 
-	// 是否覆盖
+	// <p>是否覆盖</p>
 	Override *bool `json:"Override,omitnil,omitempty" name:"Override"`
 
-	// 同步过滤条件
+	// <p>同步过滤条件</p>
 	Filters []*ReplicationFilter `json:"Filters,omitnil,omitempty" name:"Filters"`
 
-	// 是否同步删除事件
+	// <p>是否同步删除事件</p>
 	Deletion *bool `json:"Deletion,omitnil,omitempty" name:"Deletion"`
+
+	// <p>是否开启配置</p>
+	Enabled *bool `json:"Enabled,omitnil,omitempty" name:"Enabled"`
+}
+
+type ReplicationTask struct {
+	// 资源类型
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	ResourceType *string `json:"ResourceType,omitnil,omitempty" name:"ResourceType"`
+
+	// 源资源
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	SrcResource *string `json:"SrcResource,omitnil,omitempty" name:"SrcResource"`
+
+	// 目的资源
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	DstResource *string `json:"DstResource,omitnil,omitempty" name:"DstResource"`
+
+	// Job任务ID
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	JobID *string `json:"JobID,omitnil,omitempty" name:"JobID"`
+
+	// 任务执行状态
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// 开始时间
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
+
+	// 结束时间
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
 }
 
 type RepoInfo struct {
@@ -10528,32 +10793,41 @@ type WebhookTarget struct {
 }
 
 type WebhookTrigger struct {
-	// 触发器名称
+	// <p>触发器名称</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 触发器目标
+	// <p>触发器目标</p>
 	Targets []*WebhookTarget `json:"Targets,omitnil,omitempty" name:"Targets"`
 
-	// 触发动作
+	// <p>触发动作</p>
 	EventTypes []*string `json:"EventTypes,omitnil,omitempty" name:"EventTypes"`
 
-	// 触发规则
+	// <p>触发规则</p>
 	Condition *string `json:"Condition,omitnil,omitempty" name:"Condition"`
 
-	// 启用触发器
+	// <p>启用触发器</p>
 	Enabled *bool `json:"Enabled,omitnil,omitempty" name:"Enabled"`
 
-	// 触发器Id
+	// <p>触发器Id</p>
 	Id *int64 `json:"Id,omitnil,omitempty" name:"Id"`
 
-	// 触发器描述
+	// <p>触发器描述</p>
 	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
 
-	// 触发器所属命名空间 Id
+	// <p>触发器所属命名空间 Id</p>
 	NamespaceId *int64 `json:"NamespaceId,omitnil,omitempty" name:"NamespaceId"`
 
-	// 触发器所属命名空间名称
+	// <p>触发器所属命名空间名称</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
 	NamespaceName *string `json:"NamespaceName,omitnil,omitempty" name:"NamespaceName"`
+
+	// <p>触发器所属产品类型：ags 为镜像预热，apparate 为镜像加速，普通 webhook 为空</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Product *string `json:"Product,omitnil,omitempty" name:"Product"`
+
+	// <p>预热目标地域，AGS 镜像预热的目标地域，非 AGS 触发器为空</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	PreheatRegion *string `json:"PreheatRegion,omitnil,omitempty" name:"PreheatRegion"`
 }
 
 type WebhookTriggerLog struct {

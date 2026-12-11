@@ -85,7 +85,7 @@ func resourceTencentCloudTagResourceCreate(d *schema.ResourceData, meta interfac
 		return err
 	}
 
-	d.SetId(tagKey + tccommon.FILED_SP + tagValue)
+	d.SetId(strings.Join([]string{tagKey, tagValue}, tccommon.FILED_SP))
 	return resourceTencentCloudTagResourceRead(d, meta)
 }
 

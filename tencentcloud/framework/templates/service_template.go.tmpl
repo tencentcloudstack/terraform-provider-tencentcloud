@@ -26,7 +26,7 @@
 //      every actual API attempt must consume a token, otherwise a retry
 //      storm bypasses the rate limiter.
 //   5. Failures are logged with the "[CRITAL]" prefix (repo convention,
-//      spelling included) carrying logId / action / request body / reason.
+//      spelling included) carrying logId and reason.
 //   6. "Not found" is a STRUCTURAL judgement, never an error-code special
 //      case: list-shaped describe APIs return normally (empty list / no
 //      matching item — the caller's picking decides not-found); singleton
@@ -35,7 +35,8 @@
 //      is tccommon.RetryError's job, everything else surfaces as-is.
 //
 // Shape map — every service method called by the six type templates follows
-// one of the shapes demonstrated in THIS file:
+// one of the shapes below (the SINGLETON describe shape is shown in the config
+// and ephemeral templates):
 //   - WRITE shape (CreateWidget: returns the id + task id; ModifyWidget:
 //     returns the task id; DeleteWidget: plain error — an async write
 //     returns its task id, a synchronous one drops it): general
@@ -43,9 +44,6 @@
 //     AttachWidget / DetachWidget, action RestartWidget (returns the task id).
 //   - LIST describe shape (DescribeWidgets: full list, built-in paging):
 //     general/datasource DescribeWidgets, attachment DescribeGadgets.
-//   - SINGLETON describe shape (exact lookup): same retry closure, but a
-//     response without the object returns fwHelper.ErrNotFound — config
-//     DescribeWidgetConfig, ephemeral DescribeTempCredential.
 //   - WAIT shape: task-id polling (WaitDemoTaskResult) OR instance-status
 //     polling (WaitDemoWidgetDestroyed) — both demonstrated below.
 
@@ -81,6 +79,8 @@ func NewDemoService(client *connectivity.TencentCloudClient) DemoService {
 	return DemoService{client: client}
 }
 
+// DemoService wraps the versioned SDK client of the demo product: every API
+// call lives here, with retry and logging.
 type DemoService struct {
 	client *connectivity.TencentCloudClient
 }
@@ -125,9 +125,14 @@ func (me *DemoService) CreateWidget(ctx context.Context, request *demov20230101.
 	}
 
 	widgetId = *response.Response.WidgetId
-	if response.Response.TaskId != nil {
-		taskId = *response.Response.TaskId
+	// An async create must return a task id: without one the caller would
+	// poll with an empty id until the timeout.
+	if response.Response.TaskId == nil || *response.Response.TaskId == "" {
+		err = fmt.Errorf("api %s returns empty task id", request.GetAction())
+		return
 	}
+
+	taskId = *response.Response.TaskId
 
 	return
 }
@@ -145,7 +150,8 @@ func (me *DemoService) CreateWidget(ctx context.Context, request *demov20230101.
 // detail — never part of the return value. Every API call inside the loop
 // MUST be wrapped in resource.Retry, with ratelimit.Check inside the retry
 // closure and a [DEBUG] success log — this is the repo-standard paging
-// shape (golden source: ListReceiver in tencentcloud/services/cam).
+// shape (golden source: DescribeCamMessageReceiverById in
+// tencentcloud/services/cam, which pages ListReceiver with offset/limit).
 func (me *DemoService) DescribeWidgets(ctx context.Context, request *demov20230101.DescribeWidgetsRequest) (widgets []*demov20230101.Widget, err error) {
 	var (
 		logId    = tccommon.GetLogId(ctx)
@@ -220,9 +226,11 @@ func (me *DemoService) ModifyWidget(ctx context.Context, request *demov20230101.
 			return resource.NonRetryableError(fmt.Errorf("modify widget failed, Response is nil."))
 		}
 
-		if result.Response.TaskId != nil {
-			taskId = *result.Response.TaskId
+		if result.Response.TaskId == nil || *result.Response.TaskId == "" {
+			return resource.NonRetryableError(fmt.Errorf("modify widget failed, Response.TaskId is nil."))
 		}
+
+		taskId = *result.Response.TaskId
 
 		return nil
 	})
@@ -265,9 +273,9 @@ func (me *DemoService) DeleteWidget(ctx context.Context, request *demov20230101.
 
 // TEMPLATE: ASYNC TASK WAIT. Only needed when the JSON input marks an API
 // with async_info (the API returns a task id that must be polled to a
-// terminal state). No shipped framework reference uses this pattern yet, so
-// follow the repo-standard resource.Retry polling loop below and reference
-// SDKv2 service files for product-specific terminal status values.
+// terminal state). The repo-standard resource.Retry polling loop below is
+// what the shipped framework resources use; reference SDKv2 service files for
+// product-specific terminal status values.
 //
 // TEMPLATE: TWO wait shapes exist — pick by the POLLING API's input form:
 //   - task-id shape (shown below): the polling API takes FlowId/TaskId;
@@ -332,16 +340,14 @@ func (me *DemoService) WaitDemoTaskResult(ctx context.Context, taskId string, ti
 
 // WaitDemoWidgetDestroyed is the INSTANCE-STATUS wait shape (compare the
 // task-id shape above): the polling API takes the RESOURCE id, and "the
-// resource is gone" is the terminal state. VERIFIED rule (tdmysql v2,
-// 2026-11): this helper talks to the SDK client directly, so the
-// service-layer fwHelper.ErrNotFound sentinel NEVER surfaces here — an EMPTY
-// describe response (no object / nil id) IS the not-found terminal state and
-// must be judged explicitly. Forgetting that branch makes every destroy wait
-// spin until the timeout.
+// resource is gone" is the terminal state. This helper talks to the SDK
+// client directly, so the service-layer fwHelper.ErrNotFound sentinel NEVER
+// surfaces here — an EMPTY describe list IS the not-found terminal state and
+// is judged explicitly. An empty RESPONSE is not: it is an error, never a
+// confirmation that the resource is gone.
 //
-// For an "expected status" terminal (e.g. isolated) replace the nil-id
-// branch with a status comparison; the empty-response guard stays NON-terminal
-// there (the resource must still exist).
+// For an "expected status" terminal (e.g. isolated) replace the empty-list
+// branch with a status comparison.
 func (me *DemoService) WaitDemoWidgetDestroyed(ctx context.Context, widgetId string, timeout time.Duration) (err error) {
 	var (
 		logId   = tccommon.GetLogId(ctx)
@@ -356,8 +362,12 @@ func (me *DemoService) WaitDemoWidgetDestroyed(ctx context.Context, widgetId str
 			return tccommon.RetryError(e)
 		}
 
-		// Empty answer = the widget no longer exists = destroy completed.
-		if response == nil || response.Response == nil || len(response.Response.WidgetSet) == 0 {
+		if response == nil || response.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe widgets failed, Response is nil."))
+		}
+
+		// Empty list = the widget no longer exists = destroy completed.
+		if len(response.Response.WidgetSet) == 0 {
 			return nil
 		}
 

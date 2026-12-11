@@ -195,7 +195,7 @@ func resourceTencentCloudTcrReplicationCreate(d *schema.ResourceData, meta inter
 		}
 
 		if v, ok := ruleMap["enabled"].(bool); ok {
-			replicationRule.Deletion = helper.Bool(v)
+			replicationRule.Enabled = helper.Bool(v)
 		}
 
 		request.Rule = &replicationRule
@@ -332,6 +332,10 @@ func resourceTencentCloudTcrReplicationUpdate(d *schema.ResourceData, meta inter
 
 			if v, ok := ruleMap["deletion"].(bool); ok {
 				replicationRule.Deletion = helper.Bool(v)
+			}
+
+			if v, ok := ruleMap["enabled"].(bool); ok {
+				replicationRule.Enabled = helper.Bool(v)
 			}
 
 			request.Rule = &replicationRule

@@ -7,7 +7,7 @@
 //           package as sv<product>.
 //
 // Run command (the -gcflags disable inlining, which gomonkey needs):
-//   go test ./tencentcloud/services/<product>/ -run "Test<Name>" -v -count=1 -gcflags="all=-l"
+//   go test -p 2 ./tencentcloud/services/<product>/ -run "Test<Name>" -v -count=1 -gcflags="all=-l"
 //
 // Key shape (same as the general resource test, different lifecycle):
 //   - plan/state are built via tfsdk.Plan / tfsdk.State carrying the schema,
@@ -67,9 +67,11 @@ func demoWidgetConfigTestSettings() *demov20230101.WidgetSettings {
 }
 
 // demoWidgetConfigTestModel builds the terraform model used for plan/state.
-// TEMPLATE: every unset attribute carries an EXPLICIT TYPED null value — the
-// raw zero value breaks tfsdk Plan/State reflection with "Value Conversion
-// Error". One typed null per model field, none skipped; a nested object is
+// TEMPLATE: every unset attribute of a STATE model carries an EXPLICIT TYPED
+// null value — the raw zero value breaks tfsdk State reflection with "Value
+// Conversion Error". A CREATE / UPDATE plan instead marks the Computed
+// attributes unknown (see the *TestCreatePlan / *TestUpdatePlan helpers). A
+// nested object is
 // types.ObjectNull(<AttrTypes map>) or a real value built with
 // types.ObjectValueMust (test-only: the literal is known to be valid).
 func demoWidgetConfigTestModel() svdemo.DemoWidgetConfigResourceModel {
@@ -84,6 +86,31 @@ func demoWidgetConfigTestModel() svdemo.DemoWidgetConfigResourceModel {
 		UpdateTime: types.StringNull(),
 		Modifier:   types.StringNull(),
 	}
+}
+
+// demoWidgetConfigTestCreatePlan is the plan of a real CREATE: every Computed attribute (`id`
+// included) is UNKNOWN there — the framework marks a config-null top-level
+// Computed attribute unknown — so the apply path must resolve each of them; a
+// plan that already carries the expected values would let an apply that sets
+// nothing still pass the assertions.
+func demoWidgetConfigTestCreatePlan() svdemo.DemoWidgetConfigResourceModel {
+	m := demoWidgetConfigTestModel()
+	m.Id = types.StringUnknown()
+	m.UpdateTime = types.StringUnknown()
+	m.Modifier = types.StringUnknown()
+
+	return m
+}
+
+// demoWidgetConfigTestUpdatePlan is the plan of a real UPDATE: the config leaves update_time /
+// modifier out, so the framework plans them UNKNOWN (no UseStateForUnknown by
+// default); `id` keeps its prior state value.
+func demoWidgetConfigTestUpdatePlan() svdemo.DemoWidgetConfigResourceModel {
+	m := demoWidgetConfigTestModel()
+	m.UpdateTime = types.StringUnknown()
+	m.Modifier = types.StringUnknown()
+
+	return m
 }
 
 // patchDemoWidgetConfigSdkClient stubs the versioned client accessor and
@@ -188,7 +215,7 @@ func TestDemoWidgetConfigCreateSuccess(t *testing.T) {
 	})
 	stubDemoWidgetConfigDescribe(patches, demoClient, demoWidgetConfigTestSettings())
 
-	model := demoWidgetConfigTestModel()
+	model := demoWidgetConfigTestCreatePlan()
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
@@ -286,6 +313,76 @@ func TestDemoWidgetConfigReadSuccess(t *testing.T) {
 	}
 }
 
+// TestDemoWidgetConfigReadRecordsDrift verifies Read records the CLOUD value
+// when it differs from the state (refresh semantics: drift becomes visible in
+// the next plan). A stub that echoes the state value could not tell a Read
+// that keeps the old value from one that refreshes.
+func TestDemoWidgetConfigReadRecordsDrift(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newDemoWidgetConfigTestContext(t)
+	demoClient := patchDemoWidgetConfigSdkClient(patches, ctx.client)
+
+	drifted := demoWidgetConfigTestSettings()
+	drifted.RetentionDays = demoWidgetConfigInt64(90)
+	stubDemoWidgetConfigDescribe(patches, demoClient, drifted)
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, demoWidgetConfigTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, demoWidgetConfigTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svdemo.DemoWidgetConfigResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	retention, _ := got.Settings.Attributes()["retention_days"].(types.Int64)
+	if retention.ValueInt64() != 90 {
+		t.Errorf("retention_days = %d, want the drifted cloud value 90", retention.ValueInt64())
+	}
+}
+
+// TestDemoWidgetConfigReadAfterImport verifies Read fills the whole object
+// from the cloud when only the id is known (the state right after
+// `terraform import`: the locator attribute and every settings leaf are null).
+func TestDemoWidgetConfigReadAfterImport(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newDemoWidgetConfigTestContext(t)
+	demoClient := patchDemoWidgetConfigSdkClient(patches, ctx.client)
+	stubDemoWidgetConfigDescribe(patches, demoClient, demoWidgetConfigTestSettings())
+
+	imported := demoWidgetConfigTestModel()
+	imported.InstanceId = types.StringNull()
+	imported.Settings = types.ObjectNull(svdemo.DemoWidgetConfigSettingsAttrTypes())
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, imported)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, imported)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svdemo.DemoWidgetConfigResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	if got.InstanceId.ValueString() != demoWidgetConfigTestInstanceId {
+		t.Errorf("instance_id = %q, want %q (split back out of the id)", got.InstanceId.ValueString(), demoWidgetConfigTestInstanceId)
+	}
+
+	email, _ := got.Settings.Attributes()["notify_email"].(types.String)
+	if email.ValueString() != demoWidgetConfigTestEmail {
+		t.Errorf("notify_email = %q, want the cloud value %q", email.ValueString(), demoWidgetConfigTestEmail)
+	}
+}
+
 // TestDemoWidgetConfigReadNotFound verifies that a describe answer without a
 // configuration object (fwHelper.ErrNotFound) drops the resource from state.
 func TestDemoWidgetConfigReadNotFound(t *testing.T) {
@@ -350,7 +447,7 @@ func TestDemoWidgetConfigUpdateSuccess(t *testing.T) {
 	updateResp.State = ctx.state(t, demoWidgetConfigTestModel())
 	ctx.resource.Update(context.Background(),
 		resource.UpdateRequest{
-			Plan:  ctx.plan(t, demoWidgetConfigTestModel()),
+			Plan:  ctx.plan(t, demoWidgetConfigTestUpdatePlan()),
 			State: ctx.state(t, demoWidgetConfigTestModel()),
 		}, &updateResp)
 	if updateResp.Diagnostics.HasError() {
@@ -367,6 +464,109 @@ func TestDemoWidgetConfigUpdateSuccess(t *testing.T) {
 	}
 	if got.Id.ValueString() != demoWidgetConfigTestInstanceId {
 		t.Errorf("id = %q, want %q", got.Id.ValueString(), demoWidgetConfigTestInstanceId)
+	}
+}
+
+// TestDemoWidgetConfigUpdateKeepsPlannedValues verifies the apply path keeps
+// every KNOWN planned value verbatim even when the read-back reports a
+// different one (plan-equality: Terraform core fails the apply with
+// "inconsistent result after apply" otherwise), while cloud-owned Computed
+// values still come from the read-back.
+func TestDemoWidgetConfigUpdateKeepsPlannedValues(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newDemoWidgetConfigTestContext(t)
+	demoClient := patchDemoWidgetConfigSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(demoClient, "UpdateWidgetConfig", func(request *demov20230101.UpdateWidgetConfigRequest) (*demov20230101.UpdateWidgetConfigResponse, error) {
+		return &demov20230101.UpdateWidgetConfigResponse{Response: &demov20230101.UpdateWidgetConfigResponseParams{
+			RequestId: demoWidgetConfigStr("fake-request-id"),
+		}}, nil
+	})
+
+	normalized := demoWidgetConfigTestSettings()
+	normalized.RetentionDays = demoWidgetConfigInt64(99)
+	stubDemoWidgetConfigDescribe(patches, demoClient, normalized)
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, demoWidgetConfigTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, demoWidgetConfigTestUpdatePlan()),
+			State: ctx.state(t, demoWidgetConfigTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	var got svdemo.DemoWidgetConfigResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	retention, _ := got.Settings.Attributes()["retention_days"].(types.Int64)
+	if retention.ValueInt64() != 30 {
+		t.Errorf("retention_days = %d, want the planned value 30 (never the diverging cloud value)", retention.ValueInt64())
+	}
+	if got.Modifier.ValueString() != demoWidgetConfigTestModifier {
+		t.Errorf("modifier = %q, want the read-back value %q", got.Modifier.ValueString(), demoWidgetConfigTestModifier)
+	}
+}
+
+// TestDemoWidgetConfigApplyKeepsOmittedLeafNull verifies the "previous NULL"
+// branch of the apply merge: a nested leaf the practitioner did not configure
+// is planned as NULL (the framework does not mark nested computed leaves as
+// unknown), so apply must keep NULL even when the cloud reports a value —
+// adopting it would fail the apply with "inconsistent result after apply".
+// The omitted leaf must also stay OUT of the write request.
+func TestDemoWidgetConfigApplyKeepsOmittedLeafNull(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newDemoWidgetConfigTestContext(t)
+	demoClient := patchDemoWidgetConfigSdkClient(patches, ctx.client)
+
+	var captured *demov20230101.UpdateWidgetConfigRequest
+	patches.ApplyMethodFunc(demoClient, "UpdateWidgetConfig", func(request *demov20230101.UpdateWidgetConfigRequest) (*demov20230101.UpdateWidgetConfigResponse, error) {
+		captured = request
+
+		return &demov20230101.UpdateWidgetConfigResponse{Response: &demov20230101.UpdateWidgetConfigResponseParams{
+			RequestId: demoWidgetConfigStr("fake-request-id"),
+		}}, nil
+	})
+	stubDemoWidgetConfigDescribe(patches, demoClient, demoWidgetConfigTestSettings())
+
+	planned := demoWidgetConfigTestModel()
+	planned.Settings = types.ObjectValueMust(svdemo.DemoWidgetConfigSettingsAttrTypes(), map[string]attr.Value{
+		"retention_days": types.Int64Value(30),
+		"enabled":        types.BoolValue(true),
+		"notify_email":   types.StringNull(),
+	})
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, demoWidgetConfigTestModel())
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:  ctx.plan(t, planned),
+		State: ctx.state(t, demoWidgetConfigTestModel()),
+	}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil || captured.Settings == nil {
+		t.Fatal("UpdateWidgetConfig request is nil")
+	}
+	if captured.Settings.NotifyEmail != nil {
+		t.Errorf("notify_email = %q, want it omitted from the request (planned null)", *captured.Settings.NotifyEmail)
+	}
+
+	var got svdemo.DemoWidgetConfigResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if v, ok := got.Settings.Attributes()["notify_email"]; !ok || !v.IsNull() {
+		t.Errorf("notify_email = %v, want it to stay null (planned null, never the cloud value)", v)
 	}
 }
 
