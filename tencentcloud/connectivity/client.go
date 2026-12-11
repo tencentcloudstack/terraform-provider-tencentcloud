@@ -62,6 +62,7 @@ import (
 	cwp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cwp/v20180228"
 	cynosdb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cynosdb/v20190107"
 	dasb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dasb/v20191018"
+	databuddyv20260715 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/databuddy/v20260715"
 	dayu "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dayu/v20180709"
 	dbbrain "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dbbrain/v20210527"
 	dbdcv20201029 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dbdc/v20201029"
@@ -288,6 +289,7 @@ type TencentCloudClient struct {
 	vcubev20220410Conn          *vcubev20220410.Client
 	advisorv20200721Conn        *advisorv20200721.Client
 	tdmysqlv20211122Conn        *tdmysqlv20211122.Client
+	databuddyv20260715Conn      *databuddyv20260715.Client
 }
 
 // NewClientProfile returns a new ClientProfile
@@ -2502,4 +2504,16 @@ func (me *TencentCloudClient) UseTdmysqlV20211122Client() *tdmysqlv20211122.Clie
 	me.tdmysqlv20211122Conn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.tdmysqlv20211122Conn
+}
+
+// UseDatabuddyV20260715Client return DataBuddy client for service
+func (me *TencentCloudClient) UseDatabuddyV20260715Client() *databuddyv20260715.Client {
+	if me.databuddyv20260715Conn != nil {
+		return me.databuddyv20260715Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.databuddyv20260715Conn, _ = databuddyv20260715.NewClient(me.Credential, me.Region, cpf)
+	me.databuddyv20260715Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.databuddyv20260715Conn
 }
