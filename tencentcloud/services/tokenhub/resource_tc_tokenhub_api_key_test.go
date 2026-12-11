@@ -1206,3 +1206,152 @@ func TestTokenhubApiKeyReadQuotasRemovedInCloud(t *testing.T) {
 		t.Errorf("quotas = %v, want the configured value kept when the cloud omits the field", got.Quotas)
 	}
 }
+
+// TestTokenhubApiKeyReadEmptyBindingsFromImport verifies that an import (a state
+// which only knows the id, so `bindings` is null) records the cloud-side "no
+// bindings" as an EMPTY SET rather than null. The configuration spells "no
+// bindings" as `[]`, and Terraform treats null and [] as different values, so a
+// null answer makes every plan report `+ bindings = []` forever.
+func TestTokenhubApiKeyReadEmptyBindingsFromImport(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTokenhubApiKeyTestContext(t)
+	tokenhubClient := patchTokenhubApiKeySdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tokenhubClient, "DescribeApiKey", func(req *tokenhubv20260322.DescribeApiKeyRequest) (*tokenhubv20260322.DescribeApiKeyResponse, error) {
+		item := tokenhubApiKeyTestItem(t)
+		item.BindingItems = []*tokenhubv20260322.BindingItem{}
+
+		return &tokenhubv20260322.DescribeApiKeyResponse{Response: item}, nil
+	})
+
+	// The imported state: only id and the seeded platform are known.
+	model := svtokenhub.TokenhubApiKeyResourceModel{
+		Id:          types.StringValue(tokenhubApiKeyTestId),
+		ApiKeyName:  types.StringNull(),
+		Platform:    types.StringValue(tokenhubApiKeyTestPlatform),
+		BindType:    types.StringNull(),
+		Remark:      types.StringNull(),
+		Status:      types.StringNull(),
+		Bindings:    types.SetNull(types.ObjectType{AttrTypes: tokenhubApiKeyTestBindingAttrTypes()}),
+		IpWhitelist: types.SetNull(types.StringType),
+		Quotas:      types.SetNull(types.ObjectType{AttrTypes: tokenhubApiKeyTestQuotaAttrTypes()}),
+	}
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtokenhub.TokenhubApiKeyResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	if got.Bindings.IsNull() || got.Bindings.IsUnknown() {
+		t.Fatalf("bindings = %v, want an empty set so it matches the configured `bindings = []`; null would plan a permanent diff", got.Bindings)
+	}
+	if len(got.Bindings.Elements()) != 0 {
+		t.Errorf("bindings = %v, want no element", got.Bindings)
+	}
+}
+
+// TestTokenhubApiKeyReadEmptyBindingsClearsPrevious verifies that a NIL cloud
+// list keeps the previous value while an EMPTY cloud list overwrites it: the
+// hidden half of the same defect, where a previous non-empty value must not
+// survive an out-of-band unbind.
+func TestTokenhubApiKeyReadEmptyBindingsClearsPrevious(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTokenhubApiKeyTestContext(t)
+	tokenhubClient := patchTokenhubApiKeySdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tokenhubClient, "DescribeApiKey", func(req *tokenhubv20260322.DescribeApiKeyRequest) (*tokenhubv20260322.DescribeApiKeyResponse, error) {
+		item := tokenhubApiKeyTestItem(t)
+		item.BindingItems = []*tokenhubv20260322.BindingItem{}
+
+		return &tokenhubv20260322.DescribeApiKeyResponse{Response: item}, nil
+	})
+
+	model := tokenhubApiKeyTestModel(t)
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtokenhub.TokenhubApiKeyResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	if got.Bindings.IsNull() || got.Bindings.IsUnknown() || len(got.Bindings.Elements()) != 0 {
+		t.Errorf("bindings = %v, want the cloud-side empty list recorded so the unbind becomes visible", got.Bindings)
+	}
+}
+
+// TestTokenhubApiKeyReadQuotaMonthStartDayFromImport verifies that a quota read
+// on an imported state (no previous value to carry the start day over from)
+// records the documented default instead of null. QuotaSet does not report the
+// field, so null would plan a permanent diff against a configuration that omits
+// `month_start_day`.
+func TestTokenhubApiKeyReadQuotaMonthStartDayFromImport(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTokenhubApiKeyTestContext(t)
+	tokenhubClient := patchTokenhubApiKeySdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tokenhubClient, "DescribeApiKey", func(req *tokenhubv20260322.DescribeApiKeyRequest) (*tokenhubv20260322.DescribeApiKeyResponse, error) {
+		item := tokenhubApiKeyTestItem(t)
+		item.QuotaSet = []*tokenhubv20260322.QuotaInfo{
+			{
+				CycleUnit:    tokenhubApiKeyTestStr("d"),
+				CycleCredits: tokenhubApiKeyTestStr(tokenhubApiKeyTestCycleCredits),
+			},
+		}
+
+		return &tokenhubv20260322.DescribeApiKeyResponse{Response: item}, nil
+	})
+
+	// The imported state: quotas is null, so nothing can be carried over.
+	model := svtokenhub.TokenhubApiKeyResourceModel{
+		Id:          types.StringValue(tokenhubApiKeyTestId),
+		ApiKeyName:  types.StringNull(),
+		Platform:    types.StringValue(tokenhubApiKeyTestPlatform),
+		BindType:    types.StringNull(),
+		Remark:      types.StringNull(),
+		Status:      types.StringNull(),
+		Bindings:    types.SetNull(types.ObjectType{AttrTypes: tokenhubApiKeyTestBindingAttrTypes()}),
+		IpWhitelist: types.SetNull(types.StringType),
+		Quotas:      types.SetNull(types.ObjectType{AttrTypes: tokenhubApiKeyTestQuotaAttrTypes()}),
+	}
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtokenhub.TokenhubApiKeyResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	var quotas []svtokenhub.TokenhubApiKeyQuotaModel
+	if diags := got.Quotas.ElementsAs(context.Background(), &quotas, false); diags.HasError() {
+		t.Fatalf("quotas: %v", diags.Errors())
+	}
+	if len(quotas) != 1 {
+		t.Fatalf("quotas = %v, want one entry", quotas)
+	}
+	if quotas[0].MonthStartDay.IsNull() || quotas[0].MonthStartDay.IsUnknown() {
+		t.Fatalf("month_start_day = %v, want the documented default 1 so it matches a configuration that omits it", quotas[0].MonthStartDay)
+	}
+	if quotas[0].MonthStartDay.ValueInt64() != 1 {
+		t.Errorf("month_start_day = %d, want the documented default 1", quotas[0].MonthStartDay.ValueInt64())
+	}
+}

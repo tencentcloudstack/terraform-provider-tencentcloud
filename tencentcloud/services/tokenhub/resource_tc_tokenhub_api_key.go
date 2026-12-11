@@ -181,6 +181,15 @@ func tokenhubApiKeyQuotaAttrTypes() map[string]attr.Type {
 	}
 }
 
+// defaultTokenhubApiKeyMonthStartDay is the monthly quota start day the API
+// documents as the default when the practitioner omits `month_start_day`. The
+// schema cannot express it with `int64default.StaticInt64` (the framework
+// rejects a default on a non-computed attribute), so the documented default is
+// applied while flattening: QuotaSet does not report the field, so leaving it
+// null would make an imported state (which has no value to carry over) plan a
+// permanent diff against a configuration that omits it.
+const defaultTokenhubApiKeyMonthStartDay = int64(1)
+
 // defaultTokenhubApiKeyPlatform is the platform DescribeApiKey requires on
 // every call. The attribute is Required, so a state written by Terraform always
 // carries it; an imported state does not (import only knows the id), and the
@@ -738,7 +747,16 @@ func expandTokenhubApiKeyQuotasDesired(ctx context.Context, v types.Set, diags *
 }
 
 // flattenTokenhubApiKeyBindings converts the cloud answer into the `bindings`
-// set, keeping the previous value when the cloud omits the list.
+// set.
+//
+// A nil cloud list means "the cloud omitted the field": the previous value is
+// kept, because an omitted field must never be read as "cleared". A non-nil but
+// empty list is the cloud stating "no bindings", and it is recorded as an EMPTY
+// SET rather than null: the configuration expresses "no bindings" as `[]`, and
+// Terraform treats null and [] as different values, so answering null would
+// leave an imported (or otherwise null) state planning a permanent
+// `+ bindings = []` diff. An empty answer must also overwrite a non-empty
+// previous value, otherwise an out-of-band unbind would stay invisible.
 func flattenTokenhubApiKeyBindings(ctx context.Context, cloud []*tokenhubv20260322.BindingItem, prev types.Set, diags *diag.Diagnostics) types.Set {
 	elemType := types.ObjectType{AttrTypes: tokenhubApiKeyBindingAttrTypes()}
 
@@ -758,10 +776,6 @@ func flattenTokenhubApiKeyBindings(ctx context.Context, cloud []*tokenhubv202603
 		})
 	}
 
-	if len(models) == 0 && (prev.IsNull() || prev.IsUnknown()) {
-		return types.SetNull(elemType)
-	}
-
 	value, d := types.SetValueFrom(ctx, elemType, models)
 	diags.Append(d...)
 	if d.HasError() {
@@ -778,7 +792,10 @@ func flattenTokenhubApiKeyBindings(ctx context.Context, cloud []*tokenhubv202603
 // QuotaSet does not carry the configured monthly start day (it reports the
 // quota package accounting instead), so that field is carried over from the
 // previous value of the matching dimension: a dimension is identified by its
-// CycleUnit on both the read and the write side.
+// CycleUnit on both the read and the write side. When there is no previous
+// value to carry over (an imported state, which only knows the id) the
+// documented default is recorded instead of null, so the state matches a
+// configuration that omits the attribute.
 func flattenTokenhubApiKeyQuotas(ctx context.Context, cloud []*tokenhubv20260322.QuotaInfo, prev types.Set, diags *diag.Diagnostics) types.Set {
 	elemType := types.ObjectType{AttrTypes: tokenhubApiKeyQuotaAttrTypes()}
 
@@ -814,6 +831,10 @@ func flattenTokenhubApiKeyQuotas(ctx context.Context, cloud []*tokenhubv20260322
 				model.MonthStartDay = prevModel.MonthStartDay
 				break
 			}
+		}
+
+		if model.MonthStartDay.IsNull() || model.MonthStartDay.IsUnknown() {
+			model.MonthStartDay = types.Int64Value(defaultTokenhubApiKeyMonthStartDay)
 		}
 
 		models = append(models, model)
