@@ -486,7 +486,7 @@ func (r *TokenhubApiKeyResource) Update(ctx context.Context, req resource.Update
 	if bindingsChanged {
 		modifyApiKeyBindingsRequest := tokenhubv20260322.NewModifyApiKeyBindingsRequest()
 		modifyApiKeyBindingsRequest.ApiKeyId = fwHelper.String(apiKeyId)
-		modifyApiKeyBindingsRequest.Platform = fwHelper.StringPointerFromValue(state.Platform)
+		modifyApiKeyBindingsRequest.Platform = tokenhubApiKeyPlatformPointer(state.Platform)
 		modifyApiKeyBindingsRequest.BindType = fwHelper.StringPointerFromValue(plan.BindType)
 		modifyApiKeyBindingsRequest.Bindings = expandTokenhubApiKeyBindings(ctx, plan.Bindings, &resp.Diagnostics)
 		if resp.Diagnostics.HasError() {
@@ -505,7 +505,7 @@ func (r *TokenhubApiKeyResource) Update(ctx context.Context, req resource.Update
 
 	describeApiKeyRequest := tokenhubv20260322.NewDescribeApiKeyRequest()
 	describeApiKeyRequest.ApiKeyId = fwHelper.String(apiKeyId)
-	describeApiKeyRequest.Platform = fwHelper.StringPointerFromValue(state.Platform)
+	describeApiKeyRequest.Platform = tokenhubApiKeyPlatformPointer(state.Platform)
 
 	item, err := service.DescribeApiKey(ctx, describeApiKeyRequest)
 	if err != nil {
@@ -541,7 +541,7 @@ func (r *TokenhubApiKeyResource) Delete(ctx context.Context, req resource.Delete
 
 	deleteApiKeyRequest := tokenhubv20260322.NewDeleteApiKeyRequest()
 	deleteApiKeyRequest.ApiKeyId = fwHelper.String(state.Id.ValueString())
-	deleteApiKeyRequest.Platform = fwHelper.StringPointerFromValue(state.Platform)
+	deleteApiKeyRequest.Platform = tokenhubApiKeyPlatformPointer(state.Platform)
 
 	service := NewTokenhubService(r.Client())
 

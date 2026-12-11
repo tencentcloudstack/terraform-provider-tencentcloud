@@ -744,6 +744,96 @@ func TestTokenhubApiKeyUpdateSuccess(t *testing.T) {
 	}
 }
 
+// TestTokenhubApiKeyUpdateFallsBackToDefaultPlatform verifies that an update on
+// a state without a platform (import before the first refresh, a refresh
+// failure, or a hand-written state) still addresses the key with the documented
+// default in every request it sends, instead of omitting the required field.
+func TestTokenhubApiKeyUpdateFallsBackToDefaultPlatform(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTokenhubApiKeyTestContext(t)
+	tokenhubClient := patchTokenhubApiKeySdkClient(patches, ctx.client)
+
+	var gotBindingsPlatform string
+	patches.ApplyMethodFunc(tokenhubClient, "ModifyApiKeyBindings", func(req *tokenhubv20260322.ModifyApiKeyBindingsRequest) (*tokenhubv20260322.ModifyApiKeyBindingsResponse, error) {
+		if req.Platform != nil {
+			gotBindingsPlatform = *req.Platform
+		}
+
+		return &tokenhubv20260322.ModifyApiKeyBindingsResponse{Response: &tokenhubv20260322.ModifyApiKeyBindingsResponseParams{
+			RequestId: tokenhubApiKeyTestStr("fake-request-id"),
+		}}, nil
+	})
+	var gotDescribePlatform string
+	patches.ApplyMethodFunc(tokenhubClient, "DescribeApiKey", func(req *tokenhubv20260322.DescribeApiKeyRequest) (*tokenhubv20260322.DescribeApiKeyResponse, error) {
+		if req.Platform != nil {
+			gotDescribePlatform = *req.Platform
+		}
+
+		return &tokenhubv20260322.DescribeApiKeyResponse{Response: tokenhubApiKeyTestItem(t)}, nil
+	})
+
+	stateModel := tokenhubApiKeyTestModel(t)
+	stateModel.Platform = types.StringNull()
+	plannedModel := stateModel
+	plannedModel.Bindings = tokenhubApiKeyTestBindings(t, tokenhubApiKeyTestEndpointIdNew)
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:  ctx.plan(t, plannedModel),
+		State: ctx.state(t, stateModel),
+	}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if gotBindingsPlatform != tokenhubApiKeyTestPlatform {
+		t.Errorf("ModifyApiKeyBindings called with platform %q, want the documented default %q", gotBindingsPlatform, tokenhubApiKeyTestPlatform)
+	}
+	if gotDescribePlatform != tokenhubApiKeyTestPlatform {
+		t.Errorf("DescribeApiKey called with platform %q, want the documented default %q", gotDescribePlatform, tokenhubApiKeyTestPlatform)
+	}
+}
+
+// TestTokenhubApiKeyDeleteFallsBackToDefaultPlatform verifies that a destroy on
+// a state without a platform (terraform destroy -refresh=false, a failed
+// refresh, or a hand-written state) still addresses the key with the documented
+// default: the cloud rejects the request with `MissingParameter: Platform`
+// otherwise.
+func TestTokenhubApiKeyDeleteFallsBackToDefaultPlatform(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTokenhubApiKeyTestContext(t)
+	tokenhubClient := patchTokenhubApiKeySdkClient(patches, ctx.client)
+
+	var gotPlatform string
+	patches.ApplyMethodFunc(tokenhubClient, "DeleteApiKey", func(req *tokenhubv20260322.DeleteApiKeyRequest) (*tokenhubv20260322.DeleteApiKeyResponse, error) {
+		if req.Platform != nil {
+			gotPlatform = *req.Platform
+		}
+
+		return &tokenhubv20260322.DeleteApiKeyResponse{Response: &tokenhubv20260322.DeleteApiKeyResponseParams{
+			RequestId: tokenhubApiKeyTestStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := tokenhubApiKeyTestModel(t)
+	model.Platform = types.StringNull()
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, model)}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	}
+
+	if gotPlatform != tokenhubApiKeyTestPlatform {
+		t.Errorf("DeleteApiKey called with platform %q, want the documented default %q", gotPlatform, tokenhubApiKeyTestPlatform)
+	}
+}
+
 // TestTokenhubApiKeyUpdateStatusOnly verifies that a status change calls only
 // ModifyApiKeyStatus.
 func TestTokenhubApiKeyUpdateStatusOnly(t *testing.T) {
