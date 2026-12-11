@@ -15,6 +15,7 @@ import (
 	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
@@ -2839,6 +2840,80 @@ func (me *AntiddosService) DeleteProtection(ctx context.Context, request *antidd
 	if err != nil {
 		errRet = err
 		return
+	}
+
+	return
+}
+
+// DescribeDDoSProtectionPolicy queries the DDoS protection policy of a
+// protection instance. It is a singleton describe: an answer without the policy
+// object is reported as fwHelper.ErrNotFound so the caller can tell "the policy
+// is gone" from a transport error.
+func (me *AntiddosService) DescribeDDoSProtectionPolicy(ctx context.Context, request *antiddosv20250903.DescribeDDoSProtectionPolicyRequest) (protectionPolicy *antiddosv20250903.ProtectionPolicy, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *antiddosv20250903.DescribeDDoSProtectionPolicyResponse
+	)
+
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAntiddosV20250903Client().DescribeDDoSProtectionPolicy(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe ddos protection policy failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s describe ddos protection policy failed, reason:%+v", logId, err)
+		errRet = err
+		return
+	}
+
+	if response.Response.ProtectionPolicy == nil {
+		errRet = fwHelper.ErrNotFound
+		return
+	}
+
+	protectionPolicy = response.Response.ProtectionPolicy
+	return
+}
+
+// ModifyDDoSProtectionPolicy modifies the DDoS protection policy of a
+// protection instance. The API supports partial modification: a sub-policy
+// absent from the request keeps its current value.
+func (me *AntiddosService) ModifyDDoSProtectionPolicy(ctx context.Context, request *antiddosv20250903.ModifyDDoSProtectionPolicyRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAntiddosV20250903Client().ModifyDDoSProtectionPolicy(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify ddos protection policy failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify ddos protection policy failed, reason:%+v", logId, err)
+		errRet = err
 	}
 
 	return

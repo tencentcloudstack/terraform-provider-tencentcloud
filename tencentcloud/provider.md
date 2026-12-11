@@ -78,6 +78,7 @@ tencentcloud_antiddos_ddos_block_records
 Resource
 tencentcloud_antiddos_bgp_instance
 tencentcloud_antiddos_protection
+tencentcloud_antiddos_protection_policy
 
 Action
 tencentcloud_antiddos_unblock_resources
