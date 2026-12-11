@@ -14,22 +14,20 @@
 //     response field, e.g. "InstanceId"): use it directly, or join it with
 //     fwHelper.IdFormat when the describe/modify/delete APIs need more values
 //   - which attributes are Required / Optional / Optional+Computed / Computed
-//   - which attributes RequiresReplace (no Update API coverage)
+//   - which attributes need a replace plan modifier (no Update API coverage)
 //   - import support (fw.WithImportByID or custom ImportState)
 
 // TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
-//   - Replace plan modifiers — DEFAULT to `RequiresReplaceIfConfigured()`,
-//     be RELUCTANT with `RequiresReplace()`: `RequiresReplace()` replaces the
-//     resource on ANY difference (configured or not), so a cloud-echoed drift
-//     on such an attribute destroys the resource on every unrelated apply;
-//     reserve it for Required fields (config is always present, so the plan
-//     is always the config value) or fields that must always follow the
-//     cloud. `RequiresReplaceIfConfigured()` replaces only a USER-CONFIGURED
-//     change (framework semantics: config != null AND plan != state), which
-//     also makes a cloud-echo Read safe (config-null never triggers
-//     replacement). SDKv2 mapping: Required+ForceNew -> RequiresReplace();
-//     Optional+ForceNew and Optional+Computed+ForceNew ->
-//     RequiresReplaceIfConfigured().
+//   - Replace plan modifiers, chosen by attribute flags (project standard;
+//     only on attributes with no Update API coverage): Required ->
+//     RequiresReplace(); plain Optional -> RequiresReplace() (a changed OR
+//     REMOVED configuration replaces the resource); Optional+Computed ->
+//     RequiresReplaceIfConfigured() WITH UseStateForUnknown (only a
+//     USER-CONFIGURED change replaces); Computed -> none. A plain Optional
+//     attribute must never be refreshed by Read, otherwise every plan
+//     replaces the resource (conventions section 2 rule 6). SDKv2 mapping:
+//     Required+ForceNew and Optional+ForceNew -> RequiresReplace();
+//     Optional+Computed+ForceNew -> RequiresReplaceIfConfigured().
 //   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
 //     the whole schema ("cannot set both Computed and Required"). "User sets it
 //     and the cloud echoes it" is Optional+Computed.
@@ -97,7 +95,7 @@ type DemoWidgetResourceModel struct {
 	Name     types.String `tfsdk:"name"`      // Required
 	ZoneId   types.String `tfsdk:"zone_id"`   // Required + RequiresReplace
 	Remark   types.String `tfsdk:"remark"`    // Optional + Computed
-	Tags     types.List   `tfsdk:"tags"`      // Optional + Computed + RequiresReplace
+	Tags     types.List   `tfsdk:"tags"`      // Optional + Computed + RequiresReplaceIfConfigured
 	Status   types.String `tfsdk:"status"`    // Computed
 	CreateOn types.String `tfsdk:"create_on"` // Computed
 }
@@ -117,9 +115,9 @@ func (r *DemoWidgetResource) Schema(ctx context.Context, _ resource.SchemaReques
 		Description: "Provides a resource to manage a Demo widget.",
 		Attributes: map[string]schema.Attribute{
 			// TEMPLATE: UseStateForUnknown is NOT used by default. It is
-			// recommended on a stable Optional+Computed+RequiresReplace
-			// attribute (see `tags` below) and used as needed on stable
-			// identifier attributes such as `id` / ARN (decision table in
+			// required on a stable Optional+Computed attribute that carries
+			// RequiresReplaceIfConfigured() (see `tags` below), and used as needed
+			// on stable identifier attributes such as `id` / ARN (decision table in
 			// conventions.md section 2). Every other attribute may read
 			// "(known after apply)" in a plan.
 			"id": schema.StringAttribute{
@@ -129,13 +127,17 @@ func (r *DemoWidgetResource) Schema(ctx context.Context, _ resource.SchemaReques
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
+			// TEMPLATE: `name` is covered by the update API, so it carries NO
+			// replace modifier (conventions section 2 rule 9): one here would turn
+			// an in-place change into a replacement and make the Update code dead.
 			"name": schema.StringAttribute{
 				Required:    true,
 				Description: "Name of the widget.",
 			},
-			// TEMPLATE: attributes without Update API coverage must carry
-			// RequiresReplace so Terraform recreates instead of diffing
-			// forever.
+			// TEMPLATE: configurable attributes without Update API coverage must
+			// carry a replace modifier, or Terraform diffs forever instead of
+			// recreating. Required -> RequiresReplace() (standard by flags,
+			// conventions section 2 rule 9).
 			"zone_id": schema.StringAttribute{
 				Required:    true,
 				Description: "Zone ID.",
@@ -160,16 +162,19 @@ func (r *DemoWidgetResource) Schema(ctx context.Context, _ resource.SchemaReques
 			// template) or schema.SingleNestedAttribute for a single object
 			// (see the config template).
 			// TEMPLATE: the modify API does not carry tags, so they have no
-			// Update coverage and MUST be RequiresReplace — otherwise a tags
-			// change would be silently dropped while the state records it.
+			// Update coverage and MUST carry a replace modifier — otherwise a
+			// tags change would be silently dropped while the state records it.
+			// Optional+Computed takes RequiresReplaceIfConfigured() (standard by
+			// flags, conventions section 2 rule 9): only a user-configured change
+			// replaces the resource.
 			//
-			// TEMPLATE: HARD RULE — a cloud-echoed RequiresReplace attribute
-			// is Optional+Computed WITH UseStateForUnknown, as here. Without
-			// UseStateForUnknown an omitted tags is planned UNKNOWN, which
-			// differs from the known prior state, so RequiresReplace fires and
-			// EVERY plan replaces the resource (verified against Terraform
-			// v1.15). The alternative shape is a plain Optional attribute that
-			// Read never refreshes; pick one, never the broken middle
+			// TEMPLATE: HARD RULE — an Optional+Computed attribute with a replace
+			// modifier is declared WITH UseStateForUnknown, as here. Without it an
+			// omitted tags is planned UNKNOWN against the known prior state, which
+			// check_generated.py reports as a defect. The alternative shape is a
+			// plain Optional attribute with RequiresReplace() that Read never
+			// refreshes (see the attachment template `bind_mode`); pick one, never
+			// the broken middle
 			// (conventions section 2 rule 6, checked by check_generated.py).
 			"tags": schema.ListAttribute{
 				Optional:    true,
@@ -177,7 +182,7 @@ func (r *DemoWidgetResource) Schema(ctx context.Context, _ resource.SchemaReques
 				ElementType: types.StringType,
 				Description: "Tag list.",
 				PlanModifiers: []planmodifier.List{
-					listplanmodifier.RequiresReplace(),
+					listplanmodifier.RequiresReplaceIfConfigured(),
 					listplanmodifier.UseStateForUnknown(),
 				},
 			},
@@ -415,9 +420,11 @@ func (r *DemoWidgetResource) Read(ctx context.Context, req resource.ReadRequest,
 }
 
 // Update handles in-place modifications. TEMPLATE: when the cloud has no
-// update API at all, implement Update as a no-op return and mark every
-// mutable attribute RequiresReplace; when update is only partial, mark the
-// non-updatable attributes RequiresReplace.
+// update API at all, implement Update as a no-op return and give every
+// configurable attribute its replace modifier by flags (Required / plain
+// Optional -> RequiresReplace(), Optional+Computed ->
+// RequiresReplaceIfConfigured()); when update is only partial, do the same
+// for the non-updatable attributes.
 func (r *DemoWidgetResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan DemoWidgetResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -562,10 +569,11 @@ func (r *DemoWidgetResource) Delete(ctx context.Context, req resource.DeleteRequ
 // applyDemoWidgetReadBack (plan-equality merge).
 //
 // TEMPLATE: conversion families, chosen per attribute kind:
-//   - USER-CONFIGURABLE attributes (Required, locators included, or Optional
-//     without RequiresReplace) and the cloud-echoed RequiresReplace attribute
-//     tags (Optional+Computed+UseStateForUnknown, see Schema): a cloud-omitted
-//     field keeps the previous value — scalars with fwHelper.*ValueOrPrev,
+//   - USER-CONFIGURABLE attributes (Required, locators included, or Optional)
+//     and the cloud-echoed `tags` attribute (Optional+Computed with
+//     RequiresReplaceIfConfigured and UseStateForUnknown, see Schema):
+//     a cloud-omitted field keeps the previous value — scalars with
+//     fwHelper.*ValueOrPrev,
 //     collections with fwHelper.*FromPointersOrPrev — otherwise Terraform
 //     fails the post-apply consistency check with "was <value>, but now null";
 //   - COMPUTED-only attributes (status/create_on): they are never
