@@ -52,6 +52,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tco"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tdmysql"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/teo"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tokenhub"
 )
 
 // resourcesMap maps every framework managed resource type name to its factory.
@@ -59,7 +60,11 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_ags_sandbox_tool":                     ags.NewAgsSandboxToolResource,
 	"tencentcloud_ags_sandbox_instance":                 ags.NewAgsSandboxInstanceResource,
 	"tencentcloud_alb_load_balancer":                    alb.NewAlbLoadBalancerResource,
+	"tencentcloud_antiddos_protection":                  antiddos.NewAntiddosProtectionResource,
+	"tencentcloud_antiddos_protection_policy":           antiddos.NewAntiddosProtectionPolicyResource,
+	"tencentcloud_antiddos_protection_resource":         antiddos.NewAntiddosProtectionResourceResource,
 	"tencentcloud_cam_update_password_rule_config":      cam.NewCamUpdatePasswordRuleConfigResource,
+	"tencentcloud_cam_user_wo":                          cam.NewCamUserWoResource,
 	"tencentcloud_config_aggregate_compliance_pack":     config.NewConfigAggregateCompliancePackResource,
 	"tencentcloud_cos_vector_bucket":                    cos.NewCosVectorBucketResource,
 	"tencentcloud_cos_vector_bucket_policy":             cos.NewCosVectorBucketPolicyResource,
@@ -77,11 +82,13 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_makers_project_envs":                  makers.NewMakersProjectEnvsResource,
 	"tencentcloud_oceanus_cluster":                      oceanus.NewOceanusClusterResource,
 	"tencentcloud_ssm_secret_version_v2":                ssm.NewSsmSecretVersionV2Resource,
+	"tencentcloud_tdmysql_clone_instance":               tdmysql.NewTdmysqlCloneInstanceResource,
+	"tencentcloud_tdmysql_standby_db_instance":          tdmysql.NewTdmysqlStandbyDbInstanceResource,
 	"tencentcloud_tdmysql_dbs_backup":                   tdmysql.NewTdmysqlDbsBackupResource,
 	"tencentcloud_tdmysql_dbs_backup_policy_config":     tdmysql.NewTdmysqlDbsBackupPolicyConfigResource,
 	"tencentcloud_tdmysql_user":                         tdmysql.NewTdmysqlUserResource,
 	"tencentcloud_tdmysql_user_privilege_config":        tdmysql.NewTdmysqlUserPrivilegeConfigResource,
-	"tencentcloud_tdmysql_standby_db_instance":          tdmysql.NewTdmysqlStandbyDbInstanceResource,
+	"tencentcloud_tokenhub_api_key":                     tokenhub.NewTokenhubApiKeyResource,
 }
 
 // dataSourcesMap maps every framework data source type name to its factory.

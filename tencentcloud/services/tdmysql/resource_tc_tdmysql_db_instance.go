@@ -1463,6 +1463,13 @@ func resourceTencentCloudTdmysqlDbInstanceUpdate(d *schema.ResourceData, meta in
 		request := tdmysqlv20211122.NewResetUsersPasswordRequest()
 		response := tdmysqlv20211122.NewResetUsersPasswordResponse()
 		request.InstanceId = helper.String(instanceId)
+		request.Users = []*tdmysqlv20211122.ResetUserPasswordInfo{
+			{
+				UserName: helper.String("dbaadmin"),
+				Host:     helper.String("%"),
+				Password: helper.String(d.Get("password").(string)),
+			},
+		}
 
 		reqErr := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
 			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseTdmysqlV20211122Client().ResetUsersPasswordWithContext(ctx, request)

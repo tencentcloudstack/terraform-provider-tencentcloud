@@ -77,6 +77,9 @@ tencentcloud_antiddos_ddos_block_records
 
 Resource
 tencentcloud_antiddos_bgp_instance
+tencentcloud_antiddos_protection
+tencentcloud_antiddos_protection_policy
+tencentcloud_antiddos_protection_resource
 
 Action
 tencentcloud_antiddos_unblock_resources
@@ -312,6 +315,7 @@ tencentcloud_cam_user_permission_boundary_attachment
 tencentcloud_cam_role_permission_boundary_attachment
 tencentcloud_cam_message_receiver
 tencentcloud_cam_update_password_rule_config
+tencentcloud_cam_user_wo
 
 Customer Identity and Access Management(CIAM)
 Resource
@@ -1666,6 +1670,10 @@ tencentcloud_tem_log_config
 tencentcloud_tem_scale_rule
 tencentcloud_tem_gateway
 tencentcloud_tem_application_service
+
+TokenHub(tokenhub)
+Resource
+tencentcloud_tokenhub_api_key
 
 TencentCloud EdgeOne(TEO)
 Data Source

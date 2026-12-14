@@ -117,6 +117,10 @@ func genFrameworkDocs(repoRoot string, products []Product) {
 	for _, fac := range prov.Resources(ctx) {
 		r := fac()
 		name := frameworkResourceTypeName(ctx, primary, r)
+		if !inIndex(products, name, fwResource) {
+			skipUnlisted(fwResource, name)
+			continue
+		}
 		jobs = append(jobs, func() {
 			genFrameworkDoc(servicesRoot, fwResource, name, productOf(products, name, fwResource), func(out *map[string]fwAttrSpec) string {
 				resp := resource.SchemaResponse{}
@@ -129,6 +133,10 @@ func genFrameworkDocs(repoRoot string, products []Product) {
 	for _, fac := range prov.DataSources(ctx) {
 		ds := fac()
 		name := frameworkDataSourceTypeName(ctx, primary, ds)
+		if !inIndex(products, name, fwDataSrc) {
+			skipUnlisted(fwDataSrc, name)
+			continue
+		}
 		jobs = append(jobs, func() {
 			genFrameworkDoc(servicesRoot, fwDataSrc, name, productOf(products, name, fwDataSrc), func(out *map[string]fwAttrSpec) string {
 				resp := datasource.SchemaResponse{}
@@ -142,6 +150,10 @@ func genFrameworkDocs(repoRoot string, products []Product) {
 		for _, fac := range pf.Functions(ctx) {
 			fn := fac()
 			name := frameworkFunctionName(ctx, primary, fn)
+			if !inIndex(products, name, fwFunction) {
+				skipUnlisted(fwFunction, name)
+				continue
+			}
 			jobs = append(jobs, func() {
 				genFrameworkDoc(servicesRoot, fwFunction, name, productOf(products, name, fwFunction), func(out *map[string]fwAttrSpec) string {
 					resp := function.DefinitionResponse{}
@@ -156,6 +168,10 @@ func genFrameworkDocs(repoRoot string, products []Product) {
 		for _, fac := range pe.EphemeralResources(ctx) {
 			er := fac()
 			name := frameworkEphemeralName(ctx, primary, er)
+			if !inIndex(products, name, fwEphemeral) {
+				skipUnlisted(fwEphemeral, name)
+				continue
+			}
 			jobs = append(jobs, func() {
 				genFrameworkDoc(servicesRoot, fwEphemeral, name, productOf(products, name, fwEphemeral), func(out *map[string]fwAttrSpec) string {
 					resp := ephemeral.SchemaResponse{}
@@ -182,6 +198,10 @@ func genFrameworkDocs(repoRoot string, products []Product) {
 		for _, fac := range pa.Actions(ctx) {
 			a := fac()
 			name := frameworkActionName(ctx, primary, a)
+			if !inIndex(products, name, fwAction) {
+				skipUnlisted(fwAction, name)
+				continue
+			}
 			jobs = append(jobs, func() {
 				genFrameworkDoc(servicesRoot, fwAction, name, productOf(products, name, fwAction), func(out *map[string]fwAttrSpec) string {
 					resp := frameworkaction.SchemaResponse{}
@@ -193,6 +213,12 @@ func genFrameworkDocs(repoRoot string, products []Product) {
 		}
 	}
 	runDocFuncs(jobs)
+}
+
+// skipUnlisted reports a registered framework reference that provider.md
+// does not list, so its document is neither generated nor refreshed.
+func skipUnlisted(dtype fwDocType, name string) {
+	message("[SKIP!]framework %s %q is not listed in provider.md, skip doc\n", dtype, name)
 }
 
 // schemaExtractor is the closure passed to genFrameworkDoc to delay the
@@ -515,28 +541,47 @@ var knownMdPrefixes = []string{
 	fwAction.mdFilePrefix(),
 }
 
+// bagOf returns the provider.md name list that corresponds to a
+// framework reference type.
+func bagOf(p Product, dtype fwDocType) []string {
+	switch dtype {
+	case fwResource:
+		return p.Resources
+	case fwDataSrc:
+		return p.DataSources
+	case fwFunction:
+		return p.Functions
+	case fwEphemeral:
+		return p.Ephemerals
+	case fwList:
+		return p.Lists
+	case fwAction:
+		return p.Actions
+	}
+	return nil
+}
+
+// inIndex reports whether the reference name is listed under its
+// sub-section in provider.md. Registered references that are absent from
+// provider.md are not rendered.
+func inIndex(prods []Product, name string, dtype fwDocType) bool {
+	for _, p := range prods {
+		for _, n := range bagOf(p, dtype) {
+			if n == name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // productOf returns the product label of a typed framework reference
 // by scanning the unified Product list parsed from provider.md. If no
 // matching entry is found, "Provider Meta" is returned as the fallback
 // product label — mirroring the original framework-only behaviour.
 func productOf(prods []Product, name string, dtype fwDocType) string {
 	for _, p := range prods {
-		var bag []string
-		switch dtype {
-		case fwResource:
-			bag = p.Resources
-		case fwDataSrc:
-			bag = p.DataSources
-		case fwFunction:
-			bag = p.Functions
-		case fwEphemeral:
-			bag = p.Ephemerals
-		case fwList:
-			bag = p.Lists
-		case fwAction:
-			bag = p.Actions
-		}
-		for _, n := range bag {
+		for _, n := range bagOf(p, dtype) {
 			if n == name {
 				return p.Name
 			}

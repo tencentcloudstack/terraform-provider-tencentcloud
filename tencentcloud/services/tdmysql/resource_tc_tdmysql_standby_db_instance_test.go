@@ -35,7 +35,7 @@ const (
 	tdmysqlStandbyTestSecurityGp  = "sg-12345"
 	tdmysqlStandbyTestFlowId      = int64(12345)
 	tdmysqlStandbyTestStatus      = "running"
-	tdmysqlStandbyTestDriftedMem  = int64(32)
+	tdmysqlStandbyTestDriftedName = "tf-example-drifted"
 )
 
 func tdmysqlStandbyStr(v string) *string { return &v }
@@ -110,6 +110,9 @@ func tdmysqlStandbyTestModel() svtdmysql.TdmysqlStandbyDbInstanceResourceModel {
 		InstanceMode:          types.StringNull(),
 		Password:              types.StringNull(),
 		SecurityGroupIds:      types.SetNull(types.StringType),
+		VipReleaseDelay:       types.Int64Null(),
+		Vip:                   types.StringNull(),
+		AZMode:                types.Int64Null(),
 		Timeouts: resourcetimeouts.Value{Object: types.ObjectValueMust(
 			tdmysqlStandbyTimeoutsAttrTypes(),
 			map[string]attr.Value{
@@ -435,8 +438,8 @@ func TestTdmysqlStandbyDbInstanceReadSuccess(t *testing.T) {
 }
 
 // TestTdmysqlStandbyDbInstanceReadDetectsDrift verifies a user-configurable
-// field is refreshed from the cloud: the state holds storage_node_mem = 16
-// (unset in the cloud answer? no — the cloud reports 32), and Read must
+// field is refreshed from the cloud: the state holds instance_name =
+// tf-example-standby while the cloud reports another name, and Read must
 // record the cloud value so out-of-band drift shows up in the next plan.
 func TestTdmysqlStandbyDbInstanceReadDetectsDrift(t *testing.T) {
 	patches := gomonkey.NewPatches()
@@ -446,7 +449,7 @@ func TestTdmysqlStandbyDbInstanceReadDetectsDrift(t *testing.T) {
 	tdmysqlClient := patchTdmysqlStandbySdkClient(patches, ctx.client)
 	patches.ApplyMethodFunc(tdmysqlClient, "DescribeDBInstanceDetail", func(req *tdmysqlv20211122.DescribeDBInstanceDetailRequest) (*tdmysqlv20211122.DescribeDBInstanceDetailResponse, error) {
 		drifted := tdmysqlStandbyDetailItem()
-		drifted.StorageNodeMem = tdmysqlStandbyInt64(tdmysqlStandbyTestDriftedMem)
+		drifted.InstanceName = tdmysqlStandbyStr(tdmysqlStandbyTestDriftedName)
 
 		return &tdmysqlv20211122.DescribeDBInstanceDetailResponse{Response: drifted}, nil
 	})
@@ -467,8 +470,8 @@ func TestTdmysqlStandbyDbInstanceReadDetectsDrift(t *testing.T) {
 	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	if got.StorageNodeMem.ValueInt64() != tdmysqlStandbyTestDriftedMem {
-		t.Errorf("storage_node_mem = %v, want the cloud value %d", got.StorageNodeMem.ValueInt64(), tdmysqlStandbyTestDriftedMem)
+	if got.InstanceName.ValueString() != tdmysqlStandbyTestDriftedName {
+		t.Errorf("instance_name = %q, want the cloud value %q", got.InstanceName.ValueString(), tdmysqlStandbyTestDriftedName)
 	}
 }
 
@@ -697,5 +700,262 @@ func TestTdmysqlStandbyDbInstanceDeleteIsolateWaitTimeout(t *testing.T) {
 	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, tdmysqlStandbyTestModel())}, &deleteResp)
 	if !deleteResp.Diagnostics.HasError() {
 		t.Fatal("Delete should fail when isolation never reaches its terminal state")
+	}
+}
+
+// TestTdmysqlStandbyDbInstanceUpdateInPlacePaths verifies each in-place
+// change reaches exactly the write API that owns it (same grouping as the
+// clone instance resource) and no other write API is called:
+//   - vpc_id / subnet_id / vip_release_delay / vip -> ModifyInstanceNetwork;
+//   - spec_code / disk / storage_type / storage_node_cpu / storage_node_mem
+//     -> ModifyDBInstance (cpu / mem through the HybridNode* fields);
+//   - storage_node_num / zones / az_mode / full_replications -> ExpandInstance;
+//   - vport -> ModifyDBInstanceVPort;
+//   - instance_name -> ModifyInstanceName;
+//   - security_group_ids -> ModifyDBInstanceSecurityGroups.
+func TestTdmysqlStandbyDbInstanceUpdateInPlacePaths(t *testing.T) {
+	type capturedRequests struct {
+		network *tdmysqlv20211122.ModifyInstanceNetworkRequest
+		modify  *tdmysqlv20211122.ModifyDBInstanceRequest
+		expand  *tdmysqlv20211122.ExpandInstanceRequest
+		vport   *tdmysqlv20211122.ModifyDBInstanceVPortRequest
+	}
+
+	cases := []struct {
+		name   string
+		mutate func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel)
+		want   string // the ONLY write API that may be called
+		check  func(t *testing.T, c capturedRequests)
+	}{
+		{
+			name:   "vpc_id relocation",
+			want:   "ModifyInstanceNetwork",
+			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) { m.VpcId = types.StringValue("vpc-87654321") },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.network == nil || c.network.VpcId == nil || *c.network.VpcId != "vpc-87654321" {
+					t.Errorf("network request vpc_id = %v, want the planned vpc-87654321", c.network)
+				}
+			},
+		},
+		{
+			name: "subnet_id relocation",
+			want: "ModifyInstanceNetwork",
+			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) {
+				m.SubnetId = types.StringValue("subnet-87654321")
+			},
+			check: func(t *testing.T, c capturedRequests) {
+				if c.network == nil || c.network.SubnetId == nil || *c.network.SubnetId != "subnet-87654321" {
+					t.Errorf("network request subnet_id = %v, want the planned subnet-87654321", c.network)
+				}
+			},
+		},
+		{
+			name:   "vip_release_delay",
+			want:   "ModifyInstanceNetwork",
+			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) { m.VipReleaseDelay = types.Int64Value(24) },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.network == nil || c.network.VipReleaseDelay == nil || *c.network.VipReleaseDelay != 24 {
+					t.Errorf("network request vip_release_delay = %v, want the planned 24", c.network)
+				}
+			},
+		},
+		{
+			name:   "vip",
+			want:   "ModifyInstanceNetwork",
+			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) { m.Vip = types.StringValue("10.0.0.15") },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.network == nil || c.network.Vip == nil || *c.network.Vip != "10.0.0.15" {
+					t.Errorf("network request vip = %v, want the planned 10.0.0.15", c.network)
+				}
+			},
+		},
+		{
+			name:   "disk",
+			want:   "ModifyDBInstance",
+			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) { m.Disk = types.Int64Value(500) },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.modify == nil || c.modify.Disk == nil || *c.modify.Disk != 500 {
+					t.Errorf("modify request disk = %v, want the planned 500", c.modify)
+				}
+			},
+		},
+		{
+			name:   "storage_node_cpu",
+			want:   "ModifyDBInstance",
+			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) { m.StorageNodeCpu = types.Int64Value(8) },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.modify == nil || c.modify.HybridNodeCpu == nil || *c.modify.HybridNodeCpu != 8 {
+					t.Errorf("modify request hybrid_node_cpu = %v, want the planned storage_node_cpu 8", c.modify)
+				}
+			},
+		},
+		{
+			name:   "storage_node_mem",
+			want:   "ModifyDBInstance",
+			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) { m.StorageNodeMem = types.Int64Value(32) },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.modify == nil || c.modify.HybridNodeMem == nil || *c.modify.HybridNodeMem != 32 {
+					t.Errorf("modify request hybrid_node_mem = %v, want the planned storage_node_mem 32", c.modify)
+				}
+			},
+		},
+		{
+			name:   "storage_node_num",
+			want:   "ExpandInstance",
+			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) { m.StorageNodeNum = types.Int64Value(4) },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.expand == nil || c.expand.StorageNodeNum == nil || *c.expand.StorageNodeNum != 4 {
+					t.Errorf("expand request storage_node_num = %v, want the planned 4", c.expand)
+				}
+			},
+		},
+		{
+			name: "zones",
+			want: "ExpandInstance",
+			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) {
+				m.Zones = types.ListValueMust(types.StringType, []attr.Value{types.StringValue("ap-guangzhou-1"), types.StringValue("ap-guangzhou-2")})
+			},
+			check: func(t *testing.T, c capturedRequests) {
+				if c.expand == nil || len(c.expand.Zones) != 2 || *c.expand.Zones[0] != "ap-guangzhou-1" || *c.expand.Zones[1] != "ap-guangzhou-2" {
+					t.Errorf("expand request zones = %v, want the planned 2-element list", c.expand)
+				}
+			},
+		},
+		{
+			name:   "az_mode",
+			want:   "ExpandInstance",
+			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) { m.AZMode = types.Int64Value(3) },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.expand == nil || c.expand.AZMode == nil || *c.expand.AZMode != 3 {
+					t.Errorf("expand request az_mode = %v, want the planned 3", c.expand)
+				}
+			},
+		},
+		{
+			name:   "full_replications",
+			want:   "ExpandInstance",
+			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) { m.FullReplications = types.Int64Value(2) },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.expand == nil || c.expand.FullReplications == nil || *c.expand.FullReplications != 2 {
+					t.Errorf("expand request full_replications = %v, want the planned 2", c.expand)
+				}
+			},
+		},
+		{
+			name:   "vport",
+			want:   "ModifyDBInstanceVPort",
+			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) { m.Vport = types.Int64Value(3308) },
+			check: func(t *testing.T, c capturedRequests) {
+				if c.vport == nil || c.vport.Vport == nil || *c.vport.Vport != 3308 {
+					t.Errorf("vport request vport = %v, want the planned 3308", c.vport)
+				}
+			},
+		},
+		{
+			name: "instance_name",
+			want: "ModifyInstanceName",
+			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) {
+				m.InstanceName = types.StringValue("tf-example-renamed")
+			},
+			check: func(t *testing.T, c capturedRequests) {},
+		},
+		{
+			name: "security_group_ids",
+			want: "ModifyDBInstanceSecurityGroups",
+			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) {
+				m.SecurityGroupIds = types.SetValueMust(types.StringType, []attr.Value{types.StringValue("sg-87654321")})
+			},
+			check: func(t *testing.T, c capturedRequests) {},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			patches := gomonkey.NewPatches()
+			defer patches.Reset()
+
+			ctx := newTdmysqlStandbyTestContext(t)
+			tdmysqlClient := patchTdmysqlStandbySdkClient(patches, ctx.client)
+
+			calls := map[string]int{}
+			var captured capturedRequests
+			record := func(api string) { calls[api]++ }
+			patches.ApplyMethodFunc(tdmysqlClient, "ModifyInstanceNetwork", func(req *tdmysqlv20211122.ModifyInstanceNetworkRequest) (*tdmysqlv20211122.ModifyInstanceNetworkResponse, error) {
+				record("ModifyInstanceNetwork")
+				captured.network = req
+
+				return &tdmysqlv20211122.ModifyInstanceNetworkResponse{Response: &tdmysqlv20211122.ModifyInstanceNetworkResponseParams{
+					RequestId: tdmysqlStandbyStr("fake-request-id"),
+				}}, nil
+			})
+			patches.ApplyMethodFunc(tdmysqlClient, "ModifyDBInstance", func(req *tdmysqlv20211122.ModifyDBInstanceRequest) (*tdmysqlv20211122.ModifyDBInstanceResponse, error) {
+				record("ModifyDBInstance")
+				captured.modify = req
+
+				return &tdmysqlv20211122.ModifyDBInstanceResponse{Response: &tdmysqlv20211122.ModifyDBInstanceResponseParams{
+					FlowId:    tdmysqlStandbyInt64(tdmysqlStandbyTestFlowId),
+					RequestId: tdmysqlStandbyStr("fake-request-id"),
+				}}, nil
+			})
+			patches.ApplyMethodFunc(tdmysqlClient, "ExpandInstance", func(req *tdmysqlv20211122.ExpandInstanceRequest) (*tdmysqlv20211122.ExpandInstanceResponse, error) {
+				record("ExpandInstance")
+				captured.expand = req
+
+				return &tdmysqlv20211122.ExpandInstanceResponse{Response: &tdmysqlv20211122.ExpandInstanceResponseParams{
+					FlowId:    tdmysqlStandbyInt64(tdmysqlStandbyTestFlowId),
+					RequestId: tdmysqlStandbyStr("fake-request-id"),
+				}}, nil
+			})
+			patches.ApplyMethodFunc(tdmysqlClient, "ModifyDBInstanceVPort", func(req *tdmysqlv20211122.ModifyDBInstanceVPortRequest) (*tdmysqlv20211122.ModifyDBInstanceVPortResponse, error) {
+				record("ModifyDBInstanceVPort")
+				captured.vport = req
+
+				return &tdmysqlv20211122.ModifyDBInstanceVPortResponse{Response: &tdmysqlv20211122.ModifyDBInstanceVPortResponseParams{
+					RequestId: tdmysqlStandbyStr("fake-request-id"),
+				}}, nil
+			})
+			patches.ApplyMethodFunc(tdmysqlClient, "ModifyInstanceName", func(req *tdmysqlv20211122.ModifyInstanceNameRequest) (*tdmysqlv20211122.ModifyInstanceNameResponse, error) {
+				record("ModifyInstanceName")
+
+				return &tdmysqlv20211122.ModifyInstanceNameResponse{Response: &tdmysqlv20211122.ModifyInstanceNameResponseParams{
+					RequestId: tdmysqlStandbyStr("fake-request-id"),
+				}}, nil
+			})
+			patches.ApplyMethodFunc(tdmysqlClient, "ModifyDBInstanceSecurityGroups", func(req *tdmysqlv20211122.ModifyDBInstanceSecurityGroupsRequest) (*tdmysqlv20211122.ModifyDBInstanceSecurityGroupsResponse, error) {
+				record("ModifyDBInstanceSecurityGroups")
+
+				return &tdmysqlv20211122.ModifyDBInstanceSecurityGroupsResponse{Response: &tdmysqlv20211122.ModifyDBInstanceSecurityGroupsResponseParams{
+					RequestId: tdmysqlStandbyStr("fake-request-id"),
+				}}, nil
+			})
+			// the flow wait succeeds at once; the instance is running for the
+			// post-network-change status wait and the final read-back
+			stubTdmysqlStandbyFlowStatus(patches, tdmysqlClient, svtdmysql.FLOW_STATUS_SUCCESS)
+			stubTdmysqlStandbyDetailStatus(patches, tdmysqlClient, tdmysqlStandbyTestStatus)
+
+			plannedModel := tdmysqlStandbyTestModel()
+			tc.mutate(&plannedModel)
+
+			var updateResp resource.UpdateResponse
+			updateResp.State = ctx.state(t, tdmysqlStandbyTestModel())
+			ctx.resource.Update(context.Background(),
+				resource.UpdateRequest{
+					Plan:  ctx.plan(t, plannedModel),
+					State: ctx.state(t, tdmysqlStandbyTestModel()),
+				}, &updateResp)
+			if updateResp.Diagnostics.HasError() {
+				t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+			}
+
+			for api, count := range calls {
+				if (api == tc.want && count != 1) || (api != tc.want && count != 0) {
+					t.Errorf("write API %s called %d time(s), want it called only for %q", api, count, tc.want)
+				}
+			}
+			if calls[tc.want] != 1 {
+				t.Errorf("write API %q was not called", tc.want)
+			}
+			tc.check(t, captured)
+		})
 	}
 }

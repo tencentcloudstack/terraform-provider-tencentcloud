@@ -87,6 +87,32 @@ func demoAccountQuotaTestModel() svdemo.DemoAccountQuotaResourceModel {
 	}
 }
 
+// demoAccountQuotaTestCreatePlan is the plan of a real CREATE: the Computed
+// update_time / modifier are UNKNOWN there — the framework marks a config-null
+// top-level Computed attribute unknown — so the apply path must resolve them;
+// the `id` is minted by Create itself with fwHelper.BuildToken(), not by the
+// read-back. A plan that already carries the expected values would let an
+// apply that sets nothing still pass the assertions.
+func demoAccountQuotaTestCreatePlan() svdemo.DemoAccountQuotaResourceModel {
+	m := demoAccountQuotaTestModel()
+	m.Id = types.StringUnknown()
+	m.UpdateTime = types.StringUnknown()
+	m.Modifier = types.StringUnknown()
+
+	return m
+}
+
+// demoAccountQuotaTestUpdatePlan is the plan of a real UPDATE: the config leaves update_time /
+// modifier out, so the framework plans them UNKNOWN (no UseStateForUnknown by
+// default); `id` keeps its prior state value.
+func demoAccountQuotaTestUpdatePlan() svdemo.DemoAccountQuotaResourceModel {
+	m := demoAccountQuotaTestModel()
+	m.UpdateTime = types.StringUnknown()
+	m.Modifier = types.StringUnknown()
+
+	return m
+}
+
 // patchDemoAccountQuotaSdkClient stubs the versioned client accessor and
 // returns the mock SDK client whose methods the test patches next.
 func patchDemoAccountQuotaSdkClient(patches *gomonkey.Patches, client *connectivity.TencentCloudClient) *demov20230101.Client {
@@ -210,7 +236,7 @@ func TestDemoAccountQuotaCreateSuccess(t *testing.T) {
 	// an untouched configuration (empty update time): no pre-create warning
 	stubDemoAccountQuotaDescribe(patches, demoClient, demoAccountQuotaTestSettings(), "")
 
-	model := demoAccountQuotaTestModel()
+	model := demoAccountQuotaTestCreatePlan()
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
@@ -417,7 +443,7 @@ func TestDemoAccountQuotaUpdateSuccess(t *testing.T) {
 	updateResp.State = ctx.state(t, demoAccountQuotaTestModel())
 	ctx.resource.Update(context.Background(),
 		resource.UpdateRequest{
-			Plan:  ctx.plan(t, demoAccountQuotaTestModel()),
+			Plan:  ctx.plan(t, demoAccountQuotaTestUpdatePlan()),
 			State: ctx.state(t, demoAccountQuotaTestModel()),
 		}, &updateResp)
 	if updateResp.Diagnostics.HasError() {
@@ -459,7 +485,7 @@ func TestDemoAccountQuotaUpdateKeepsPlannedValues(t *testing.T) {
 	updateResp.State = ctx.state(t, demoAccountQuotaTestModel())
 	ctx.resource.Update(context.Background(),
 		resource.UpdateRequest{
-			Plan:  ctx.plan(t, demoAccountQuotaTestModel()),
+			Plan:  ctx.plan(t, demoAccountQuotaTestUpdatePlan()),
 			State: ctx.state(t, demoAccountQuotaTestModel()),
 		}, &updateResp)
 	if updateResp.Diagnostics.HasError() {

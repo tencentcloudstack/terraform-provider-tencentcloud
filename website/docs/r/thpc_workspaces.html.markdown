@@ -330,23 +330,23 @@ The `system_disk` object exports the following:
 This resource interacts with the following TencentCloud APIs:
 
 * Create:
-  - [CreateWorkspaces](https://www.tencentcloud.com/search/?wd=CreateWorkspaces&type=document&lang=en)
-  - [DescribeWorkspaces](https://www.tencentcloud.com/search/?wd=DescribeWorkspaces&type=document&lang=en)
+  - [CreateWorkspaces](https://www.tencentcloud.com/document/api/1336/87008)
+  - [DescribeWorkspaces](https://www.tencentcloud.com/document/api/1336/87015)
 * Read:
   - [DescribeInstances](https://www.tencentcloud.com/document/api/213/33258)
-  - [DescribeWorkspaces](https://www.tencentcloud.com/search/?wd=DescribeWorkspaces&type=document&lang=en)
+  - [DescribeWorkspaces](https://www.tencentcloud.com/document/api/1336/87015)
 * Update:
   - [AssociateInstancesKeyPairs](https://www.tencentcloud.com/document/api/213/33232)
   - [DescribeDisks](https://www.tencentcloud.com/document/api/362/16315)
   - [DescribeInstances](https://www.tencentcloud.com/document/api/213/33258)
   - [DisassociateInstancesKeyPairs](https://www.tencentcloud.com/document/api/213/33228)
-  - [ModifyWorkspacesAttribute](https://www.tencentcloud.com/search/?wd=ModifyWorkspacesAttribute&type=document&lang=en)
+  - [ModifyWorkspacesAttribute](https://www.tencentcloud.com/document/api/1336/87013)
   - [ResetInstancesPassword](https://www.tencentcloud.com/document/api/213/33240)
   - [ResizeDisk](https://www.tencentcloud.com/document/api/362/16310)
   - [ResizeInstanceDisks](https://www.tencentcloud.com/document/api/213/33238)
 * Delete:
-  - [DescribeWorkspaces](https://www.tencentcloud.com/search/?wd=DescribeWorkspaces&type=document&lang=en)
-  - [TerminateWorkspaces](https://www.tencentcloud.com/search/?wd=TerminateWorkspaces&type=document&lang=en)
+  - [DescribeWorkspaces](https://www.tencentcloud.com/document/api/1336/87015)
+  - [TerminateWorkspaces](https://www.tencentcloud.com/document/api/1336/87011)
 
 ## Import
 

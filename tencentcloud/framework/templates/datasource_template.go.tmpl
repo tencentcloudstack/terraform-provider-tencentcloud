@@ -21,6 +21,11 @@
 //     Read via config.Id = types.StringValue(fwHelper.BuildToken())
 
 // TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
+//   - Replace plan modifiers — informational for this type (a data source
+//     schema has no plan modifiers to replace anything). The project-wide
+//     standard for resources: Required / plain Optional ->
+//     `RequiresReplace()`; Optional+Computed ->
+//     `RequiresReplaceIfConfigured()`; Computed -> none.
 //   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
 //     the whole schema ("cannot set both Computed and Required"). "User sets it
 //     and the cloud echoes it" is Optional+Computed.
