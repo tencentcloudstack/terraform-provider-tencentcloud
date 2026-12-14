@@ -1,0 +1,762 @@
+package tke_test
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	"github.com/agiledragon/gomonkey/v2"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	tkev20180525 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke/v20180525"
+
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
+	svtke "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tke"
+)
+
+const (
+	tkeImageCacheTestId             = "imgcache-12345"
+	tkeImageCacheTestName           = "tf-example-image-cache"
+	tkeImageCacheTestRenamedName    = "tf-example-image-cache-renamed"
+	tkeImageCacheTestCloudName      = "cloud-normalized-image-cache"
+	tkeImageCacheTestImage          = "nginx:1.27-alpine"
+	tkeImageCacheTestDriftedImage   = "nginx:1.28-alpine"
+	tkeImageCacheTestSubnetId       = "subnet-12345"
+	tkeImageCacheTestVpcId          = "vpc-12345"
+	tkeImageCacheTestSecurityGroupA = "sg-12345"
+	tkeImageCacheTestSecurityGroupB = "sg-67890"
+	tkeImageCacheTestServer         = "harbor.example.com"
+	tkeImageCacheTestUserName       = "tf-example-user"
+	tkeImageCacheTestPassword       = "tf-example-password"
+	tkeImageCacheTestCredentialName = "tf-example-credential"
+	tkeImageCacheTestTagKey         = "created_by"
+	tkeImageCacheTestTagValue       = "terraform"
+	tkeImageCacheTestSize           = int64(20)
+	tkeImageCacheTestCloudSize      = uint64(50)
+	tkeImageCacheTestRetentionDays  = int64(7)
+)
+
+// tkeImageCacheStr is the string pointer helper of this resource's test
+// fixtures (package-level symbols are prefixed with the resource name).
+func tkeImageCacheStr(v string) *string { return &v }
+
+// tkeImageCacheUint64 is the uint64 pointer helper of this resource's fixtures.
+func tkeImageCacheUint64(v uint64) *uint64 { return &v }
+
+// tkeImageCacheTestItem builds the DescribeImageCaches response item.
+func tkeImageCacheTestItem() *tkev20180525.ImageCache {
+	return &tkev20180525.ImageCache{
+		ImageCacheId:   tkeImageCacheStr(tkeImageCacheTestId),
+		ImageCacheName: tkeImageCacheStr(tkeImageCacheTestName),
+		ImageCacheSize: tkeImageCacheUint64(uint64(tkeImageCacheTestSize)),
+		Images:         []*string{tkeImageCacheStr(tkeImageCacheTestImage)},
+		RetentionDays:  tkeImageCacheUint64(uint64(tkeImageCacheTestRetentionDays)),
+		ImageRegistryCredentials: []*tkev20180525.ImageRegistryCredential{
+			{
+				Server:   tkeImageCacheStr(tkeImageCacheTestServer),
+				Username: tkeImageCacheStr(tkeImageCacheTestUserName),
+				Password: tkeImageCacheStr(tkeImageCacheTestPassword),
+				Name:     tkeImageCacheStr(tkeImageCacheTestCredentialName),
+			},
+		},
+		Tags: []*tkev20180525.Tag{
+			{Key: tkeImageCacheStr(tkeImageCacheTestTagKey), Value: tkeImageCacheStr(tkeImageCacheTestTagValue)},
+		},
+	}
+}
+
+// tkeImageCacheTestModel builds the terraform model used for plan/state.
+func tkeImageCacheTestModel() svtke.TkeImageCacheResourceModel {
+	return svtke.TkeImageCacheResourceModel{
+		Id: types.StringValue(tkeImageCacheTestId),
+		Images: types.ListValueMust(types.StringType, []attr.Value{
+			types.StringValue(tkeImageCacheTestImage),
+		}),
+		SubnetId:       types.StringValue(tkeImageCacheTestSubnetId),
+		VpcId:          types.StringValue(tkeImageCacheTestVpcId),
+		ImageCacheName: types.StringValue(tkeImageCacheTestName),
+		SecurityGroupIds: types.ListValueMust(types.StringType, []attr.Value{
+			types.StringValue(tkeImageCacheTestSecurityGroupA),
+			types.StringValue(tkeImageCacheTestSecurityGroupB),
+		}),
+		ImageRegistryCredentials: types.ListValueMust(tkeImageCacheCredentialAttrType(), []attr.Value{
+			types.ObjectValueMust(tkeImageCacheCredentialAttrType().AttrTypes, map[string]attr.Value{
+				"server":   types.StringValue(tkeImageCacheTestServer),
+				"username": types.StringValue(tkeImageCacheTestUserName),
+				"password": types.StringValue(tkeImageCacheTestPassword),
+				"name":     types.StringValue(tkeImageCacheTestCredentialName),
+			}),
+		}),
+		ExistedEipId:             types.StringNull(),
+		AutoCreateEip:            types.BoolValue(true),
+		AutoCreateEipAttribute:   types.ObjectNull(tkeImageCacheEipAttrType().AttrTypes),
+		ImageCacheSize:           types.Int64Value(tkeImageCacheTestSize),
+		RetentionDays:            types.Int64Value(tkeImageCacheTestRetentionDays),
+		RegistrySkipVerifyList:   types.ListNull(types.StringType),
+		RegistryHttpEndPointList: types.ListNull(types.StringType),
+		ResolveConfig:            types.StringNull(),
+		Tags: types.ListValueMust(tkeImageCacheTagAttrType(), []attr.Value{
+			types.ObjectValueMust(tkeImageCacheTagAttrType().AttrTypes, map[string]attr.Value{
+				"key":   types.StringValue(tkeImageCacheTestTagKey),
+				"value": types.StringValue(tkeImageCacheTestTagValue),
+			}),
+		}),
+	}
+}
+
+// tkeImageCacheTestUnknownComputed marks the attributes the framework plans as
+// unknown on create: the user-omitted Optional+Computed values.
+func tkeImageCacheTestUnknownComputed(m svtke.TkeImageCacheResourceModel) svtke.TkeImageCacheResourceModel {
+	m.ImageCacheName = types.StringUnknown()
+	m.ImageCacheSize = types.Int64Unknown()
+	m.RetentionDays = types.Int64Unknown()
+	m.ImageRegistryCredentials = types.ListUnknown(tkeImageCacheCredentialAttrType())
+	m.Tags = types.ListUnknown(tkeImageCacheTagAttrType())
+
+	return m
+}
+
+// tkeImageCacheCredentialAttrType mirrors the attribute types of one
+// image_registry_credentials element.
+func tkeImageCacheCredentialAttrType() types.ObjectType {
+	return types.ObjectType{AttrTypes: map[string]attr.Type{
+		"server":   types.StringType,
+		"username": types.StringType,
+		"password": types.StringType,
+		"name":     types.StringType,
+	}}
+}
+
+// tkeImageCacheTagAttrType mirrors the attribute types of one tags element.
+func tkeImageCacheTagAttrType() types.ObjectType {
+	return types.ObjectType{AttrTypes: map[string]attr.Type{
+		"key":   types.StringType,
+		"value": types.StringType,
+	}}
+}
+
+// tkeImageCacheEipAttrType mirrors the attribute types of the
+// auto_create_eip_attribute object.
+func tkeImageCacheEipAttrType() types.ObjectType {
+	return types.ObjectType{AttrTypes: map[string]attr.Type{
+		"delete_policy":              types.StringType,
+		"internet_service_provider":  types.StringType,
+		"internet_max_bandwidth_out": types.Int64Type,
+	}}
+}
+
+// assertTkeImageCacheModel asserts the identity, the configurable fields and
+// the cloud-echoed values.
+func assertTkeImageCacheModel(t *testing.T, m svtke.TkeImageCacheResourceModel) {
+	t.Helper()
+
+	if m.Id.ValueString() != tkeImageCacheTestId {
+		t.Errorf("id = %q, want %q", m.Id.ValueString(), tkeImageCacheTestId)
+	}
+	if m.SubnetId.ValueString() != tkeImageCacheTestSubnetId {
+		t.Errorf("subnet_id = %q, want %q", m.SubnetId.ValueString(), tkeImageCacheTestSubnetId)
+	}
+	if m.VpcId.ValueString() != tkeImageCacheTestVpcId {
+		t.Errorf("vpc_id = %q, want %q", m.VpcId.ValueString(), tkeImageCacheTestVpcId)
+	}
+	if m.ImageCacheName.ValueString() != tkeImageCacheTestName {
+		t.Errorf("image_cache_name = %q, want %q", m.ImageCacheName.ValueString(), tkeImageCacheTestName)
+	}
+	if m.ImageCacheSize.ValueInt64() != tkeImageCacheTestSize {
+		t.Errorf("image_cache_size = %d, want %d", m.ImageCacheSize.ValueInt64(), tkeImageCacheTestSize)
+	}
+	if m.RetentionDays.ValueInt64() != tkeImageCacheTestRetentionDays {
+		t.Errorf("retention_days = %d, want %d", m.RetentionDays.ValueInt64(), tkeImageCacheTestRetentionDays)
+	}
+}
+
+// patchTkeImageCacheSdkClient stubs the versioned client accessor and returns
+// the mock SDK client whose methods the test patches next.
+func patchTkeImageCacheSdkClient(patches *gomonkey.Patches, client *connectivity.TencentCloudClient) *tkev20180525.Client {
+	tkeClient := &tkev20180525.Client{}
+	patches.ApplyMethodReturn(client, "UseTkeV20180525Client", tkeClient)
+
+	return tkeClient
+}
+
+// tkeImageCacheTestContext wires the resource to a configured client.
+type tkeImageCacheTestContext struct {
+	resource resource.Resource
+	schema   schema.Schema
+	client   *connectivity.TencentCloudClient
+}
+
+func newTkeImageCacheTestContext(t *testing.T) *tkeImageCacheTestContext {
+	t.Helper()
+
+	connectivityClient := &connectivity.TencentCloudClient{}
+
+	res := svtke.NewTkeImageCacheResource()
+	configured, ok := res.(resource.ResourceWithConfigure)
+	if !ok {
+		t.Fatalf("resource does not implement resource.ResourceWithConfigure")
+	}
+
+	var configureResp resource.ConfigureResponse
+	configured.Configure(
+		context.Background(),
+		resource.ConfigureRequest{ProviderData: &sharedmeta.ProviderMeta{Client: connectivityClient}},
+		&configureResp,
+	)
+	if configureResp.Diagnostics.HasError() {
+		t.Fatalf("failed to configure resource: %v", configureResp.Diagnostics.Errors())
+	}
+
+	var schemaResp resource.SchemaResponse
+	res.Schema(context.Background(), resource.SchemaRequest{}, &schemaResp)
+	if schemaResp.Diagnostics.HasError() {
+		t.Fatalf("failed to build schema: %v", schemaResp.Diagnostics.Errors())
+	}
+
+	return &tkeImageCacheTestContext{resource: res, schema: schemaResp.Schema, client: connectivityClient}
+}
+
+func (c *tkeImageCacheTestContext) plan(t *testing.T, m svtke.TkeImageCacheResourceModel) tfsdk.Plan {
+	t.Helper()
+
+	plan := tfsdk.Plan{Schema: c.schema}
+	if diags := plan.Set(context.Background(), m); diags.HasError() {
+		t.Fatalf("failed to build plan: %v", diags.Errors())
+	}
+
+	return plan
+}
+
+func (c *tkeImageCacheTestContext) state(t *testing.T, m svtke.TkeImageCacheResourceModel) tfsdk.State {
+	t.Helper()
+
+	state := tfsdk.State{Schema: c.schema}
+	if diags := state.Set(context.Background(), m); diags.HasError() {
+		t.Fatalf("failed to build state: %v", diags.Errors())
+	}
+
+	return state
+}
+
+// TestTkeImageCacheMetadata verifies the registered type name.
+func TestTkeImageCacheMetadata(t *testing.T) {
+	var resp resource.MetadataResponse
+	svtke.NewTkeImageCacheResource().Metadata(context.Background(), resource.MetadataRequest{}, &resp)
+
+	if resp.TypeName != "tencentcloud_tke_image_cache" {
+		t.Errorf("type name = %q, want tencentcloud_tke_image_cache", resp.TypeName)
+	}
+}
+
+// TestTkeImageCacheCreateSuccess verifies that Create sends every configurable
+// field, tracks the returned image cache id and resolves the unknown
+// Optional+Computed values from the read-back.
+func TestTkeImageCacheCreateSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	var captured *tkev20180525.CreateImageCacheRequest
+	patches.ApplyMethodFunc(tkeClient, "CreateImageCache", func(req *tkev20180525.CreateImageCacheRequest) (*tkev20180525.CreateImageCacheResponse, error) {
+		captured = req
+
+		return &tkev20180525.CreateImageCacheResponse{Response: &tkev20180525.CreateImageCacheResponseParams{
+			ImageCacheId: tkeImageCacheStr(tkeImageCacheTestId),
+			RequestId:    tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{tkeImageCacheTestItem()},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := tkeImageCacheTestModel()
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("CreateImageCache request is nil")
+	}
+	if len(captured.Images) != 1 || captured.Images[0] == nil || *captured.Images[0] != tkeImageCacheTestImage {
+		t.Errorf("create request images = %v, want [%q]", captured.Images, tkeImageCacheTestImage)
+	}
+	if captured.SubnetId == nil || *captured.SubnetId != tkeImageCacheTestSubnetId {
+		t.Errorf("create request subnet_id = %v, want %q", captured.SubnetId, tkeImageCacheTestSubnetId)
+	}
+	if captured.VpcId == nil || *captured.VpcId != tkeImageCacheTestVpcId {
+		t.Errorf("create request vpc_id = %v, want %q", captured.VpcId, tkeImageCacheTestVpcId)
+	}
+	if captured.SecurityGroupIds == nil || len(captured.SecurityGroupIds) != 2 ||
+		*captured.SecurityGroupIds[0] != tkeImageCacheTestSecurityGroupA || *captured.SecurityGroupIds[1] != tkeImageCacheTestSecurityGroupB {
+		t.Errorf("create request security_group_ids = %v, want [%q %q]", captured.SecurityGroupIds, tkeImageCacheTestSecurityGroupA, tkeImageCacheTestSecurityGroupB)
+	}
+	if len(captured.ImageRegistryCredentials) != 1 || captured.ImageRegistryCredentials[0] == nil ||
+		*captured.ImageRegistryCredentials[0].Server != tkeImageCacheTestServer ||
+		*captured.ImageRegistryCredentials[0].Password != tkeImageCacheTestPassword {
+		t.Errorf("create request image_registry_credentials = %v, want one %q entry", captured.ImageRegistryCredentials, tkeImageCacheTestServer)
+	}
+	if captured.AutoCreateEip == nil || !*captured.AutoCreateEip {
+		t.Errorf("create request auto_create_eip = %v, want true", captured.AutoCreateEip)
+	}
+	if captured.ImageCacheSize == nil || *captured.ImageCacheSize != uint64(tkeImageCacheTestSize) {
+		t.Errorf("create request image_cache_size = %v, want %d", captured.ImageCacheSize, tkeImageCacheTestSize)
+	}
+	if captured.RetentionDays == nil || *captured.RetentionDays != uint64(tkeImageCacheTestRetentionDays) {
+		t.Errorf("create request retention_days = %v, want %d", captured.RetentionDays, tkeImageCacheTestRetentionDays)
+	}
+	if len(captured.Tags) != 1 || captured.Tags[0] == nil || *captured.Tags[0].Key != tkeImageCacheTestTagKey {
+		t.Errorf("create request tags = %v, want one %q entry", captured.Tags, tkeImageCacheTestTagKey)
+	}
+
+	var got svtke.TkeImageCacheResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	assertTkeImageCacheModel(t, got)
+}
+
+// TestTkeImageCacheCreateOmittedOptionalAdoptsCloud verifies the
+// Optional+Computed shape: when the config omits image_cache_name /
+// image_cache_size / retention_days / image_registry_credentials / tags the
+// plan is unknown, the create request carries none of them, and the state
+// adopts the cloud values — an unknown value never reaches the state.
+func TestTkeImageCacheCreateOmittedOptionalAdoptsCloud(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	var captured *tkev20180525.CreateImageCacheRequest
+	patches.ApplyMethodFunc(tkeClient, "CreateImageCache", func(req *tkev20180525.CreateImageCacheRequest) (*tkev20180525.CreateImageCacheResponse, error) {
+		captured = req
+
+		return &tkev20180525.CreateImageCacheResponse{Response: &tkev20180525.CreateImageCacheResponseParams{
+			ImageCacheId: tkeImageCacheStr(tkeImageCacheTestId),
+			RequestId:    tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{tkeImageCacheTestItem()},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := tkeImageCacheTestUnknownComputed(tkeImageCacheTestModel())
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("CreateImageCache request is nil")
+	}
+	if captured.ImageCacheName != nil {
+		t.Errorf("create request image_cache_name = %v, want it unset (omitted from the config)", captured.ImageCacheName)
+	}
+	if captured.ImageCacheSize != nil {
+		t.Errorf("create request image_cache_size = %v, want it unset (omitted from the config)", captured.ImageCacheSize)
+	}
+	if captured.RetentionDays != nil {
+		t.Errorf("create request retention_days = %v, want it unset (omitted from the config)", captured.RetentionDays)
+	}
+	if len(captured.ImageRegistryCredentials) != 0 {
+		t.Errorf("create request image_registry_credentials = %v, want none (omitted from the config)", captured.ImageRegistryCredentials)
+	}
+	if len(captured.Tags) != 0 {
+		t.Errorf("create request tags = %v, want none (omitted from the config)", captured.Tags)
+	}
+
+	var got svtke.TkeImageCacheResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.ImageCacheName.ValueString() != tkeImageCacheTestName {
+		t.Errorf("image_cache_name = %q, want the cloud value %q (planned unknown)", got.ImageCacheName.ValueString(), tkeImageCacheTestName)
+	}
+	if got.ImageCacheSize.ValueInt64() != tkeImageCacheTestSize {
+		t.Errorf("image_cache_size = %d, want the cloud value %d (planned unknown)", got.ImageCacheSize.ValueInt64(), tkeImageCacheTestSize)
+	}
+	if got.RetentionDays.ValueInt64() != tkeImageCacheTestRetentionDays {
+		t.Errorf("retention_days = %d, want the cloud value %d (planned unknown)", got.RetentionDays.ValueInt64(), tkeImageCacheTestRetentionDays)
+	}
+	if len(got.Tags.Elements()) != 1 {
+		t.Errorf("tags = %v, want the single cloud tag (planned unknown)", got.Tags.Elements())
+	}
+}
+
+// TestTkeImageCacheCreateEmptyId verifies that Create fails loudly when the API
+// returns no image cache id.
+func TestTkeImageCacheCreateEmptyId(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tkeClient, "CreateImageCache", func(req *tkev20180525.CreateImageCacheRequest) (*tkev20180525.CreateImageCacheResponse, error) {
+		return &tkev20180525.CreateImageCacheResponse{Response: &tkev20180525.CreateImageCacheResponseParams{
+			RequestId: tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, tkeImageCacheTestModel())}, &createResp)
+	if !createResp.Diagnostics.HasError() {
+		t.Fatal("Create should fail when the API returns an empty image cache id")
+	}
+}
+
+// TestTkeImageCacheCreateApiError verifies API failures surface as errors.
+func TestTkeImageCacheCreateApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tkeClient, "CreateImageCache", func(req *tkev20180525.CreateImageCacheRequest) (*tkev20180525.CreateImageCacheResponse, error) {
+		return nil, fmt.Errorf("create failed")
+	})
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, tkeImageCacheTestModel())}, &createResp)
+	if !createResp.Diagnostics.HasError() {
+		t.Fatal("Create should fail on an API error")
+	}
+}
+
+// TestTkeImageCacheReadSuccess verifies Read passes the tracked id as the
+// describe filter and refreshes the cloud-echoed fields.
+func TestTkeImageCacheReadSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	var gotImageCacheId string
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		if len(req.ImageCacheIds) != 1 || req.ImageCacheIds[0] == nil {
+			t.Errorf("expected the image cache id filter to be passed")
+		} else {
+			gotImageCacheId = *req.ImageCacheIds[0]
+		}
+
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{tkeImageCacheTestItem()},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, tkeImageCacheTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	if gotImageCacheId != tkeImageCacheTestId {
+		t.Errorf("DescribeImageCaches called with %q, want %q", gotImageCacheId, tkeImageCacheTestId)
+	}
+
+	var got svtke.TkeImageCacheResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	assertTkeImageCacheModel(t, got)
+
+	var images []string
+	if diags := got.Images.ElementsAs(context.Background(), &images, false); diags.HasError() {
+		t.Fatalf("images: %v", diags.Errors())
+	}
+	if len(images) != 1 || images[0] != tkeImageCacheTestImage {
+		t.Errorf("images = %v, want [%q]", images, tkeImageCacheTestImage)
+	}
+}
+
+// TestTkeImageCacheReadDetectsImageDrift verifies a configurable collection is
+// refreshed from the cloud so a change made outside Terraform shows up in the
+// next plan.
+func TestTkeImageCacheReadDetectsImageDrift(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		drifted := tkeImageCacheTestItem()
+		drifted.Images = []*string{tkeImageCacheStr(tkeImageCacheTestDriftedImage)}
+
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{drifted},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, tkeImageCacheTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtke.TkeImageCacheResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	var images []string
+	if diags := got.Images.ElementsAs(context.Background(), &images, false); diags.HasError() {
+		t.Fatalf("images: %v", diags.Errors())
+	}
+	if len(images) != 1 || images[0] != tkeImageCacheTestDriftedImage {
+		t.Errorf("images = %v, want the cloud value [%q]", images, tkeImageCacheTestDriftedImage)
+	}
+}
+
+// TestTkeImageCacheReadNotFound verifies that a describe list without the
+// tracked image cache drops the resource from state.
+func TestTkeImageCacheReadNotFound(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			RequestId: tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, tkeImageCacheTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read should not error on confirmed not-found: %v", readResp.Diagnostics.Errors())
+	}
+	if !readResp.State.Raw.IsNull() {
+		t.Error("state should be removed after the image cache is confirmed gone")
+	}
+}
+
+// TestTkeImageCacheReadApiError verifies a transport failure surfaces as an
+// error diagnostic and keeps the resource in state.
+func TestTkeImageCacheReadApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		return nil, fmt.Errorf("describe failed")
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, tkeImageCacheTestModel())}, &readResp)
+	if !readResp.Diagnostics.HasError() {
+		t.Fatal("Read should fail on a transport error")
+	}
+	if readResp.State.Raw.IsNull() {
+		t.Error("state must be kept on a transport error: only a confirmed not-found removes it")
+	}
+}
+
+// TestTkeImageCacheUpdateSuccess verifies Update sends the planned value to
+// UpdateImageCache, keeps every KNOWN planned value verbatim and resolves the
+// UNKNOWN values from the read-back.
+func TestTkeImageCacheUpdateSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	var captured *tkev20180525.UpdateImageCacheRequest
+	patches.ApplyMethodFunc(tkeClient, "UpdateImageCache", func(req *tkev20180525.UpdateImageCacheRequest) (*tkev20180525.UpdateImageCacheResponse, error) {
+		captured = req
+
+		return &tkev20180525.UpdateImageCacheResponse{Response: &tkev20180525.UpdateImageCacheResponseParams{
+			RequestId: tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		normalized := tkeImageCacheTestItem()
+		normalized.ImageCacheName = tkeImageCacheStr(tkeImageCacheTestCloudName)
+		normalized.ImageCacheSize = tkeImageCacheUint64(tkeImageCacheTestCloudSize)
+		normalized.RetentionDays = tkeImageCacheUint64(30)
+
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{normalized},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	plannedModel := tkeImageCacheTestModel()
+	plannedModel.ImageCacheName = types.StringValue(tkeImageCacheTestRenamedName)
+	// image_cache_size / retention_days are config-omitted, hence unknown in
+	// the plan; they must be resolved from the read-back.
+	plannedModel.ImageCacheSize = types.Int64Unknown()
+	plannedModel.RetentionDays = types.Int64Unknown()
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, tkeImageCacheTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("UpdateImageCache request is nil")
+	}
+	if captured.ImageCacheId == nil || *captured.ImageCacheId != tkeImageCacheTestId {
+		t.Errorf("update request image_cache_id = %v, want %q", captured.ImageCacheId, tkeImageCacheTestId)
+	}
+	if captured.ImageCacheName == nil || *captured.ImageCacheName != tkeImageCacheTestRenamedName {
+		t.Errorf("update request image_cache_name = %v, want the planned %q", captured.ImageCacheName, tkeImageCacheTestRenamedName)
+	}
+	if captured.ImageCacheSize != nil {
+		t.Errorf("update request image_cache_size = %v, want it unset (planned unknown)", captured.ImageCacheSize)
+	}
+	if captured.RetentionDays != nil {
+		t.Errorf("update request retention_days = %v, want it unset (planned unknown)", captured.RetentionDays)
+	}
+
+	var got svtke.TkeImageCacheResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Id.ValueString() != tkeImageCacheTestId {
+		t.Errorf("id = %q, want the unchanged %q", got.Id.ValueString(), tkeImageCacheTestId)
+	}
+	if got.ImageCacheName.ValueString() != tkeImageCacheTestRenamedName {
+		t.Errorf("image_cache_name = %q, want the planned value %q (never the diverging cloud value)", got.ImageCacheName.ValueString(), tkeImageCacheTestRenamedName)
+	}
+	if got.ImageCacheSize.ValueInt64() != int64(tkeImageCacheTestCloudSize) {
+		t.Errorf("image_cache_size = %d, want the read-back value %d (planned unknown)", got.ImageCacheSize.ValueInt64(), tkeImageCacheTestCloudSize)
+	}
+	if got.RetentionDays.ValueInt64() != 30 {
+		t.Errorf("retention_days = %d, want the read-back value 30 (planned unknown)", got.RetentionDays.ValueInt64())
+	}
+}
+
+// TestTkeImageCacheUpdateWithoutChanges verifies that planned UNKNOWN values
+// alone (no attribute UpdateImageCache covers actually changed) call no write
+// API. The read-back still runs.
+func TestTkeImageCacheUpdateWithoutChanges(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	updateCalls := 0
+	patches.ApplyMethodFunc(tkeClient, "UpdateImageCache", func(req *tkev20180525.UpdateImageCacheRequest) (*tkev20180525.UpdateImageCacheResponse, error) {
+		updateCalls++
+
+		return nil, fmt.Errorf("the update API must not be called")
+	})
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{tkeImageCacheTestItem()},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	plannedModel := tkeImageCacheTestModel()
+	plannedModel.ImageCacheName = types.StringUnknown()
+	plannedModel.ImageCacheSize = types.Int64Unknown()
+	plannedModel.RetentionDays = types.Int64Unknown()
+	plannedModel.Tags = types.ListUnknown(tkeImageCacheTagAttrType())
+	plannedModel.ImageRegistryCredentials = types.ListUnknown(tkeImageCacheCredentialAttrType())
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, tkeImageCacheTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+	if updateCalls != 0 {
+		t.Errorf("UpdateImageCache was called %d time(s) although no attribute it covers changed", updateCalls)
+	}
+
+	var got svtke.TkeImageCacheResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	assertTkeImageCacheModel(t, got)
+}
+
+// TestTkeImageCacheDeleteSuccess verifies Delete sends the tracked id.
+func TestTkeImageCacheDeleteSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	var captured *tkev20180525.DeleteImageCachesRequest
+	patches.ApplyMethodFunc(tkeClient, "DeleteImageCaches", func(req *tkev20180525.DeleteImageCachesRequest) (*tkev20180525.DeleteImageCachesResponse, error) {
+		captured = req
+
+		return &tkev20180525.DeleteImageCachesResponse{Response: &tkev20180525.DeleteImageCachesResponseParams{
+			RequestId: tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, tkeImageCacheTestModel())}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("DeleteImageCaches request is nil")
+	}
+	if len(captured.ImageCacheIds) != 1 || captured.ImageCacheIds[0] == nil || *captured.ImageCacheIds[0] != tkeImageCacheTestId {
+		t.Errorf("delete request image_cache_ids = %v, want [%q]", captured.ImageCacheIds, tkeImageCacheTestId)
+	}
+}
+
+// TestTkeImageCacheDeleteApiError verifies delete failures surface as errors.
+func TestTkeImageCacheDeleteApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tkeClient, "DeleteImageCaches", func(req *tkev20180525.DeleteImageCachesRequest) (*tkev20180525.DeleteImageCachesResponse, error) {
+		return nil, fmt.Errorf("delete failed")
+	})
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, tkeImageCacheTestModel())}, &deleteResp)
+	if !deleteResp.Diagnostics.HasError() {
+		t.Fatal("Delete should fail on an API error")
+	}
+}

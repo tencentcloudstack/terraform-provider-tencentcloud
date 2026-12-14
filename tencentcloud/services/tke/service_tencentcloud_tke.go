@@ -4631,3 +4631,153 @@ func (me *TkeService) DescribeKubernetesClusterRollOutSequenceTagConfigById(ctx 
 
 	return
 }
+
+// CreateImageCache creates a TKE image cache. The API is synchronous: it
+// returns the new image cache id and no task id.
+func (me *TkeService) CreateImageCache(ctx context.Context, request *tke.CreateImageCacheRequest) (imageCacheId string, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tke.CreateImageCacheResponse
+	)
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTkeV20180525Client().CreateImageCache(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create image cache failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s create image cache failed, reason:%+v", logId, errRet)
+		return
+	}
+
+	if response.Response.ImageCacheId == nil {
+		errRet = fmt.Errorf("api %s returns empty image cache id", request.GetAction())
+		return
+	}
+
+	imageCacheId = *response.Response.ImageCacheId
+
+	return
+}
+
+// DescribeImageCaches returns the image caches matching the request. The API
+// is paginated, so the paging loop lives here: a unique-id filter terminates
+// after the first round, an unfiltered query keeps paging until the full set
+// is fetched.
+func (me *TkeService) DescribeImageCaches(ctx context.Context, request *tke.DescribeImageCachesRequest) (imageCaches []*tke.ImageCache, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tke.DescribeImageCachesResponse
+		offset   = uint64(0)
+		limit    = uint64(50)
+	)
+
+	imageCaches = make([]*tke.ImageCache, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTkeV20180525Client().DescribeImageCaches(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe image caches failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe image caches failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.ImageCaches) < 1 {
+			break
+		}
+
+		imageCaches = append(imageCaches, response.Response.ImageCaches...)
+
+		if len(response.Response.ImageCaches) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// UpdateImageCache updates a TKE image cache. The API is synchronous: it
+// returns no task id.
+func (me *TkeService) UpdateImageCache(ctx context.Context, request *tke.UpdateImageCacheRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTkeV20180525Client().UpdateImageCache(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("update image cache failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s update image cache failed, reason:%+v", logId, errRet)
+	}
+
+	return
+}
+
+// DeleteImageCaches deletes TKE image caches. The API is synchronous: it
+// returns no task id.
+func (me *TkeService) DeleteImageCaches(ctx context.Context, request *tke.DeleteImageCachesRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTkeV20180525Client().DeleteImageCaches(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete image caches failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s delete image caches failed, reason:%+v", logId, errRet)
+	}
+
+	return
+}

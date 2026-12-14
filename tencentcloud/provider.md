@@ -792,6 +792,7 @@ tencentcloud_kubernetes_cluster_scheduler_policy_config
 tencentcloud_kubernetes_cluster_extra_args_config
 tencentcloud_kubernetes_roll_out_sequence
 tencentcloud_kubernetes_cluster_roll_out_sequence_tag_config
+tencentcloud_tke_image_cache
 
 TDMQ for Pulsar(tpulsar)
 Data Source
