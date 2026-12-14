@@ -70,12 +70,12 @@ func (r *AntiddosProtectionResource) Schema(_ context.Context, _ resource.Schema
 			},
 			"name": schema.StringAttribute{
 				Required:    true,
-				Description: "Protection instance name. Input limit: the name can be up to 60 characters long, and it must be unique within the same main account.",
+				Description: "Protection instance name. Input limit: The protection instance name can contain up to 60 characters and must be unique under the same root account.",
 			},
 			"protection_level": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "Protection level of the protection instance. Valid values: `advanced` (enhanced protection), `ultimate` (premium protection, only available when the current main account has subscribed to any extension pack). Different subscription plans provide different protection levels, and the protected resource types and protection capacity differ accordingly. For details, see the DDoS protection capacity description documentation.",
+				Description: "Protection level of the protection instance. Valid values: `advanced`: Advanced protection; `ultimate`: Ultimate protection, available only when the current root account has subscribed to any protection capacity add-on. Available protection levels vary by subscription plan, and the types of protected resources and protection capacity that can be connected also vary accordingly. For details, see DDoS Protection Capacity Description.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 					stringplanmodifier.RequiresReplace(),
@@ -83,7 +83,7 @@ func (r *AntiddosProtectionResource) Schema(_ context.Context, _ resource.Schema
 			},
 			"tags": schema.ListNestedAttribute{
 				Optional:    true,
-				Description: "Tags. Used for permission control and billing of the protection instance. The tags must first be created in the tag console before the tag key and tag value can be passed in here.",
+				Description: "Tag. It is used for permission control and cost allocation of protection instances. You need to first create the corresponding tag in the Tag Console before you can pass in the tag key and tag value here.",
 				PlanModifiers: []planmodifier.List{
 					listplanmodifier.RequiresReplace(),
 				},
