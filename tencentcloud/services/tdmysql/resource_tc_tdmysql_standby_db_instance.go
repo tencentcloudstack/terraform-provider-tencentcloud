@@ -78,7 +78,6 @@ type TdmysqlStandbyDbInstanceResourceModel struct {
 	SecurityGroupIds      types.Set              `tfsdk:"security_group_ids"`
 	VipReleaseDelay       types.Int64            `tfsdk:"vip_release_delay"`
 	Vip                   types.String           `tfsdk:"vip"`
-	AZMode                types.Int64            `tfsdk:"az_mode"`
 }
 
 // TdmysqlStandbyResourceTagModel maps one element of resource_tags.
@@ -270,10 +269,6 @@ func (r *TdmysqlStandbyDbInstanceResource) Schema(ctx context.Context, _ resourc
 			"vip": schema.StringAttribute{
 				Optional:    true,
 				Description: "Specify the vip to change; if left empty, a random vip is used.",
-			},
-			"az_mode": schema.Int64Attribute{
-				Optional:    true,
-				Description: "Availability zone mode, 1: single availability zone, 3: multi availability zone primary AZ mode. Updated in place through the ExpandInstance API.",
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -625,10 +620,10 @@ func (r *TdmysqlStandbyDbInstanceResource) Update(ctx context.Context, req resou
 		}
 	}
 
-	// Scale-out: ExpandInstance (async flow; storage nodes, zones, az_mode and
+	// Scale-out: ExpandInstance (async flow; storage nodes, zones and
 	// full_replications).
 	if !plan.StorageNodeNum.Equal(state.StorageNodeNum) || !plan.Zones.Equal(state.Zones) ||
-		!plan.AZMode.Equal(state.AZMode) || !plan.FullReplications.Equal(state.FullReplications) {
+		!plan.FullReplications.Equal(state.FullReplications) {
 		expandInstanceRequest := tdmysqlv20211122.NewExpandInstanceRequest()
 		expandInstanceRequest.InstanceId = fwHelper.String(instanceId)
 		expandInstanceRequest.StorageNodeNum = fwHelper.Int64PointerFromValue(plan.StorageNodeNum)
@@ -637,7 +632,6 @@ func (r *TdmysqlStandbyDbInstanceResource) Update(ctx context.Context, req resou
 			return
 		}
 
-		expandInstanceRequest.AZMode = fwHelper.Int64PointerFromValue(plan.AZMode)
 		expandInstanceRequest.FullReplications = fwHelper.Int64PointerFromValue(plan.FullReplications)
 
 		flowId, err := service.ExpandCloneInstance(ctx, expandInstanceRequest)

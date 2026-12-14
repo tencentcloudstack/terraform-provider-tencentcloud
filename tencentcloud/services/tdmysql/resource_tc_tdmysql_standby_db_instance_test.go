@@ -112,7 +112,6 @@ func tdmysqlStandbyTestModel() svtdmysql.TdmysqlStandbyDbInstanceResourceModel {
 		SecurityGroupIds:      types.SetNull(types.StringType),
 		VipReleaseDelay:       types.Int64Null(),
 		Vip:                   types.StringNull(),
-		AZMode:                types.Int64Null(),
 		Timeouts: resourcetimeouts.Value{Object: types.ObjectValueMust(
 			tdmysqlStandbyTimeoutsAttrTypes(),
 			map[string]attr.Value{
@@ -709,7 +708,7 @@ func TestTdmysqlStandbyDbInstanceDeleteIsolateWaitTimeout(t *testing.T) {
 //   - vpc_id / subnet_id / vip_release_delay / vip -> ModifyInstanceNetwork;
 //   - spec_code / disk / storage_type / storage_node_cpu / storage_node_mem
 //     -> ModifyDBInstance (cpu / mem through the HybridNode* fields);
-//   - storage_node_num / zones / az_mode / full_replications -> ExpandInstance;
+//   - storage_node_num / zones / full_replications -> ExpandInstance;
 //   - vport -> ModifyDBInstanceVPort;
 //   - instance_name -> ModifyInstanceName;
 //   - security_group_ids -> ModifyDBInstanceSecurityGroups.
@@ -818,16 +817,6 @@ func TestTdmysqlStandbyDbInstanceUpdateInPlacePaths(t *testing.T) {
 			check: func(t *testing.T, c capturedRequests) {
 				if c.expand == nil || len(c.expand.Zones) != 2 || *c.expand.Zones[0] != "ap-guangzhou-1" || *c.expand.Zones[1] != "ap-guangzhou-2" {
 					t.Errorf("expand request zones = %v, want the planned 2-element list", c.expand)
-				}
-			},
-		},
-		{
-			name:   "az_mode",
-			want:   "ExpandInstance",
-			mutate: func(m *svtdmysql.TdmysqlStandbyDbInstanceResourceModel) { m.AZMode = types.Int64Value(3) },
-			check: func(t *testing.T, c capturedRequests) {
-				if c.expand == nil || c.expand.AZMode == nil || *c.expand.AZMode != 3 {
-					t.Errorf("expand request az_mode = %v, want the planned 3", c.expand)
 				}
 			},
 		},

@@ -56,7 +56,6 @@ The following arguments are supported:
 * `vpc_id` - (Required, String) VPC id of the instance.
 * `zone` - (Required, String) Zone where the standby instance is created.
 * `auto_voucher` - (Optional, Bool) Whether to use vouchers automatically.
-* `az_mode` - (Optional, Int) Availability zone mode, 1: single availability zone, 3: multi availability zone primary AZ mode. Updated in place through the ExpandInstance API.
 * `full_replications` - (Optional, Int) Number of full-featured replicas. Updated in place through the ExpandInstance API.
 * `instance_mode` - (Optional, String) Instance mode: normal (standard) or enhanced.
 * `instance_name` - (Optional, String) Instance name, 1-60 characters, Chinese/English letters, digits, - and _ allowed. Updated in place through the ModifyInstanceName API.
