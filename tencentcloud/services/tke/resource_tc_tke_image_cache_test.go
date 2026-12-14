@@ -661,6 +661,83 @@ func TestTkeImageCacheUpdateSuccess(t *testing.T) {
 	}
 }
 
+// TestTkeImageCacheUpdateClearsTagsAndCredentials is the regression case for the
+// "clearing tags / image_registry_credentials never converges" bug: the config
+// removes both attributes, so the plan is a KNOWN null. Update must call
+// UpdateImageCache and send an EXPLICIT EMPTY list for each of them (a nil
+// slice is dropped by the SDK JSON encoder, so the cloud would keep the old
+// members and the plan would show the same diff forever).
+func TestTkeImageCacheUpdateClearsTagsAndCredentials(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	var captured *tkev20180525.UpdateImageCacheRequest
+	patches.ApplyMethodFunc(tkeClient, "UpdateImageCache", func(req *tkev20180525.UpdateImageCacheRequest) (*tkev20180525.UpdateImageCacheResponse, error) {
+		captured = req
+
+		return &tkev20180525.UpdateImageCacheResponse{Response: &tkev20180525.UpdateImageCacheResponseParams{
+			RequestId: tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		// The cloud now reports neither tags nor credentials.
+		cleared := tkeImageCacheTestItem()
+		cleared.Tags = nil
+		cleared.ImageRegistryCredentials = nil
+
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{cleared},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	plannedModel := tkeImageCacheTestModel()
+	plannedModel.Tags = types.ListNull(tkeImageCacheTagAttrType())
+	plannedModel.ImageRegistryCredentials = types.ListNull(tkeImageCacheCredentialAttrType())
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, tkeImageCacheTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("UpdateImageCache must be called when tags / image_registry_credentials are cleared")
+	}
+	if captured.Tags == nil {
+		t.Error("update request tags is nil: an explicit empty list is required to clear the cloud-side tags")
+	} else if len(captured.Tags) != 0 {
+		t.Errorf("update request tags = %v, want an empty list", captured.Tags)
+	}
+	if captured.ImageRegistryCredentials == nil {
+		t.Error("update request image_registry_credentials is nil: an explicit empty list is required to clear the cloud-side credentials")
+	} else if len(captured.ImageRegistryCredentials) != 0 {
+		t.Errorf("update request image_registry_credentials = %v, want an empty list", captured.ImageRegistryCredentials)
+	}
+
+	var got svtke.TkeImageCacheResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	// The plan was a KNOWN null and the cloud agrees: the state must stay null,
+	// so the next plan shows no diff (convergence).
+	if !got.Tags.IsNull() {
+		t.Errorf("tags = %v, want null (the removal must converge)", got.Tags)
+	}
+	if !got.ImageRegistryCredentials.IsNull() {
+		t.Errorf("image_registry_credentials = %v, want null (the removal must converge)", got.ImageRegistryCredentials)
+	}
+}
+
 // TestTkeImageCacheUpdateWithoutChanges verifies that planned UNKNOWN values
 // alone (no attribute UpdateImageCache covers actually changed) call no write
 // API. The read-back still runs.

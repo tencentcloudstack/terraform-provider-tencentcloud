@@ -130,9 +130,12 @@ func (r *TkeImageCacheResource) Schema(_ context.Context, _ resource.SchemaReque
 				Description: "List of security group IDs. UpdateImageCache accepts it as well, so a change is applied in place.",
 			},
 			"image_registry_credentials": schema.ListNestedAttribute{
+				// Plain Optional (NOT Computed): removing the configuration must
+				// produce a KNOWN null plan so Update can clear the credentials.
+				// With Computed the framework plans an omitted attribute as
+				// UNKNOWN, the update guard skips it, and the plan never converges.
 				Optional:    true,
-				Computed:    true,
-				Description: "Array of image registry credentials. UpdateImageCache accepts it as well, so a change is applied in place.",
+				Description: "Array of image registry credentials. UpdateImageCache accepts it as well, so a change is applied in place. Removing the configuration clears the credentials on the cloud side.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"server": schema.StringAttribute{
@@ -224,9 +227,15 @@ func (r *TkeImageCacheResource) Schema(_ context.Context, _ resource.SchemaReque
 				},
 			},
 			"tags": schema.ListNestedAttribute{
+				// Plain Optional (NOT Computed) on purpose. With Computed, a config
+				// that omits tags is planned UNKNOWN whenever any other change is
+				// pending; Update would have to skip the unknown value, the apply
+				// read-back would adopt the stale cloud tags, and the plan would
+				// show the same diff forever. A plain Optional attribute plans a
+				// KNOWN null on removal, which Update turns into an explicit empty
+				// tag list so the cloud side is really cleared.
 				Optional:    true,
-				Computed:    true,
-				Description: "Tencent Cloud tags. UpdateImageCache accepts them as well, so a change is applied in place.",
+				Description: "Tencent Cloud tags. UpdateImageCache accepts them as well, so a change is applied in place. Removing the configuration clears the tags on the cloud side.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"key": schema.StringAttribute{
@@ -398,20 +407,71 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 	// reaches Update. A planned UNKNOWN value is not a change: the framework
 	// marks a config-omitted Optional+Computed attribute unknown whenever the
 	// plan changes.
-	if tkeImageCacheUpdatableChanged(plan, state) {
-		updateImageCacheRequest := tkev20180525.NewUpdateImageCacheRequest()
-		updateImageCacheRequest.ImageCacheId = fwHelper.String(imageCacheId)
-		updateImageCacheRequest.ImageCacheName = fwHelper.StringPointerFromValue(plan.ImageCacheName)
-		updateImageCacheRequest.ImageRegistryCredentials = tkeImageCacheExpandCredentials(ctx, plan.ImageRegistryCredentials, &resp.Diagnostics)
+	//
+	// Only the attributes that actually changed are sent, so a
+	// timeouts-only plan never triggers a no-change write. `tags` and
+	// `image_registry_credentials` are plain Optional (not Computed), which is
+	// what makes a removal plan a KNOWN null instead of "(known after apply)";
+	// such a removal is sent as an explicit empty list (see below).
+	updated := false
+
+	updateImageCacheRequest := tkev20180525.NewUpdateImageCacheRequest()
+	updateImageCacheRequest.ImageCacheId = fwHelper.String(imageCacheId)
+
+	if !plan.Images.Equal(state.Images) {
 		updateImageCacheRequest.Images = fwHelper.PointersFromList[string](ctx, plan.Images, &resp.Diagnostics)
-		updateImageCacheRequest.ImageCacheSize = fwHelper.Uint64PointerFromValue(plan.ImageCacheSize)
-		updateImageCacheRequest.RetentionDays = fwHelper.Uint64PointerFromValue(plan.RetentionDays)
+		updated = true
+	}
+
+	if !plan.SecurityGroupIds.Equal(state.SecurityGroupIds) {
 		updateImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromList[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
-		updateImageCacheRequest.Tags = tkeImageCacheExpandTags(ctx, plan.Tags, &resp.Diagnostics)
-		if resp.Diagnostics.HasError() {
-			return
+		updated = true
+	}
+
+	if !plan.ImageCacheName.IsUnknown() && !plan.ImageCacheName.Equal(state.ImageCacheName) {
+		updateImageCacheRequest.ImageCacheName = fwHelper.StringPointerFromValue(plan.ImageCacheName)
+		updated = true
+	}
+
+	if !plan.ImageCacheSize.IsUnknown() && !plan.ImageCacheSize.Equal(state.ImageCacheSize) {
+		updateImageCacheRequest.ImageCacheSize = fwHelper.Uint64PointerFromValue(plan.ImageCacheSize)
+		updated = true
+	}
+
+	if !plan.RetentionDays.IsUnknown() && !plan.RetentionDays.Equal(state.RetentionDays) {
+		updateImageCacheRequest.RetentionDays = fwHelper.Uint64PointerFromValue(plan.RetentionDays)
+		updated = true
+	}
+
+	if !plan.ImageRegistryCredentials.IsUnknown() && !plan.ImageRegistryCredentials.Equal(state.ImageRegistryCredentials) {
+		// A removal (null plan) must still reach the cloud: send an EXPLICIT
+		// EMPTY list, because the SDK JSON encoder drops a nil slice and the
+		// old credentials would survive, leaving the diff unconverged forever.
+		if plan.ImageRegistryCredentials.IsNull() {
+			updateImageCacheRequest.ImageRegistryCredentials = []*tkev20180525.ImageRegistryCredential{}
+		} else {
+			updateImageCacheRequest.ImageRegistryCredentials = tkeImageCacheExpandCredentials(ctx, plan.ImageRegistryCredentials, &resp.Diagnostics)
 		}
 
+		updated = true
+	}
+
+	if !plan.Tags.IsUnknown() && !plan.Tags.Equal(state.Tags) {
+		// Same clear semantics as image_registry_credentials: a null plan means
+		// "remove every tag", which requires an explicit empty list.
+		if plan.Tags.IsNull() {
+			updateImageCacheRequest.Tags = []*tkev20180525.Tag{}
+		} else {
+			updateImageCacheRequest.Tags = tkeImageCacheExpandTags(ctx, plan.Tags, &resp.Diagnostics)
+		}
+
+		updated = true
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if updated {
 		// TODO(human): UpdateImageCache returns no task id and the codegen input
 		// marks it synchronous (async_info is empty), so no wait is generated here.
 		// The image cache status still moves Updating -> Ready asynchronously;
@@ -477,18 +537,6 @@ func (r *TkeImageCacheResource) Delete(ctx context.Context, req resource.DeleteR
 	}
 }
 
-// tkeImageCacheUpdatableChanged reports whether any attribute covered by
-// UpdateImageCache differs from the state.
-func tkeImageCacheUpdatableChanged(plan, state TkeImageCacheResourceModel) bool {
-	return !plan.Images.Equal(state.Images) ||
-		!plan.SecurityGroupIds.Equal(state.SecurityGroupIds) ||
-		(!plan.ImageCacheName.IsUnknown() && !plan.ImageCacheName.Equal(state.ImageCacheName)) ||
-		(!plan.ImageRegistryCredentials.IsUnknown() && !plan.ImageRegistryCredentials.Equal(state.ImageRegistryCredentials)) ||
-		(!plan.ImageCacheSize.IsUnknown() && !plan.ImageCacheSize.Equal(state.ImageCacheSize)) ||
-		(!plan.RetentionDays.IsUnknown() && !plan.RetentionDays.Equal(state.RetentionDays)) ||
-		(!plan.Tags.IsUnknown() && !plan.Tags.Equal(state.Tags))
-}
-
 // refreshTkeImageCacheModel copies cloud-owned fields into the model for READ
 // (refresh / import): the cloud truth is recorded and drift becomes visible.
 // It is never called from the apply path.
@@ -546,9 +594,9 @@ func applyTkeImageCacheReadBack(ctx context.Context, m *TkeImageCacheResourceMod
 	}
 }
 
-// normalizeTkeImageCacheComputedUnknowns rewrites unknown computed attributes
-// to null so the model can be persisted into state before the read-back fills
-// them with the cloud-side values.
+// normalizeTkeImageCacheComputedUnknowns rewrites unknown attributes to null so
+// the model can be persisted into state before the read-back fills them with
+// the cloud-side values.
 func normalizeTkeImageCacheComputedUnknowns(m *TkeImageCacheResourceModel) {
 	if m.ImageCacheName.IsUnknown() {
 		m.ImageCacheName = types.StringNull()
