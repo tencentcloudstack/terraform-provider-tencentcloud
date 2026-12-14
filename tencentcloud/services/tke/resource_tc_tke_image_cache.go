@@ -443,12 +443,17 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 		updated = true
 	}
 
+	// Lists whose planned value is empty (null or an explicit empty list) are
+	// sent as EXPLICIT EMPTY JSON arrays: every field of the typed SDK request
+	// is tagged `omitnil,omitempty` and the provider runs the SDK encoder in
+	// OmitEmpty mode, so a known-empty slice is dropped from the body and the
+	// cloud keeps its old members. They travel through the common-request path
+	// instead (same approach as tokenhub ModifyApiKeyInfo and ccn).
+	emptyLists := make([]string, 0, 2)
+
 	if !plan.ImageRegistryCredentials.IsUnknown() && !plan.ImageRegistryCredentials.Equal(state.ImageRegistryCredentials) {
-		// A removal (null plan) must still reach the cloud: send an EXPLICIT
-		// EMPTY list, because the SDK JSON encoder drops a nil slice and the
-		// old credentials would survive, leaving the diff unconverged forever.
-		if plan.ImageRegistryCredentials.IsNull() {
-			updateImageCacheRequest.ImageRegistryCredentials = []*tkev20180525.ImageRegistryCredential{}
+		if tkeImageCacheListClears(plan.ImageRegistryCredentials) {
+			emptyLists = append(emptyLists, tkeImageCacheParamImageRegistryCredentials)
 		} else {
 			updateImageCacheRequest.ImageRegistryCredentials = tkeImageCacheExpandCredentials(ctx, plan.ImageRegistryCredentials, &resp.Diagnostics)
 		}
@@ -457,10 +462,8 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 	}
 
 	if !plan.Tags.IsUnknown() && !plan.Tags.Equal(state.Tags) {
-		// Same clear semantics as image_registry_credentials: a null plan means
-		// "remove every tag", which requires an explicit empty list.
-		if plan.Tags.IsNull() {
-			updateImageCacheRequest.Tags = []*tkev20180525.Tag{}
+		if tkeImageCacheListClears(plan.Tags) {
+			emptyLists = append(emptyLists, tkeImageCacheParamTags)
 		} else {
 			updateImageCacheRequest.Tags = tkeImageCacheExpandTags(ctx, plan.Tags, &resp.Diagnostics)
 		}
@@ -477,7 +480,14 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 		// The image cache status still moves Updating -> Ready asynchronously;
 		// decide whether a status-based wait (with a `timeouts.update` stage)
 		// should be added.
-		if err := service.UpdateImageCache(ctx, updateImageCacheRequest); err != nil {
+		var err error
+		if len(emptyLists) > 0 {
+			err = service.UpdateImageCacheWithEmptyLists(ctx, updateImageCacheRequest, emptyLists...)
+		} else {
+			err = service.UpdateImageCache(ctx, updateImageCacheRequest)
+		}
+
+		if err != nil {
 			resp.Diagnostics.AddError(
 				"Error updating TKE image cache",
 				fmt.Sprintf("UpdateImageCache failed: %v", err),
@@ -535,6 +545,21 @@ func (r *TkeImageCacheResource) Delete(ctx context.Context, req resource.DeleteR
 
 		return
 	}
+}
+
+// tkeImageCacheListClears reports whether a planned list value means "remove
+// every member": either a null plan (the attribute was removed from the
+// configuration) or an explicit empty list.
+func tkeImageCacheListClears(plan types.List) bool {
+	if plan.IsUnknown() {
+		return false
+	}
+
+	if plan.IsNull() {
+		return true
+	}
+
+	return len(plan.Elements()) == 0
 }
 
 // refreshTkeImageCacheModel copies cloud-owned fields into the model for READ
@@ -735,10 +760,11 @@ func tkeImageCacheFlattenCredentials(ctx context.Context, credentials []*tkev201
 }
 
 // tkeImageCacheFlattenCredentialsOrPrev keeps the previous value when the cloud
-// omits the field (user-configurable attribute, refresh path).
+// omits the field or reports an empty list (user-configurable attribute,
+// refresh path). See tkeImageCacheFlattenTagsOrPrev for the null/empty rules.
 func tkeImageCacheFlattenCredentialsOrPrev(ctx context.Context, credentials []*tkev20180525.ImageRegistryCredential, prev types.List, diags *diag.Diagnostics) types.List {
-	if credentials == nil {
-		return prev
+	if len(credentials) == 0 {
+		return tkeImageCacheEmptyListOrPrev(prev, tkeImageCacheCredentialAttrType())
 	}
 
 	return tkeImageCacheFlattenCredentials(ctx, credentials, diags)
@@ -769,13 +795,34 @@ func tkeImageCacheFlattenTags(ctx context.Context, tags []*tkev20180525.Tag, dia
 }
 
 // tkeImageCacheFlattenTagsOrPrev keeps the previous value when the cloud omits
-// the field (user-configurable attribute, refresh path).
+// the field or reports it as empty (user-configurable attribute, refresh
+// path). The cloud answers an unset list with `[]`, which must NOT be written
+// into state as an empty list: a configuration that omits the attribute is a
+// null list, and `[] -> null` would show up as a permanent diff on every plan.
+// An explicitly configured empty list stays an empty list; a non-empty
+// previous value that the cloud cleared becomes null so the drift is visible.
 func tkeImageCacheFlattenTagsOrPrev(ctx context.Context, tags []*tkev20180525.Tag, prev types.List, diags *diag.Diagnostics) types.List {
-	if tags == nil {
-		return prev
+	if len(tags) == 0 {
+		return tkeImageCacheEmptyListOrPrev(prev, tkeImageCacheTagAttrType())
 	}
 
 	return tkeImageCacheFlattenTags(ctx, tags, diags)
+}
+
+// tkeImageCacheEmptyListOrPrev normalizes the "cloud has no members" case of a
+// user-configurable list: null/unknown previous values become null, an
+// explicitly configured empty list is preserved, and a non-empty previous
+// value the cloud cleared becomes null so the next plan refreshes it.
+func tkeImageCacheEmptyListOrPrev(prev types.List, elemType attr.Type) types.List {
+	if prev.IsNull() || prev.IsUnknown() {
+		return types.ListNull(elemType)
+	}
+
+	if len(prev.Elements()) == 0 {
+		return prev
+	}
+
+	return types.ListNull(elemType)
 }
 
 // findTkeImageCache picks this resource's own item from a describe list.

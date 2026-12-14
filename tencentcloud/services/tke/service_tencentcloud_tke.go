@@ -15,6 +15,7 @@ import (
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
 	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 	tchttp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/http"
+	commonJson "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/json"
 	cvm "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cvm/v20170312"
 	cwp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cwp/v20180228"
 	tat "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tat/v20201028"
@@ -4728,6 +4729,17 @@ func (me *TkeService) DescribeImageCaches(ctx context.Context, request *tke.Desc
 	return
 }
 
+const (
+	// tkeImageCacheActionUpdateImageCache is the UpdateImageCache action name.
+	tkeImageCacheActionUpdateImageCache = "UpdateImageCache"
+
+	// tkeImageCacheParamTags / tkeImageCacheParamImageRegistryCredentials are the
+	// request field names UpdateImageCache takes as lists. The explicit-empty-list
+	// path below addresses them by name.
+	tkeImageCacheParamTags                     = "Tags"
+	tkeImageCacheParamImageRegistryCredentials = "ImageRegistryCredentials"
+)
+
 // UpdateImageCache updates a TKE image cache. The API is synchronous: it
 // returns no task id.
 func (me *TkeService) UpdateImageCache(ctx context.Context, request *tke.UpdateImageCacheRequest) (errRet error) {
@@ -4750,6 +4762,72 @@ func (me *TkeService) UpdateImageCache(ctx context.Context, request *tke.UpdateI
 
 	if errRet != nil {
 		log.Printf("[CRITAL]%s update image cache failed, reason:%+v", logId, errRet)
+	}
+
+	return
+}
+
+// UpdateImageCacheWithEmptyLists sends UpdateImageCache with the given list
+// fields encoded as EXPLICIT EMPTY JSON arrays.
+//
+// The typed SDK request cannot express that: every model field is tagged
+// `omitnil,omitempty` and the provider switches the SDK encoder to
+// `OmitEmpty` (see tencentcloud/provider.go), so a known-empty slice is
+// dropped from the JSON body and the cloud keeps the previous members. The
+// call therefore goes through the common-request path that encodes the body
+// from an explicit map (same approach as tokenhub ModifyApiKeyInfoWithEmptyLists
+// and ccn ReplaceCcnRouteTableInputPolicys).
+func (me *TkeService) UpdateImageCacheWithEmptyLists(ctx context.Context, request *tke.UpdateImageCacheRequest, emptyLists ...string) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	action := tkeImageCacheActionUpdateImageCache
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, reason[%s]\n", logId, action, errRet.Error())
+		}
+	}()
+
+	body := make(map[string]interface{}, len(emptyLists)+2)
+	raw, e := commonJson.Marshal(request)
+	if e != nil {
+		errRet = fmt.Errorf("build %s request body failed: %v", action, e)
+		return
+	}
+
+	if e = commonJson.Unmarshal(raw, &body); e != nil {
+		errRet = fmt.Errorf("build %s request body failed: %v", action, e)
+		return
+	}
+
+	for _, field := range emptyLists {
+		body[field] = []interface{}{}
+	}
+
+	raw, e = commonJson.Marshal(body)
+	if e != nil {
+		errRet = fmt.Errorf("build %s request body failed: %v", action, e)
+		return
+	}
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(action)
+
+		commonRequest := tchttp.NewCommonRequest("tke", tke.APIVersion, action)
+		if e := commonRequest.SetActionParameters(body); e != nil {
+			return resource.NonRetryableError(fmt.Errorf("build %s request failed: %v", action, e))
+		}
+
+		response := tchttp.NewCommonResponse()
+		if e := me.client.UseOmitNilClient("tke").Send(commonRequest, response); e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, action, string(raw), response.GetBody())
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
 	}
 
 	return

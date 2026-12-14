@@ -14,6 +14,10 @@ import (
 
 	tkev20180525 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke/v20180525"
 
+	sdkcommon "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
+	tchttp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/http"
+	sdkjson "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/json"
+
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
 	svtke "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tke"
@@ -531,6 +535,92 @@ func TestTkeImageCacheReadDetectsImageDrift(t *testing.T) {
 	}
 }
 
+// TestTkeImageCacheReadCloudEmptyListsKeepNull verifies that the cloud
+// answering an unset list with an empty array (`"Tags":[]` — the real
+// DescribeImageCaches body omits nothing and returns `[]`) does not write an
+// empty list into state when the configuration omits the attribute: the
+// configured value is null, and `[] -> null` would be a permanent diff.
+func TestTkeImageCacheReadCloudEmptyListsKeepNull(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		empty := tkeImageCacheTestItem()
+		empty.Tags = []*tkev20180525.Tag{}
+		empty.ImageRegistryCredentials = []*tkev20180525.ImageRegistryCredential{}
+
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{empty},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	configured := tkeImageCacheTestModel()
+	configured.Tags = types.ListNull(tkeImageCacheTagAttrType())
+	configured.ImageRegistryCredentials = types.ListNull(tkeImageCacheCredentialAttrType())
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, configured)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, configured)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtke.TkeImageCacheResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	if !got.Tags.IsNull() {
+		t.Errorf("tags = %v, want null (an empty cloud answer must not turn a null config into [])", got.Tags)
+	}
+	if !got.ImageRegistryCredentials.IsNull() {
+		t.Errorf("image_registry_credentials = %v, want null (an empty cloud answer must not turn a null config into [])", got.ImageRegistryCredentials)
+	}
+}
+
+// TestTkeImageCacheReadCloudEmptyListClearsDriftedValue verifies that a cloud
+// side clear is visible: a non-empty previous value that the cloud now answers
+// as empty becomes null.
+func TestTkeImageCacheReadCloudEmptyListClearsDriftedValue(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		cleared := tkeImageCacheTestItem()
+		cleared.Tags = []*tkev20180525.Tag{}
+		cleared.ImageRegistryCredentials = []*tkev20180525.ImageRegistryCredential{}
+
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{cleared},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, tkeImageCacheTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtke.TkeImageCacheResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	if !got.Tags.IsNull() {
+		t.Errorf("tags = %v, want null (the cloud cleared them)", got.Tags)
+	}
+	if !got.ImageRegistryCredentials.IsNull() {
+		t.Errorf("image_registry_credentials = %v, want null (the cloud cleared them)", got.ImageRegistryCredentials)
+	}
+}
+
 // TestTkeImageCacheReadNotFound verifies that a describe list without the
 // tracked image cache drops the resource from state.
 func TestTkeImageCacheReadNotFound(t *testing.T) {
@@ -664,9 +754,11 @@ func TestTkeImageCacheUpdateSuccess(t *testing.T) {
 // TestTkeImageCacheUpdateClearsTagsAndCredentials is the regression case for the
 // "clearing tags / image_registry_credentials never converges" bug: the config
 // removes both attributes, so the plan is a KNOWN null. Update must call
-// UpdateImageCache and send an EXPLICIT EMPTY list for each of them (a nil
-// slice is dropped by the SDK JSON encoder, so the cloud would keep the old
-// members and the plan would show the same diff forever).
+// UpdateImageCache through the common-request path and send an EXPLICIT EMPTY
+// JSON array for each of them (every typed SDK request field is tagged
+// `omitnil,omitempty` and the provider runs the encoder in OmitEmpty mode, so a
+// typed empty slice is dropped from the body and the cloud keeps the old
+// members, leaving the plan unconverged forever).
 func TestTkeImageCacheUpdateClearsTagsAndCredentials(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
@@ -674,13 +766,26 @@ func TestTkeImageCacheUpdateClearsTagsAndCredentials(t *testing.T) {
 	ctx := newTkeImageCacheTestContext(t)
 	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
 
-	var captured *tkev20180525.UpdateImageCacheRequest
+	typedCalls := 0
 	patches.ApplyMethodFunc(tkeClient, "UpdateImageCache", func(req *tkev20180525.UpdateImageCacheRequest) (*tkev20180525.UpdateImageCacheResponse, error) {
-		captured = req
+		typedCalls++
 
-		return &tkev20180525.UpdateImageCacheResponse{Response: &tkev20180525.UpdateImageCacheResponseParams{
-			RequestId: tkeImageCacheStr("fake-request-id"),
-		}}, nil
+		return nil, fmt.Errorf("the typed request drops the empty list and must not be used")
+	})
+
+	var sentBody map[string]interface{}
+	patches.ApplyMethodFunc(ctx.client, "UseOmitNilClient", func(module string) *sdkcommon.Client {
+		commonClient := &sdkcommon.Client{}
+		patches.ApplyMethodFunc(commonClient, "Send", func(request tchttp.Request, response tchttp.Response) error {
+			raw, e := sdkjson.Marshal(request)
+			if e != nil {
+				return e
+			}
+
+			return sdkjson.Unmarshal(raw, &sentBody)
+		})
+
+		return commonClient
 	})
 	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
 		// The cloud now reports neither tags nor credentials.
@@ -709,18 +814,25 @@ func TestTkeImageCacheUpdateClearsTagsAndCredentials(t *testing.T) {
 		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
 	}
 
-	if captured == nil {
+	if typedCalls != 0 {
+		t.Errorf("the typed UpdateImageCache was called %d time(s); an empty list must use the explicit-empty-array path", typedCalls)
+	}
+	if sentBody == nil {
 		t.Fatal("UpdateImageCache must be called when tags / image_registry_credentials are cleared")
 	}
-	if captured.Tags == nil {
-		t.Error("update request tags is nil: an explicit empty list is required to clear the cloud-side tags")
-	} else if len(captured.Tags) != 0 {
-		t.Errorf("update request tags = %v, want an empty list", captured.Tags)
+	if id, _ := sentBody["ImageCacheId"].(string); id != tkeImageCacheTestId {
+		t.Errorf("request body ImageCacheId = %v, want %q", sentBody["ImageCacheId"], tkeImageCacheTestId)
 	}
-	if captured.ImageRegistryCredentials == nil {
-		t.Error("update request image_registry_credentials is nil: an explicit empty list is required to clear the cloud-side credentials")
-	} else if len(captured.ImageRegistryCredentials) != 0 {
-		t.Errorf("update request image_registry_credentials = %v, want an empty list", captured.ImageRegistryCredentials)
+
+	if tags, ok := sentBody["Tags"]; !ok {
+		t.Errorf("request body %v does not carry Tags; an explicit empty array is required to clear the cloud-side tags", sentBody)
+	} else if list, isList := tags.([]interface{}); !isList || len(list) != 0 {
+		t.Errorf("request body Tags = %v, want an explicit empty array", tags)
+	}
+	if creds, ok := sentBody["ImageRegistryCredentials"]; !ok {
+		t.Errorf("request body %v does not carry ImageRegistryCredentials; an explicit empty array is required to clear the cloud-side credentials", sentBody)
+	} else if list, isList := creds.([]interface{}); !isList || len(list) != 0 {
+		t.Errorf("request body ImageRegistryCredentials = %v, want an explicit empty array", creds)
 	}
 
 	var got svtke.TkeImageCacheResourceModel
@@ -735,6 +847,72 @@ func TestTkeImageCacheUpdateClearsTagsAndCredentials(t *testing.T) {
 	}
 	if !got.ImageRegistryCredentials.IsNull() {
 		t.Errorf("image_registry_credentials = %v, want null (the removal must converge)", got.ImageRegistryCredentials)
+	}
+}
+
+// TestTkeImageCacheUpdateRemovesOnlyTagsSendsTypedRequest verifies that clearing
+// one list while another attribute changes still sends the changed scalar
+// field through the typed request together with the explicit empty array.
+func TestTkeImageCacheUpdateClearsTagsWithOtherChange(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	var sentBody map[string]interface{}
+	patches.ApplyMethodFunc(ctx.client, "UseOmitNilClient", func(module string) *sdkcommon.Client {
+		commonClient := &sdkcommon.Client{}
+		patches.ApplyMethodFunc(commonClient, "Send", func(request tchttp.Request, response tchttp.Response) error {
+			raw, e := sdkjson.Marshal(request)
+			if e != nil {
+				return e
+			}
+
+			return sdkjson.Unmarshal(raw, &sentBody)
+		})
+
+		return commonClient
+	})
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		cleared := tkeImageCacheTestItem()
+		cleared.ImageCacheName = tkeImageCacheStr(tkeImageCacheTestRenamedName)
+		cleared.Tags = nil
+
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{cleared},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	plannedModel := tkeImageCacheTestModel()
+	plannedModel.ImageCacheName = types.StringValue(tkeImageCacheTestRenamedName)
+	plannedModel.Tags = types.ListNull(tkeImageCacheTagAttrType())
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, tkeImageCacheTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if sentBody == nil {
+		t.Fatal("UpdateImageCache must be called")
+	}
+	if name, _ := sentBody["ImageCacheName"].(string); name != tkeImageCacheTestRenamedName {
+		t.Errorf("request body ImageCacheName = %v, want %q", sentBody["ImageCacheName"], tkeImageCacheTestRenamedName)
+	}
+	if tags, ok := sentBody["Tags"]; !ok {
+		t.Errorf("request body %v does not carry Tags; an explicit empty array is required to clear the cloud-side tags", sentBody)
+	} else if list, isList := tags.([]interface{}); !isList || len(list) != 0 {
+		t.Errorf("request body Tags = %v, want an explicit empty array", tags)
+	}
+	if creds, ok := sentBody["ImageRegistryCredentials"]; ok {
+		t.Errorf("request body ImageRegistryCredentials = %v, want it unset (unchanged)", creds)
 	}
 }
 
