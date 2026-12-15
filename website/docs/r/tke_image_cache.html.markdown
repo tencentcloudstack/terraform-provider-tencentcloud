@@ -11,6 +11,8 @@ description: |-
 
 Provides a resource to manage a TKE image cache.
 
+~> **NOTE:** `tencentcloud_tke_image_cache` does not support `terraform import`: DescribeImageCaches does not return `subnet_id` / `vpc_id`, which are required and force replacement, so an imported state would always plan a rebuild of the billed image cache. Keep the resource definition under version control and create it with Terraform.
+
 ## Example Usage
 
 ```hcl
@@ -36,6 +38,11 @@ resource "tencentcloud_tke_image_cache" "example" {
       value = "terraform"
     },
   ]
+
+  timeouts {
+    create = "30m"
+    update = "30m"
+  }
 }
 ```
 
@@ -51,13 +58,13 @@ The following arguments are supported:
 * `existed_eip_id` - (Optional, String) An existing EIP to be bound to the container instance. UpdateImageCache does not accept it, so a change forces replacement.
 * `image_cache_name` - (Optional, String) Name of the image cache. UpdateImageCache accepts it as well, so a change is applied in place.
 * `image_cache_size` - (Optional, Int) Size of the image cache in GiB. Default value: 20 GiB. For the value range, see the size limit of the high-performance cloud disk type in [Cloud Disk Types](https://cloud.tencent.com/document/product/362/2353). UpdateImageCache accepts it as well, so a change is applied in place.
-* `image_registry_credentials` - (Optional, List) Array of image registry credentials. UpdateImageCache accepts it as well, so a change is applied in place. Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource.
+* `image_registry_credentials` - (Optional, List) Array of image registry credentials. UpdateImageCache accepts it as well, so a change is applied in place. Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource (which recreates the billed image cache build instance and snapshot).
 * `registry_http_end_point_list` - (Optional, List) Use the HTTP protocol when pulling images from the specified image registries, e.g. `["harbor.example.com"]`. UpdateImageCache does not accept it, so a change forces replacement.
 * `registry_skip_verify_list` - (Optional, List) Do not verify the certificate when pulling images from the specified image registries, e.g. `["harbor.example.com"]`. UpdateImageCache does not accept it, so a change forces replacement.
 * `resolve_config` - (Optional, String) DNS on the host of the container instance during the custom image cache building process, e.g. "nameserver 4.4.4.4\nnameserver 8.8.8.8". UpdateImageCache does not accept it, so a change forces replacement.
 * `retention_days` - (Optional, Int) Retention period of the image cache in days. It is automatically cleaned up after it expires. Default value: 0, which means it never expires. UpdateImageCache accepts it as well, so a change is applied in place.
 * `security_group_ids` - (Optional, List) List of security group IDs. UpdateImageCache accepts it as well, so a change is applied in place.
-* `tags` - (Optional, List) Tencent Cloud tags. UpdateImageCache accepts them as well, so a change is applied in place. Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource.
+* `tags` - (Optional, List) Tencent Cloud tags. UpdateImageCache accepts them as well, so a change is applied in place. Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource (which recreates the billed image cache build instance and snapshot).
 
 The `auto_create_eip_attribute` object supports the following:
 
@@ -95,12 +102,3 @@ This resource interacts with the following TencentCloud APIs:
   - [DescribeImageCaches](https://www.tencentcloud.com/search/?wd=DescribeImageCaches&type=document&lang=en)
   - [UpdateImageCache](https://www.tencentcloud.com/search/?wd=UpdateImageCache&type=document&lang=en)
 * Delete: [DeleteImageCaches](https://www.tencentcloud.com/search/?wd=DeleteImageCaches&type=document&lang=en)
-
-## Import
-
-TKE image cache can be imported using the id, e.g.
-
-```
-terraform import tencentcloud_tke_image_cache.example imgcache-12345678
-```
-

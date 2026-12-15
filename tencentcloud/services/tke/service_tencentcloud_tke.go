@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"time"
 
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	svccvm "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cvm"
@@ -4736,6 +4737,14 @@ func (me *TkeService) UpdateImageCache(ctx context.Context, request *tke.UpdateI
 		ratelimit.Check(request.GetAction())
 		result, e := me.client.UseTkeV20180525Client().UpdateImageCache(request)
 		if e != nil {
+			// UpdateImageCache intermittently answers `InternalError: Please
+			// try again later` while the cache is still Pending (the API is
+			// rebuilding the instance). Retry that code within the write
+			// retry timeout instead of failing the apply.
+			if isTkeImageCacheRetryableInternalError(e) {
+				return resource.RetryableError(e)
+			}
+
 			return tccommon.RetryError(e)
 		} else {
 			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
@@ -4750,6 +4759,84 @@ func (me *TkeService) UpdateImageCache(ctx context.Context, request *tke.UpdateI
 
 	if errRet != nil {
 		log.Printf("[CRITAL]%s update image cache failed, reason:%+v", logId, errRet)
+	}
+
+	return
+}
+
+// tkeImageCacheStatusReady / tkeImageCacheStatusPending / ... are the Status
+// values DescribeImageCaches reports for an image cache. Only Ready means the
+// cache can be used or updated; Pending / Updating are the transient states of
+// a create / update.
+const (
+	tkeImageCacheStatusPending      = "Pending"
+	tkeImageCacheStatusReady        = "Ready"
+	tkeImageCacheStatusFailed       = "Failed"
+	tkeImageCacheStatusUpdating     = "Updating"
+	tkeImageCacheStatusUpdateFailed = "UpdateFailed"
+)
+
+// isTkeImageCacheRetryableInternalError reports whether an UpdateImageCache
+// error is the transient `InternalError` the cloud answers while the cache is
+// still Pending. Only the message documented on the real API is retried: a
+// permanent InternalError keeps its normal non-retryable classification.
+func isTkeImageCacheRetryableInternalError(err error) bool {
+	if err == nil {
+		return false
+	}
+
+	return strings.Contains(err.Error(), "InternalError") &&
+		(strings.Contains(err.Error(), "Please try again later") || strings.Contains(err.Error(), "try again later"))
+}
+
+// WaitTkeImageCacheReady waits until the image cache reaches Status=Ready, the
+// terminal state after Create / Update. The API is asynchronous (create moves
+// Pending -> Ready, update moves Updating -> Ready; both take minutes in real
+// deployments), so the caller waits here (and, for Update, BEFORE calling
+// UpdateImageCache: the cloud answers a transient InternalError while the
+// cache is still Pending).
+//
+// Failed / UpdateFailed are terminal failures and reported immediately.
+func (me *TkeService) WaitTkeImageCacheReady(ctx context.Context, imageCacheId string, timeout time.Duration) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	errRet = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check("DescribeImageCaches")
+
+		describeImageCachesRequest := tke.NewDescribeImageCachesRequest()
+		describeImageCachesRequest.ImageCacheIds = []*string{helper.String(imageCacheId)}
+
+		result, e := me.client.UseTkeV20180525Client().DescribeImageCaches(describeImageCachesRequest)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe image cache %s failed, Response is nil.", imageCacheId))
+		}
+
+		item := findTkeImageCache(result.Response.ImageCaches, imageCacheId)
+		if item == nil {
+			return resource.NonRetryableError(fmt.Errorf("image cache %s was not found while waiting for it to be ready", imageCacheId))
+		}
+
+		status := ""
+		if item.Status != nil {
+			status = *item.Status
+		}
+
+		switch status {
+		case tkeImageCacheStatusReady:
+			return nil
+		case tkeImageCacheStatusFailed, tkeImageCacheStatusUpdateFailed:
+			return resource.NonRetryableError(fmt.Errorf("image cache %s failed, status is %s", imageCacheId, status))
+		default:
+			return resource.RetryableError(fmt.Errorf("image cache %s status is %s, waiting for %s", imageCacheId, status, tkeImageCacheStatusReady))
+		}
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s wait image cache %s ready failed, reason:%+v\n", logId, imageCacheId, errRet)
 	}
 
 	return

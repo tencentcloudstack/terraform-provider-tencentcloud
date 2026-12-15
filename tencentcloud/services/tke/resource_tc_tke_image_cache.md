@@ -1,5 +1,7 @@
 Provides a resource to manage a TKE image cache.
 
+~> **NOTE:** `tencentcloud_tke_image_cache` does not support `terraform import`: DescribeImageCaches does not return `subnet_id` / `vpc_id`, which are required and force replacement, so an imported state would always plan a rebuild of the billed image cache. Keep the resource definition under version control and create it with Terraform.
+
 Example Usage
 
 ```hcl
@@ -25,13 +27,10 @@ resource "tencentcloud_tke_image_cache" "example" {
       value = "terraform"
     },
   ]
+
+  timeouts {
+    create = "30m"
+    update = "30m"
+  }
 }
-```
-
-Import
-
-TKE image cache can be imported using the id, e.g.
-
-```
-terraform import tencentcloud_tke_image_cache.example imgcache-12345678
 ```

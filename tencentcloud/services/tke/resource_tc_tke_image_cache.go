@@ -3,7 +3,9 @@ package tke
 import (
 	"context"
 	"fmt"
+	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -24,9 +26,14 @@ import (
 )
 
 // Compile-time interface assertions.
+//
+// The resource deliberately does NOT support `terraform import`: DescribeImageCaches
+// does not return `subnet_id` / `vpc_id`, which are Required + RequiresReplace, so an
+// imported state would always plan a forced replacement (recreating a billed image
+// cache). A resource without ResourceWithImportState is rejected by Terraform with a
+// clear "does not support import" error instead of silently destroying the cache.
 var (
-	_ resource.ResourceWithConfigure   = &TkeImageCacheResource{}
-	_ resource.ResourceWithImportState = &TkeImageCacheResource{}
+	_ resource.ResourceWithConfigure = &TkeImageCacheResource{}
 )
 
 // NewTkeImageCacheResource is the factory referenced by
@@ -39,13 +46,14 @@ func NewTkeImageCacheResource() resource.Resource {
 // tencentcloud_tke_image_cache.
 type TkeImageCacheResource struct {
 	fw.ResourceWithConfigure
-	fw.WithImportByID
 }
 
 // TkeImageCacheResourceModel maps the schema attributes; each attribute
 // appears exactly once.
 type TkeImageCacheResourceModel struct {
 	Id types.String `tfsdk:"id"`
+
+	Timeouts timeouts.Value `tfsdk:"timeouts"`
 
 	Images                   types.List   `tfsdk:"images"`
 	SubnetId                 types.String `tfsdk:"subnet_id"`
@@ -90,9 +98,12 @@ func (r *TkeImageCacheResource) Metadata(_ context.Context, _ resource.MetadataR
 	resp.TypeName = "tencentcloud_tke_image_cache"
 }
 
-func (r *TkeImageCacheResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (r *TkeImageCacheResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Provides a resource to manage a TKE image cache.",
+		Blocks: map[string]schema.Block{
+			"timeouts": tkeImageCacheTimeoutsBlock(ctx),
+		},
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
@@ -143,7 +154,7 @@ func (r *TkeImageCacheResource) Schema(_ context.Context, _ resource.SchemaReque
 				// cloud (or ignored while Pending). Clearing therefore replaces
 				// the cache, which is created without credentials.
 				Optional:    true,
-				Description: "Array of image registry credentials. UpdateImageCache accepts it as well, so a change is applied in place. Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource.",
+				Description: "Array of image registry credentials. UpdateImageCache accepts it as well, so a change is applied in place. Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource (which recreates the billed image cache build instance and snapshot).",
 				PlanModifiers: []planmodifier.List{
 					tkeImageCacheListClearReplaces{},
 				},
@@ -253,7 +264,7 @@ func (r *TkeImageCacheResource) Schema(_ context.Context, _ resource.SchemaReque
 				// the cloud clears every list omitted from that request, so Update
 				// re-sends the planned tags together with the new images.
 				Optional:    true,
-				Description: "Tencent Cloud tags. UpdateImageCache accepts them as well, so a change is applied in place. Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource.",
+				Description: "Tencent Cloud tags. UpdateImageCache accepts them as well, so a change is applied in place. Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource (which recreates the billed image cache build instance and snapshot).",
 				PlanModifiers: []planmodifier.List{
 					tkeImageCacheListClearReplaces{},
 				},
@@ -272,6 +283,33 @@ func (r *TkeImageCacheResource) Schema(_ context.Context, _ resource.SchemaReque
 			},
 		},
 	}
+}
+
+// defaultTkeImageCacheAsyncTimeout is the built-in maximum duration to wait for
+// the image cache to become Ready (a create moves Pending -> Ready, an update
+// moves Updating -> Ready; real deployments take minutes) when the practitioner
+// does not override it through the `timeouts` block.
+const defaultTkeImageCacheAsyncTimeout = 30 * time.Minute
+
+// tkeImageCacheTimeoutsBlock builds the `timeouts` block from the official
+// terraform-plugin-framework-timeouts module. That module leaves the block
+// itself undescribed (only the attributes carry descriptions), so the block
+// description is restored here to keep the schema self-explanatory.
+func tkeImageCacheTimeoutsBlock(ctx context.Context) schema.Block {
+	block := timeouts.Block(ctx, timeouts.Opts{
+		Create:            true,
+		Update:            true,
+		CreateDescription: "A string that can be parsed as a duration (https://pkg.go.dev/time#ParseDuration), e.g. `30m`. It limits how long to wait for the image cache to become Ready after creation. Default is `30m`.",
+		UpdateDescription: "A string that can be parsed as a duration (https://pkg.go.dev/time#ParseDuration), e.g. `30m`. It limits how long to wait for the image cache to become Ready after an in-place update. Default is `30m`.",
+	})
+
+	if nested, ok := block.(schema.SingleNestedBlock); ok {
+		nested.Description = "The timeouts block allows you to specify the timeout for the create/update operations."
+
+		return nested
+	}
+
+	return block
 }
 
 // Create handles `terraform apply` for new resources.
@@ -304,11 +342,14 @@ func (r *TkeImageCacheResource) Create(ctx context.Context, req resource.CreateR
 
 	service := NewTkeService(r.Client())
 
-	// TODO(human): CreateImageCache returns no task id and the codegen input marks
-	// it synchronous (async_info is empty), so no wait is generated here. The
-	// image cache status still moves Pending -> Ready asynchronously (see the
-	// DescribeImageCaches Status values), so decide whether a status-based wait
-	// (with a `timeouts.create` stage) should be added.
+	// The timeout is resolved BEFORE the write API so a malformed duration
+	// fails the apply without any cloud-side effect.
+	timeout, timeoutDiags := plan.Timeouts.Create(ctx, defaultTkeImageCacheAsyncTimeout)
+	resp.Diagnostics.Append(timeoutDiags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	imageCacheId, err := service.CreateImageCache(ctx, createImageCacheRequest)
 	if err != nil {
 		resp.Diagnostics.AddError(
@@ -340,6 +381,19 @@ func (r *TkeImageCacheResource) Create(ctx context.Context, req resource.CreateR
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// CreateImageCache is asynchronous: the cache moves Pending -> Ready and the
+	// cloud rejects operations on a cache that is not Ready yet. Wait for Ready
+	// BEFORE the read-back so a partial failure still leaves a destroyable
+	// resource in state.
+	if err := service.WaitTkeImageCacheReady(ctx, imageCacheId, timeout); err != nil {
+		resp.Diagnostics.AddError(
+			"Error waiting for TKE image cache to be ready",
+			fmt.Sprintf("image cache %s did not become Ready: %v", imageCacheId, err),
+		)
+
 		return
 	}
 
@@ -422,6 +476,14 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 	imageCacheId := state.Id.ValueString()
 
 	service := NewTkeService(r.Client())
+
+	// The timeout is resolved BEFORE the write API so a malformed duration fails
+	// the apply without any cloud-side effect.
+	timeout, timeoutDiags := plan.Timeouts.Update(ctx, defaultTkeImageCacheAsyncTimeout)
+	resp.Diagnostics.Append(timeoutDiags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	// Call the write API only when an attribute it covers changed. Every other
 	// configurable attribute carries a replace plan modifier, so it never
@@ -529,15 +591,31 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 	}
 
 	if updated {
-		// TODO(human): UpdateImageCache returns no task id and the codegen input
-		// marks it synchronous (async_info is empty), so no wait is generated here.
-		// The image cache status still moves Updating -> Ready asynchronously;
-		// decide whether a status-based wait (with a `timeouts.update` stage)
-		// should be added.
+		// UpdateImageCache is asynchronous (Updating -> Ready) and the cloud
+		// intermittently answers `InternalError: Please try again later` while the
+		// cache is still Pending, so wait for Ready BEFORE the write and after it.
+		if err := service.WaitTkeImageCacheReady(ctx, imageCacheId, timeout); err != nil {
+			resp.Diagnostics.AddError(
+				"Error waiting for TKE image cache to be ready before update",
+				fmt.Sprintf("image cache %s is not Ready: %v", imageCacheId, err),
+			)
+
+			return
+		}
+
 		if err := service.UpdateImageCache(ctx, updateImageCacheRequest); err != nil {
 			resp.Diagnostics.AddError(
 				"Error updating TKE image cache",
 				fmt.Sprintf("UpdateImageCache failed: %v", err),
+			)
+
+			return
+		}
+
+		if err := service.WaitTkeImageCacheReady(ctx, imageCacheId, timeout); err != nil {
+			resp.Diagnostics.AddError(
+				"Error waiting for TKE image cache to be ready after update",
+				fmt.Sprintf("image cache %s did not become Ready: %v", imageCacheId, err),
 			)
 
 			return
@@ -612,6 +690,11 @@ func tkeImageCacheListIsEmpty(v types.List) bool {
 // an explicit empty JSON array is rejected by the cloud (InternalError while
 // Ready) or silently ignored (while Pending). Removing the list therefore
 // replaces the cache, which is created without the members.
+//
+// Cost warning for practitioners: a replacement creates a new image cache, so
+// a "clear one list" change rebuilds the billed build instance (2C4G pod) and a
+// new snapshot. Remove the whole `resource` block instead when the cache is no
+// longer needed.
 type tkeImageCacheListClearReplaces struct{}
 
 func (tkeImageCacheListClearReplaces) Description(_ context.Context) string {

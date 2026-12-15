@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/agiledragon/gomonkey/v2"
+	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -53,6 +54,7 @@ func tkeImageCacheUint64(v uint64) *uint64 { return &v }
 func tkeImageCacheTestItem() *tkev20180525.ImageCache {
 	return &tkev20180525.ImageCache{
 		ImageCacheId:   tkeImageCacheStr(tkeImageCacheTestId),
+		Status:         tkeImageCacheStr("Ready"),
 		ImageCacheName: tkeImageCacheStr(tkeImageCacheTestName),
 		ImageCacheSize: tkeImageCacheUint64(uint64(tkeImageCacheTestSize)),
 		Images:         []*string{tkeImageCacheStr(tkeImageCacheTestImage)},
@@ -74,7 +76,8 @@ func tkeImageCacheTestItem() *tkev20180525.ImageCache {
 // tkeImageCacheTestModel builds the terraform model used for plan/state.
 func tkeImageCacheTestModel() svtke.TkeImageCacheResourceModel {
 	return svtke.TkeImageCacheResourceModel{
-		Id: types.StringValue(tkeImageCacheTestId),
+		Id:       types.StringValue(tkeImageCacheTestId),
+		Timeouts: tkeImageCacheTestTimeouts(),
 		Images: types.ListValueMust(types.StringType, []attr.Value{
 			types.StringValue(tkeImageCacheTestImage),
 		}),
@@ -120,6 +123,27 @@ func tkeImageCacheTestUnknownComputed(m svtke.TkeImageCacheResourceModel) svtke.
 	m.Tags = types.ListUnknown(tkeImageCacheTagAttrType())
 
 	return m
+}
+
+// tkeImageCacheTimeoutsAttrTypes mirrors the attribute types of the timeouts
+// block declared by the resource schema.
+func tkeImageCacheTimeoutsAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"create": types.StringType,
+		"update": types.StringType,
+	}
+}
+
+// tkeImageCacheTestTimeouts builds a timeouts value with a short duration: the
+// wait path is exercised without ever waiting at minute scale.
+func tkeImageCacheTestTimeouts() resourcetimeouts.Value {
+	return resourcetimeouts.Value{Object: types.ObjectValueMust(
+		tkeImageCacheTimeoutsAttrTypes(),
+		map[string]attr.Value{
+			"create": types.StringValue("5s"),
+			"update": types.StringValue("5s"),
+		},
+	)}
 }
 
 // tkeImageCacheCredentialAttrType mirrors the attribute types of one
@@ -1002,6 +1026,144 @@ func TestTkeImageCacheUpdateWithoutChanges(t *testing.T) {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
 	assertTkeImageCacheModel(t, got)
+}
+
+// TestTkeImageCacheCreateWaitsForReady verifies Create waits for Status=Ready
+// before the read-back: the cloud API is asynchronous (Pending -> Ready) and
+// rejects operations on a cache that is not Ready yet.
+func TestTkeImageCacheCreateWaitsForReady(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(tkeClient, "CreateImageCache", func(req *tkev20180525.CreateImageCacheRequest) (*tkev20180525.CreateImageCacheResponse, error) {
+		return &tkev20180525.CreateImageCacheResponse{Response: &tkev20180525.CreateImageCacheResponseParams{
+			ImageCacheId: tkeImageCacheStr(tkeImageCacheTestId),
+			RequestId:    tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	describeCalls := 0
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		describeCalls++
+		item := tkeImageCacheTestItem()
+		if describeCalls == 1 {
+			item.Status = tkeImageCacheStr("Pending")
+		}
+
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{item},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := tkeImageCacheTestModel()
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	// 1st describe = the wait poll (Pending), 2nd = the wait poll (Ready),
+	// 3rd = the read-back after the wait.
+	if describeCalls < 3 {
+		t.Errorf("DescribeImageCaches called %d time(s), want at least 3 (wait Pending -> Ready, then read back)", describeCalls)
+	}
+}
+
+// TestTkeImageCacheCreateWaitFailedStatus verifies a terminal Failed status
+// surfaces as an apply error instead of waiting for the timeout.
+func TestTkeImageCacheCreateWaitFailedStatus(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(tkeClient, "CreateImageCache", func(req *tkev20180525.CreateImageCacheRequest) (*tkev20180525.CreateImageCacheResponse, error) {
+		return &tkev20180525.CreateImageCacheResponse{Response: &tkev20180525.CreateImageCacheResponseParams{
+			ImageCacheId: tkeImageCacheStr(tkeImageCacheTestId),
+			RequestId:    tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		item := tkeImageCacheTestItem()
+		item.Status = tkeImageCacheStr("Failed")
+
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{item},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := tkeImageCacheTestModel()
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if !createResp.Diagnostics.HasError() {
+		t.Fatal("Create should fail when the image cache reaches the Failed status")
+	}
+}
+
+// TestTkeImageCacheUpdateRetriesTransientInternalError verifies that the
+// transient `InternalError: Please try again later` the cloud answers while the
+// cache is still Pending is retried inside UpdateImageCache instead of failing
+// the apply.
+func TestTkeImageCacheUpdateRetriesTransientInternalError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	calls := 0
+	patches.ApplyMethodFunc(tkeClient, "UpdateImageCache", func(req *tkev20180525.UpdateImageCacheRequest) (*tkev20180525.UpdateImageCacheResponse, error) {
+		calls++
+		if calls == 1 {
+			return nil, fmt.Errorf("InternalError: Please try again later")
+		}
+
+		return &tkev20180525.UpdateImageCacheResponse{Response: &tkev20180525.UpdateImageCacheResponseParams{
+			RequestId: tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{tkeImageCacheTestItem()},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	plannedModel := tkeImageCacheTestModel()
+	plannedModel.ImageCacheName = types.StringValue(tkeImageCacheTestRenamedName)
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, tkeImageCacheTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+	if calls < 2 {
+		t.Errorf("UpdateImageCache called %d time(s), want at least 2 (the transient InternalError must be retried)", calls)
+	}
+}
+
+// TestTkeImageCacheResourceDoesNotSupportImport verifies that the resource does
+// not implement ResourceWithImportState: DescribeImageCaches does not return
+// subnet_id / vpc_id (Required + RequiresReplace), so an imported state would
+// always plan a forced replacement. Terraform then rejects `terraform import`
+// with a clear error instead of silently destroying the billed image cache.
+func TestTkeImageCacheResourceDoesNotSupportImport(t *testing.T) {
+	if _, ok := svtke.NewTkeImageCacheResource().(resource.ResourceWithImportState); ok {
+		t.Fatal("TkeImageCacheResource must not implement ResourceWithImportState (import would always force a replacement)")
+	}
 }
 
 // TestTkeImageCacheDeleteSuccess verifies Delete sends the tracked id.
