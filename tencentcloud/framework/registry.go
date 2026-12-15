@@ -35,6 +35,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/antiddos"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/bdrc"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cam"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cetcd"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/config"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cos"
 	crs "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/crs"
@@ -116,6 +117,7 @@ var functionsMap = map[string]func() function.Function{}
 // ephemeralResourcesMap maps every framework ephemeral resource type name to its
 // factory.
 var ephemeralResourcesMap = map[string]func() ephemeral.EphemeralResource{
+	"tencentcloud_cetcd_credential":   cetcd.NewCetcdCredentialEphemeralResource,
 	"tencentcloud_ssm_secret_version": ssm.NewSsmSecretVersionEphemeralResource,
 }
 

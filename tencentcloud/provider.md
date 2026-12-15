@@ -2991,3 +2991,7 @@ Resource
 tencentcloud_makers_project
 tencentcloud_makers_project_envs
 tencentcloud_makers_zone_custom_domain
+
+Cloud Native etcd(CETCD)
+Ephemeral Resource
+tencentcloud_cetcd_credential
