@@ -128,6 +128,132 @@ func (me *DatabuddyService) UpdateAnalysisSpace(ctx context.Context, request *da
 	return
 }
 
+// CreateWorkspace creates a workspace and returns the new workspace id (the
+// create API is synchronous).
+func (me *DatabuddyService) CreateWorkspace(ctx context.Context, request *databuddyv20260715.CreateWorkspaceRequest) (workspaceId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.CreateWorkspaceResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().CreateWorkspace(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create databuddy workspace failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create databuddy workspace failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Data == nil || response.Response.Data.WorkspaceId == nil {
+		err = fmt.Errorf("api %s returns empty workspace id", request.GetAction())
+		return
+	}
+
+	workspaceId = *response.Response.Data.WorkspaceId
+	return
+}
+
+// GetWorkspace describes one workspace by its id (exact lookup). A nil data
+// item is judged "not found" by the caller; error codes get no
+// second-guessing here.
+func (me *DatabuddyService) GetWorkspace(ctx context.Context, request *databuddyv20260715.GetWorkspaceRequest) (data *databuddyv20260715.GetWorkspaceRsp, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.GetWorkspaceResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().GetWorkspace(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("get databuddy workspace failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s get databuddy workspace failed, reason:%+v", logId, err)
+		return
+	}
+
+	data = response.Response.Data
+	return
+}
+
+// UpdateWorkspace updates a workspace (the update API is synchronous).
+func (me *DatabuddyService) UpdateWorkspace(ctx context.Context, request *databuddyv20260715.UpdateWorkspaceRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().UpdateWorkspace(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("update databuddy workspace failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s update databuddy workspace failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DeleteWorkspace deletes a workspace (the delete API is synchronous).
+func (me *DatabuddyService) DeleteWorkspace(ctx context.Context, request *databuddyv20260715.DeleteWorkspaceRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().DeleteWorkspace(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete databuddy workspace failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete databuddy workspace failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
 // DeleteAnalysisSpace deletes an analysis space (the delete API is
 // synchronous).
 func (me *DatabuddyService) DeleteAnalysisSpace(ctx context.Context, request *databuddyv20260715.DeleteAnalysisSpaceRequest) (err error) {
