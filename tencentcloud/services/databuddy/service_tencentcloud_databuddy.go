@@ -101,6 +101,62 @@ func (me *DatabuddyService) GetAnalysisSpace(ctx context.Context, request *datab
 	return
 }
 
+// ListConsoleRoles queries the console roles. The API pages (PageNumber /
+// PageSize), so this method carries the paging loop internally and returns
+// the complete list; the TotalCount is an internal paging detail and never
+// part of the return value.
+func (me *DatabuddyService) ListConsoleRoles(ctx context.Context, request *databuddyv20260715.ListConsoleRolesRequest) (roles []*databuddyv20260715.ConsoleRoleInfo, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.ListConsoleRolesResponse
+		pageNum  = int64(1)
+		pageSize = int64(100)
+	)
+
+	roles = make([]*databuddyv20260715.ConsoleRoleInfo, 0)
+
+	for {
+		request.PageNumber = &pageNum
+		request.PageSize = &pageSize
+
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseDatabuddyV20260715Client().ListConsoleRoles(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("list databuddy console roles failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s list databuddy console roles failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if response.Response.Data == nil || len(response.Response.Data.Items) < 1 {
+			break
+		}
+
+		roles = append(roles, response.Response.Data.Items...)
+
+		if len(response.Response.Data.Items) < int(pageSize) {
+			break
+		}
+
+		pageNum += 1
+	}
+
+	return
+}
+
 // UpdateAnalysisSpace updates an analysis space (the update API is
 // synchronous).
 func (me *DatabuddyService) UpdateAnalysisSpace(ctx context.Context, request *databuddyv20260715.UpdateAnalysisSpaceRequest) (err error) {

@@ -2999,5 +2999,8 @@ tencentcloud_makers_project_envs
 tencentcloud_makers_zone_custom_domain
 
 DataBuddy(databuddy)
+Data Source
+tencentcloud_databuddy_console_roles
+
 Resource
 tencentcloud_databuddy_analysis_space
