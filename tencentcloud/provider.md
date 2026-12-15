@@ -3001,3 +3001,6 @@ tencentcloud_makers_zone_custom_domain
 DataBuddy(databuddy)
 Resource
 tencentcloud_databuddy_analysis_space
+
+Action
+tencentcloud_databuddy_unbind_workflow_bundle
