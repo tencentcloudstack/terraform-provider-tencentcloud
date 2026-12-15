@@ -1,5 +1,5 @@
 ---
-subcategory: "Cloud Native etcd(CETCD)"
+subcategory: "Cloud Native Etcd(CETCD)"
 layout: "tencentcloud"
 page_title: "TencentCloud: tencentcloud_cetcd_credential"
 sidebar_current: "docs-tencentcloud-ephemeral_resource-cetcd_credential"
