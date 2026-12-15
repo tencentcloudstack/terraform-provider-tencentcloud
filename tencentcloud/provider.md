@@ -2762,6 +2762,11 @@ tencentcloud_bi_datasource_cloud
 tencentcloud_bi_embed_token_apply
 tencentcloud_bi_embed_interval_apply
 
+Cloud Native Etcd(CETCD)
+Data Source
+tencentcloud_cetcd_available_versions
+tencentcloud_cetcd_quota
+
 CDWPG
 Data Source
 tencentcloud_cdwpg_instances
@@ -2991,7 +2996,3 @@ Resource
 tencentcloud_makers_project
 tencentcloud_makers_project_envs
 tencentcloud_makers_zone_custom_domain
-
-Cloud Native etcd(cetcd)
-Data Source
-tencentcloud_cetcd_quota
