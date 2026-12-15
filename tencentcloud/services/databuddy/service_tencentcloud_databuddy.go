@@ -154,3 +154,130 @@ func (me *DatabuddyService) DeleteAnalysisSpace(ctx context.Context, request *da
 
 	return
 }
+
+// CreateFolder creates a knowledge folder and returns the new folder id (the
+// create API is synchronous).
+func (me *DatabuddyService) CreateFolder(ctx context.Context, request *databuddyv20260715.CreateFolderRequest) (folderId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.CreateFolderResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().CreateFolder(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create databuddy folder failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create databuddy folder failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Data == nil || response.Response.Data.FolderId == nil {
+		err = fmt.Errorf("api %s returns empty folder id", request.GetAction())
+		return
+	}
+
+	folderId = *response.Response.Data.FolderId
+	return
+}
+
+// GetFolder describes one folder by its locator (exact lookup). A nil folder
+// item is judged "not found" by the caller; error codes get no
+// second-guessing here.
+func (me *DatabuddyService) GetFolder(ctx context.Context, request *databuddyv20260715.GetFolderRequest) (data *databuddyv20260715.GetFolderRsp, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.GetFolderResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().GetFolder(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("get databuddy folder failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s get databuddy folder failed, reason:%+v", logId, err)
+		return
+	}
+
+	data = response.Response.Data
+	return
+}
+
+// UpdateFolder updates a folder (rename / move; the update API is
+// synchronous).
+func (me *DatabuddyService) UpdateFolder(ctx context.Context, request *databuddyv20260715.UpdateFolderRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().UpdateFolder(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("update databuddy folder failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s update databuddy folder failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DeleteFolder deletes a folder (the delete API is synchronous).
+func (me *DatabuddyService) DeleteFolder(ctx context.Context, request *databuddyv20260715.DeleteFolderRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().DeleteFolder(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete databuddy folder failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete databuddy folder failed, reason:%+v", logId, err)
+	}
+
+	return
+}
