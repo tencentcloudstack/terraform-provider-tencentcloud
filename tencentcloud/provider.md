@@ -2999,5 +2999,7 @@ tencentcloud_makers_project_envs
 tencentcloud_makers_zone_custom_domain
 
 DataBuddy(databuddy)
+Data Source
+tencentcloud_databuddy_workflow_task_runs
 Resource
 tencentcloud_databuddy_analysis_space

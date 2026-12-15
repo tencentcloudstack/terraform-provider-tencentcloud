@@ -154,3 +154,91 @@ func (me *DatabuddyService) DeleteAnalysisSpace(ctx context.Context, request *da
 
 	return
 }
+
+// ListWorkflowTaskRuns queries the workflow task run history list (the API is
+// paged, so the method loops internally and returns the full list).
+func (me *DatabuddyService) ListWorkflowTaskRuns(ctx context.Context, request *databuddyv20260715.ListWorkflowTaskRunsRequest) (taskRuns []*databuddyv20260715.WorkflowTaskRun, err error) {
+	var (
+		logId      = tccommon.GetLogId(ctx)
+		response   *databuddyv20260715.ListWorkflowTaskRunsResponse
+		pageNumber = int64(1)
+		pageSize   = int64(200)
+	)
+
+	taskRuns = make([]*databuddyv20260715.WorkflowTaskRun, 0)
+
+	for {
+		request.PageNumber = &pageNumber
+		request.PageSize = &pageSize
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseDatabuddyV20260715Client().ListWorkflowTaskRuns(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("list databuddy workflow task runs failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s list databuddy workflow task runs failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if response.Response.Data == nil || len(response.Response.Data.Items) < 1 {
+			break
+		}
+
+		taskRuns = append(taskRuns, response.Response.Data.Items...)
+
+		if len(response.Response.Data.Items) < int(pageSize) {
+			break
+		}
+
+		pageNumber += 1
+	}
+
+	return
+}
+
+// GetWorkflowTaskRun describes one workflow task run by its id (exact lookup).
+// A nil data item is judged "not found" by the caller; error codes get no
+// second-guessing here.
+func (me *DatabuddyService) GetWorkflowTaskRun(ctx context.Context, request *databuddyv20260715.GetWorkflowTaskRunRequest) (data *databuddyv20260715.GetWorkflowTaskRunRsp, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.GetWorkflowTaskRunResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().GetWorkflowTaskRun(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("get databuddy workflow task run failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s get databuddy workflow task run failed, reason:%+v", logId, err)
+		return
+	}
+
+	data = response.Response.Data
+	return
+}
