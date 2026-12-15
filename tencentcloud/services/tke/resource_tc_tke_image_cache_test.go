@@ -982,8 +982,8 @@ func TestTkeImageCacheUpdateNullListsWithoutChangeIsNoop(t *testing.T) {
 	if captured == nil || captured.ImageCacheName == nil || *captured.ImageCacheName != tkeImageCacheTestRenamedName {
 		t.Errorf("update request image_cache_name = %v, want the renamed %q", captured.ImageCacheName, tkeImageCacheTestRenamedName)
 	}
-	if captured.SecurityGroupIds != nil {
-		t.Errorf("update request security_group_ids = %v, want it unset (the null lists are unchanged and must not be sent)", captured.SecurityGroupIds)
+	if captured.SecurityGroupIds == nil || len(captured.SecurityGroupIds) != 2 {
+		t.Errorf("update request security_group_ids = %v, want the unchanged 2 members (the cloud clears every list omitted from an update)", captured.SecurityGroupIds)
 	}
 
 	var got svtke.TkeImageCacheResourceModel
@@ -1182,6 +1182,69 @@ func TestTkeImageCacheUpdateKeepsSecurityGroupsWithOtherChange(t *testing.T) {
 	}
 	if len(captured.SecurityGroupIds) != 1 || *captured.SecurityGroupIds[0] != tkeImageCacheTestSecurityGroupA {
 		t.Errorf("update request security_group_ids = %v, want [%s]", captured.SecurityGroupIds, tkeImageCacheTestSecurityGroupA)
+	}
+}
+
+// TestTkeImageCacheUpdateSizeOnlyKeepsLists is the regression case for the
+// "size-only update wipes the cloud-side lists" bug (verified on the real API:
+// `{"ImageCacheId": ..., "ImageCacheSize": 25}` clears the cloud-side tags, and
+// the same applies to credentials / security groups). Every UpdateImageCache
+// write must carry the FULL desired state of the three lists, so a scalar-only
+// plan re-sends the unchanged tags / credentials / security groups.
+func TestTkeImageCacheUpdateSizeOnlyKeepsLists(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	var captured *tkev20180525.UpdateImageCacheRequest
+	patches.ApplyMethodFunc(tkeClient, "UpdateImageCache", func(req *tkev20180525.UpdateImageCacheRequest) (*tkev20180525.UpdateImageCacheResponse, error) {
+		captured = req
+
+		return &tkev20180525.UpdateImageCacheResponse{Response: &tkev20180525.UpdateImageCacheResponseParams{
+			RequestId: tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{tkeImageCacheTestItem()},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	plannedModel := tkeImageCacheTestModel()
+	plannedModel.ImageCacheSize = types.Int64Value(tkeImageCacheTestSize + 5)
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, tkeImageCacheTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("UpdateImageCache request is nil")
+	}
+	if captured.ImageCacheSize == nil || *captured.ImageCacheSize != uint64(tkeImageCacheTestSize+5) {
+		t.Errorf("update request image_cache_size = %v, want %d", captured.ImageCacheSize, tkeImageCacheTestSize+5)
+	}
+	// The three lists travel with every write; images does not (no rebuild).
+	if len(captured.Tags) != 1 || captured.Tags[0] == nil || *captured.Tags[0].Key != tkeImageCacheTestTagKey {
+		t.Errorf("update request tags = %v, want the configured %q tag (an update without tags wipes them on the cloud)", captured.Tags, tkeImageCacheTestTagKey)
+	}
+	if len(captured.ImageRegistryCredentials) != 1 || captured.ImageRegistryCredentials[0] == nil || *captured.ImageRegistryCredentials[0].Server != tkeImageCacheTestServer {
+		t.Errorf("update request image_registry_credentials = %v, want the configured entry", captured.ImageRegistryCredentials)
+	}
+	if len(captured.SecurityGroupIds) != 2 {
+		t.Errorf("update request security_group_ids = %v, want the 2 unchanged members", captured.SecurityGroupIds)
+	}
+	if captured.Images != nil {
+		t.Errorf("update request images = %v, want it unset (no rebuild without an images change)", captured.Images)
 	}
 }
 

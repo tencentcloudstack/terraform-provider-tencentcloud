@@ -156,7 +156,7 @@ func (r *TkeImageCacheResource) Schema(ctx context.Context, _ resource.SchemaReq
 				// cloud (or ignored while Pending). Clearing therefore replaces
 				// the cache, which is created without credentials.
 				Optional:    true,
-				Description: "Array of image registry credentials. UpdateImageCache accepts it as well, so a change is applied in place. Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource (which recreates the billed image cache build instance and snapshot).",
+				Description: "Array of image registry credentials. UpdateImageCache accepts it as well, so a change is applied in place. Every update re-sends the configured credentials (the cloud clears any list an update request omits). Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource (which recreates the billed image cache build instance and snapshot).",
 				PlanModifiers: []planmodifier.List{
 					tkeImageCacheListClearReplaces{},
 				},
@@ -280,7 +280,7 @@ func (r *TkeImageCacheResource) Schema(ctx context.Context, _ resource.SchemaReq
 				// the cloud clears every list omitted from that request, so Update
 				// re-sends the planned tags together with the new images.
 				Optional:    true,
-				Description: "Tencent Cloud tags. UpdateImageCache accepts them as well, so a change is applied in place. Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource (which recreates the billed image cache build instance and snapshot).",
+				Description: "Tencent Cloud tags. UpdateImageCache accepts them as well, so a change is applied in place. Every update re-sends the configured tags (the cloud clears any list an update request omits). Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource (which recreates the billed image cache build instance and snapshot).",
 				PlanModifiers: []planmodifier.List{
 					tkeImageCacheListClearReplaces{},
 				},
@@ -511,18 +511,20 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 	// marks a config-omitted Optional+Computed attribute unknown whenever the
 	// plan changes.
 	//
-	// Only the attributes that actually changed are sent, so a
-	// timeouts-only plan never triggers a no-change write. `tags` and
-	// `image_registry_credentials` are plain Optional (not Computed), which is
-	// what makes a removal plan a KNOWN null instead of "(known after apply)";
-	// a clearing plan carries `tkeImageCacheListClearReplaces` and never reaches
-	// Update (the cloud cannot clear those lists in place).
+	// Every write carries the FULL desired state of the three lists the cloud
+	// wipes when they are omitted (verified on the real API: an update without
+	// `Tags` — for a size-only change just as for an Images rebuild — clears
+	// the cloud-side tags, and the same applies to the other lists). Sending
+	// only the changed scalar would destroy cloud data the configuration still
+	// declares. `tags` and `image_registry_credentials` are plain Optional
+	// (not Computed), which is what makes a removal plan a KNOWN null instead
+	// of "(known after apply)"; a clearing plan carries
+	// `tkeImageCacheListClearReplaces` and never reaches Update (the cloud
+	// cannot clear those two lists in place).
 	//
-	// Changing `images` rebuilds the cache instance, and the cloud clears every
-	// list omitted from that request (verified on the real API: `Tags` comes
-	// back empty when an `Images` update does not carry `Tags`). Such a plan
-	// therefore carries the FULL desired state, so configured tags / credentials
-	// survive the rebuild instead of being silently wiped.
+	// `images` is only sent when it actually changed: a rebuild is expensive
+	// and the list is Required, so its planned value is always the desired
+	// state anyway.
 	imagesChanged := !plan.Images.Equal(state.Images)
 
 	updated := false
@@ -543,19 +545,31 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 		updated = true
 	}
 
-	if imagesChanged || !plan.SecurityGroupIds.Equal(state.SecurityGroupIds) {
+	securityGroupPlan := plan.SecurityGroupIds
+	if securityGroupPlan.IsUnknown() {
+		// A planned UNKNOWN (no config, another change pending) must not wipe
+		// the cloud-side list: send nothing for it and let the read-back
+		// resolve the planned value afterwards.
+		securityGroupPlan = state.SecurityGroupIds
+	}
+
+	if !securityGroupPlan.Equal(state.SecurityGroupIds) {
 		// The cloud verifiably accepts `{"SecurityGroupIds": []}` as a real
 		// clear (unlike Tags / ImageRegistryCredentials). The typed SDK
 		// request still cannot express it (the empty slice is dropped by the
 		// OmitEmpty encoder), so a clearing plan is routed through the
 		// common-request path below, which encodes an explicit empty array.
-		if tkeImageCacheListIsEmpty(plan.SecurityGroupIds) {
+		if tkeImageCacheListIsEmpty(securityGroupPlan) {
 			emptyLists = append(emptyLists, tkeImageCacheParamSecurityGroupIds)
 		} else {
-			updateImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromList[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
+			updateImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromList[string](ctx, securityGroupPlan, &resp.Diagnostics)
 		}
 
 		updated = true
+	} else if !tkeImageCacheListIsEmpty(securityGroupPlan) {
+		// Unchanged non-empty list: still sent, because the cloud clears every
+		// list omitted from an update request.
+		updateImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromList[string](ctx, securityGroupPlan, &resp.Diagnostics)
 	}
 
 	if !plan.ImageCacheName.IsUnknown() && (imagesChanged || !plan.ImageCacheName.Equal(state.ImageCacheName)) {
@@ -573,59 +587,49 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 		updated = true
 	}
 
-	if !plan.ImageRegistryCredentials.IsUnknown() && !plan.ImageRegistryCredentials.Equal(state.ImageRegistryCredentials) {
-		if tkeImageCacheListIsEmpty(plan.ImageRegistryCredentials) {
-			if !tkeImageCacheListIsEmpty(state.ImageRegistryCredentials) {
-				resp.Diagnostics.AddAttributeError(
-					path.Root("image_registry_credentials"),
-					"Cannot clear TKE image cache credentials in place",
-					"UpdateImageCache cannot clear image_registry_credentials: an empty list is rejected or ignored by the cloud. "+
-						"Removing the configuration requires replacing the resource.",
-				)
-
-				return
-			}
-
-			// Both sides are empty: nothing to clear on the cloud side. The
-			// known null plan is kept by the read-back below.
-		} else {
-			updateImageCacheRequest.ImageRegistryCredentials = tkeImageCacheExpandCredentials(ctx, plan.ImageRegistryCredentials, &resp.Diagnostics)
-			updated = true
-		}
-	} else if imagesChanged && !tkeImageCacheListIsEmpty(plan.ImageRegistryCredentials) {
-		// An Images update rebuilds the cache instance and the cloud clears
-		// every list omitted from that request, so re-send the configured
-		// credentials to keep them on the cloud side. A clearing plan never
-		// reaches Update (the schema plan modifier replaces the resource), so
-		// an empty planned list here means the state was already empty.
+	// image_registry_credentials: always part of a write. A clearing plan is
+	// rejected above (the schema replaces the resource instead); a known empty
+	// plan with an empty state means both sides are already empty, so nothing
+	// is sent for the list. An UNKNOWN plan (creation adopt / no config) must
+	// not wipe the cloud-side list, so nothing is sent and the read-back
+	// resolves it.
+	if !plan.ImageRegistryCredentials.IsUnknown() && !tkeImageCacheListIsEmpty(plan.ImageRegistryCredentials) {
 		updateImageCacheRequest.ImageRegistryCredentials = tkeImageCacheExpandCredentials(ctx, plan.ImageRegistryCredentials, &resp.Diagnostics)
 	}
 
-	if !plan.Tags.IsUnknown() && !plan.Tags.Equal(state.Tags) {
-		if tkeImageCacheListIsEmpty(plan.Tags) {
-			if !tkeImageCacheListIsEmpty(state.Tags) {
-				resp.Diagnostics.AddAttributeError(
-					path.Root("tags"),
-					"Cannot clear TKE image cache tags in place",
-					"UpdateImageCache cannot clear tags: an empty list is rejected or ignored by the cloud. "+
-						"Removing the configuration requires replacing the resource.",
-				)
+	if !plan.ImageRegistryCredentials.IsUnknown() && !plan.ImageRegistryCredentials.Equal(state.ImageRegistryCredentials) {
+		if tkeImageCacheListIsEmpty(plan.ImageRegistryCredentials) && !tkeImageCacheListIsEmpty(state.ImageRegistryCredentials) {
+			resp.Diagnostics.AddAttributeError(
+				path.Root("image_registry_credentials"),
+				"Cannot clear TKE image cache credentials in place",
+				"UpdateImageCache cannot clear image_registry_credentials: an empty list is rejected or ignored by the cloud. "+
+					"Removing the configuration requires replacing the resource.",
+			)
 
-				return
-			}
-
-			// Both sides are empty: nothing to clear on the cloud side. The
-			// known null plan is kept by the read-back below.
-		} else {
-			updateImageCacheRequest.Tags = tkeImageCacheExpandTags(ctx, plan.Tags, &resp.Diagnostics)
-			updated = true
+			return
 		}
-	} else if imagesChanged && !tkeImageCacheListIsEmpty(plan.Tags) {
-		// Same rebuild semantics as image_registry_credentials: an Images
-		// update without Tags wipes the cloud-side tags. A clearing plan never
-		// reaches Update (the schema plan modifier replaces the resource), so
-		// an empty planned list here means the state was already empty.
+
+		updated = true
+	}
+
+	// tags: same full-state semantics as image_registry_credentials.
+	if !plan.Tags.IsUnknown() && !tkeImageCacheListIsEmpty(plan.Tags) {
 		updateImageCacheRequest.Tags = tkeImageCacheExpandTags(ctx, plan.Tags, &resp.Diagnostics)
+	}
+
+	if !plan.Tags.IsUnknown() && !plan.Tags.Equal(state.Tags) {
+		if tkeImageCacheListIsEmpty(plan.Tags) && !tkeImageCacheListIsEmpty(state.Tags) {
+			resp.Diagnostics.AddAttributeError(
+				path.Root("tags"),
+				"Cannot clear TKE image cache tags in place",
+				"UpdateImageCache cannot clear tags: an empty list is rejected or ignored by the cloud. "+
+					"Removing the configuration requires replacing the resource.",
+			)
+
+			return
+		}
+
+		updated = true
 	}
 
 	if resp.Diagnostics.HasError() {
