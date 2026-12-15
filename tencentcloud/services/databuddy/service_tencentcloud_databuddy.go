@@ -128,6 +128,32 @@ func (me *DatabuddyService) UpdateAnalysisSpace(ctx context.Context, request *da
 	return
 }
 
+// RerunWorkflowRun reruns a workflow run (the API is synchronous).
+func (me *DatabuddyService) RerunWorkflowRun(ctx context.Context, request *databuddyv20260715.RerunWorkflowRunRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().RerunWorkflowRun(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("rerun databuddy workflow run failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s rerun databuddy workflow run failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
 // DeleteAnalysisSpace deletes an analysis space (the delete API is
 // synchronous).
 func (me *DatabuddyService) DeleteAnalysisSpace(ctx context.Context, request *databuddyv20260715.DeleteAnalysisSpaceRequest) (err error) {
