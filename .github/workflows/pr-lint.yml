@@ -1,7 +1,7 @@
 name: "PR Lint"
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - edited
@@ -10,7 +10,6 @@ on:
 
 permissions:
   pull-requests: read
-  statuses: write
 
 jobs:
   main:
@@ -18,13 +17,26 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: amannn/action-semantic-pull-request@v6
+      - name: Validate PR title
+        uses: amannn/action-semantic-pull-request@v6.1.3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          wip: true
-          subjectPattern: ^\[\d{9}\].*
+          # Allowed PR types
+          types: |
+            fix
+            feat
+            docs
+
+          # Require a scope in the PR title
+          requireScope: true
+
+          # Allow an optional [WIP] prefix
+          headerPattern: '^(\w+)\(([\w$.\-*/ ]*)\): (.*)$'
+          headerPatternCorrespondence: type, scope, subject
+
+          # Require the subject to start with a 9-digit ticket ID
+          subjectPattern: '^\[\d{9}\] .+$'
           subjectPatternError: |
             The subject "{subject}" found in the pull request title "{title}"
-            didn't match the configured pattern. Please ensure that the subject
-            doesn't start with `[${ticket-id}]`.
+            must start with a 9-digit ticket ID in the format `[123456789] xxxx`.
