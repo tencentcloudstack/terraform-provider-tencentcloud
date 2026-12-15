@@ -2766,6 +2766,7 @@ Cloud Native Etcd(CETCD)
 Data Source
 tencentcloud_cetcd_available_versions
 tencentcloud_cetcd_quota
+tencentcloud_cetcd_regions
 
 CDWPG
 Data Source

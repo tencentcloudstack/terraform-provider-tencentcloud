@@ -109,6 +109,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_tdmysql_db_engines":                     tdmysql.NewTdmysqlDbEnginesDataSource,
 	"tencentcloud_tdmysql_specs":                          tdmysql.NewTdmysqlSpecsDataSource,
 	"tencentcloud_ags_sandbox_instances":                  ags.NewAgsSandboxInstancesDataSource,
+	"tencentcloud_cetcd_regions":                          cetcd.NewCetcdRegionsDataSource,
 }
 
 // functionsMap maps every framework function name to its factory. Function
