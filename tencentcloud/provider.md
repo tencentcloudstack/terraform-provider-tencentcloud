@@ -2766,6 +2766,9 @@ Cloud Native Etcd(CETCD)
 Data Source
 tencentcloud_cetcd_available_versions
 
+Ephemeral Resource
+tencentcloud_cetcd_credential
+
 CDWPG
 Data Source
 tencentcloud_cdwpg_instances
