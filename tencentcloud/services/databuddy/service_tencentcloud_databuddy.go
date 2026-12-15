@@ -154,3 +154,185 @@ func (me *DatabuddyService) DeleteAnalysisSpace(ctx context.Context, request *da
 
 	return
 }
+
+// CreateWorkspaceGroups adds user groups to a DataBuddy workspace (the create
+// API is synchronous and returns only a status flag; the resource id is built
+// from the request fields).
+func (me *DatabuddyService) CreateWorkspaceGroups(ctx context.Context, request *databuddyv20260715.AddWorkspaceGroupsRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().AddWorkspaceGroups(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("add databuddy workspace groups failed, Response is nil."))
+		}
+
+		if result.Response.Data == nil {
+			return resource.NonRetryableError(fmt.Errorf("add databuddy workspace groups failed, Response.Data is nil."))
+		}
+
+		if result.Response.Data.Status != nil && !*result.Response.Data.Status {
+			return resource.NonRetryableError(fmt.Errorf("add databuddy workspace groups failed, Response.Data.Status is false."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s add databuddy workspace groups failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DescribeWorkspaceGroups lists the user groups of a workspace with built-in
+// paging (PageNumber / PageSize), returning the full list.
+func (me *DatabuddyService) DescribeWorkspaceGroups(ctx context.Context, request *databuddyv20260715.ListWorkspaceGroupsRequest) (groups []*databuddyv20260715.WorkspaceGroupInfo, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.ListWorkspaceGroupsResponse
+		page     = int64(1)
+		limit    = int64(100) // the maximum PageSize documented by the API
+	)
+
+	groups = make([]*databuddyv20260715.WorkspaceGroupInfo, 0)
+
+	for {
+		request.PageNumber = &page
+		request.PageSize = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseDatabuddyV20260715Client().ListWorkspaceGroups(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("list databuddy workspace groups failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s list databuddy workspace groups failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if response.Response.Data == nil || len(response.Response.Data.Items) < 1 {
+			break
+		}
+
+		groups = append(groups, response.Response.Data.Items...)
+
+		if len(response.Response.Data.Items) < int(limit) {
+			break
+		}
+
+		page++
+	}
+
+	return
+}
+
+// UpdateWorkspaceGroupsRoles replaces the roles bound to the user groups of a
+// workspace (the update API is synchronous).
+func (me *DatabuddyService) UpdateWorkspaceGroupsRoles(ctx context.Context, request *databuddyv20260715.UpdateWorkspaceGroupsRolesRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().UpdateWorkspaceGroupsRoles(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("update databuddy workspace groups roles failed, Response is nil."))
+		}
+
+		if result.Response.Data != nil && result.Response.Data.Status != nil && !*result.Response.Data.Status {
+			return resource.NonRetryableError(fmt.Errorf("update databuddy workspace groups roles failed, Response.Data.Status is false."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s update databuddy workspace groups roles failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// UpdateWorkspaceGroupsTags overwrites the tags bound to the user groups of a
+// workspace (the update API is synchronous).
+func (me *DatabuddyService) UpdateWorkspaceGroupsTags(ctx context.Context, request *databuddyv20260715.UpdateWorkspaceGroupsTagsRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().UpdateWorkspaceGroupsTags(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("update databuddy workspace groups tags failed, Response is nil."))
+		}
+
+		if result.Response.Data != nil && result.Response.Data.Status != nil && !*result.Response.Data.Status {
+			return resource.NonRetryableError(fmt.Errorf("update databuddy workspace groups tags failed, Response.Data.Status is false."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s update databuddy workspace groups tags failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DeleteWorkspaceGroups removes user groups from a DataBuddy workspace (the
+// delete API is synchronous).
+func (me *DatabuddyService) DeleteWorkspaceGroups(ctx context.Context, request *databuddyv20260715.RemoveWorkspaceGroupsRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().RemoveWorkspaceGroups(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("remove databuddy workspace groups failed, Response is nil."))
+		}
+
+		if result.Response.Data != nil && result.Response.Data.Status != nil && !*result.Response.Data.Status {
+			return resource.NonRetryableError(fmt.Errorf("remove databuddy workspace groups failed, Response.Data.Status is false."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s remove databuddy workspace groups failed, reason:%+v", logId, err)
+	}
+
+	return
+}
