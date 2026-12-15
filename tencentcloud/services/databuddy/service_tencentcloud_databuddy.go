@@ -154,3 +154,154 @@ func (me *DatabuddyService) DeleteAnalysisSpace(ctx context.Context, request *da
 
 	return
 }
+
+// CreateWorkspaceRole creates a workspace role and returns the new role id
+// (the create API is synchronous).
+func (me *DatabuddyService) CreateWorkspaceRole(ctx context.Context, request *databuddyv20260715.CreateWorkspaceRoleRequest) (roleId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.CreateWorkspaceRoleResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().CreateWorkspaceRole(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create databuddy workspace role failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create databuddy workspace role failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Data == nil || response.Response.Data.RoleId == nil {
+		err = fmt.Errorf("api %s returns empty role id", request.GetAction())
+		return
+	}
+
+	roleId = *response.Response.Data.RoleId
+	return
+}
+
+// ListWorkspaceRoles lists the workspace roles of a workspace, paging through
+// every page internally. The caller picks its own item from the full list.
+func (me *DatabuddyService) ListWorkspaceRoles(ctx context.Context, request *databuddyv20260715.ListWorkspaceRolesRequest) (roles []*databuddyv20260715.Role, err error) {
+	var (
+		logId      = tccommon.GetLogId(ctx)
+		response   *databuddyv20260715.ListWorkspaceRolesResponse
+		pageNumber = int64(1)
+		pageSize   = int64(100)
+	)
+
+	roles = make([]*databuddyv20260715.Role, 0)
+
+	for {
+		request.PageNumber = &pageNumber
+		request.PageSize = &pageSize
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseDatabuddyV20260715Client().ListWorkspaceRoles(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("list databuddy workspace roles failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s list databuddy workspace roles failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if response.Response.Data == nil {
+			break
+		}
+
+		items := response.Response.Data.Items
+		if len(items) < 1 {
+			break
+		}
+
+		roles = append(roles, items...)
+
+		if len(items) < int(pageSize) {
+			break
+		}
+
+		pageNumber++
+	}
+
+	return
+}
+
+// UpdateWorkspaceRole updates a workspace role (the update API is
+// synchronous).
+func (me *DatabuddyService) UpdateWorkspaceRole(ctx context.Context, request *databuddyv20260715.UpdateWorkspaceRoleRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().UpdateWorkspaceRole(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("update databuddy workspace role failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s update databuddy workspace role failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DeleteWorkspaceRole deletes a workspace role (the delete API is
+// synchronous).
+func (me *DatabuddyService) DeleteWorkspaceRole(ctx context.Context, request *databuddyv20260715.DeleteWorkspaceRoleRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().DeleteWorkspaceRole(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete databuddy workspace role failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete databuddy workspace role failed, reason:%+v", logId, err)
+	}
+
+	return
+}
