@@ -2762,6 +2762,10 @@ tencentcloud_bi_datasource_cloud
 tencentcloud_bi_embed_token_apply
 tencentcloud_bi_embed_interval_apply
 
+Cloud Native Etcd(CETCD)
+Data Source
+tencentcloud_cetcd_available_versions
+
 CDWPG
 Data Source
 tencentcloud_cdwpg_instances

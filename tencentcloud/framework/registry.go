@@ -35,6 +35,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/antiddos"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/bdrc"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cam"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cetcd"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/config"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cos"
 	crs "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/crs"
@@ -92,6 +93,7 @@ var resourcesMap = map[string]func() resource.Resource{
 
 // dataSourcesMap maps every framework data source type name to its factory.
 var dataSourcesMap = map[string]func() datasource.DataSource{
+	"tencentcloud_cetcd_available_versions":               cetcd.NewCetcdAvailableVersionsDataSource,
 	"tencentcloud_csip_check_view_risks":                  csip.NewCsipCheckViewRisksDataSource,
 	"tencentcloud_config_list_aggregate_compliance_packs": config.NewConfigListAggregateCompliancePacksDataSource,
 	"tencentcloud_cos_vector_buckets":                     cos.NewCosVectorBucketsDataSource,
