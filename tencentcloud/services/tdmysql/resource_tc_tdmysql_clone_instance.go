@@ -78,8 +78,6 @@ type TdmysqlCloneInstanceResourceModel struct {
 	SecurityGroupIds types.Set              `tfsdk:"security_group_ids"`
 	VipReleaseDelay  types.Int64            `tfsdk:"vip_release_delay"`
 	Vip              types.String           `tfsdk:"vip"`
-	AZMode           types.Int64            `tfsdk:"az_mode"`
-	PrimaryAZ        types.String           `tfsdk:"primary_az"`
 }
 
 func (r *TdmysqlCloneInstanceResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -239,17 +237,6 @@ func (r *TdmysqlCloneInstanceResource) Schema(ctx context.Context, _ resource.Sc
 			"vip": schema.StringAttribute{
 				Optional:    true,
 				Description: "Specify the vip to change; if left empty, a random vip is used.",
-			},
-			"az_mode": schema.Int64Attribute{
-				Optional:    true,
-				Description: "Availability zone mode, 1: single availability zone, 3: multi availability zone primary AZ mode. Updated in place through the ExpandInstance API.",
-			},
-			"primary_az": schema.StringAttribute{
-				Optional:    true,
-				Description: "Primary availability zone, effective when AZMode is 3. Updated in place through the ModifyDBInstance API.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
-				},
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -449,7 +436,7 @@ func (r *TdmysqlCloneInstanceResource) Read(ctx context.Context, req resource.Re
 //   - ModifyDBInstance: storage_type, spec_code, disk,
 //     storage_node_cpu, storage_node_mem (the HybridNode* request fields —
 //     SDKv2 parity);
-//   - ExpandInstance: storage_node_num, zones, az_mode, full_replications;
+//   - ExpandInstance: storage_node_num, zones, full_replications;
 //   - ModifyDBInstanceVPort: vport;
 //   - ModifyInstanceName: instance_name;
 //   - ModifyDBInstanceSecurityGroups: security_group_ids.
@@ -551,7 +538,6 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 	// zones / full_replications (Optional+Computed, no user change) means
 	// "recompute" — it must NOT trigger the write API.
 	if !plan.StorageNodeNum.Equal(state.StorageNodeNum) || (!plan.Zones.Equal(state.Zones) && !plan.Zones.IsUnknown()) ||
-		!plan.AZMode.Equal(state.AZMode) ||
 		(!plan.FullReplications.Equal(state.FullReplications) && !plan.FullReplications.IsUnknown()) {
 		expandInstanceRequest := tdmysqlv20211122.NewExpandInstanceRequest()
 		expandInstanceRequest.InstanceId = fwHelper.String(instanceId)
@@ -560,7 +546,6 @@ func (r *TdmysqlCloneInstanceResource) Update(ctx context.Context, req resource.
 		if resp.Diagnostics.HasError() {
 			return
 		}
-		expandInstanceRequest.AZMode = fwHelper.Int64PointerFromValue(plan.AZMode)
 		expandInstanceRequest.FullReplications = fwHelper.Int64PointerFromValue(plan.FullReplications)
 
 		flowId, err := service.ExpandCloneInstance(ctx, expandInstanceRequest)

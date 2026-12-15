@@ -84,6 +84,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_oceanus_cluster":                      oceanus.NewOceanusClusterResource,
 	"tencentcloud_ssm_secret_version_v2":                ssm.NewSsmSecretVersionV2Resource,
 	"tencentcloud_tdmysql_clone_instance":               tdmysql.NewTdmysqlCloneInstanceResource,
+	"tencentcloud_tdmysql_standby_db_instance":          tdmysql.NewTdmysqlStandbyDbInstanceResource,
 	"tencentcloud_tdmysql_dbs_backup":                   tdmysql.NewTdmysqlDbsBackupResource,
 	"tencentcloud_tdmysql_dbs_backup_policy_config":     tdmysql.NewTdmysqlDbsBackupPolicyConfigResource,
 	"tencentcloud_tdmysql_user":                         tdmysql.NewTdmysqlUserResource,
@@ -94,6 +95,7 @@ var resourcesMap = map[string]func() resource.Resource{
 // dataSourcesMap maps every framework data source type name to its factory.
 var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_cetcd_available_versions":               cetcd.NewCetcdAvailableVersionsDataSource,
+	"tencentcloud_cetcd_quota":                            cetcd.NewCetcdQuotaDataSource,
 	"tencentcloud_csip_check_view_risks":                  csip.NewCsipCheckViewRisksDataSource,
 	"tencentcloud_config_list_aggregate_compliance_packs": config.NewConfigListAggregateCompliancePacksDataSource,
 	"tencentcloud_cos_vector_buckets":                     cos.NewCosVectorBucketsDataSource,
