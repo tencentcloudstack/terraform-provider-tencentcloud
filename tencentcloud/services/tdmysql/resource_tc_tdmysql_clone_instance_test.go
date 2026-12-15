@@ -91,8 +91,6 @@ func tdmysqlCloneInstanceTestModel() svtdmysql.TdmysqlCloneInstanceResourceModel
 		InstanceType:     types.StringNull(),
 		FullReplications: types.Int64Null(),
 		InstanceMode:     types.StringNull(),
-		AZMode:           types.Int64Null(),
-		PrimaryAZ:        types.StringNull(),
 		Timeouts: resourcetimeouts.Value{Object: types.ObjectValueMust(
 			tdmysqlCloneInstanceTimeoutsAttrTypes(),
 			map[string]attr.Value{
@@ -508,7 +506,7 @@ func TestTdmysqlCloneInstanceUpdateSuccess(t *testing.T) {
 // synced from the SDKv2 tencentcloud_tdmysql_db_instance update flow: each
 // change reaches exactly the write API that owns it (a vpc_id / subnet_id
 // relocation -> ModifyInstanceNetwork; disk -> ModifyDBInstance;
-// storage_node_num / zones / az_mode / full_replications -> ExpandInstance)
+// storage_node_num / zones / full_replications -> ExpandInstance)
 // and no other write API is called.
 func TestTdmysqlCloneInstanceUpdateInPlacePaths(t *testing.T) {
 	type capturedRequests struct {
@@ -578,16 +576,6 @@ func TestTdmysqlCloneInstanceUpdateInPlacePaths(t *testing.T) {
 			check: func(t *testing.T, c capturedRequests) {
 				if c.expand == nil || len(c.expand.Zones) != 2 || *c.expand.Zones[0] != "ap-guangzhou-1" || *c.expand.Zones[1] != "ap-guangzhou-2" {
 					t.Errorf("expand request zones = %v, want the planned 2-element list", c.expand)
-				}
-			},
-		},
-		{
-			name:   "az_mode",
-			want:   "ExpandInstance",
-			mutate: func(m *svtdmysql.TdmysqlCloneInstanceResourceModel) { m.AZMode = types.Int64Value(3) },
-			check: func(t *testing.T, c capturedRequests) {
-				if c.expand == nil || c.expand.AZMode == nil || *c.expand.AZMode != 3 {
-					t.Errorf("expand request az_mode = %v, want the planned 3", c.expand)
 				}
 			},
 		},
