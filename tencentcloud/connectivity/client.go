@@ -45,6 +45,7 @@ import (
 	cdwch "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwch/v20200915"
 	cdwdoris "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwdoris/v20211228"
 	cdwpg "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwpg/v20201230"
+	cetcdv20220325 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd/v20220325"
 	cfs "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cfs/v20190719"
 	cfw "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cfw/v20190904"
 	chdfs "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/chdfs/v20201112"
@@ -252,6 +253,7 @@ type TencentCloudClient struct {
 	tkev20220501Conn      *tkev20220501.Client
 	cdcConn               *cdc.Client
 	cdwdorisConn          *cdwdoris.Client
+	cetcdv20220325Conn    *cetcdv20220325.Client
 	controlcenterConn     *controlcenter.Client
 	thpcConn              *thpc.Client
 	tokenhubv20260322Conn *tokenhubv20260322.Client
@@ -2095,6 +2097,18 @@ func (me *TencentCloudClient) UseCdwdorisV20211228Client() *cdwdoris.Client {
 	me.cdwdorisConn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.cdwdorisConn
+}
+
+// UseCetcdV20220325Client return CETCD client for service
+func (me *TencentCloudClient) UseCetcdV20220325Client() *cetcdv20220325.Client {
+	if me.cetcdv20220325Conn != nil {
+		return me.cetcdv20220325Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.cetcdv20220325Conn, _ = cetcdv20220325.NewClient(me.Credential, me.Region, cpf)
+	me.cetcdv20220325Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.cetcdv20220325Conn
 }
 
 // UseControlcenter return CONTROLCENTER client for service

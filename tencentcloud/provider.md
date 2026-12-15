@@ -2991,3 +2991,7 @@ Resource
 tencentcloud_makers_project
 tencentcloud_makers_project_envs
 tencentcloud_makers_zone_custom_domain
+
+Cloud Native etcd(cetcd)
+Data Source
+tencentcloud_cetcd_regions
