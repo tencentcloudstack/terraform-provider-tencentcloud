@@ -154,3 +154,169 @@ func (me *DatabuddyService) DeleteAnalysisSpace(ctx context.Context, request *da
 
 	return
 }
+
+// AddWorkspaceUsers adds users to a workspace (the API is synchronous and
+// returns no resource identifier).
+func (me *DatabuddyService) AddWorkspaceUsers(ctx context.Context, request *databuddyv20260715.AddWorkspaceUsersRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().AddWorkspaceUsers(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("add databuddy workspace users failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s add databuddy workspace users failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// ListWorkspaceUsers lists the users of a workspace (built-in paging).
+func (me *DatabuddyService) ListWorkspaceUsers(ctx context.Context, request *databuddyv20260715.ListWorkspaceUsersRequest) (items []*databuddyv20260715.WorkspaceUserInfo, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.ListWorkspaceUsersResponse
+		page     = int64(1)
+		limit    = int64(100)
+	)
+
+	items = make([]*databuddyv20260715.WorkspaceUserInfo, 0)
+
+	for {
+		request.PageNumber = &page
+		request.PageSize = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseDatabuddyV20260715Client().ListWorkspaceUsers(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("list databuddy workspace users failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s list databuddy workspace users failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if response.Response.Data == nil || len(response.Response.Data.Items) < 1 {
+			break
+		}
+
+		items = append(items, response.Response.Data.Items...)
+
+		if len(response.Response.Data.Items) < int(limit) {
+			break
+		}
+
+		// The next page is located by PageNumber; the API may also return an
+		// ExtendInfo token that has to be passed back unchanged.
+		if response.Response.Data.ExtendInfo != nil {
+			request.ExtendInfo = response.Response.Data.ExtendInfo
+		}
+
+		page += 1
+	}
+
+	return
+}
+
+// UpdateWorkspaceUsersRoles updates the roles of workspace users (the API is
+// synchronous).
+func (me *DatabuddyService) UpdateWorkspaceUsersRoles(ctx context.Context, request *databuddyv20260715.UpdateWorkspaceUsersRolesRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().UpdateWorkspaceUsersRoles(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("update databuddy workspace users roles failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s update databuddy workspace users roles failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// UpdateWorkspaceUsersTags updates the tags of workspace users with overwrite
+// semantics (the API is synchronous).
+func (me *DatabuddyService) UpdateWorkspaceUsersTags(ctx context.Context, request *databuddyv20260715.UpdateWorkspaceUsersTagsRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().UpdateWorkspaceUsersTags(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("update databuddy workspace users tags failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s update databuddy workspace users tags failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// RemoveWorkspaceUsers removes users from a workspace (the API is
+// synchronous).
+func (me *DatabuddyService) RemoveWorkspaceUsers(ctx context.Context, request *databuddyv20260715.RemoveWorkspaceUsersRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().RemoveWorkspaceUsers(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("remove databuddy workspace users failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s remove databuddy workspace users failed, reason:%+v", logId, err)
+	}
+
+	return
+}
