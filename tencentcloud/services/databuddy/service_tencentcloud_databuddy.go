@@ -154,3 +154,128 @@ func (me *DatabuddyService) DeleteAnalysisSpace(ctx context.Context, request *da
 
 	return
 }
+
+// CreateWorkflow creates a workflow and returns the new workflow id (the
+// create API is synchronous).
+func (me *DatabuddyService) CreateWorkflow(ctx context.Context, request *databuddyv20260715.CreateWorkflowRequest) (workflowId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.CreateWorkflowResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().CreateWorkflow(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create databuddy workflow failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create databuddy workflow failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Data == nil || response.Response.Data.WorkflowId == nil {
+		err = fmt.Errorf("api %s returns empty workflow id", request.GetAction())
+		return
+	}
+
+	workflowId = *response.Response.Data.WorkflowId
+	return
+}
+
+// GetWorkflow describes one workflow by its id (exact lookup). A nil data item
+// is judged "not found" by the caller; error codes get no second-guessing here.
+func (me *DatabuddyService) GetWorkflow(ctx context.Context, request *databuddyv20260715.GetWorkflowRequest) (data *databuddyv20260715.GetWorkflowRsp, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.GetWorkflowResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().GetWorkflow(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("get databuddy workflow failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s get databuddy workflow failed, reason:%+v", logId, err)
+		return
+	}
+
+	data = response.Response.Data
+	return
+}
+
+// UpdateWorkflow updates a workflow (the update API is synchronous).
+func (me *DatabuddyService) UpdateWorkflow(ctx context.Context, request *databuddyv20260715.UpdateWorkflowRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().UpdateWorkflow(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("update databuddy workflow failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s update databuddy workflow failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DeleteWorkflow deletes a workflow (the delete API is synchronous).
+func (me *DatabuddyService) DeleteWorkflow(ctx context.Context, request *databuddyv20260715.DeleteWorkflowRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().DeleteWorkflow(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete databuddy workflow failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete databuddy workflow failed, reason:%+v", logId, err)
+	}
+
+	return
+}
