@@ -128,6 +128,164 @@ func (me *DatabuddyService) UpdateAnalysisSpace(ctx context.Context, request *da
 	return
 }
 
+// CreateFile creates a code file and returns the new file id (the create API
+// is synchronous).
+func (me *DatabuddyService) CreateFile(ctx context.Context, request *databuddyv20260715.CreateFileRequest) (fileId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.CreateFileResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().CreateFile(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create databuddy file failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create databuddy file failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Data == nil || response.Response.Data.FileId == nil {
+		err = fmt.Errorf("api %s returns empty file id", request.GetAction())
+		return
+	}
+
+	fileId = *response.Response.Data.FileId
+	return
+}
+
+// GetFile describes one code file by its id (exact lookup). A nil data item is
+// judged "not found" by the caller; error codes get no second-guessing here.
+func (me *DatabuddyService) GetFile(ctx context.Context, request *databuddyv20260715.GetFileRequest) (data *databuddyv20260715.FileInfo, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.GetFileResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().GetFile(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("get databuddy file failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s get databuddy file failed, reason:%+v", logId, err)
+		return
+	}
+
+	data = response.Response.Data
+	return
+}
+
+// GetFileContent reads the content of a code file (base64 encoded on the wire).
+func (me *DatabuddyService) GetFileContent(ctx context.Context, request *databuddyv20260715.GetFileContentRequest) (data *databuddyv20260715.GetFileContentRsp, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.GetFileContentResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().GetFileContent(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("get databuddy file content failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s get databuddy file content failed, reason:%+v", logId, err)
+		return
+	}
+
+	data = response.Response.Data
+	return
+}
+
+// UpdateFile updates a code file (the update API is synchronous).
+func (me *DatabuddyService) UpdateFile(ctx context.Context, request *databuddyv20260715.UpdateFileRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().UpdateFile(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("update databuddy file failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s update databuddy file failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DeleteFile deletes a code file (the delete API is synchronous).
+func (me *DatabuddyService) DeleteFile(ctx context.Context, request *databuddyv20260715.DeleteFileRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().DeleteFile(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete databuddy file failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete databuddy file failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
 // DeleteAnalysisSpace deletes an analysis space (the delete API is
 // synchronous).
 func (me *DatabuddyService) DeleteAnalysisSpace(ctx context.Context, request *databuddyv20260715.DeleteAnalysisSpaceRequest) (err error) {

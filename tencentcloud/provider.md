@@ -3001,3 +3001,4 @@ tencentcloud_makers_zone_custom_domain
 DataBuddy(databuddy)
 Resource
 tencentcloud_databuddy_analysis_space
+tencentcloud_databuddy_file
