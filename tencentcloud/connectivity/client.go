@@ -238,6 +238,7 @@ type TencentCloudClient struct {
 	captchaConn           *captchaintl.Client
 	wedataConn            *wedata.Client
 	wedatav20250806Conn   *wedatav20250806.Client
+	cetcdv20220325Conn    *cetcd.Client
 	albv20251030Conn      *albv20251030.Client
 	wafConn               *waf.Client
 	cfwConn               *cfw.Client
@@ -1838,6 +1839,18 @@ func (me *TencentCloudClient) UseWedataV20250806Client() *wedatav20250806.Client
 	me.wedatav20250806Conn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.wedatav20250806Conn
+}
+
+// UseCetcdV20220325Client return CETCD client for service
+func (me *TencentCloudClient) UseCetcdV20220325Client() *cetcd.Client {
+	if me.cetcdv20220325Conn != nil {
+		return me.cetcdv20220325Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.cetcdv20220325Conn, _ = cetcd.NewClient(me.Credential, me.Region, cpf)
+	me.cetcdv20220325Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.cetcdv20220325Conn
 }
 
 // UseAlbV20251030Client return ALB client for service
