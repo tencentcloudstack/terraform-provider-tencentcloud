@@ -1,5 +1,5 @@
 ---
-subcategory: "Cloud Native etcd(cetcd)"
+subcategory: "Cloud Native Etcd(CETCD)"
 layout: "tencentcloud"
 page_title: "TencentCloud: tencentcloud_cetcd_regions"
 sidebar_current: "docs-tencentcloud-data_source-cetcd_regions"
