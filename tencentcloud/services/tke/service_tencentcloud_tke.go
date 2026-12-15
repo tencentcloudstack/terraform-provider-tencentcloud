@@ -16,6 +16,7 @@ import (
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
 	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 	tchttp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/http"
+	commonJson "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/json"
 	cvm "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cvm/v20170312"
 	cwp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cwp/v20180228"
 	tat "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tat/v20201028"
@@ -4729,8 +4730,9 @@ func (me *TkeService) DescribeImageCaches(ctx context.Context, request *tke.Desc
 	return
 }
 
-// UpdateImageCache updates a TKE image cache. The API is synchronous: it
-// returns no task id.
+// UpdateImageCache updates a TKE image cache. It returns no task id; the
+// cache itself still moves asynchronously Updating -> Ready (tracked by
+// WaitTkeImageCacheReady), so callers must wait around this call.
 func (me *TkeService) UpdateImageCache(ctx context.Context, request *tke.UpdateImageCacheRequest) (errRet error) {
 	logId := tccommon.GetLogId(ctx)
 	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
@@ -4764,6 +4766,94 @@ func (me *TkeService) UpdateImageCache(ctx context.Context, request *tke.UpdateI
 	return
 }
 
+const (
+	// tkeImageCacheActionUpdateImageCache is the UpdateImageCache action name.
+	tkeImageCacheActionUpdateImageCache = "UpdateImageCache"
+
+	// tkeImageCacheParamSecurityGroupIds is the request field name of the
+	// security group list. It is addressed by name by the explicit-empty-list
+	// path below.
+	tkeImageCacheParamSecurityGroupIds = "SecurityGroupIds"
+)
+
+// UpdateImageCacheWithEmptyLists sends UpdateImageCache with the given list
+// fields encoded as EXPLICIT EMPTY JSON arrays.
+//
+// The typed SDK request cannot express that: every model field is tagged
+// `omitnil,omitempty` and the provider switches the SDK encoder to
+// `OmitEmpty` (see tencentcloud/provider.go), so a known-empty slice is
+// dropped from the JSON body and the cloud keeps the previous members. The
+// call therefore goes through the common-request path that encodes the body
+// from an explicit map (same approach as tokenhub ModifyApiKeyInfoWithEmptyLists
+// and ccn ReplaceCcnRouteTableInputPolicys). The common request is sent
+// through UseOmitNilClient, whose profile runs the encoder in the default
+// OmitNil mode, so only a NIL slice is dropped and the explicit `[]` in the
+// map reaches the wire.
+//
+// Only fields the cloud verifiably accepts as an empty array may be listed:
+// UpdateImageCache rejects (or ignores while Pending) an empty Tags /
+// ImageRegistryCredentials array, and those lists are forced to replacement by
+// the schema instead.
+func (me *TkeService) UpdateImageCacheWithEmptyLists(ctx context.Context, request *tke.UpdateImageCacheRequest, emptyLists ...string) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	action := tkeImageCacheActionUpdateImageCache
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, reason[%s]\n", logId, action, errRet.Error())
+		}
+	}()
+
+	body := make(map[string]interface{}, len(emptyLists)+2)
+	raw, e := commonJson.Marshal(request)
+	if e != nil {
+		errRet = fmt.Errorf("build %s request body failed: %v", action, e)
+		return
+	}
+
+	if e = commonJson.Unmarshal(raw, &body); e != nil {
+		errRet = fmt.Errorf("build %s request body failed: %v", action, e)
+		return
+	}
+
+	for _, field := range emptyLists {
+		body[field] = []interface{}{}
+	}
+
+	raw, e = commonJson.Marshal(body)
+	if e != nil {
+		errRet = fmt.Errorf("build %s request body failed: %v", action, e)
+		return
+	}
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(action)
+
+		commonRequest := tchttp.NewCommonRequest("tke", tke.APIVersion, action)
+		if e := commonRequest.SetActionParameters(body); e != nil {
+			return resource.NonRetryableError(fmt.Errorf("build %s request failed: %v", action, e))
+		}
+
+		response := tchttp.NewCommonResponse()
+		if e := me.client.UseOmitNilClient("tke").Send(commonRequest, response); e != nil {
+			if isTkeImageCacheRetryableInternalError(e) {
+				return resource.RetryableError(e)
+			}
+
+			return tccommon.RetryError(e)
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, action, string(raw), response.GetBody())
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+	}
+
+	return
+}
+
 // tkeImageCacheStatusReady / tkeImageCacheStatusPending / ... are the Status
 // values DescribeImageCaches reports for an image cache. Only Ready means the
 // cache can be used or updated; Pending / Updating are the transient states of
@@ -4777,16 +4867,26 @@ const (
 )
 
 // isTkeImageCacheRetryableInternalError reports whether an UpdateImageCache
-// error is the transient `InternalError` the cloud answers while the cache is
-// still Pending. Only the message documented on the real API is retried: a
-// permanent InternalError keeps its normal non-retryable classification.
+// error is the transient `InternalError: Please try again later` the cloud
+// answers while the cache is still Pending. The code is matched through the
+// SDK error type (same as fwHelper.IsSDKErrorCode; that helper has no
+// message-level variant) and only the documented retry-later message is
+// retried: a permanent InternalError keeps its normal non-retryable
+// classification through tccommon.RetryError. A wrapped error that lost the
+// SDK type falls back to its text, so the same classification applies.
 func isTkeImageCacheRetryableInternalError(err error) bool {
 	if err == nil {
 		return false
 	}
 
+	var sdkErr *sdkErrors.TencentCloudSDKError
+	if errors.As(err, &sdkErr) {
+		return sdkErr.GetCode() == "InternalError" &&
+			strings.Contains(sdkErr.GetMessage(), "try again later")
+	}
+
 	return strings.Contains(err.Error(), "InternalError") &&
-		(strings.Contains(err.Error(), "Please try again later") || strings.Contains(err.Error(), "try again later"))
+		strings.Contains(err.Error(), "try again later")
 }
 
 // WaitTkeImageCacheReady waits until the image cache reaches Status=Ready, the
@@ -4797,6 +4897,9 @@ func isTkeImageCacheRetryableInternalError(err error) bool {
 // cache is still Pending).
 //
 // Failed / UpdateFailed are terminal failures and reported immediately.
+// The caller passes a shared budget (e.g. the timeouts.update value minus
+// what has already been consumed in the same apply step), so consecutive
+// waits do not multiply the configured timeout.
 func (me *TkeService) WaitTkeImageCacheReady(ctx context.Context, imageCacheId string, timeout time.Duration) (errRet error) {
 	logId := tccommon.GetLogId(ctx)
 

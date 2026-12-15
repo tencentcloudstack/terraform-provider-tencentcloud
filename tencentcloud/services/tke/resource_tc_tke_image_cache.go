@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	int64validator "github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -16,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 
@@ -139,7 +141,7 @@ func (r *TkeImageCacheResource) Schema(ctx context.Context, _ resource.SchemaReq
 			"security_group_ids": schema.ListAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
-				Description: "List of security group IDs. UpdateImageCache accepts it as well, so a change is applied in place.",
+				Description: "List of security group IDs. UpdateImageCache accepts it as well, so a change (including clearing the list with an explicit empty array) is applied in place.",
 			},
 			"image_registry_credentials": schema.ListNestedAttribute{
 				// Plain Optional (NOT Computed): removing the configuration must
@@ -216,13 +218,27 @@ func (r *TkeImageCacheResource) Schema(ctx context.Context, _ resource.SchemaReq
 				},
 			},
 			"image_cache_size": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				// A negative value cannot be represented as the uint64 the SDK
+				// request takes: without a validator it is silently turned into
+				// "do not send this field", the cloud builds the cache with the
+				// default size, and the negative state value diff-forever.
+				Validators: []validator.Int64{
+					int64validator.AtLeast(0),
+				},
 				Description: "Size of the image cache in GiB. Default value: 20 GiB. For the value range, see the size limit of the high-performance cloud disk type in [Cloud Disk Types](https://cloud.tencent.com/document/product/362/2353). UpdateImageCache accepts it as well, so a change is applied in place.",
 			},
 			"retention_days": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				// A negative value cannot be represented as the uint64 the SDK
+				// request takes: without a validator it is silently turned into
+				// "do not send this field", the cloud keeps the default
+				// retention, and the negative state value diff-forever.
+				Validators: []validator.Int64{
+					int64validator.AtLeast(0),
+				},
 				Description: "Retention period of the image cache in days. It is automatically cleaned up after it expires. Default value: 0, which means it never expires. UpdateImageCache accepts it as well, so a change is applied in place.",
 			},
 			"registry_skip_verify_list": schema.ListAttribute{
@@ -485,6 +501,10 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 		return
 	}
 
+	// The two Ready waits of this step (before and after the write) share this
+	// budget: the second wait uses what the first one left over.
+	start := time.Now()
+
 	// Call the write API only when an attribute it covers changed. Every other
 	// configurable attribute carries a replace plan modifier, so it never
 	// reaches Update. A planned UNKNOWN value is not a change: the framework
@@ -507,6 +527,14 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 
 	updated := false
 
+	// Lists whose planned value is empty (null or an explicit empty list) but
+	// which the cloud verifiably accepts as a real clear are sent as EXPLICIT
+	// EMPTY JSON arrays through the common-request path: every field of the
+	// typed SDK request is tagged `omitnil,omitempty` and the provider runs
+	// the SDK encoder in OmitEmpty mode, so a known-empty slice would be
+	// dropped from the body and the cloud would keep its old members.
+	emptyLists := make([]string, 0, 1)
+
 	updateImageCacheRequest := tkev20180525.NewUpdateImageCacheRequest()
 	updateImageCacheRequest.ImageCacheId = fwHelper.String(imageCacheId)
 
@@ -516,7 +544,17 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 	}
 
 	if imagesChanged || !plan.SecurityGroupIds.Equal(state.SecurityGroupIds) {
-		updateImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromList[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
+		// The cloud verifiably accepts `{"SecurityGroupIds": []}` as a real
+		// clear (unlike Tags / ImageRegistryCredentials). The typed SDK
+		// request still cannot express it (the empty slice is dropped by the
+		// OmitEmpty encoder), so a clearing plan is routed through the
+		// common-request path below, which encodes an explicit empty array.
+		if tkeImageCacheListIsEmpty(plan.SecurityGroupIds) {
+			emptyLists = append(emptyLists, tkeImageCacheParamSecurityGroupIds)
+		} else {
+			updateImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromList[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
+		}
+
 		updated = true
 	}
 
@@ -554,10 +592,12 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 			updateImageCacheRequest.ImageRegistryCredentials = tkeImageCacheExpandCredentials(ctx, plan.ImageRegistryCredentials, &resp.Diagnostics)
 			updated = true
 		}
-	} else if imagesChanged {
+	} else if imagesChanged && !tkeImageCacheListIsEmpty(plan.ImageRegistryCredentials) {
 		// An Images update rebuilds the cache instance and the cloud clears
 		// every list omitted from that request, so re-send the configured
-		// credentials to keep them on the cloud side.
+		// credentials to keep them on the cloud side. A clearing plan never
+		// reaches Update (the schema plan modifier replaces the resource), so
+		// an empty planned list here means the state was already empty.
 		updateImageCacheRequest.ImageRegistryCredentials = tkeImageCacheExpandCredentials(ctx, plan.ImageRegistryCredentials, &resp.Diagnostics)
 	}
 
@@ -580,9 +620,11 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 			updateImageCacheRequest.Tags = tkeImageCacheExpandTags(ctx, plan.Tags, &resp.Diagnostics)
 			updated = true
 		}
-	} else if imagesChanged {
+	} else if imagesChanged && !tkeImageCacheListIsEmpty(plan.Tags) {
 		// Same rebuild semantics as image_registry_credentials: an Images
-		// update without Tags wipes the cloud-side tags.
+		// update without Tags wipes the cloud-side tags. A clearing plan never
+		// reaches Update (the schema plan modifier replaces the resource), so
+		// an empty planned list here means the state was already empty.
 		updateImageCacheRequest.Tags = tkeImageCacheExpandTags(ctx, plan.Tags, &resp.Diagnostics)
 	}
 
@@ -593,7 +635,10 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 	if updated {
 		// UpdateImageCache is asynchronous (Updating -> Ready) and the cloud
 		// intermittently answers `InternalError: Please try again later` while the
-		// cache is still Pending, so wait for Ready BEFORE the write and after it.
+		// cache is still Pending, so wait for Ready BEFORE the write and after
+		// it. The two waits share the configured timeout: what the first wait
+		// consumes is subtracted from the second, so the total wait never
+		// exceeds the `timeouts.update` value.
 		if err := service.WaitTkeImageCacheReady(ctx, imageCacheId, timeout); err != nil {
 			resp.Diagnostics.AddError(
 				"Error waiting for TKE image cache to be ready before update",
@@ -603,7 +648,16 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 			return
 		}
 
-		if err := service.UpdateImageCache(ctx, updateImageCacheRequest); err != nil {
+		remaining := timeout - time.Since(start)
+
+		var err error
+		if len(emptyLists) > 0 {
+			err = service.UpdateImageCacheWithEmptyLists(ctx, updateImageCacheRequest, emptyLists...)
+		} else {
+			err = service.UpdateImageCache(ctx, updateImageCacheRequest)
+		}
+
+		if err != nil {
 			resp.Diagnostics.AddError(
 				"Error updating TKE image cache",
 				fmt.Sprintf("UpdateImageCache failed: %v", err),
@@ -612,7 +666,7 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 			return
 		}
 
-		if err := service.WaitTkeImageCacheReady(ctx, imageCacheId, timeout); err != nil {
+		if err := service.WaitTkeImageCacheReady(ctx, imageCacheId, remaining); err != nil {
 			resp.Diagnostics.AddError(
 				"Error waiting for TKE image cache to be ready after update",
 				fmt.Sprintf("image cache %s did not become Ready: %v", imageCacheId, err),
@@ -766,7 +820,7 @@ func applyTkeImageCacheReadBack(ctx context.Context, m *TkeImageCacheResourceMod
 	}
 
 	if m.ImageRegistryCredentials.IsUnknown() {
-		m.ImageRegistryCredentials = tkeImageCacheFlattenCredentials(ctx, item.ImageRegistryCredentials, diags)
+		m.ImageRegistryCredentials = tkeImageCacheFlattenCredentials(ctx, item.ImageRegistryCredentials, m.ImageRegistryCredentials, diags)
 	}
 
 	if m.Tags.IsUnknown() {
@@ -887,15 +941,62 @@ func tkeImageCacheExpandAutoCreateEipAttribute(ctx context.Context, value types.
 	}
 }
 
+// tkeImageCacheCredentialModelFromListElement decodes one element of a
+// credentials types.List; ok is false when the element is unusable.
+func tkeImageCacheCredentialModelFromListElement(ctx context.Context, element attr.Value, diags *diag.Diagnostics) (TkeImageCacheImageRegistryCredentialModel, bool) {
+	var model TkeImageCacheImageRegistryCredentialModel
+	if element == nil || element.IsNull() || element.IsUnknown() {
+		return model, false
+	}
+
+	d := element.(types.Object).As(ctx, &model, basetypes.ObjectAsOptions{})
+	diags.Append(d...)
+
+	return model, !diags.HasError()
+}
+
+// tkeImageCachePasswordOrPrev keeps the password from the previous model value
+// when the cloud reports the credential without a usable password
+// (DescribeImageCaches masks it as an empty value). `index` is the position of
+// the credential inside the cloud list; the value at the same index of `prev`
+// is reused. Falls back to null when the cloud reports a real password, when
+// there is no usable previous element at that position, or when the previous
+// password is unknown.
+func tkeImageCachePasswordOrPrev(ctx context.Context, cloud *string, index int, prev types.List, diags *diag.Diagnostics) types.String {
+	if cloud != nil && *cloud != "" {
+		return types.StringValue(*cloud)
+	}
+
+	if prev.IsNull() || prev.IsUnknown() {
+		return types.StringNull()
+	}
+
+	elements := prev.Elements()
+	if index >= len(elements) {
+		return types.StringNull()
+	}
+
+	model, ok := tkeImageCacheCredentialModelFromListElement(ctx, elements[index], diags)
+	if !ok || model.Password.IsNull() || model.Password.IsUnknown() {
+		return types.StringNull()
+	}
+
+	return model.Password
+}
+
 // tkeImageCacheFlattenCredentials maps the cloud credentials into the model
-// type (nil becomes null, an empty list stays an empty list).
-func tkeImageCacheFlattenCredentials(ctx context.Context, credentials []*tkev20180525.ImageRegistryCredential, diags *diag.Diagnostics) types.List {
+// type (nil becomes null, an empty list stays an empty list). `prev` carries
+// the previous model value; its passwords are re-used when the cloud reports
+// the masked ones (see tkeImageCachePasswordOrPrev). The read-back callers
+// pass the planned value, so an unknown planned password element is kept
+// planned; the refresh caller passes the previous state.
+func tkeImageCacheFlattenCredentials(ctx context.Context, credentials []*tkev20180525.ImageRegistryCredential, prev types.List, diags *diag.Diagnostics) types.List {
 	if credentials == nil {
 		return types.ListNull(tkeImageCacheCredentialAttrType())
 	}
 
 	values := make([]TkeImageCacheImageRegistryCredentialModel, 0, len(credentials))
-	for _, credential := range credentials {
+	for index, credential := range credentials {
 		if credential == nil {
 			continue
 		}
@@ -903,7 +1004,14 @@ func tkeImageCacheFlattenCredentials(ctx context.Context, credentials []*tkev201
 		values = append(values, TkeImageCacheImageRegistryCredentialModel{
 			Server:   fwHelper.StringPointerValueOrNull(credential.Server),
 			Username: fwHelper.StringPointerValueOrNull(credential.Username),
-			Password: fwHelper.StringPointerValueOrNull(credential.Password),
+			// DescribeImageCaches reports the password masked (an empty value,
+			// sometimes a nil pointer). The truth is not knowable from the
+			// cloud side, so the PREVIOUS configured value is kept: writing the
+			// masked value into state would diff forever and re-trigger an
+			// update on every plan (the caller keeps prev when the list is
+			// empty through tkeImageCacheFlattenCredentialsOrPrev; this guard
+			// covers a NON-empty cloud list whose passwords are masked).
+			Password: tkeImageCachePasswordOrPrev(ctx, credential.Password, index, prev, diags),
 			Name:     fwHelper.StringPointerValueOrNull(credential.Name),
 		})
 	}
@@ -922,7 +1030,7 @@ func tkeImageCacheFlattenCredentialsOrPrev(ctx context.Context, credentials []*t
 		return tkeImageCacheEmptyListOrPrev(prev, tkeImageCacheCredentialAttrType())
 	}
 
-	return tkeImageCacheFlattenCredentials(ctx, credentials, diags)
+	return tkeImageCacheFlattenCredentials(ctx, credentials, prev, diags)
 }
 
 // tkeImageCacheFlattenTags maps the cloud tags into the model type.

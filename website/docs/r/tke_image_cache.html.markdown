@@ -63,7 +63,7 @@ The following arguments are supported:
 * `registry_skip_verify_list` - (Optional, List) Do not verify the certificate when pulling images from the specified image registries, e.g. `["harbor.example.com"]`. UpdateImageCache does not accept it, so a change forces replacement.
 * `resolve_config` - (Optional, String) DNS on the host of the container instance during the custom image cache building process, e.g. "nameserver 4.4.4.4\nnameserver 8.8.8.8". UpdateImageCache does not accept it, so a change forces replacement.
 * `retention_days` - (Optional, Int) Retention period of the image cache in days. It is automatically cleaned up after it expires. Default value: 0, which means it never expires. UpdateImageCache accepts it as well, so a change is applied in place.
-* `security_group_ids` - (Optional, List) List of security group IDs. UpdateImageCache accepts it as well, so a change is applied in place.
+* `security_group_ids` - (Optional, List) List of security group IDs. UpdateImageCache accepts it as well, so a change (including clearing the list with an explicit empty array) is applied in place.
 * `tags` - (Optional, List) Tencent Cloud tags. UpdateImageCache accepts them as well, so a change is applied in place. Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource (which recreates the billed image cache build instance and snapshot).
 
 The `auto_create_eip_attribute` object supports the following:

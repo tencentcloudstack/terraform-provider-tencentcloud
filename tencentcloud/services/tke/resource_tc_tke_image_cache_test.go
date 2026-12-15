@@ -7,14 +7,23 @@ import (
 
 	"github.com/agiledragon/gomonkey/v2"
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	int64validator "github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	tkev20180525 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke/v20180525"
+
+	sdkcommon "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
+	tchttp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/http"
+	sdkjson "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/json"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
@@ -931,10 +940,14 @@ func TestTkeImageCacheUpdateNullListsWithoutChangeIsNoop(t *testing.T) {
 	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
 
 	updateCalls := 0
+	var captured *tkev20180525.UpdateImageCacheRequest
 	patches.ApplyMethodFunc(tkeClient, "UpdateImageCache", func(req *tkev20180525.UpdateImageCacheRequest) (*tkev20180525.UpdateImageCacheResponse, error) {
 		updateCalls++
+		captured = req
 
-		return nil, fmt.Errorf("the update API must not be called")
+		return &tkev20180525.UpdateImageCacheResponse{Response: &tkev20180525.UpdateImageCacheResponseParams{
+			RequestId: tkeImageCacheStr("fake-request-id"),
+		}}, nil
 	})
 	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
 		empty := tkeImageCacheTestItem()
@@ -964,7 +977,13 @@ func TestTkeImageCacheUpdateNullListsWithoutChangeIsNoop(t *testing.T) {
 		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
 	}
 	if updateCalls != 1 {
-		t.Errorf("UpdateImageCache was called %d time(s), want 1 (only the name changed)", updateCalls)
+		t.Fatalf("UpdateImageCache was called %d time(s), want 1 (only the name changed)", updateCalls)
+	}
+	if captured == nil || captured.ImageCacheName == nil || *captured.ImageCacheName != tkeImageCacheTestRenamedName {
+		t.Errorf("update request image_cache_name = %v, want the renamed %q", captured.ImageCacheName, tkeImageCacheTestRenamedName)
+	}
+	if captured.SecurityGroupIds != nil {
+		t.Errorf("update request security_group_ids = %v, want it unset (the null lists are unchanged and must not be sent)", captured.SecurityGroupIds)
 	}
 
 	var got svtke.TkeImageCacheResourceModel
@@ -1026,6 +1045,236 @@ func TestTkeImageCacheUpdateWithoutChanges(t *testing.T) {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
 	assertTkeImageCacheModel(t, got)
+}
+
+// TestTkeImageCacheUpdateClearsSecurityGroupsViaEmptyArray is the regression
+// case for the "clearing security_group_ids silently fails" bug: the cloud
+// verifiably accepts `{"SecurityGroupIds": []}` as a real clear, but the typed
+// SDK request drops the empty slice (the provider runs the encoder in
+// OmitEmpty mode), so Update must route the clearing plan through the
+// common-request path and send an explicit empty JSON array.
+func TestTkeImageCacheUpdateClearsSecurityGroupsViaEmptyArray(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	typedCalls := 0
+	var typedRequest *tkev20180525.UpdateImageCacheRequest
+	patches.ApplyMethodFunc(tkeClient, "UpdateImageCache", func(req *tkev20180525.UpdateImageCacheRequest) (*tkev20180525.UpdateImageCacheResponse, error) {
+		typedCalls++
+		typedRequest = req
+
+		return &tkev20180525.UpdateImageCacheResponse{Response: &tkev20180525.UpdateImageCacheResponseParams{
+			RequestId: tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	var sentBody map[string]interface{}
+	patches.ApplyMethodFunc(ctx.client, "UseOmitNilClient", func(module string) *sdkcommon.Client {
+		commonClient := &sdkcommon.Client{}
+		patches.ApplyMethodFunc(commonClient, "Send", func(request tchttp.Request, response tchttp.Response) error {
+			raw, e := sdkjson.Marshal(request)
+			if e != nil {
+				return e
+			}
+
+			return sdkjson.Unmarshal(raw, &sentBody)
+		})
+
+		return commonClient
+	})
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{tkeImageCacheTestItem()},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	plannedModel := tkeImageCacheTestModel()
+	plannedModel.SecurityGroupIds = types.ListNull(types.StringType)
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, tkeImageCacheTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	// The typed request must NOT be used: its empty slice is dropped by the
+	// OmitEmpty encoder and the cloud would keep the old members.
+	if typedCalls != 0 {
+		t.Errorf("the typed UpdateImageCache was called %d time(s) with request %+v; a clearing plan must use the explicit-empty-array path", typedCalls, typedRequest)
+	}
+	if sentBody == nil {
+		t.Fatal("UpdateImageCache must be called when security_group_ids is cleared")
+	}
+	if id, _ := sentBody["ImageCacheId"].(string); id != tkeImageCacheTestId {
+		t.Errorf("request body ImageCacheId = %v, want %q", sentBody["ImageCacheId"], tkeImageCacheTestId)
+	}
+	sgs, ok := sentBody["SecurityGroupIds"]
+	if !ok {
+		t.Fatalf("request body %v does not carry SecurityGroupIds; an explicit empty array is required to clear the cloud-side security groups", sentBody)
+	}
+	if list, isList := sgs.([]interface{}); !isList || len(list) != 0 {
+		t.Errorf("request body SecurityGroupIds = %v, want an explicit empty array", sgs)
+	}
+}
+
+// TestTkeImageCacheUpdateKeepsSecurityGroupsWithOtherChange verifies a
+// non-clearing SG change still travels through the typed request together with
+// the other in-place changes.
+func TestTkeImageCacheUpdateKeepsSecurityGroupsWithOtherChange(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	commonCalls := 0
+	patches.ApplyMethodFunc(ctx.client, "UseOmitNilClient", func(module string) *sdkcommon.Client {
+		commonCalls++
+
+		return &sdkcommon.Client{}
+	})
+
+	var captured *tkev20180525.UpdateImageCacheRequest
+	patches.ApplyMethodFunc(tkeClient, "UpdateImageCache", func(req *tkev20180525.UpdateImageCacheRequest) (*tkev20180525.UpdateImageCacheResponse, error) {
+		captured = req
+
+		return &tkev20180525.UpdateImageCacheResponse{Response: &tkev20180525.UpdateImageCacheResponseParams{
+			RequestId: tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{tkeImageCacheTestItem()},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	plannedModel := tkeImageCacheTestModel()
+	plannedModel.SecurityGroupIds = types.ListValueMust(types.StringType, []attr.Value{
+		types.StringValue(tkeImageCacheTestSecurityGroupA),
+	})
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, tkeImageCacheTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if commonCalls != 0 {
+		t.Errorf("the common-request path was used although the planned list is not empty")
+	}
+	if captured == nil {
+		t.Fatal("UpdateImageCache must be called for a non-empty SG change")
+	}
+	if len(captured.SecurityGroupIds) != 1 || *captured.SecurityGroupIds[0] != tkeImageCacheTestSecurityGroupA {
+		t.Errorf("update request security_group_ids = %v, want [%s]", captured.SecurityGroupIds, tkeImageCacheTestSecurityGroupA)
+	}
+}
+
+// TestTkeImageCacheReadKeepsMaskedPasswords is the regression case for the
+// "password masking diffs forever" bug: DescribeImageCaches reports the
+// credential password masked (an empty value), and writing that masked value
+// into state would diff against the configured plaintext on every plan,
+// re-triggering an update (and two Ready waits) forever. Read must keep the
+// previously configured password.
+func TestTkeImageCacheReadKeepsMaskedPasswords(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		item := tkeImageCacheTestItem()
+		// The cloud masks the password.
+		item.ImageRegistryCredentials = []*tkev20180525.ImageRegistryCredential{
+			{
+				Server:   tkeImageCacheStr(tkeImageCacheTestServer),
+				Username: tkeImageCacheStr(tkeImageCacheTestUserName),
+				Password: tkeImageCacheStr(""),
+				Name:     tkeImageCacheStr(tkeImageCacheTestCredentialName),
+			},
+		}
+
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{item},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: readResp.State}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtke.TkeImageCacheResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	elements := got.ImageRegistryCredentials.Elements()
+	if len(elements) != 1 {
+		t.Fatalf("image_registry_credentials has %d element(s), want 1", len(elements))
+	}
+
+	var credential svtke.TkeImageCacheImageRegistryCredentialModel
+	if diags := elements[0].(types.Object).As(context.Background(), &credential, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("failed to decode credential: %v", diags.Errors())
+	}
+
+	if credential.Password.ValueString() != tkeImageCacheTestPassword {
+		t.Errorf("password = %q, want the previously configured %q (the masked cloud value must not reach state)", credential.Password.ValueString(), tkeImageCacheTestPassword)
+	}
+}
+
+// TestTkeImageCacheNegativeSizeAndRetentionAreRejected pins the validators
+// that keep a negative image_cache_size / retention_days from silently turning
+// into "do not send this field" (Uint64PointerFromValue), which would make the
+// cloud build with the defaults while state keeps the negative value and diffs
+// forever.
+func TestTkeImageCacheNegativeSizeAndRetentionAreRejected(t *testing.T) {
+	ctx := newTkeImageCacheTestContext(t)
+
+	for _, field := range []string{"image_cache_size", "retention_days"} {
+		req := validator.Int64Request{
+			Path:        path.Root(field),
+			Config:      tfsdk.Config{Schema: ctx.schema, Raw: tftypes.NewValue(tftypes.Object{AttributeTypes: tkeImageCacheTestAttrTypes(ctx)}, nil)},
+			ConfigValue: types.Int64Value(-1),
+		}
+		resp := &validator.Int64Response{}
+		int64validator.AtLeast(0).ValidateInt64(context.Background(), req, resp)
+		if !resp.Diagnostics.HasError() {
+			t.Errorf("%s = -1 must be rejected by a schema validator", field)
+		}
+	}
+}
+
+// tkeImageCacheTestAttrTypes maps the schema attribute names to their terraform
+// types (used to build a tfsdk.Config value for validator unit tests).
+func tkeImageCacheTestAttrTypes(ctx *tkeImageCacheTestContext) map[string]tftypes.Type {
+	attributes := ctx.schema.GetAttributes()
+	attrTypes := make(map[string]tftypes.Type, len(attributes))
+	for name, attribute := range attributes {
+		attrTypes[name] = attribute.GetType().TerraformType(context.Background())
+	}
+
+	return attrTypes
 }
 
 // TestTkeImageCacheCreateWaitsForReady verifies Create waits for Status=Ready
