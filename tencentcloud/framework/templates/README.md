@@ -59,9 +59,9 @@ NestedAttributeObjectPlanModify / NestedBlockObjectPlanModify), so it cannot
 cover the "whole object omitted" case — use the parent attribute for that.
 `UseStateForUnknown` is NOT used by default — ordinary Computed and
 Optional+Computed attributes may be planned "(known after apply)", and the
-apply read-back resolves it. It is recommended on a stable
-Optional+Computed+RequiresReplace attribute (without it an omitted value
-replaces the resource on every plan), used with care when the API value may
+apply read-back resolves it. It is required on a stable Optional+Computed
+attribute that carries RequiresReplaceIfConfigured() (check_generated.py
+reports its absence), used with care when the API value may
 change with other updates (the plan would keep the old state value), and used
 as needed on stable identifier attributes (`id`, ARN). `check_generated.py`
 reports it anywhere else. Nested

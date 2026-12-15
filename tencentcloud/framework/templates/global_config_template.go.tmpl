@@ -38,18 +38,16 @@
 // Read, ErrNotFound, no-op Delete) is unchanged.
 
 // TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
-//   - Replace plan modifiers — DEFAULT to `RequiresReplaceIfConfigured()`,
-//     be RELUCTANT with `RequiresReplace()`: `RequiresReplace()` replaces the
-//     resource on ANY difference (configured or not), so a cloud-echoed drift
-//     on such an attribute destroys the resource on every unrelated apply;
-//     reserve it for Required fields (config is always present, so the plan
-//     is always the config value) or fields that must always follow the
-//     cloud. `RequiresReplaceIfConfigured()` replaces only a USER-CONFIGURED
-//     change (framework semantics: config != null AND plan != state), which
-//     also makes a cloud-echo Read safe (config-null never triggers
-//     replacement). SDKv2 mapping: Required+ForceNew -> RequiresReplace();
-//     Optional+ForceNew and Optional+Computed+ForceNew ->
-//     RequiresReplaceIfConfigured().
+//   - Replace plan modifiers, chosen by attribute flags (project standard;
+//     only on attributes with no Update API coverage): Required ->
+//     RequiresReplace(); plain Optional -> RequiresReplace() (a changed OR
+//     REMOVED configuration replaces the resource); Optional+Computed ->
+//     RequiresReplaceIfConfigured() WITH UseStateForUnknown (only a
+//     USER-CONFIGURED change replaces); Computed -> none. A plain Optional
+//     attribute must never be refreshed by Read, otherwise every plan
+//     replaces the resource (conventions section 2 rule 6). SDKv2 mapping:
+//     Required+ForceNew and Optional+ForceNew -> RequiresReplace();
+//     Optional+Computed+ForceNew -> RequiresReplaceIfConfigured().
 //   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
 //     the whole schema ("cannot set both Computed and Required"). "User sets it
 //     and the cloud echoes it" is Optional+Computed.

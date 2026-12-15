@@ -26,7 +26,7 @@ require (
 	github.com/pkg/errors v0.9.1
 	github.com/stretchr/testify v1.10.0
 	github.com/tencentcloud/tencentcloud-sdk-go-intl-en v3.0.1486+incompatible
-	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos v1.3.131
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos v1.3.222
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/api v1.0.285
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/apigateway v1.0.763
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/apm v1.3.124
@@ -126,6 +126,7 @@ require (
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdc v1.0.1149
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwdoris v1.3.188
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwpg v1.0.1126
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd v1.3.231
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/controlcenter v1.1.51
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip v1.3.213
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dasb v1.0.970
@@ -143,6 +144,7 @@ require (
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tcss v1.1.50
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tdmysql v1.3.211
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/thpc v1.0.998
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tokenhub v1.3.228
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/vcube v1.3.20
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/vdb v1.3.121
 	github.com/wI2L/jsondiff v0.3.0

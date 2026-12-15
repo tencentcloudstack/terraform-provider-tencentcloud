@@ -15,7 +15,10 @@
 // attribute; schema attributes are snake_case conversions of write-request
 // field keys only; apply flatten must satisfy plan-equality. Plan modifiers
 // on a nested child only run while the parent object's plan is known and
-// non-null, so immutability goes on the PARENT attribute.
+// non-null: a replace modifier for an object that cannot be modified as a
+// whole goes on the PARENT attribute; when only one child of a modifiable
+// object is not updatable, it goes on that child (conventions section 2
+// rule 9).
 //
 // TEMPLATE: FORM B (account-level / global singleton: the write request
 // carries no locator input) is NOT derived from this file — use
@@ -34,18 +37,16 @@
 // with its parent resource.
 
 // TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
-//   - Replace plan modifiers — DEFAULT to `RequiresReplaceIfConfigured()`,
-//     be RELUCTANT with `RequiresReplace()`: `RequiresReplace()` replaces the
-//     resource on ANY difference (configured or not), so a cloud-echoed drift
-//     on such an attribute destroys the resource on every unrelated apply;
-//     reserve it for Required fields (config is always present, so the plan
-//     is always the config value) or fields that must always follow the
-//     cloud. `RequiresReplaceIfConfigured()` replaces only a USER-CONFIGURED
-//     change (framework semantics: config != null AND plan != state), which
-//     also makes a cloud-echo Read safe (config-null never triggers
-//     replacement). SDKv2 mapping: Required+ForceNew -> RequiresReplace();
-//     Optional+ForceNew and Optional+Computed+ForceNew ->
-//     RequiresReplaceIfConfigured().
+//   - Replace plan modifiers, chosen by attribute flags (project standard;
+//     only on attributes with no Update API coverage): Required ->
+//     RequiresReplace(); plain Optional -> RequiresReplace() (a changed OR
+//     REMOVED configuration replaces the resource); Optional+Computed ->
+//     RequiresReplaceIfConfigured() WITH UseStateForUnknown (only a
+//     USER-CONFIGURED change replaces); Computed -> none. A plain Optional
+//     attribute must never be refreshed by Read, otherwise every plan
+//     replaces the resource (conventions section 2 rule 6). SDKv2 mapping:
+//     Required+ForceNew and Optional+ForceNew -> RequiresReplace();
+//     Optional+Computed+ForceNew -> RequiresReplaceIfConfigured().
 //   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
 //     the whole schema ("cannot set both Computed and Required"). "User sets it
 //     and the cloud echoes it" is Optional+Computed.
@@ -184,6 +185,9 @@ func (r *DemoWidgetConfigResource) Schema(_ context.Context, _ resource.SchemaRe
 			// atomic attribute), so its plan keeps the prior state value and no
 			// anti-diff modifier is needed. The flatten semantics below are what
 			// keeps the apply plan-consistent.
+			// TEMPLATE: the configuration body comes from the update write request,
+			// so no attribute inside it carries a replace modifier — only the
+			// locator does (conventions section 2 rule 9).
 			"settings": schema.SingleNestedAttribute{
 				Required:    true,
 				Description: "Widget configuration settings.",

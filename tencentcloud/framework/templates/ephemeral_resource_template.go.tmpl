@@ -15,16 +15,9 @@
 //   - Replace plan modifiers (RULE OF THE SHARED HEADER — informational here):
 //     an ephemeral attribute cannot carry one (ephemeral schemas have no plan;
 //     see the Open note at the end of this file), so this bullet only
-//     documents the project-wide selection rule for the other five types —
-//     DEFAULT to RequiresReplaceIfConfigured(), be RELUCTANT with
-//     RequiresReplace() (it replaces the resource on ANY difference, so a
-//     cloud-echoed drift destroys the resource on every unrelated apply;
-//     reserve it for Required fields or fields that must always follow the
-//     cloud). RequiresReplaceIfConfigured() replaces only a USER-CONFIGURED
-//     change (config != null AND plan != state).
-//     SDKv2 mapping: Required+ForceNew -> RequiresReplace();
-//     Optional+ForceNew and Optional+Computed+ForceNew map to
-//     RequiresReplaceIfConfigured().
+//     documents the project-wide standard for the other five types: Required /
+//     plain Optional -> RequiresReplace(); Optional+Computed ->
+//     RequiresReplaceIfConfigured(); Computed -> none.
 //   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
 //     the whole schema ("cannot set both Computed and Required"). "User sets it
 //     and the cloud echoes it" is Optional+Computed.

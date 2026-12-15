@@ -45,6 +45,7 @@ import (
 	cdwch "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwch/v20200915"
 	cdwdoris "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwdoris/v20211228"
 	cdwpg "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwpg/v20201230"
+	cetcd "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd/v20220325"
 	cfs "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cfs/v20190719"
 	cfw "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cfw/v20190904"
 	chdfs "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/chdfs/v20201112"
@@ -122,6 +123,7 @@ import (
 	thpc "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/thpc/v20230321"
 	tkev20180525 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke/v20180525"
 	tkev20220501 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke/v20220501"
+	tokenhubv20260322 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tokenhub/v20260322"
 	trocket "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/trocket/v20230308"
 	tse "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tse/v20201207"
 	tsf "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tsf/v20180326"
@@ -237,6 +239,7 @@ type TencentCloudClient struct {
 	captchaConn           *captchaintl.Client
 	wedataConn            *wedata.Client
 	wedatav20250806Conn   *wedatav20250806.Client
+	cetcdv20220325Conn    *cetcd.Client
 	albv20251030Conn      *albv20251030.Client
 	wafConn               *waf.Client
 	cfwConn               *cfw.Client
@@ -249,11 +252,12 @@ type TencentCloudClient struct {
 	regionConn            *region.Client
 	//internal version: replace client begin, please do not modify this annotation and refrain from inserting any code between the beginning and end lines of the annotation.
 	//internal version: replace client end, please do not modify this annotation and refrain from inserting any code between the beginning and end lines of the annotation.
-	tkev20220501Conn  *tkev20220501.Client
-	cdcConn           *cdc.Client
-	cdwdorisConn      *cdwdoris.Client
-	controlcenterConn *controlcenter.Client
-	thpcConn          *thpc.Client
+	tkev20220501Conn      *tkev20220501.Client
+	cdcConn               *cdc.Client
+	cdwdorisConn          *cdwdoris.Client
+	controlcenterConn     *controlcenter.Client
+	thpcConn              *thpc.Client
+	tokenhubv20260322Conn *tokenhubv20260322.Client
 	//omit nil client
 	omitNilConn                 *common.Client
 	emrv20190103Conn            *emr.Client
@@ -1838,6 +1842,18 @@ func (me *TencentCloudClient) UseWedataV20250806Client() *wedatav20250806.Client
 	return me.wedatav20250806Conn
 }
 
+// UseCetcdV20220325Client return CETCD client for service
+func (me *TencentCloudClient) UseCetcdV20220325Client() *cetcd.Client {
+	if me.cetcdv20220325Conn != nil {
+		return me.cetcdv20220325Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.cetcdv20220325Conn, _ = cetcd.NewClient(me.Credential, me.Region, cpf)
+	me.cetcdv20220325Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.cetcdv20220325Conn
+}
+
 // UseAlbV20251030Client return ALB client for service
 func (me *TencentCloudClient) UseAlbV20251030Client() *albv20251030.Client {
 	if me.albv20251030Conn != nil {
@@ -2516,4 +2532,16 @@ func (me *TencentCloudClient) UseDatabuddyV20260715Client() *databuddyv20260715.
 	me.databuddyv20260715Conn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.databuddyv20260715Conn
+}
+
+// UseTokenhubV20260322Client return TokenHub client for service
+func (me *TencentCloudClient) UseTokenhubV20260322Client() *tokenhubv20260322.Client {
+	if me.tokenhubv20260322Conn != nil {
+		return me.tokenhubv20260322Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.tokenhubv20260322Conn, _ = tokenhubv20260322.NewClient(me.Credential, me.Region, cpf)
+	me.tokenhubv20260322Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.tokenhubv20260322Conn
 }

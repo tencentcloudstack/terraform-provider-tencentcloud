@@ -77,6 +77,9 @@ tencentcloud_antiddos_ddos_block_records
 
 Resource
 tencentcloud_antiddos_bgp_instance
+tencentcloud_antiddos_protection
+tencentcloud_antiddos_protection_policy
+tencentcloud_antiddos_protection_resource
 
 Action
 tencentcloud_antiddos_unblock_resources
@@ -1668,6 +1671,10 @@ tencentcloud_tem_scale_rule
 tencentcloud_tem_gateway
 tencentcloud_tem_application_service
 
+TokenHub(tokenhub)
+Resource
+tencentcloud_tokenhub_api_key
+
 TencentCloud EdgeOne(TEO)
 Data Source
 tencentcloud_teo_available_origin_acl_family
@@ -2091,7 +2098,6 @@ tencentcloud_tdmysql_db_engines
 tencentcloud_tdmysql_specs
 
 Resource
-tencentcloud_tdmysql_clone_instance
 tencentcloud_tdmysql_db_instance
 tencentcloud_tdmysql_dbs_backup
 tencentcloud_tdmysql_dbs_backup_policy_config
@@ -2755,6 +2761,11 @@ tencentcloud_bi_datasource
 tencentcloud_bi_datasource_cloud
 tencentcloud_bi_embed_token_apply
 tencentcloud_bi_embed_interval_apply
+
+Cloud Native Etcd(CETCD)
+Data Source
+tencentcloud_cetcd_available_versions
+tencentcloud_cetcd_quota
 
 CDWPG
 Data Source

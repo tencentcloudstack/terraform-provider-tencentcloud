@@ -1,6 +1,6 @@
 {
   "source": "https://www.tencentcloud.com",
-  "saved": "2026-12-10T08:12:16Z",
+  "saved": "2026-12-11T08:46:36Z",
   "entries": {
     "advisor.API Category": "https://www.tencentcloud.com/document/api/1079/63094",
     "advisor.Common Params": "https://www.tencentcloud.com/document/api/1079/63097",
@@ -717,6 +717,7 @@
     "cdb.ModifyDBInstanceModes": "https://www.tencentcloud.com/document/api/236/80212",
     "cdb.ModifyDBInstanceName": "https://www.tencentcloud.com/document/api/236/15877",
     "cdb.ModifyDBInstanceProject": "https://www.tencentcloud.com/document/api/236/15868",
+    "cdb.ModifyDBInstanceReadOnlyStatus": "https://www.tencentcloud.com/document/api/236/87149",
     "cdb.ModifyDBInstanceSecurityGroups": "https://www.tencentcloud.com/document/api/236/15853",
     "cdb.ModifyDBInstanceVipVport": "https://www.tencentcloud.com/document/api/236/15867",
     "cdb.ModifyInstanceParam": "https://www.tencentcloud.com/document/api/236/15860",
@@ -6166,7 +6167,6 @@
     "mps.ProcessImage": "https://www.tencentcloud.com/document/api/1041/66929",
     "mps.ProcessLiveStream": "https://www.tencentcloud.com/document/api/1041/33641",
     "mps.ProcessMedia": "https://www.tencentcloud.com/document/api/1041/33640",
-    "mps.QueryHunyuan3DTask": "https://www.tencentcloud.com/document/api/1041/83188",
     "mps.QueryProject": "https://www.tencentcloud.com/document/api/1041/79692",
     "mps.RecognizeAudio": "https://www.tencentcloud.com/document/api/1041/77359",
     "mps.Request Structure": "https://www.tencentcloud.com/document/api/1041/33627",
@@ -6174,7 +6174,6 @@
     "mps.Responses": "https://www.tencentcloud.com/document/api/1041/33631",
     "mps.Signature": "https://www.tencentcloud.com/document/api/1041/33630",
     "mps.Signature v3": "https://www.tencentcloud.com/document/api/1041/33629",
-    "mps.SubmitHunyuan3DTask": "https://www.tencentcloud.com/document/api/1041/83187",
     "mps.SyncDubbing": "https://www.tencentcloud.com/document/api/1041/77775",
     "mps.TextToSpeech": "https://www.tencentcloud.com/document/api/1041/82311",
     "mps.TextToSpeechAsync": "https://www.tencentcloud.com/document/api/1041/79693",

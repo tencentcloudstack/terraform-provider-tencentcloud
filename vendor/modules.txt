@@ -1233,7 +1233,7 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ags/v20250920
 # github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb v1.3.218
 ## explicit; go 1.14
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030
-# github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos v1.3.131
+# github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos v1.3.222
 ## explicit; go 1.14
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos/v20200309
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos/v20250903
@@ -1288,6 +1288,9 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwdoris/v20211228
 # github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwpg v1.0.1126
 ## explicit; go 1.14
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwpg/v20201230
+# github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd v1.3.231
+## explicit; go 1.14
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd/v20220325
 # github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cfs v1.3.224
 ## explicit; go 1.14
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cfs/v20190719
@@ -1517,6 +1520,9 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/thpc/v20230321
 ## explicit; go 1.14
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke/v20180525
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke/v20220501
+# github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tokenhub v1.3.228
+## explicit; go 1.14
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tokenhub/v20260322
 # github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/trocket v1.3.129
 ## explicit; go 1.14
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/trocket/v20230308

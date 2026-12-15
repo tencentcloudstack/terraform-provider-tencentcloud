@@ -1,3 +1,24 @@
+## 1.83.49(December 04, 2026)
+
+FEATURES:
+
+* **New Resource:** `tencentcloud_alb_load_balancer` ([#4738](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4738))
+* **New Resource:** `tencentcloud_antiddos_protection` ([#4725](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4725))
+* **New Resource:** `tencentcloud_antiddos_protection_policy` ([#4727](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4727))
+* **New Resource:** `tencentcloud_antiddos_protection_resource` ([#4726](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4726))
+* **New Resource:** `tencentcloud_cam_user_wo` ([#4747](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4747))
+* **New Resource:** `tencentcloud_tdmysql_clone_instance` ([#4753](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4753))
+* **New Resource:** `tencentcloud_tokenhub_api_key` ([#4750](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4750))
+
+ENHANCEMENTS:
+
+* resource/tencentcloud_instance: optimize code logic for instance charge ([#4743](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4743))
+* resource/tencentcloud_ioa_company_directory_config: modify doc. ([#4762](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4762))
+* resource/tencentcloud_kubernetes_node_pool: optimize code logic for as ([#4756](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4756))
+* resource/tencentcloud_mongodb_instance: support update vpc ([#4757](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4757))
+* resource/tencentcloud_tcr_replication: support new params ([#4752](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4752))
+* resource/tencentcloud_teo_security_policy_config: add new params ([#4719](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4719))
+
 ## 1.83.48(December 04, 2026)
 
 FEATURES:
