@@ -154,3 +154,57 @@ func (me *DatabuddyService) DeleteAnalysisSpace(ctx context.Context, request *da
 
 	return
 }
+
+// ListWorkflows lists the workflows of a workspace. The API pages with
+// PageNumber/PageSize, so the for loop lives here and the caller always gets
+// the full list; the API's TotalCount stays an internal paging detail.
+func (me *DatabuddyService) ListWorkflows(ctx context.Context, request *databuddyv20260715.ListWorkflowsRequest) (workflows []*databuddyv20260715.WorkflowBrief, err error) {
+	var (
+		logId      = tccommon.GetLogId(ctx)
+		response   *databuddyv20260715.ListWorkflowsResponse
+		pageNumber = int64(1)
+		pageSize   = int64(200)
+	)
+
+	workflows = make([]*databuddyv20260715.WorkflowBrief, 0)
+
+	for {
+		request.PageNumber = &pageNumber
+		request.PageSize = &pageSize
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseDatabuddyV20260715Client().ListWorkflows(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("list databuddy workflows failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s list databuddy workflows failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if response.Response.Data == nil || len(response.Response.Data.Items) < 1 {
+			break
+		}
+
+		workflows = append(workflows, response.Response.Data.Items...)
+
+		if len(response.Response.Data.Items) < int(pageSize) {
+			break
+		}
+
+		pageNumber++
+	}
+
+	return
+}
