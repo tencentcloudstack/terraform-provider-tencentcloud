@@ -31,6 +31,7 @@ import (
 var (
 	_ resource.ResourceWithConfigure   = &DatabuddyAnalysisSpaceResource{}
 	_ resource.ResourceWithImportState = &DatabuddyAnalysisSpaceResource{}
+	_ resource.ResourceWithModifyPlan  = &DatabuddyAnalysisSpaceResource{}
 )
 
 // NewDatabuddyAnalysisSpaceResource is the factory referenced by
@@ -51,6 +52,7 @@ type DatabuddyAnalysisSpaceResource struct {
 type DatabuddyAnalysisSpaceResourceModel struct {
 	Id                types.String `tfsdk:"id"`
 	WorkspaceId       types.String `tfsdk:"workspace_id"`
+	AnalysisSpaceId   types.String `tfsdk:"analysis_space_id"`
 	Name              types.String `tfsdk:"name"`
 	Description       types.String `tfsdk:"description"`
 	Resources         types.List   `tfsdk:"resources"`
@@ -61,7 +63,6 @@ type DatabuddyAnalysisSpaceResourceModel struct {
 	HomepageImage     types.String `tfsdk:"homepage_image"`
 	WelcomeMessage    types.String `tfsdk:"welcome_message"`
 	Avatar            types.String `tfsdk:"avatar"`
-	ShowSql           types.Int64  `tfsdk:"show_sql"`
 	AsyncPrepare      types.Bool   `tfsdk:"async_prepare"`
 	ReportStyle       types.String `tfsdk:"report_style"`
 }
@@ -107,6 +108,9 @@ func (r *DatabuddyAnalysisSpaceResource) Schema(_ context.Context, _ resource.Sc
 				Optional:    true,
 				Computed:    true,
 				Description: "Description of the analysis space, which may be an empty string.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"resources": schema.ListNestedAttribute{
 				Optional: true,
@@ -144,47 +148,62 @@ func (r *DatabuddyAnalysisSpaceResource) Schema(_ context.Context, _ resource.Sc
 			},
 			"example_questions": schema.ListAttribute{
 				Optional:    true,
+				Computed:    true,
 				ElementType: types.StringType,
-				Description: "List of example questions, up to 20 items, each no more than 500 characters. Updates use full-coverage semantics: the whole list must be passed back, and an empty list clears all questions.",
+				Description: "List of example questions, up to 20 items, each no more than 500 characters. When not configured, the cloud-side value is kept. Updates use full-coverage semantics: the whole list must be passed back, and an empty list clears all questions.",
+				PlanModifiers: []planmodifier.List{
+					listplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"space_type": schema.Int64Attribute{
 				Optional:    true,
-				Description: "Type of the analysis space: 1=normal space (default), 2=temporary analysis space (one-off DataBuddy sessions and other temporary scenarios). Changing this attribute recreates the resource.",
+				Computed:    true,
+				Description: "Type of the analysis space: 1=normal space (default), 2=temporary analysis space (one-off DataBuddy sessions and other temporary scenarios). When not configured, the cloud-side value (default 1) is kept. Changing this attribute recreates the resource.",
 				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.RequiresReplace(),
+					int64planmodifier.RequiresReplaceIfConfigured(),
+					int64planmodifier.UseStateForUnknown(),
 				},
 			},
 			"compute_resource_id": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Compute resource id, obtained through the listComputeResources API.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"cluster_type": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Compute resource type label, SPARK/DORIS, obtained through the listComputeResources API.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"homepage_image": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Homepage image URL of the embedded page. An empty string means not set. NOTE: this field may return null, indicating that no valid value can be obtained.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"welcome_message": schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Description: "Homepage welcome message of the embedded page. An empty string means not set (not displayed). Suggested length is no more than 30 characters. " +
 					"NOTE: this field may return null, indicating that no valid value can be obtained.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"avatar": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "User avatar. NOTE: this field may return null, indicating that no valid value can be obtained.",
-			},
-			"show_sql": schema.Int64Attribute{
-				Optional: true,
-				Computed: true,
-				Description: "Whether to display SQL: 1=display, 0=hide, default 1. NOTE: this field may return null, indicating that no valid value can be obtained. " +
-					"The create API does not accept this field: a value configured at creation is applied through UpdateAnalysisSpace right after the space is created.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"async_prepare": schema.BoolAttribute{
 				Optional:    true,
@@ -197,7 +216,45 @@ func (r *DatabuddyAnalysisSpaceResource) Schema(_ context.Context, _ resource.Sc
 				Optional:    true,
 				Description: "Analysis report preference: TRACEABLE=analysis tracing, PRESENTATION=report and share. When not passed, the current tenant default rule applies.",
 			},
+			"analysis_space_id": schema.StringAttribute{
+				Computed:    true,
+				Description: "ID of the analysis space.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
 		},
+	}
+}
+
+// ModifyPlan runs after the framework marks config-omitted Computed
+// attributes unknown and after schema plan modifiers. A config-omitted
+// Optional+Computed attribute keeps its prior state in the plan (computed
+// semantics), so removing `description` from the config would otherwise show
+// no diff and never reach Update. Removing it is defined as clearing the
+// value: rewrite such a plan value to an explicit empty string so the diff is
+// visible and Update sends "".
+func (r *DatabuddyAnalysisSpaceResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	// Create (no prior state) and destroy (null plan): nothing to adjust.
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+
+	var plan DatabuddyAnalysisSpaceResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var config DatabuddyAnalysisSpaceResourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if config.Description.IsNull() && !plan.Description.IsNull() && !plan.Description.IsUnknown() && plan.Description.ValueString() != "" {
+		plan.Description = types.StringValue("")
+		resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
 	}
 }
 
@@ -249,7 +306,10 @@ func (r *DatabuddyAnalysisSpaceResource) Create(ctx context.Context, req resourc
 		return
 	}
 
-	plan.Id = types.StringValue(analysisSpaceId)
+	// The resource id is the composite `workspace_id#analysis_space_id`: the
+	// workspace id is a required input of every space-level API.
+	plan.Id = types.StringValue(fwHelper.IdFormat(plan.WorkspaceId.ValueString(), analysisSpaceId))
+	plan.AnalysisSpaceId = types.StringValue(analysisSpaceId)
 
 	// Computed attributes are unknown at this point and a state cannot hold
 	// unknown values. Two copies: `plan` is normalized (unknown -> null) and
@@ -285,37 +345,6 @@ func (r *DatabuddyAnalysisSpaceResource) Create(ctx context.Context, req resourc
 		return
 	}
 
-	// The create API does not accept ShowSql (update-only field): a value
-	// configured at creation is applied through UpdateAnalysisSpace right
-	// after the space is created, using the required full-coverage
-	// example_questions list.
-	if !plan.ShowSql.IsNull() && !plan.ShowSql.IsUnknown() {
-		cloudShowSql := int64(-1)
-		if item.ShowSql != nil {
-			cloudShowSql = *item.ShowSql
-		}
-
-		if cloudShowSql != plan.ShowSql.ValueInt64() {
-			showSqlApplyRequest := databuddyv20260715.NewUpdateAnalysisSpaceRequest()
-			showSqlApplyRequest.AnalysisSpaceId = fwHelper.String(analysisSpaceId)
-			showSqlApplyRequest.WorkspaceId = plan.WorkspaceId.ValueStringPointer()
-			showSqlApplyRequest.ExampleQuestions = databuddyAnalysisSpaceExampleQuestions(ctx, plan.ExampleQuestions, &resp.Diagnostics)
-			showSqlApplyRequest.ShowSql = fwHelper.Int64(planned.ShowSql.ValueInt64())
-			if resp.Diagnostics.HasError() {
-				return
-			}
-
-			if err := service.UpdateAnalysisSpace(ctx, showSqlApplyRequest); err != nil {
-				resp.Diagnostics.AddError(
-					"Error applying show_sql at creation",
-					fmt.Sprintf("UpdateAnalysisSpace failed: %v", err),
-				)
-
-				return
-			}
-		}
-	}
-
 	// Apply-path merge: known planned values stay verbatim, only unknown ones
 	// adopt the cloud value (see applyDatabuddyAnalysisSpaceReadBack). The
 	// Read-time refresh is NOT used here.
@@ -331,11 +360,15 @@ func (r *DatabuddyAnalysisSpaceResource) Read(ctx context.Context, req resource.
 		return
 	}
 
-	analysisSpaceId := state.Id.ValueString()
+	workspaceId, analysisSpaceId, err := databuddyAnalysisSpaceParseId(state.Id.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid resource id", err.Error())
+		return
+	}
 
 	getAnalysisSpaceRequest := databuddyv20260715.NewGetAnalysisSpaceRequest()
 	getAnalysisSpaceRequest.AnalysisSpaceId = fwHelper.String(analysisSpaceId)
-	getAnalysisSpaceRequest.WorkspaceId = state.WorkspaceId.ValueStringPointer()
+	getAnalysisSpaceRequest.WorkspaceId = fwHelper.String(workspaceId)
 
 	service := NewDatabuddyService(r.Client())
 
@@ -359,12 +392,17 @@ func (r *DatabuddyAnalysisSpaceResource) Read(ctx context.Context, req resource.
 	}
 
 	resp.Diagnostics.Append(refreshDatabuddyAnalysisSpaceModel(ctx, &state, item)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	state.AnalysisSpaceId = types.StringValue(analysisSpaceId)
+
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
 // Update handles in-place modifications. All in-place updatable attributes
 // (name, description, example_questions, compute_resource_id, cluster_type,
-// homepage_image, welcome_message, avatar, show_sql, report_style) are covered
+// homepage_image, welcome_message, avatar, report_style) are covered
 // by the single UpdateAnalysisSpace API; attributes without update coverage
 // (workspace_id, resources, space_type, async_prepare) carry RequiresReplace.
 func (r *DatabuddyAnalysisSpaceResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -380,7 +418,11 @@ func (r *DatabuddyAnalysisSpaceResource) Update(ctx context.Context, req resourc
 		return
 	}
 
-	analysisSpaceId := state.Id.ValueString()
+	workspaceId, analysisSpaceId, err := databuddyAnalysisSpaceParseId(state.Id.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid resource id", err.Error())
+		return
+	}
 
 	service := NewDatabuddyService(r.Client())
 
@@ -388,23 +430,30 @@ func (r *DatabuddyAnalysisSpaceResource) Update(ctx context.Context, req resourc
 	if databuddyAnalysisSpaceUpdateNeeded(&plan, &state) {
 		updateAnalysisSpaceRequest := databuddyv20260715.NewUpdateAnalysisSpaceRequest()
 		updateAnalysisSpaceRequest.AnalysisSpaceId = fwHelper.String(analysisSpaceId)
-		updateAnalysisSpaceRequest.WorkspaceId = state.WorkspaceId.ValueStringPointer()
+		updateAnalysisSpaceRequest.WorkspaceId = fwHelper.String(workspaceId)
 		// ExampleQuestions is required by the update API with full-coverage
 		// semantics: the whole planned list is passed back, and a null list
-		// clears all questions.
-		updateAnalysisSpaceRequest.ExampleQuestions = databuddyAnalysisSpaceExampleQuestions(ctx, plan.ExampleQuestions, &resp.Diagnostics)
+		// clears all questions. When the config omits it (planned unknown),
+		// the prior state list is sent back unchanged.
+		exampleQuestions := plan.ExampleQuestions
+		if exampleQuestions.IsUnknown() {
+			exampleQuestions = state.ExampleQuestions
+		}
+		updateAnalysisSpaceRequest.ExampleQuestions = databuddyAnalysisSpaceExampleQuestions(ctx, exampleQuestions, &resp.Diagnostics)
 
 		if !plan.Name.Equal(state.Name) {
 			updateAnalysisSpaceRequest.Name = plan.Name.ValueStringPointer()
 		}
-		// TODO(human): removing an Optional+Computed attribute from the
-		// config differs from the prior state; description, homepage_image and
-		// welcome_message are cleared with an explicit empty string (the API
-		// documents this for the two embed fields), while compute_resource_id,
-		// cluster_type, avatar, show_sql and report_style are NOT sent when
-		// null because the API does not document a clear value for them — the
-		// cloud keeps the old value and the drift surfaces in the next plan.
-		// A human should confirm the intended removal semantics per field.
+		// description: removing it from the config is treated as clearing the
+		// value (ModifyPlan turns a config-omitted description into an explicit
+		// empty string in the plan), so the empty-string branch below also
+		// covers removal.
+		// TODO(human): for the remaining Optional+Computed fields
+		// (compute_resource_id, cluster_type, homepage_image, welcome_message,
+		// avatar, report_style) removal keeps the previous value instead of
+		// sending null, because the API does not document a clear value for
+		// them. A human should confirm the intended removal semantics per
+		// field.
 		if !plan.Description.IsUnknown() && !plan.Description.Equal(state.Description) {
 			updateAnalysisSpaceRequest.Description = fwHelper.String("")
 			if !plan.Description.IsNull() {
@@ -434,9 +483,6 @@ func (r *DatabuddyAnalysisSpaceResource) Update(ctx context.Context, req resourc
 		if !plan.Avatar.IsUnknown() && !plan.Avatar.Equal(state.Avatar) && !plan.Avatar.IsNull() {
 			updateAnalysisSpaceRequest.Avatar = plan.Avatar.ValueStringPointer()
 		}
-		if !plan.ShowSql.IsUnknown() && !plan.ShowSql.Equal(state.ShowSql) && !plan.ShowSql.IsNull() {
-			updateAnalysisSpaceRequest.ShowSql = fwHelper.Int64PointerFromValue(plan.ShowSql)
-		}
 		if !plan.ReportStyle.Equal(state.ReportStyle) && !plan.ReportStyle.IsNull() {
 			updateAnalysisSpaceRequest.ReportStyle = plan.ReportStyle.ValueStringPointer()
 		}
@@ -457,7 +503,7 @@ func (r *DatabuddyAnalysisSpaceResource) Update(ctx context.Context, req resourc
 	// The read-back always runs, so Computed values are always known.
 	getAnalysisSpaceRequest := databuddyv20260715.NewGetAnalysisSpaceRequest()
 	getAnalysisSpaceRequest.AnalysisSpaceId = fwHelper.String(analysisSpaceId)
-	getAnalysisSpaceRequest.WorkspaceId = state.WorkspaceId.ValueStringPointer()
+	getAnalysisSpaceRequest.WorkspaceId = fwHelper.String(workspaceId)
 
 	item, err := service.GetAnalysisSpace(ctx, getAnalysisSpaceRequest)
 	if err != nil {
@@ -475,6 +521,7 @@ func (r *DatabuddyAnalysisSpaceResource) Update(ctx context.Context, req resourc
 	}
 
 	plan.Id = state.Id
+	plan.AnalysisSpaceId = types.StringValue(analysisSpaceId)
 	// Apply-path merge, NOT the Read-time refresh (see Create).
 	applyDatabuddyAnalysisSpaceReadBack(ctx, &plan, item, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -488,9 +535,15 @@ func (r *DatabuddyAnalysisSpaceResource) Delete(ctx context.Context, req resourc
 		return
 	}
 
+	workspaceId, analysisSpaceId, err := databuddyAnalysisSpaceParseId(state.Id.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid resource id", err.Error())
+		return
+	}
+
 	deleteAnalysisSpaceRequest := databuddyv20260715.NewDeleteAnalysisSpaceRequest()
-	deleteAnalysisSpaceRequest.AnalysisSpaceId = state.Id.ValueStringPointer()
-	deleteAnalysisSpaceRequest.WorkspaceId = state.WorkspaceId.ValueStringPointer()
+	deleteAnalysisSpaceRequest.AnalysisSpaceId = fwHelper.String(analysisSpaceId)
+	deleteAnalysisSpaceRequest.WorkspaceId = fwHelper.String(workspaceId)
 
 	service := NewDatabuddyService(r.Client())
 
@@ -504,19 +557,29 @@ func (r *DatabuddyAnalysisSpaceResource) Delete(ctx context.Context, req resourc
 	}
 }
 
+// databuddyAnalysisSpaceParseId splits the composite resource id
+// `workspace_id#analysis_space_id` into its segments.
+func databuddyAnalysisSpaceParseId(id string) (workspaceId, analysisSpaceId string, err error) {
+	parts, err := fwHelper.IdParseErr(id, 2)
+	if err != nil {
+		return "", "", fmt.Errorf("DataBuddy analysis space id must be in the format `workspace_id#analysis_space_id`: %s", err)
+	}
+
+	return parts[0], parts[1], nil
+}
+
 // ImportState supports `terraform import` with the composite id
-// `analysis_space_id#workspace_id`. The state id is the analysis space id
-// alone, but the read API also needs the workspace id to address the space,
-// so both segments are set here (the space id first, then its workspace).
+// `workspace_id#analysis_space_id`.
 func (r *DatabuddyAnalysisSpaceResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	parts, err := fwHelper.IdParseErr(req.ID, 2)
+	workspaceId, analysisSpaceId, err := databuddyAnalysisSpaceParseId(req.ID)
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid resource id", err.Error())
 		return
 	}
 
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), parts[0])...)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("workspace_id"), parts[1])...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), fwHelper.IdFormat(workspaceId, analysisSpaceId))...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("workspace_id"), workspaceId)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("analysis_space_id"), analysisSpaceId)...)
 }
 
 // databuddyAnalysisSpaceExampleQuestions expands the planned example
@@ -543,7 +606,7 @@ func databuddyAnalysisSpaceUpdateNeeded(plan, state *DatabuddyAnalysisSpaceResou
 	if !plan.Description.IsUnknown() && !plan.Description.Equal(state.Description) {
 		return true
 	}
-	if !plan.ExampleQuestions.Equal(state.ExampleQuestions) {
+	if !plan.ExampleQuestions.IsUnknown() && !plan.ExampleQuestions.Equal(state.ExampleQuestions) {
 		return true
 	}
 	if !plan.ComputeResourceId.IsUnknown() && !plan.ComputeResourceId.Equal(state.ComputeResourceId) {
@@ -559,9 +622,6 @@ func databuddyAnalysisSpaceUpdateNeeded(plan, state *DatabuddyAnalysisSpaceResou
 		return true
 	}
 	if !plan.Avatar.IsUnknown() && !plan.Avatar.Equal(state.Avatar) {
-		return true
-	}
-	if !plan.ShowSql.IsUnknown() && !plan.ShowSql.Equal(state.ShowSql) {
 		return true
 	}
 	if !plan.ReportStyle.Equal(state.ReportStyle) {
@@ -606,11 +666,12 @@ func expandDatabuddyAnalysisSpaceResources(ctx context.Context, list types.List,
 //
 // User-configurable attributes (name, description, example_questions, the
 // cloud-echoed Optional+Computed fields) keep the previous value when the
-// cloud omits the field. workspace_id, resources, space_type, async_prepare
-// and report_style are never refreshed: the read API does not return them
-// (workspace_id/resources/space_type/async_prepare are create-only inputs,
-// report_style is write-only), and a plain Optional+RequiresReplace attribute
-// refreshed from the cloud would replace the resource on every plan.
+// cloud omits the field. workspace_id, resources, async_prepare and
+// report_style are never refreshed: workspace_id/resources/async_prepare are
+// create-only inputs not returned by the read API; report_style is returned
+// by the live API, but the vendored SDK (databuddy v1.3.231)
+// GetAnalysisSpaceRsp has no ReportStyle field yet — refresh it together with
+// making the attribute Optional+Computed once the SDK is upgraded.
 func refreshDatabuddyAnalysisSpaceModel(ctx context.Context, m *DatabuddyAnalysisSpaceResourceModel, item *databuddyv20260715.GetAnalysisSpaceRsp) diag.Diagnostics {
 	if item == nil {
 		return nil
@@ -621,12 +682,12 @@ func refreshDatabuddyAnalysisSpaceModel(ctx context.Context, m *DatabuddyAnalysi
 	m.Name = fwHelper.StringValueOrPrev(item.Name, m.Name)
 	m.Description = fwHelper.StringValueOrPrev(item.Description, m.Description)
 	m.ExampleQuestions = fwHelper.ListFromPointersOrPrev(ctx, types.StringType, item.ExampleQuestions, m.ExampleQuestions, &diags)
+	m.SpaceType = fwHelper.Int64ValueOrPrev(item.SpaceType, m.SpaceType)
 	m.ComputeResourceId = fwHelper.StringValueOrPrev(item.ComputeResourceId, m.ComputeResourceId)
 	m.ClusterType = fwHelper.StringValueOrPrev(item.ClusterType, m.ClusterType)
 	m.HomepageImage = fwHelper.StringValueOrPrev(item.HomepageImage, m.HomepageImage)
 	m.WelcomeMessage = fwHelper.StringValueOrPrev(item.WelcomeMessage, m.WelcomeMessage)
 	m.Avatar = fwHelper.StringValueOrPrev(item.Avatar, m.Avatar)
-	m.ShowSql = fwHelper.Int64ValueOrPrev(item.ShowSql, m.ShowSql)
 
 	return diags
 }
@@ -652,6 +713,14 @@ func applyDatabuddyAnalysisSpaceReadBack(ctx context.Context, m *DatabuddyAnalys
 		m.Description = fwHelper.StringPointerValueOrNull(item.Description)
 	}
 
+	if m.ExampleQuestions.IsUnknown() {
+		m.ExampleQuestions = fwHelper.ListFromPointers[string](ctx, types.StringType, item.ExampleQuestions, diags)
+	}
+
+	if m.SpaceType.IsUnknown() {
+		m.SpaceType = fwHelper.Int64ValueOrNull(item.SpaceType)
+	}
+
 	if m.ComputeResourceId.IsUnknown() {
 		m.ComputeResourceId = fwHelper.StringPointerValueOrNull(item.ComputeResourceId)
 	}
@@ -671,10 +740,6 @@ func applyDatabuddyAnalysisSpaceReadBack(ctx context.Context, m *DatabuddyAnalys
 	if m.Avatar.IsUnknown() {
 		m.Avatar = fwHelper.StringPointerValueOrNull(item.Avatar)
 	}
-
-	if m.ShowSql.IsUnknown() {
-		m.ShowSql = fwHelper.Int64ValueOrNull(item.ShowSql)
-	}
 }
 
 // normalizeDatabuddyAnalysisSpaceComputedUnknowns rewrites unknown computed
@@ -683,6 +748,14 @@ func applyDatabuddyAnalysisSpaceReadBack(ctx context.Context, m *DatabuddyAnalys
 func normalizeDatabuddyAnalysisSpaceComputedUnknowns(m *DatabuddyAnalysisSpaceResourceModel) {
 	if m.Description.IsUnknown() {
 		m.Description = types.StringNull()
+	}
+
+	if m.ExampleQuestions.IsUnknown() {
+		m.ExampleQuestions = types.ListNull(types.StringType)
+	}
+
+	if m.SpaceType.IsUnknown() {
+		m.SpaceType = types.Int64Null()
 	}
 
 	if m.ComputeResourceId.IsUnknown() {
@@ -703,9 +776,5 @@ func normalizeDatabuddyAnalysisSpaceComputedUnknowns(m *DatabuddyAnalysisSpaceRe
 
 	if m.Avatar.IsUnknown() {
 		m.Avatar = types.StringNull()
-	}
-
-	if m.ShowSql.IsUnknown() {
-		m.ShowSql = types.Int64Null()
 	}
 }

@@ -15,13 +15,21 @@ Provides a resource to manage a DataBuddy analysis space.
 
 ```hcl
 resource "tencentcloud_databuddy_analysis_space" "example" {
-  workspace_id        = "wsp-gz1un0f0"
-  name                = "tf-example-analysis-space"
-  description         = "analysis space created by terraform"
-  example_questions   = ["show the sales trend of this month"]
-  compute_resource_id = "cr-12345"
-  cluster_type        = "SPARK"
-  report_style        = "TRACEABLE"
+  workspace_id = "17973170604763378"
+  name         = "tf-example"
+  description  = "analysis space created by terraform"
+  example_questions = [
+    "What data is available and what analyses can be performed?",
+    "Look up key business indicator data",
+    "Create a weekly data report including key indicator changes, year-over-year and month-over-month comparisons, and key conclusions",
+    "Check if any indicators have shown abnormal fluctuations recently; if so, perform attribution analysis to identify the root cause",
+    "Build a dashboard based on key business indicators",
+    "Forecast the trend of key indicators for the next 14 days based on historical data",
+    "Analyze the correlation between key indicators and determine if there is a causal relationship",
+  ]
+  space_type   = 1
+  avatar       = "https://cloudcache.tencent-cloud.com/qcloud/ui/static/We_Data/228115a9-63f3-4022-80a4-fbf4dd797447.png"
+  report_style = "PRESENTATION"
 }
 ```
 
@@ -36,12 +44,11 @@ The following arguments are supported:
 * `cluster_type` - (Optional, String) Compute resource type label, SPARK/DORIS, obtained through the listComputeResources API.
 * `compute_resource_id` - (Optional, String) Compute resource id, obtained through the listComputeResources API.
 * `description` - (Optional, String) Description of the analysis space, which may be an empty string.
-* `example_questions` - (Optional, List) List of example questions, up to 20 items, each no more than 500 characters. Updates use full-coverage semantics: the whole list must be passed back, and an empty list clears all questions.
+* `example_questions` - (Optional, List) List of example questions, up to 20 items, each no more than 500 characters. When not configured, the cloud-side value is kept. Updates use full-coverage semantics: the whole list must be passed back, and an empty list clears all questions.
 * `homepage_image` - (Optional, String) Homepage image URL of the embedded page. An empty string means not set. NOTE: this field may return null, indicating that no valid value can be obtained.
 * `report_style` - (Optional, String) Analysis report preference: TRACEABLE=analysis tracing, PRESENTATION=report and share. When not passed, the current tenant default rule applies.
 * `resources` - (Optional, List) List of resources bound at creation, no more than 30 items. Supports TABLE (data table), SEMANTIC_MODEL (semantic model), ENTITY (entity) and LOGICAL_VIEW (logical view). Changing this attribute recreates the resource.
-* `show_sql` - (Optional, Int) Whether to display SQL: 1=display, 0=hide, default 1. NOTE: this field may return null, indicating that no valid value can be obtained. The create API does not accept this field: a value configured at creation is applied through UpdateAnalysisSpace right after the space is created.
-* `space_type` - (Optional, Int) Type of the analysis space: 1=normal space (default), 2=temporary analysis space (one-off DataBuddy sessions and other temporary scenarios). Changing this attribute recreates the resource.
+* `space_type` - (Optional, Int) Type of the analysis space: 1=normal space (default), 2=temporary analysis space (one-off DataBuddy sessions and other temporary scenarios). When not configured, the cloud-side value (default 1) is kept. Changing this attribute recreates the resource.
 * `welcome_message` - (Optional, String) Homepage welcome message of the embedded page. An empty string means not set (not displayed). Suggested length is no more than 30 characters. NOTE: this field may return null, indicating that no valid value can be obtained.
 
 The `resources` object supports the following:
@@ -56,6 +63,7 @@ The `resources` object supports the following:
 
 In addition to all arguments above, the following attributes are exported:
 
+* `analysis_space_id` - ID of the analysis space.
 * `id` - ID of the resource.
 
 ## API Reference
@@ -65,7 +73,6 @@ This resource interacts with the following TencentCloud APIs:
 * Create:
   - [CreateAnalysisSpace](https://www.tencentcloud.com/document/api/1332/87128)
   - [GetAnalysisSpace](https://www.tencentcloud.com/document/api/1332/87124)
-  - [UpdateAnalysisSpace](https://www.tencentcloud.com/document/api/1332/87134)
 * Read: [GetAnalysisSpace](https://www.tencentcloud.com/document/api/1332/87124)
 * Update:
   - [GetAnalysisSpace](https://www.tencentcloud.com/document/api/1332/87124)
@@ -74,9 +81,9 @@ This resource interacts with the following TencentCloud APIs:
 
 ## Import
 
-DataBuddy analysis space can be imported using the composite id `analysis_space_id#workspace_id`, e.g.
+DataBuddy analysis space can be imported using the composite id `workspace_id#analysis_space_id`, e.g.
 
 ```
-terraform import tencentcloud_databuddy_analysis_space.example analysis-space-12345#wsp-gz1un0f0
+terraform import tencentcloud_databuddy_analysis_space.example 17973170604763378#920697039512612864
 ```
 

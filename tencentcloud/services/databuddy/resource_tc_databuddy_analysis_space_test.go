@@ -25,6 +25,7 @@ import (
 const (
 	databuddyAnalysisSpaceTestId               = "as-12345"
 	databuddyAnalysisSpaceTestWorkspaceId      = "wsp-gz1un0f0"
+	databuddyAnalysisSpaceTestCompositeId      = databuddyAnalysisSpaceTestWorkspaceId + "#" + databuddyAnalysisSpaceTestId
 	databuddyAnalysisSpaceTestName             = "tf-example-analysis-space"
 	databuddyAnalysisSpaceTestRenamedName      = "tf-example-analysis-space-renamed"
 	databuddyAnalysisSpaceTestNormalizedName   = "tf-example-analysis-space-normalized"
@@ -83,10 +84,11 @@ func databuddyAnalysisSpaceTestItem() *databuddyv20260715.GetAnalysisSpaceRsp {
 // the raw zero value breaks tfsdk Plan/State reflection.
 func databuddyAnalysisSpaceTestModel() svdatabuddy.DatabuddyAnalysisSpaceResourceModel {
 	return svdatabuddy.DatabuddyAnalysisSpaceResourceModel{
-		Id:          types.StringValue(databuddyAnalysisSpaceTestId),
-		WorkspaceId: types.StringValue(databuddyAnalysisSpaceTestWorkspaceId),
-		Name:        types.StringValue(databuddyAnalysisSpaceTestName),
-		Description: types.StringValue(databuddyAnalysisSpaceTestDescription),
+		Id:              types.StringValue(databuddyAnalysisSpaceTestCompositeId),
+		WorkspaceId:     types.StringValue(databuddyAnalysisSpaceTestWorkspaceId),
+		AnalysisSpaceId: types.StringValue(databuddyAnalysisSpaceTestId),
+		Name:            types.StringValue(databuddyAnalysisSpaceTestName),
+		Description:     types.StringValue(databuddyAnalysisSpaceTestDescription),
 		Resources: types.ListValueMust(types.ObjectType{AttrTypes: databuddyAnalysisSpaceResourceItemAttrTypes()}, []attr.Value{
 			types.ObjectValueMust(databuddyAnalysisSpaceResourceItemAttrTypes(), map[string]attr.Value{
 				"resource_type":  types.StringValue("TABLE"),
@@ -106,7 +108,6 @@ func databuddyAnalysisSpaceTestModel() svdatabuddy.DatabuddyAnalysisSpaceResourc
 		HomepageImage:     types.StringNull(),
 		WelcomeMessage:    types.StringNull(),
 		Avatar:            types.StringNull(),
-		ShowSql:           types.Int64Null(),
 		AsyncPrepare:      types.BoolNull(),
 		ReportStyle:       types.StringValue(databuddyAnalysisSpaceTestReportStyle),
 	}
@@ -123,7 +124,7 @@ func databuddyAnalysisSpaceTestUnknownComputed(m svdatabuddy.DatabuddyAnalysisSp
 	m.HomepageImage = types.StringUnknown()
 	m.WelcomeMessage = types.StringUnknown()
 	m.Avatar = types.StringUnknown()
-	m.ShowSql = types.Int64Unknown()
+	m.SpaceType = types.Int64Unknown()
 
 	return m
 }
@@ -271,8 +272,11 @@ func TestDatabuddyAnalysisSpaceCreateSuccess(t *testing.T) {
 	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	if got.Id.ValueString() != databuddyAnalysisSpaceTestId {
-		t.Errorf("id = %q, want %q", got.Id.ValueString(), databuddyAnalysisSpaceTestId)
+	if got.Id.ValueString() != databuddyAnalysisSpaceTestCompositeId {
+		t.Errorf("id = %q, want the composite %q", got.Id.ValueString(), databuddyAnalysisSpaceTestCompositeId)
+	}
+	if got.AnalysisSpaceId.ValueString() != databuddyAnalysisSpaceTestId {
+		t.Errorf("analysis_space_id = %q, want %q", got.AnalysisSpaceId.ValueString(), databuddyAnalysisSpaceTestId)
 	}
 	// The cloud normalized the name: a KNOWN planned value stays verbatim.
 	if got.Name.ValueString() != databuddyAnalysisSpaceTestName {
@@ -294,78 +298,6 @@ func TestDatabuddyAnalysisSpaceCreateSuccess(t *testing.T) {
 	}
 	if got.ReportStyle.ValueString() != databuddyAnalysisSpaceTestReportStyle {
 		t.Errorf("report_style = %q, want the planned value %q", got.ReportStyle.ValueString(), databuddyAnalysisSpaceTestReportStyle)
-	}
-}
-
-// TestDatabuddyAnalysisSpaceCreateShowSqlApply verifies that a configured
-// show_sql (update-only field) is applied through UpdateAnalysisSpace right
-// after the space is created, with the required full-coverage example
-// questions list.
-func TestDatabuddyAnalysisSpaceCreateShowSqlApply(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
-
-	ctx := newDatabuddyAnalysisSpaceTestContext(t)
-	databuddyClient := patchDatabuddySdkClient(patches, ctx.client)
-
-	patches.ApplyMethodFunc(databuddyClient, "CreateAnalysisSpace", func(req *databuddyv20260715.CreateAnalysisSpaceRequest) (*databuddyv20260715.CreateAnalysisSpaceResponse, error) {
-		return &databuddyv20260715.CreateAnalysisSpaceResponse{Response: &databuddyv20260715.CreateAnalysisSpaceResponseParams{
-			Data: &databuddyv20260715.CreateAnalysisSpaceRsp{
-				AnalysisSpaceId: databuddyAnalysisSpaceStr(databuddyAnalysisSpaceTestId),
-				PrepareStatus:   databuddyAnalysisSpaceStr("READY"),
-			},
-			RequestId: databuddyAnalysisSpaceStr("fake-request-id"),
-		}}, nil
-	})
-	patches.ApplyMethodFunc(databuddyClient, "GetAnalysisSpace", func(req *databuddyv20260715.GetAnalysisSpaceRequest) (*databuddyv20260715.GetAnalysisSpaceResponse, error) {
-		return &databuddyv20260715.GetAnalysisSpaceResponse{Response: &databuddyv20260715.GetAnalysisSpaceResponseParams{
-			Data:      databuddyAnalysisSpaceTestItem(),
-			RequestId: databuddyAnalysisSpaceStr("fake-request-id"),
-		}}, nil
-	})
-
-	var capturedUpdate *databuddyv20260715.UpdateAnalysisSpaceRequest
-	updateCalls := 0
-	patches.ApplyMethodFunc(databuddyClient, "UpdateAnalysisSpace", func(req *databuddyv20260715.UpdateAnalysisSpaceRequest) (*databuddyv20260715.UpdateAnalysisSpaceResponse, error) {
-		capturedUpdate = req
-		updateCalls++
-
-		return &databuddyv20260715.UpdateAnalysisSpaceResponse{Response: &databuddyv20260715.UpdateAnalysisSpaceResponseParams{
-			Data:      &databuddyv20260715.UpdateAnalysisSpaceRsp{AnalysisSpaceId: databuddyAnalysisSpaceStr(databuddyAnalysisSpaceTestId)},
-			RequestId: databuddyAnalysisSpaceStr("fake-request-id"),
-		}}, nil
-	})
-
-	// The cloud reports the default show_sql (1) while the plan configures 0,
-	// so the create-time apply must fire.
-	model := databuddyAnalysisSpaceTestUnknownComputed(databuddyAnalysisSpaceTestModel())
-	model.ShowSql = types.Int64Value(0)
-	var createResp resource.CreateResponse
-	createResp.State = ctx.state(t, model)
-	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
-	if createResp.Diagnostics.HasError() {
-		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
-	}
-
-	if updateCalls != 1 {
-		t.Fatalf("UpdateAnalysisSpace was called %d time(s), want 1 (show_sql differs from the cloud default)", updateCalls)
-	}
-	if capturedUpdate == nil {
-		t.Fatal("UpdateAnalysisSpace request is nil")
-	}
-	if capturedUpdate.ShowSql == nil || *capturedUpdate.ShowSql != 0 {
-		t.Errorf("create-time apply show_sql = %v, want 0", capturedUpdate.ShowSql)
-	}
-	if len(capturedUpdate.ExampleQuestions) != 2 || *capturedUpdate.ExampleQuestions[0] != databuddyAnalysisSpaceTestQuestionA {
-		t.Errorf("create-time apply example_questions = %v, want the full planned list", capturedUpdate.ExampleQuestions)
-	}
-
-	var got svdatabuddy.DatabuddyAnalysisSpaceResourceModel
-	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
-		t.Fatalf("failed to read back state: %v", diags.Errors())
-	}
-	if got.ShowSql.ValueInt64() != 0 {
-		t.Errorf("show_sql = %d, want the planned value 0", got.ShowSql.ValueInt64())
 	}
 }
 
@@ -590,8 +522,8 @@ func TestDatabuddyAnalysisSpaceUpdateSuccess(t *testing.T) {
 	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	if got.Id.ValueString() != databuddyAnalysisSpaceTestId {
-		t.Errorf("id = %q, want the unchanged %q", got.Id.ValueString(), databuddyAnalysisSpaceTestId)
+	if got.Id.ValueString() != databuddyAnalysisSpaceTestCompositeId {
+		t.Errorf("id = %q, want the unchanged composite %q", got.Id.ValueString(), databuddyAnalysisSpaceTestCompositeId)
 	}
 	// KNOWN planned values stay verbatim, never the diverging cloud values.
 	if got.Name.ValueString() != databuddyAnalysisSpaceTestRenamedName {
@@ -683,5 +615,345 @@ func TestDatabuddyAnalysisSpaceDeleteSuccess(t *testing.T) {
 	}
 	if captured.WorkspaceId == nil || *captured.WorkspaceId != databuddyAnalysisSpaceTestWorkspaceId {
 		t.Errorf("delete request workspace_id = %v, want %q", captured.WorkspaceId, databuddyAnalysisSpaceTestWorkspaceId)
+	}
+}
+
+// TestDatabuddyAnalysisSpaceImportState verifies the composite import id
+// `workspace_id#analysis_space_id` fills both the id (verbatim composite) and
+// the workspace_id attribute, and that a malformed id is rejected.
+func TestDatabuddyAnalysisSpaceImportState(t *testing.T) {
+	ctx := newDatabuddyAnalysisSpaceTestContext(t)
+
+	importer, ok := ctx.resource.(resource.ResourceWithImportState)
+	if !ok {
+		t.Fatalf("resource does not implement resource.ResourceWithImportState")
+	}
+
+	t.Run("valid composite id", func(t *testing.T) {
+		baseModel := databuddyAnalysisSpaceTestModel()
+		baseModel.Id = types.StringNull()
+		baseModel.WorkspaceId = types.StringNull()
+
+		var importResp resource.ImportStateResponse
+		importResp.State = ctx.state(t, baseModel)
+		importer.ImportState(context.Background(), resource.ImportStateRequest{ID: databuddyAnalysisSpaceTestCompositeId}, &importResp)
+		if importResp.Diagnostics.HasError() {
+			t.Fatalf("ImportState failed: %v", importResp.Diagnostics.Errors())
+		}
+
+		var got svdatabuddy.DatabuddyAnalysisSpaceResourceModel
+		if diags := importResp.State.Get(context.Background(), &got); diags.HasError() {
+			t.Fatalf("failed to read back state: %v", diags.Errors())
+		}
+		if got.Id.ValueString() != databuddyAnalysisSpaceTestCompositeId {
+			t.Errorf("id = %q, want the composite %q", got.Id.ValueString(), databuddyAnalysisSpaceTestCompositeId)
+		}
+		if got.WorkspaceId.ValueString() != databuddyAnalysisSpaceTestWorkspaceId {
+			t.Errorf("workspace_id = %q, want %q", got.WorkspaceId.ValueString(), databuddyAnalysisSpaceTestWorkspaceId)
+		}
+		if got.AnalysisSpaceId.ValueString() != databuddyAnalysisSpaceTestId {
+			t.Errorf("analysis_space_id = %q, want %q", got.AnalysisSpaceId.ValueString(), databuddyAnalysisSpaceTestId)
+		}
+	})
+
+	t.Run("malformed id", func(t *testing.T) {
+		baseModel := databuddyAnalysisSpaceTestModel()
+		baseModel.Id = types.StringNull()
+		baseModel.WorkspaceId = types.StringNull()
+
+		var importResp resource.ImportStateResponse
+		importResp.State = ctx.state(t, baseModel)
+		importer.ImportState(context.Background(), resource.ImportStateRequest{ID: databuddyAnalysisSpaceTestId}, &importResp)
+		if !importResp.Diagnostics.HasError() {
+			t.Fatal("ImportState should reject an id without the composite format")
+		}
+	})
+}
+
+// TestDatabuddyAnalysisSpaceCreateDefaultExampleQuestions verifies that
+// example_questions omitted from the config (planned unknown) is NOT sent to
+// the create API, and the cloud-side default list is adopted into the state.
+func TestDatabuddyAnalysisSpaceCreateDefaultExampleQuestions(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newDatabuddyAnalysisSpaceTestContext(t)
+	databuddyClient := patchDatabuddySdkClient(patches, ctx.client)
+
+	var captured *databuddyv20260715.CreateAnalysisSpaceRequest
+	patches.ApplyMethodFunc(databuddyClient, "CreateAnalysisSpace", func(req *databuddyv20260715.CreateAnalysisSpaceRequest) (*databuddyv20260715.CreateAnalysisSpaceResponse, error) {
+		captured = req
+
+		return &databuddyv20260715.CreateAnalysisSpaceResponse{Response: &databuddyv20260715.CreateAnalysisSpaceResponseParams{
+			Data: &databuddyv20260715.CreateAnalysisSpaceRsp{
+				AnalysisSpaceId: databuddyAnalysisSpaceStr(databuddyAnalysisSpaceTestId),
+				PrepareStatus:   databuddyAnalysisSpaceStr("READY"),
+			},
+			RequestId: databuddyAnalysisSpaceStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(databuddyClient, "GetAnalysisSpace", func(req *databuddyv20260715.GetAnalysisSpaceRequest) (*databuddyv20260715.GetAnalysisSpaceResponse, error) {
+		return &databuddyv20260715.GetAnalysisSpaceResponse{Response: &databuddyv20260715.GetAnalysisSpaceResponseParams{
+			Data:      databuddyAnalysisSpaceTestItem(),
+			RequestId: databuddyAnalysisSpaceStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := databuddyAnalysisSpaceTestModel()
+	model.ExampleQuestions = types.ListUnknown(types.StringType)
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("CreateAnalysisSpace request is nil")
+	}
+	if captured.ExampleQuestions != nil {
+		t.Errorf("create request example_questions = %v, want nil (omitted, not sent)", captured.ExampleQuestions)
+	}
+
+	var got svdatabuddy.DatabuddyAnalysisSpaceResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	var questions []string
+	if diags := got.ExampleQuestions.ElementsAs(context.Background(), &questions, false); diags.HasError() {
+		t.Fatalf("example_questions: %v", diags.Errors())
+	}
+	if len(questions) != 2 || questions[0] != databuddyAnalysisSpaceTestQuestionA || questions[1] != databuddyAnalysisSpaceTestQuestionB {
+		t.Errorf("example_questions = %v, want the cloud default [%q %q]", questions, databuddyAnalysisSpaceTestQuestionA, databuddyAnalysisSpaceTestQuestionB)
+	}
+}
+
+// TestDatabuddyAnalysisSpaceUpdateExamplesOmitted verifies the config-omitted
+// example_questions path in Update: an unknown planned list alone is NOT a
+// change (no write API call), and when another change triggers the update the
+// prior state list is sent back unchanged (never an empty list that would
+// clear the cloud-side questions).
+func TestDatabuddyAnalysisSpaceUpdateExamplesOmitted(t *testing.T) {
+	t.Run("unknown list alone is not a change", func(t *testing.T) {
+		patches := gomonkey.NewPatches()
+		defer patches.Reset()
+
+		ctx := newDatabuddyAnalysisSpaceTestContext(t)
+		databuddyClient := patchDatabuddySdkClient(patches, ctx.client)
+
+		updateCalls := 0
+		patches.ApplyMethodFunc(databuddyClient, "UpdateAnalysisSpace", func(req *databuddyv20260715.UpdateAnalysisSpaceRequest) (*databuddyv20260715.UpdateAnalysisSpaceResponse, error) {
+			updateCalls++
+
+			return nil, fmt.Errorf("the update API must not be called")
+		})
+		patches.ApplyMethodFunc(databuddyClient, "GetAnalysisSpace", func(req *databuddyv20260715.GetAnalysisSpaceRequest) (*databuddyv20260715.GetAnalysisSpaceResponse, error) {
+			return &databuddyv20260715.GetAnalysisSpaceResponse{Response: &databuddyv20260715.GetAnalysisSpaceResponseParams{
+				Data:      databuddyAnalysisSpaceTestItem(),
+				RequestId: databuddyAnalysisSpaceStr("fake-request-id"),
+			}}, nil
+		})
+
+		plannedModel := databuddyAnalysisSpaceTestModel()
+		plannedModel.ExampleQuestions = types.ListUnknown(types.StringType)
+
+		var updateResp resource.UpdateResponse
+		updateResp.State = ctx.state(t, databuddyAnalysisSpaceTestModel())
+		ctx.resource.Update(context.Background(),
+			resource.UpdateRequest{
+				Plan:  ctx.plan(t, plannedModel),
+				State: ctx.state(t, databuddyAnalysisSpaceTestModel()),
+			}, &updateResp)
+		if updateResp.Diagnostics.HasError() {
+			t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+		}
+		if updateCalls != 0 {
+			t.Errorf("UpdateAnalysisSpace was called %d time(s), want 0 for an unknown example_questions only", updateCalls)
+		}
+	})
+
+	t.Run("unknown list keeps the prior state list on a real change", func(t *testing.T) {
+		patches := gomonkey.NewPatches()
+		defer patches.Reset()
+
+		ctx := newDatabuddyAnalysisSpaceTestContext(t)
+		databuddyClient := patchDatabuddySdkClient(patches, ctx.client)
+
+		var captured *databuddyv20260715.UpdateAnalysisSpaceRequest
+		patches.ApplyMethodFunc(databuddyClient, "UpdateAnalysisSpace", func(req *databuddyv20260715.UpdateAnalysisSpaceRequest) (*databuddyv20260715.UpdateAnalysisSpaceResponse, error) {
+			captured = req
+
+			return &databuddyv20260715.UpdateAnalysisSpaceResponse{Response: &databuddyv20260715.UpdateAnalysisSpaceResponseParams{
+				Data:      &databuddyv20260715.UpdateAnalysisSpaceRsp{AnalysisSpaceId: databuddyAnalysisSpaceStr(databuddyAnalysisSpaceTestId)},
+				RequestId: databuddyAnalysisSpaceStr("fake-request-id"),
+			}}, nil
+		})
+		patches.ApplyMethodFunc(databuddyClient, "GetAnalysisSpace", func(req *databuddyv20260715.GetAnalysisSpaceRequest) (*databuddyv20260715.GetAnalysisSpaceResponse, error) {
+			return &databuddyv20260715.GetAnalysisSpaceResponse{Response: &databuddyv20260715.GetAnalysisSpaceResponseParams{
+				Data:      databuddyAnalysisSpaceTestItem(),
+				RequestId: databuddyAnalysisSpaceStr("fake-request-id"),
+			}}, nil
+		})
+
+		plannedModel := databuddyAnalysisSpaceTestModel()
+		plannedModel.Name = types.StringValue(databuddyAnalysisSpaceTestRenamedName)
+		plannedModel.ExampleQuestions = types.ListUnknown(types.StringType)
+
+		var updateResp resource.UpdateResponse
+		updateResp.State = ctx.state(t, databuddyAnalysisSpaceTestModel())
+		ctx.resource.Update(context.Background(),
+			resource.UpdateRequest{
+				Plan:  ctx.plan(t, plannedModel),
+				State: ctx.state(t, databuddyAnalysisSpaceTestModel()),
+			}, &updateResp)
+		if updateResp.Diagnostics.HasError() {
+			t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+		}
+		if captured == nil {
+			t.Fatal("UpdateAnalysisSpace request is nil")
+		}
+		if len(captured.ExampleQuestions) != 2 ||
+			*captured.ExampleQuestions[0] != databuddyAnalysisSpaceTestQuestionA ||
+			*captured.ExampleQuestions[1] != databuddyAnalysisSpaceTestQuestionB {
+			t.Errorf("update request example_questions = %v, want the prior state list [%q %q]", captured.ExampleQuestions, databuddyAnalysisSpaceTestQuestionA, databuddyAnalysisSpaceTestQuestionB)
+		}
+	})
+}
+
+// TestDatabuddyAnalysisSpaceSpaceType verifies space_type handling: an
+// omitted value (planned unknown) is not sent at create and adopts the cloud
+// default (1) into the state; Read refreshes it so cloud drift becomes
+// visible.
+func TestDatabuddyAnalysisSpaceSpaceType(t *testing.T) {
+	t.Run("create with omitted space_type adopts the cloud default", func(t *testing.T) {
+		patches := gomonkey.NewPatches()
+		defer patches.Reset()
+
+		ctx := newDatabuddyAnalysisSpaceTestContext(t)
+		databuddyClient := patchDatabuddySdkClient(patches, ctx.client)
+
+		var captured *databuddyv20260715.CreateAnalysisSpaceRequest
+		patches.ApplyMethodFunc(databuddyClient, "CreateAnalysisSpace", func(req *databuddyv20260715.CreateAnalysisSpaceRequest) (*databuddyv20260715.CreateAnalysisSpaceResponse, error) {
+			captured = req
+
+			return &databuddyv20260715.CreateAnalysisSpaceResponse{Response: &databuddyv20260715.CreateAnalysisSpaceResponseParams{
+				Data: &databuddyv20260715.CreateAnalysisSpaceRsp{
+					AnalysisSpaceId: databuddyAnalysisSpaceStr(databuddyAnalysisSpaceTestId),
+					PrepareStatus:   databuddyAnalysisSpaceStr("READY"),
+				},
+				RequestId: databuddyAnalysisSpaceStr("fake-request-id"),
+			}}, nil
+		})
+		patches.ApplyMethodFunc(databuddyClient, "GetAnalysisSpace", func(req *databuddyv20260715.GetAnalysisSpaceRequest) (*databuddyv20260715.GetAnalysisSpaceResponse, error) {
+			return &databuddyv20260715.GetAnalysisSpaceResponse{Response: &databuddyv20260715.GetAnalysisSpaceResponseParams{
+				Data:      databuddyAnalysisSpaceTestItem(),
+				RequestId: databuddyAnalysisSpaceStr("fake-request-id"),
+			}}, nil
+		})
+
+		model := databuddyAnalysisSpaceTestModel()
+		model.SpaceType = types.Int64Unknown()
+		var createResp resource.CreateResponse
+		createResp.State = ctx.state(t, model)
+		ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+		if createResp.Diagnostics.HasError() {
+			t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+		}
+
+		if captured == nil {
+			t.Fatal("CreateAnalysisSpace request is nil")
+		}
+		if captured.SpaceType != nil {
+			t.Errorf("create request space_type = %v, want nil (omitted, not sent)", captured.SpaceType)
+		}
+
+		var got svdatabuddy.DatabuddyAnalysisSpaceResourceModel
+		if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+			t.Fatalf("failed to read back state: %v", diags.Errors())
+		}
+		if got.SpaceType.ValueInt64() != 1 || got.SpaceType.IsNull() {
+			t.Errorf("space_type = %v, want the cloud default 1", got.SpaceType)
+		}
+	})
+
+	t.Run("read refreshes space_type drift", func(t *testing.T) {
+		patches := gomonkey.NewPatches()
+		defer patches.Reset()
+
+		ctx := newDatabuddyAnalysisSpaceTestContext(t)
+		databuddyClient := patchDatabuddySdkClient(patches, ctx.client)
+		patches.ApplyMethodFunc(databuddyClient, "GetAnalysisSpace", func(req *databuddyv20260715.GetAnalysisSpaceRequest) (*databuddyv20260715.GetAnalysisSpaceResponse, error) {
+			drifted := databuddyAnalysisSpaceTestItem()
+			drifted.SpaceType = databuddyAnalysisSpaceInt64(2)
+
+			return &databuddyv20260715.GetAnalysisSpaceResponse{Response: &databuddyv20260715.GetAnalysisSpaceResponseParams{
+				Data:      drifted,
+				RequestId: databuddyAnalysisSpaceStr("fake-request-id"),
+			}}, nil
+		})
+
+		stateModel := databuddyAnalysisSpaceTestModel()
+		stateModel.SpaceType = types.Int64Value(1)
+
+		var readResp resource.ReadResponse
+		readResp.State = ctx.state(t, stateModel)
+		ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, stateModel)}, &readResp)
+		if readResp.Diagnostics.HasError() {
+			t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+		}
+
+		var got svdatabuddy.DatabuddyAnalysisSpaceResourceModel
+		if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+			t.Fatalf("failed to read back state: %v", diags.Errors())
+		}
+		if got.SpaceType.ValueInt64() != 2 || got.SpaceType.IsNull() {
+			t.Errorf("space_type = %v, want the cloud value 2", got.SpaceType)
+		}
+	})
+}
+
+// TestDatabuddyAnalysisSpaceModifyPlanClearsRemovedDescription verifies that
+// removing description from the config (config null while the prior state
+// holds a non-empty value) rewrites the plan value to an explicit empty
+// string, so Terraform shows a diff and Update sends "".
+func TestDatabuddyAnalysisSpaceModifyPlanClearsRemovedDescription(t *testing.T) {
+	ctx := newDatabuddyAnalysisSpaceTestContext(t)
+
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatalf("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	stateModel := databuddyAnalysisSpaceTestModel()
+	stateModel.Description = types.StringValue(databuddyAnalysisSpaceTestDescription)
+
+	// Without ModifyPlan the plan would keep the prior state value (the
+	// framework's computed semantics for a config-omitted Optional+Computed
+	// attribute).
+	planModel := databuddyAnalysisSpaceTestModel()
+	planModel.Description = types.StringValue(databuddyAnalysisSpaceTestDescription)
+
+	configModel := databuddyAnalysisSpaceTestModel()
+	configModel.Description = types.StringNull()
+
+	configPlan := ctx.plan(t, configModel)
+
+	var modifyResp resource.ModifyPlanResponse
+	modifyResp.Plan = ctx.plan(t, planModel)
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: configPlan.Raw},
+		State:  ctx.state(t, stateModel),
+		Plan:   ctx.plan(t, planModel),
+	}, &modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svdatabuddy.DatabuddyAnalysisSpaceResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back plan: %v", diags.Errors())
+	}
+	if got.Description.IsNull() || got.Description.IsUnknown() || got.Description.ValueString() != "" {
+		t.Errorf("description = %v, want an explicit empty string", got.Description)
 	}
 }
