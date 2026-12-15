@@ -2294,6 +2294,10 @@ tencentcloud_tsf_operate_group
 tencentcloud_tsf_unit_namespace
 tencentcloud_tsf_repository
 
+TencentCloud TI Platform(tione)
+Resource
+tencentcloud_tione_model_service
+
 Media Processing Service(MPS)
 Data Source
 tencentcloud_mps_schedules
