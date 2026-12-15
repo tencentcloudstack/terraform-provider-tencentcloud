@@ -154,3 +154,31 @@ func (me *DatabuddyService) DeleteAnalysisSpace(ctx context.Context, request *da
 
 	return
 }
+
+// RunWorkflow runs a workflow (the run API is synchronous; the run action
+// results are reported inside the response data and are not exposed as
+// action output attributes).
+func (me *DatabuddyService) RunWorkflow(ctx context.Context, request *databuddyv20260715.RunWorkflowRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().RunWorkflow(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("run databuddy workflow failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s run databuddy workflow failed, reason:%+v", logId, err)
+	}
+
+	return
+}
