@@ -3001,3 +3001,7 @@ tencentcloud_makers_zone_custom_domain
 DataBuddy(databuddy)
 Resource
 tencentcloud_databuddy_analysis_space
+
+TI-ONE(tione)
+Resource
+tencentcloud_tione_model_service

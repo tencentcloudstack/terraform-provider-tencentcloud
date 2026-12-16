@@ -1,0 +1,246 @@
+package tione
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
+	tionev20211111 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tione/v20211111"
+
+	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
+)
+
+// NewTioneService returns a TioneService bound to the given client.
+func NewTioneService(client *connectivity.TencentCloudClient) TioneService {
+	return TioneService{client: client}
+}
+
+// TioneService wraps the versioned SDK client of the tione product: every API
+// call lives here, with retry and logging.
+type TioneService struct {
+	client *connectivity.TencentCloudClient
+}
+
+// CreateModelService creates a model service and returns its service id. The
+// API is asynchronous; the caller waits for the service to become ready via
+// WaitTioneModelServiceResult.
+func (me *TioneService) CreateModelService(ctx context.Context, request *tionev20211111.CreateModelServiceRequest) (serviceId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tionev20211111.CreateModelServiceResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().CreateModelService(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create tione model service failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create tione model service failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Service == nil || response.Response.Service.ServiceId == nil || *response.Response.Service.ServiceId == "" {
+		err = fmt.Errorf("api %s returns empty service id", request.GetAction())
+		return
+	}
+
+	serviceId = *response.Response.Service.ServiceId
+
+	return
+}
+
+// DescribeModelService queries one model service by its id. A missing service
+// yields the shared fwHelper.ErrNotFound sentinel.
+func (me *TioneService) DescribeModelService(ctx context.Context, request *tionev20211111.DescribeModelServiceRequest) (service *tionev20211111.Service, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tionev20211111.DescribeModelServiceResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().DescribeModelService(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe tione model service failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s describe tione model service failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Service == nil {
+		return nil, fwHelper.ErrNotFound
+	}
+
+	service = response.Response.Service
+
+	return
+}
+
+// ModifyModelService modifies a model service. The API is asynchronous; the
+// caller waits for the service to become ready via
+// WaitTioneModelServiceResult.
+func (me *TioneService) ModifyModelService(ctx context.Context, request *tionev20211111.ModifyModelServiceRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().ModifyModelService(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify tione model service failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify tione model service failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// ModifyServiceGroupWeights updates the traffic weights of a service group.
+// The API is asynchronous; the caller waits via WaitTioneModelServiceResult.
+func (me *TioneService) ModifyServiceGroupWeights(ctx context.Context, request *tionev20211111.ModifyServiceGroupWeightsRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().ModifyServiceGroupWeights(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify tione service group weights failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify tione service group weights failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DeleteModelService deletes a model service (synchronous API).
+func (me *TioneService) DeleteModelService(ctx context.Context, request *tionev20211111.DeleteModelServiceRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().DeleteModelService(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete tione model service failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete tione model service failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// WaitTioneModelServiceResult polls DescribeModelService until the model
+// service reaches a terminal status ("Normal" on success).
+func (me *TioneService) WaitTioneModelServiceResult(ctx context.Context, serviceId, tiProjectId, serviceCategory string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tionev20211111.NewDescribeModelServiceRequest()
+	)
+	request.ServiceId = fwHelper.String(serviceId)
+	if tiProjectId != "" {
+		request.TiProjectId = fwHelper.String(tiProjectId)
+	}
+	if serviceCategory != "" {
+		request.ServiceCategory = fwHelper.String(serviceCategory)
+	}
+
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTioneV20211111Client().DescribeModelService(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe model service failed, Response is nil."))
+		}
+
+		if response.Response.Service == nil {
+			return resource.NonRetryableError(fmt.Errorf("model service %s not found while waiting", serviceId))
+		}
+
+		// TODO(human): ModifyServiceGroupWeights reports its weight update
+		// progress on ServiceGroup.WeightUpdateStatus, which DescribeModelService
+		// does not return; the wait currently relies on the service Status
+		// reaching Normal. Confirm whether the weight update needs a stricter
+		// terminal check.
+		status := fwHelper.StringOrEmpty(response.Response.Service.Status)
+		businessStatus := fwHelper.StringOrEmpty(response.Response.Service.BusinessStatus)
+		switch businessStatus {
+		case "CREATE_FAILED", "TIMEOUT_EXCEPTION", "RELEASE_FAILED", "WHITELIST_RELEASE_FAILED":
+			return resource.NonRetryableError(fmt.Errorf("model service %s failed with business status %s", serviceId, businessStatus))
+		}
+		switch status {
+		case "Normal":
+			return nil
+		case "CREATE_FAILED", "TIMEOUT_EXCEPTION", "Abnormal":
+			return resource.NonRetryableError(fmt.Errorf("model service %s failed with status %s", serviceId, status))
+		default:
+			return resource.RetryableError(fmt.Errorf("model service %s status is %s, waiting for Normal", serviceId, status))
+		}
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, model service[%s], reason[%s]\n", logId, request.GetAction(), serviceId, err.Error())
+	}
+
+	return
+}
