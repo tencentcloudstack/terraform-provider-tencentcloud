@@ -1,3 +1,21 @@
+## 1.83.50(December 04, 2026)
+
+FEATURES:
+
+* **New Data Source:** `tencentcloud_cetcd_available_versions` ([#4768](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4768))
+* **New Data Source:** `tencentcloud_cetcd_quota` ([#4767](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4767))
+* **New Data Source:** `tencentcloud_cetcd_regions` ([#4769](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4769))
+* **New Resource:** `tencentcloud_databuddy_analysis_space` ([#4758](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4758))
+* **New Resource:** `tencentcloud_tdmysql_standby_db_instance` ([#4754](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4754))
+
+ENHANCEMENTS:
+
+* datasource/tencentcloud_emr: optimize code logic for read function ([#4798](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4798))
+* resource/tencentcloud_antiddos_protection: update doc ([#4765](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4765))
+* resource/tencentcloud_cfs_file_system: add new params ([#4800](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4800))
+* resource/tencentcloud_sqlserver_instance_tde: add new params ([#4797](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4797))
+* resource/tencentcloud_waf_custom_rule: support new params ([#4795](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4795))
+
 ## 1.83.49(December 04, 2026)
 
 FEATURES:
