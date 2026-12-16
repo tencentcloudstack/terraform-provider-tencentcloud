@@ -119,10 +119,9 @@ resource "tencentcloud_waf_custom_rule" "example" {
     compare_func = "ipmatch"
     content      = "1.1.1.1"
     arg          = ""
-    logical_op   = "and"
   }
 
-  page_id      = ""
+  logical_op   = "and"
   action_ratio = 100
   preview      = 0
   status       = "0"
@@ -142,10 +141,9 @@ resource "tencentcloud_waf_custom_rule" "example" {
     compare_func = "ipmatch"
     content      = "2.2.2.2"
     arg          = ""
-    logical_op   = "or"
   }
 
-  page_id      = ""
+  logical_op   = "or"
   action_ratio = 50
   preview      = 0
   status       = "1"

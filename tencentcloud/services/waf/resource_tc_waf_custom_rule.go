@@ -118,26 +118,6 @@ func ResourceTencentCloudWafCustomRule() *schema.Resource {
 							Optional:    true,
 							Description: "0: case-sensitive, 1: case-insensitive. Note: This field may return null, indicating that no valid values can be obtained.",
 						},
-						"page_id": {
-							Type:        schema.TypeString,
-							Optional:    true,
-							Description: "ID of the blocked page.",
-						},
-						"logical_op": {
-							Type:        schema.TypeString,
-							Optional:    true,
-							Description: "Logical relationship of matching conditions, supports and, or, which respectively indicate that multiple logical matching conditions are in the relationship of and, or. Default value: and. Valid values: and, or (case-insensitive).",
-						},
-						"action_ratio": {
-							Type:        schema.TypeInt,
-							Optional:    true,
-							Description: "Action grayscale ratio, which is the percentage of traffic that executes the action after the rule is hit. Valid values: 1-100. Default value: 100 (fully effective).",
-						},
-						"preview": {
-							Type:        schema.TypeInt,
-							Optional:    true,
-							Description: "Custom rule preview switch. Valid values: 0 (disable preview, default), 1 (enable preview). After enabling, only rule hits are recorded and subsequent rules continue to be matched, without executing the protection action configured in this rule.",
-						},
 					},
 				},
 			},
@@ -235,6 +215,31 @@ func ResourceTencentCloudWafCustomRule() *schema.Resource {
 					},
 				},
 			},
+			"page_id": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "ID of the blocked page.",
+			},
+			"logical_op": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Logical relationship of matching conditions, supports and, or, which respectively indicate that multiple logical matching conditions are in the relationship of and, or. Default value: and. Valid values: and, or (case-insensitive).",
+			},
+			"action_ratio": {
+				Type:        schema.TypeInt,
+				Optional:    true,
+				Computed:    true,
+				Description: "Action grayscale ratio, which is the percentage of traffic that executes the action after the rule is hit. Valid values: 1-100. Default value: 100 (fully effective).",
+			},
+			"preview": {
+				Type:        schema.TypeInt,
+				Optional:    true,
+				Computed:    true,
+				Description: "Custom rule preview switch. Valid values: 0 (disable preview, default), 1 (enable preview). After enabling, only rule hits are recorded and subsequent rules continue to be matched, without executing the protection action configured in this rule.",
+			},
+			// computed
 			"rule_id": {
 				Computed:    true,
 				Type:        schema.TypeString,
@@ -268,22 +273,6 @@ func resourceTencentCloudWafCustomRuleCreate(d *schema.ResourceData, meta interf
 
 	if v, ok := d.GetOk("redirect"); ok {
 		request.Redirect = helper.String(v.(string))
-	}
-
-	if v, ok := d.GetOkExists("page_id"); ok {
-		request.PageId = helper.String(v.(string))
-	}
-
-	if v, ok := d.GetOkExists("logical_op"); ok {
-		request.LogicalOp = helper.String(v.(string))
-	}
-
-	if v, ok := d.GetOkExists("action_ratio"); ok {
-		request.ActionRatio = helper.IntUint64(v.(int))
-	}
-
-	if v, ok := d.GetOkExists("preview"); ok {
-		request.Preview = helper.IntInt64(v.(int))
 	}
 
 	if v, ok := d.GetOk("expire_time"); ok {
@@ -396,12 +385,32 @@ func resourceTencentCloudWafCustomRuleCreate(d *schema.ResourceData, meta interf
 		request.JobDateTime = &jobDateTime
 	}
 
+	if v, ok := d.GetOk("page_id"); ok {
+		request.PageId = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOk("logical_op"); ok {
+		request.LogicalOp = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOkExists("action_ratio"); ok {
+		request.ActionRatio = helper.IntUint64(v.(int))
+	}
+
+	if v, ok := d.GetOkExists("preview"); ok {
+		request.Preview = helper.IntInt64(v.(int))
+	}
+
 	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
 		result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseWafClient().AddCustomRule(request)
 		if e != nil {
 			return tccommon.RetryError(e)
 		} else {
 			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Create waf CustomRule failed, Response is nil"))
 		}
 
 		response = result
@@ -413,36 +422,40 @@ func resourceTencentCloudWafCustomRuleCreate(d *schema.ResourceData, meta interf
 		return err
 	}
 
+	if response.Response.RuleId == nil {
+		return fmt.Errorf("RuleId is nil")
+	}
+
 	ruleId := *response.Response.RuleId
 	ruleIdStr = strconv.FormatInt(ruleId, 10)
 
+	d.SetId(strings.Join([]string{domain, ruleIdStr}, tccommon.FILED_SP))
+
 	if v, ok := d.GetOk("status"); ok {
 		status = v.(string)
-	}
+		if status == CUSTOM_RULE_STATUS_0 {
+			statusRequest.Domain = &domain
+			tmpRuleId := uint64(ruleId)
+			statusRequest.RuleId = &tmpRuleId
+			statusRequest.Status = helper.IntUint64(CUSTOM_RULE_STATUS_0_INT)
+			err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+				result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseWafClient().ModifyCustomRuleStatus(statusRequest)
+				if e != nil {
+					return tccommon.RetryError(e)
+				} else {
+					log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, statusRequest.GetAction(), statusRequest.ToJsonString(), result.ToJsonString())
+				}
 
-	if status == CUSTOM_RULE_STATUS_0 {
-		statusRequest.Domain = &domain
-		tmpRuleId := uint64(ruleId)
-		statusRequest.RuleId = &tmpRuleId
-		statusRequest.Status = helper.IntUint64(CUSTOM_RULE_STATUS_0_INT)
-		err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
-			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseWafClient().ModifyCustomRuleStatus(statusRequest)
-			if e != nil {
-				return tccommon.RetryError(e)
-			} else {
-				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+				return nil
+			})
+
+			if err != nil {
+				log.Printf("[CRITAL]%s modify waf CustomRule status failed, reason:%+v", logId, err)
+				return err
 			}
-
-			return nil
-		})
-
-		if err != nil {
-			log.Printf("[CRITAL]%s modify waf CustomRule status failed, reason:%+v", logId, err)
-			return err
 		}
 	}
 
-	d.SetId(strings.Join([]string{domain, ruleIdStr}, tccommon.FILED_SP))
 	return resourceTencentCloudWafCustomRuleRead(d, meta)
 }
 
@@ -470,8 +483,8 @@ func resourceTencentCloudWafCustomRuleRead(d *schema.ResourceData, meta interfac
 	}
 
 	if customRule == nil {
+		log.Printf("[WARN]%s resource `tencentcloud_waf_custom_rule` [%s] not found, please check if it has been deleted.\n", logId, d.Id())
 		d.SetId("")
-		log.Printf("[WARN]%s resource `WafCustomRule` [%s] not found, please check if it has been deleted.\n", logId, d.Id())
 		return nil
 	}
 
@@ -533,22 +546,6 @@ func resourceTencentCloudWafCustomRuleRead(d *schema.ResourceData, meta interfac
 
 		_ = d.Set("strategies", strategiesList)
 
-	}
-
-	if customRule.PageId != nil {
-		_ = d.Set("page_id", customRule.PageId)
-	}
-
-	if customRule.LogicalOp != nil {
-		_ = d.Set("logical_op", customRule.LogicalOp)
-	}
-
-	if customRule.ActionRatio != nil {
-		_ = d.Set("action_ratio", customRule.ActionRatio)
-	}
-
-	if customRule.Preview != nil {
-		_ = d.Set("preview", customRule.Preview)
 	}
 
 	_ = d.Set("domain", domain)
@@ -621,6 +618,22 @@ func resourceTencentCloudWafCustomRuleRead(d *schema.ResourceData, meta interfac
 		_ = d.Set("status", customRule.Status)
 	}
 
+	if customRule.PageId != nil {
+		_ = d.Set("page_id", customRule.PageId)
+	}
+
+	if customRule.LogicalOp != nil {
+		_ = d.Set("logical_op", customRule.LogicalOp)
+	}
+
+	if customRule.ActionRatio != nil {
+		_ = d.Set("action_ratio", customRule.ActionRatio)
+	}
+
+	if customRule.Preview != nil {
+		_ = d.Set("preview", customRule.Preview)
+	}
+
 	if customRule.RuleId != nil {
 		_ = d.Set("rule_id", customRule.RuleId)
 	}
@@ -632,11 +645,14 @@ func resourceTencentCloudWafCustomRuleUpdate(d *schema.ResourceData, meta interf
 	defer tccommon.LogElapsed("resource.tencentcloud_waf_custom_rule.update")()
 	defer tccommon.InconsistentCheck(d, meta)()
 
-	var (
-		logId         = tccommon.GetLogId(tccommon.ContextNil)
-		request       = waf.NewModifyCustomRuleRequest()
-		statusRequest = waf.NewModifyCustomRuleStatusRequest()
-	)
+	logId := tccommon.GetLogId(tccommon.ContextNil)
+
+	immutableArgs := []string{"domain"}
+	for _, v := range immutableArgs {
+		if d.HasChange(v) {
+			return fmt.Errorf("argument `%s` cannot be changed", v)
+		}
+	}
 
 	idSplit := strings.Split(d.Id(), tccommon.FILED_SP)
 	if len(idSplit) != 2 {
@@ -645,199 +661,195 @@ func resourceTencentCloudWafCustomRuleUpdate(d *schema.ResourceData, meta interf
 
 	domain := idSplit[0]
 	ruleId := idSplit[1]
-
-	immutableArgs := []string{"domain"}
-
-	for _, v := range immutableArgs {
-		if d.HasChange(v) {
-			return fmt.Errorf("argument `%s` cannot be changed", v)
-		}
-	}
-
-	request.Domain = &domain
 	ruleIdInt, _ := strconv.ParseInt(ruleId, 10, 64)
 	ruleIdUInt := uint64(ruleIdInt)
-	request.RuleId = &ruleIdUInt
 
-	if v, ok := d.GetOk("name"); ok {
-		request.RuleName = helper.String(v.(string))
-	}
+	if d.HasChangesExcept("status") {
+		request := waf.NewModifyCustomRuleRequest()
+		request.Domain = &domain
+		request.RuleId = &ruleIdUInt
 
-	if v, ok := d.GetOk("action_type"); ok {
-		request.RuleAction = helper.String(v.(string))
-	}
-
-	if v, ok := d.GetOk("redirect"); ok {
-		request.Redirect = helper.String(v.(string))
-	}
-
-	if v, ok := d.GetOkExists("page_id"); ok {
-		request.PageId = helper.String(v.(string))
-	}
-
-	if v, ok := d.GetOkExists("logical_op"); ok {
-		request.LogicalOp = helper.String(v.(string))
-	}
-
-	if v, ok := d.GetOkExists("action_ratio"); ok {
-		request.ActionRatio = helper.IntUint64(v.(int))
-	}
-
-	if v, ok := d.GetOkExists("preview"); ok {
-		request.Preview = helper.IntInt64(v.(int))
-	}
-
-	if v, ok := d.GetOk("sort_id"); ok {
-		sortIdInt, _ := strconv.ParseInt(v.(string), 10, 64)
-		sortIdUInt := uint64(sortIdInt)
-		request.SortId = &sortIdUInt
-	}
-
-	if v, ok := d.GetOk("expire_time"); ok {
-		expireTimeInt, _ := strconv.ParseInt(v.(string), 10, 64)
-		expireTimeUInt := uint64(expireTimeInt)
-		request.ExpireTime = &expireTimeUInt
-	}
-
-	if v, ok := d.GetOk("strategies"); ok {
-		for _, item := range v.([]interface{}) {
-			dMap := item.(map[string]interface{})
-			strategy := waf.Strategy{}
-			var base46Flag bool
-			if v, ok := dMap["field"]; ok {
-				strategy.Field = helper.String(v.(string))
-			}
-
-			if v, ok := dMap["compare_func"]; ok {
-				strategy.CompareFunc = helper.String(v.(string))
-				if v.(string) == "rematch" {
-					base46Flag = true
-				}
-			}
-
-			if v, ok := dMap["content"]; ok {
-				if base46Flag {
-					strategy.Content = helper.String(base64.URLEncoding.EncodeToString([]byte(v.(string))))
-				} else {
-					strategy.Content = helper.String(v.(string))
-				}
-			}
-
-			if v, ok := dMap["arg"]; ok {
-				strategy.Arg = helper.String(v.(string))
-			}
-
-			if v, ok := dMap["case_not_sensitive"]; ok {
-				strategy.CaseNotSensitive = helper.IntUint64(v.(int))
-			}
-
-			request.Strategies = append(request.Strategies, &strategy)
-		}
-	}
-
-	if v, ok := d.GetOk("job_type"); ok {
-		request.JobType = helper.String(v.(string))
-	}
-
-	if jobDateTimeMap, ok := helper.InterfacesHeadMap(d, "job_date_time"); ok {
-		jobDateTime := waf.JobDateTime{}
-		if v, ok := jobDateTimeMap["timed"]; ok {
-			for _, item := range v.([]interface{}) {
-				timedMap := item.(map[string]interface{})
-				timedJob := waf.TimedJob{}
-				if v, ok := timedMap["start_date_time"].(int); ok {
-					timedJob.StartDateTime = helper.IntUint64(v)
-				}
-
-				if v, ok := timedMap["end_date_time"].(int); ok {
-					timedJob.EndDateTime = helper.IntUint64(v)
-				}
-
-				jobDateTime.Timed = append(jobDateTime.Timed, &timedJob)
-			}
+		if v, ok := d.GetOk("name"); ok {
+			request.RuleName = helper.String(v.(string))
 		}
 
-		if v, ok := jobDateTimeMap["cron"]; ok {
+		if v, ok := d.GetOk("action_type"); ok {
+			request.RuleAction = helper.String(v.(string))
+		}
+
+		if v, ok := d.GetOk("redirect"); ok {
+			request.Redirect = helper.String(v.(string))
+		}
+
+		if v, ok := d.GetOk("sort_id"); ok {
+			sortIdInt, _ := strconv.ParseInt(v.(string), 10, 64)
+			sortIdUInt := uint64(sortIdInt)
+			request.SortId = &sortIdUInt
+		}
+
+		if v, ok := d.GetOk("expire_time"); ok {
+			expireTimeInt, _ := strconv.ParseInt(v.(string), 10, 64)
+			expireTimeUInt := uint64(expireTimeInt)
+			request.ExpireTime = &expireTimeUInt
+		}
+
+		if v, ok := d.GetOk("strategies"); ok {
 			for _, item := range v.([]interface{}) {
-				cronMap := item.(map[string]interface{})
-				cronJob := wafv20180125.CronJob{}
-				if v, ok := cronMap["days"]; ok {
-					daysSet := v.(*schema.Set).List()
-					for i := range daysSet {
-						days := daysSet[i].(int)
-						cronJob.Days = append(cronJob.Days, helper.IntUint64(days))
+				dMap := item.(map[string]interface{})
+				strategy := waf.Strategy{}
+				var base46Flag bool
+				if v, ok := dMap["field"]; ok {
+					strategy.Field = helper.String(v.(string))
+				}
+
+				if v, ok := dMap["compare_func"]; ok {
+					strategy.CompareFunc = helper.String(v.(string))
+					if v.(string) == "rematch" {
+						base46Flag = true
 					}
 				}
 
-				if v, ok := cronMap["w_days"]; ok {
-					wDaysSet := v.(*schema.Set).List()
-					for i := range wDaysSet {
-						wDays := wDaysSet[i].(int)
-						cronJob.WDays = append(cronJob.WDays, helper.IntUint64(wDays))
+				if v, ok := dMap["content"]; ok {
+					if base46Flag {
+						strategy.Content = helper.String(base64.URLEncoding.EncodeToString([]byte(v.(string))))
+					} else {
+						strategy.Content = helper.String(v.(string))
 					}
 				}
 
-				if v, ok := cronMap["start_time"].(string); ok && v != "" {
-					cronJob.StartTime = helper.String(v)
+				if v, ok := dMap["arg"]; ok {
+					strategy.Arg = helper.String(v.(string))
 				}
 
-				if v, ok := cronMap["end_time"].(string); ok && v != "" {
-					cronJob.EndTime = helper.String(v)
+				if v, ok := dMap["case_not_sensitive"]; ok {
+					strategy.CaseNotSensitive = helper.IntUint64(v.(int))
 				}
 
-				jobDateTime.Cron = append(jobDateTime.Cron, &cronJob)
+				request.Strategies = append(request.Strategies, &strategy)
 			}
 		}
 
-		if v, ok := jobDateTimeMap["time_t_zone"].(string); ok && v != "" {
-			jobDateTime.TimeTZone = helper.String(v)
+		if v, ok := d.GetOk("job_type"); ok {
+			request.JobType = helper.String(v.(string))
 		}
 
-		request.JobDateTime = &jobDateTime
-	}
+		if jobDateTimeMap, ok := helper.InterfacesHeadMap(d, "job_date_time"); ok {
+			jobDateTime := waf.JobDateTime{}
+			if v, ok := jobDateTimeMap["timed"]; ok {
+				for _, item := range v.([]interface{}) {
+					timedMap := item.(map[string]interface{})
+					timedJob := waf.TimedJob{}
+					if v, ok := timedMap["start_date_time"].(int); ok {
+						timedJob.StartDateTime = helper.IntUint64(v)
+					}
 
-	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
-		result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseWafClient().ModifyCustomRule(request)
-		if e != nil {
-			return tccommon.RetryError(e)
-		} else {
-			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+					if v, ok := timedMap["end_date_time"].(int); ok {
+						timedJob.EndDateTime = helper.IntUint64(v)
+					}
+
+					jobDateTime.Timed = append(jobDateTime.Timed, &timedJob)
+				}
+			}
+
+			if v, ok := jobDateTimeMap["cron"]; ok {
+				for _, item := range v.([]interface{}) {
+					cronMap := item.(map[string]interface{})
+					cronJob := wafv20180125.CronJob{}
+					if v, ok := cronMap["days"]; ok {
+						daysSet := v.(*schema.Set).List()
+						for i := range daysSet {
+							days := daysSet[i].(int)
+							cronJob.Days = append(cronJob.Days, helper.IntUint64(days))
+						}
+					}
+
+					if v, ok := cronMap["w_days"]; ok {
+						wDaysSet := v.(*schema.Set).List()
+						for i := range wDaysSet {
+							wDays := wDaysSet[i].(int)
+							cronJob.WDays = append(cronJob.WDays, helper.IntUint64(wDays))
+						}
+					}
+
+					if v, ok := cronMap["start_time"].(string); ok && v != "" {
+						cronJob.StartTime = helper.String(v)
+					}
+
+					if v, ok := cronMap["end_time"].(string); ok && v != "" {
+						cronJob.EndTime = helper.String(v)
+					}
+
+					jobDateTime.Cron = append(jobDateTime.Cron, &cronJob)
+				}
+			}
+
+			if v, ok := jobDateTimeMap["time_t_zone"].(string); ok && v != "" {
+				jobDateTime.TimeTZone = helper.String(v)
+			}
+
+			request.JobDateTime = &jobDateTime
 		}
 
-		return nil
-	})
+		if v, ok := d.GetOk("page_id"); ok {
+			request.PageId = helper.String(v.(string))
+		}
 
-	if err != nil {
-		log.Printf("[CRITAL]%s update waf CustomRule failed, reason:%+v", logId, err)
-		return err
+		if v, ok := d.GetOk("logical_op"); ok {
+			request.LogicalOp = helper.String(v.(string))
+		}
+
+		if v, ok := d.GetOkExists("action_ratio"); ok {
+			request.ActionRatio = helper.IntUint64(v.(int))
+		}
+
+		if v, ok := d.GetOkExists("preview"); ok {
+			request.Preview = helper.IntInt64(v.(int))
+		}
+
+		err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseWafClient().ModifyCustomRule(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			return nil
+		})
+
+		if err != nil {
+			log.Printf("[CRITAL]%s update waf CustomRule failed, reason:%+v", logId, err)
+			return err
+		}
 	}
 
 	if d.HasChange("status") {
+		statusRequest := waf.NewModifyCustomRuleStatusRequest()
 		if v, ok := d.GetOk("status"); ok {
 			status := v.(string)
-			statusRequest.Domain = &domain
-			statusRequest.RuleId = &ruleIdUInt
 			if status == CUSTOM_RULE_STATUS_0 {
 				statusRequest.Status = helper.IntUint64(CUSTOM_RULE_STATUS_0_INT)
 			} else {
 				statusRequest.Status = helper.IntUint64(CUSTOM_RULE_STATUS_1_INT)
 			}
+		}
 
-			err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
-				result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseWafClient().ModifyCustomRuleStatus(statusRequest)
-				if e != nil {
-					return tccommon.RetryError(e)
-				} else {
-					log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
-				}
-
-				return nil
-			})
-
-			if err != nil {
-				log.Printf("[CRITAL]%s modify waf CustomRule status failed, reason:%+v", logId, err)
-				return err
+		statusRequest.Domain = &domain
+		statusRequest.RuleId = &ruleIdUInt
+		err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseWafClient().ModifyCustomRuleStatus(statusRequest)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, statusRequest.GetAction(), statusRequest.ToJsonString(), result.ToJsonString())
 			}
+
+			return nil
+		})
+
+		if err != nil {
+			log.Printf("[CRITAL]%s modify waf CustomRule status failed, reason:%+v", logId, err)
+			return err
 		}
 	}
 
