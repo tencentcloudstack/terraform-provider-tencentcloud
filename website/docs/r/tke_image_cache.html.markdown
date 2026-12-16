@@ -65,6 +65,7 @@ The following arguments are supported:
 * `retention_days` - (Optional, Int) Retention period of the image cache in days. It is automatically cleaned up after it expires. Default value: 0, which means it never expires. UpdateImageCache accepts it as well, so a change is applied in place.
 * `security_group_ids` - (Optional, List) List of security group IDs. UpdateImageCache accepts it as well, so a change (including clearing the list with an explicit empty array) is applied in place.
 * `tags` - (Optional, List) Tencent Cloud tags. UpdateImageCache accepts them as well, so a change is applied in place. Every update re-sends the configured tags (the cloud clears any list an update request omits). Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource (which recreates the billed image cache build instance and snapshot).
+* `timeouts` - (Optional, Object) The timeouts block allows you to specify the timeout for the create/update operations.
 
 The `auto_create_eip_attribute` object supports the following:
 
@@ -102,3 +103,4 @@ This resource interacts with the following TencentCloud APIs:
   - [DescribeImageCaches](https://www.tencentcloud.com/search/?wd=DescribeImageCaches&type=document&lang=en)
   - [UpdateImageCache](https://www.tencentcloud.com/search/?wd=UpdateImageCache&type=document&lang=en)
 * Delete: [DeleteImageCaches](https://www.tencentcloud.com/search/?wd=DeleteImageCaches&type=document&lang=en)
+
