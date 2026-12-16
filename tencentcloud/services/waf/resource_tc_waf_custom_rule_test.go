@@ -76,3 +76,80 @@ resource "tencentcloud_waf_custom_rule" "example" {
   action_type = "2"
 }
 `
+
+func TestAccTencentCloudWafCustomRuleResource_newParams(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			tcacctest.AccPreCheck(t)
+		},
+		Providers: tcacctest.AccProviders,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccWafCustomRuleNewParams,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("tencentcloud_waf_custom_rule.example", "logical_op", "and"),
+					resource.TestCheckResourceAttr("tencentcloud_waf_custom_rule.example", "action_ratio", "100"),
+					resource.TestCheckResourceAttr("tencentcloud_waf_custom_rule.example", "preview", "0"),
+				),
+			},
+			{
+				ResourceName:      "tencentcloud_waf_custom_rule.example",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccWafCustomRuleNewParamsUpdate,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("tencentcloud_waf_custom_rule.example", "logical_op", "or"),
+					resource.TestCheckResourceAttr("tencentcloud_waf_custom_rule.example", "action_ratio", "50"),
+				),
+			},
+		},
+	})
+}
+
+const testAccWafCustomRuleNewParams = `
+resource "tencentcloud_waf_custom_rule" "example" {
+  name        = "tf-example"
+  sort_id     = "50"
+  expire_time = "0"
+
+  strategies {
+    field        = "IP"
+    compare_func = "ipmatch"
+    content      = "1.1.1.1"
+    arg          = ""
+    logical_op   = "and"
+  }
+
+  page_id      = ""
+  action_ratio = 100
+  preview      = 0
+  status       = "0"
+  domain       = "test.com"
+  action_type  = "1"
+}
+`
+
+const testAccWafCustomRuleNewParamsUpdate = `
+resource "tencentcloud_waf_custom_rule" "example" {
+  name        = "tf-example-update"
+  sort_id     = "80"
+  expire_time = "0"
+
+  strategies {
+    field        = "IP"
+    compare_func = "ipmatch"
+    content      = "2.2.2.2"
+    arg          = ""
+    logical_op   = "or"
+  }
+
+  page_id      = ""
+  action_ratio = 50
+  preview      = 0
+  status       = "1"
+  domain       = "test.com"
+  action_type  = "2"
+}
+`

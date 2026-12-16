@@ -57,10 +57,14 @@ resource "tencentcloud_waf_custom_rule" "example" {
     case_not_sensitive = 1
   }
 
-  status      = "1"
-  domain      = "test.com"
-  action_type = "1"
-  job_type    = "TimedJob"
+  status       = "1"
+  domain       = "test.com"
+  action_type  = "1"
+  logical_op   = "or"
+  page_id      = "page-1234"
+  action_ratio = 100
+  preview      = 0
+  job_type     = "TimedJob"
   job_date_time {
     timed {
       start_date_time = 1740585600

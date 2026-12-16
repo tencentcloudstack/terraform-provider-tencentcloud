@@ -118,6 +118,26 @@ func ResourceTencentCloudWafCustomRule() *schema.Resource {
 							Optional:    true,
 							Description: "0: case-sensitive, 1: case-insensitive. Note: This field may return null, indicating that no valid values can be obtained.",
 						},
+						"page_id": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: "ID of the blocked page.",
+						},
+						"logical_op": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: "Logical relationship of matching conditions, supports and, or, which respectively indicate that multiple logical matching conditions are in the relationship of and, or. Default value: and. Valid values: and, or (case-insensitive).",
+						},
+						"action_ratio": {
+							Type:        schema.TypeInt,
+							Optional:    true,
+							Description: "Action grayscale ratio, which is the percentage of traffic that executes the action after the rule is hit. Valid values: 1-100. Default value: 100 (fully effective).",
+						},
+						"preview": {
+							Type:        schema.TypeInt,
+							Optional:    true,
+							Description: "Custom rule preview switch. Valid values: 0 (disable preview, default), 1 (enable preview). After enabling, only rule hits are recorded and subsequent rules continue to be matched, without executing the protection action configured in this rule.",
+						},
 					},
 				},
 			},
@@ -248,6 +268,22 @@ func resourceTencentCloudWafCustomRuleCreate(d *schema.ResourceData, meta interf
 
 	if v, ok := d.GetOk("redirect"); ok {
 		request.Redirect = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOkExists("page_id"); ok {
+		request.PageId = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOkExists("logical_op"); ok {
+		request.LogicalOp = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOkExists("action_ratio"); ok {
+		request.ActionRatio = helper.IntUint64(v.(int))
+	}
+
+	if v, ok := d.GetOkExists("preview"); ok {
+		request.Preview = helper.IntInt64(v.(int))
 	}
 
 	if v, ok := d.GetOk("expire_time"); ok {
@@ -499,6 +535,22 @@ func resourceTencentCloudWafCustomRuleRead(d *schema.ResourceData, meta interfac
 
 	}
 
+	if customRule.PageId != nil {
+		_ = d.Set("page_id", customRule.PageId)
+	}
+
+	if customRule.LogicalOp != nil {
+		_ = d.Set("logical_op", customRule.LogicalOp)
+	}
+
+	if customRule.ActionRatio != nil {
+		_ = d.Set("action_ratio", customRule.ActionRatio)
+	}
+
+	if customRule.Preview != nil {
+		_ = d.Set("preview", customRule.Preview)
+	}
+
 	_ = d.Set("domain", domain)
 
 	if customRule.ActionType != nil {
@@ -617,6 +669,22 @@ func resourceTencentCloudWafCustomRuleUpdate(d *schema.ResourceData, meta interf
 
 	if v, ok := d.GetOk("redirect"); ok {
 		request.Redirect = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOkExists("page_id"); ok {
+		request.PageId = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOkExists("logical_op"); ok {
+		request.LogicalOp = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOkExists("action_ratio"); ok {
+		request.ActionRatio = helper.IntUint64(v.(int))
+	}
+
+	if v, ok := d.GetOkExists("preview"); ok {
+		request.Preview = helper.IntInt64(v.(int))
 	}
 
 	if v, ok := d.GetOk("sort_id"); ok {
