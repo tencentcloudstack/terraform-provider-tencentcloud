@@ -158,8 +158,13 @@ func resourceTencentCloudSqlserverInstanceTDEUpdate(d *schema.ResourceData, meta
 			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
 		}
 
-		if result == nil {
+		if result == nil || result.Response == nil {
 			e = fmt.Errorf("sqlserver instanceTDE not exists")
+			return resource.NonRetryableError(e)
+		}
+
+		if result.Response.FlowId == nil {
+			e = fmt.Errorf("FlowId not exists")
 			return resource.NonRetryableError(e)
 		}
 

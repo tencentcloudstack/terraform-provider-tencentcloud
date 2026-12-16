@@ -11,7 +11,7 @@ description: |-
 
 Provides a resource to create a sqlserver instance tde
 
-~> **NOTE:** All instances under the same account (uin) can only choose the same key source, and cannot be changed when other instances are opened
+~> **NOTE:** All instances under the same account (uin) can only choose the same key source, and cannot be changed when other instances are opened, Once TDE is activated, it cannot be deactivated
 
 ## Example Usage
 
