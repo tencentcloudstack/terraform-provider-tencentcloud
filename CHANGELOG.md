@@ -1,4 +1,4 @@
-## 1.83.50(December 04, 2026)
+## 1.83.50(December 16, 2026)
 
 FEATURES:
 
@@ -16,7 +16,7 @@ ENHANCEMENTS:
 * resource/tencentcloud_sqlserver_instance_tde: add new params ([#4797](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4797))
 * resource/tencentcloud_waf_custom_rule: support new params ([#4795](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4795))
 
-## 1.83.49(December 04, 2026)
+## 1.83.49(December 11, 2026)
 
 FEATURES:
 
