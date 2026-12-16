@@ -13,9 +13,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -57,21 +57,41 @@ type TkeImageCacheResourceModel struct {
 
 	Timeouts timeouts.Value `tfsdk:"timeouts"`
 
-	Images                   types.List   `tfsdk:"images"`
+	Images                   types.Set    `tfsdk:"images"`
 	SubnetId                 types.String `tfsdk:"subnet_id"`
 	VpcId                    types.String `tfsdk:"vpc_id"`
 	ImageCacheName           types.String `tfsdk:"image_cache_name"`
-	SecurityGroupIds         types.List   `tfsdk:"security_group_ids"`
+	SecurityGroupIds         types.Set    `tfsdk:"security_group_ids"`
 	ImageRegistryCredentials types.List   `tfsdk:"image_registry_credentials"`
 	ExistedEipId             types.String `tfsdk:"existed_eip_id"`
 	AutoCreateEip            types.Bool   `tfsdk:"auto_create_eip"`
 	AutoCreateEipAttribute   types.Object `tfsdk:"auto_create_eip_attribute"`
 	ImageCacheSize           types.Int64  `tfsdk:"image_cache_size"`
 	RetentionDays            types.Int64  `tfsdk:"retention_days"`
-	RegistrySkipVerifyList   types.List   `tfsdk:"registry_skip_verify_list"`
-	RegistryHttpEndPointList types.List   `tfsdk:"registry_http_end_point_list"`
+	RegistrySkipVerifyList   types.Set    `tfsdk:"registry_skip_verify_list"`
+	RegistryHttpEndPointList types.Set    `tfsdk:"registry_http_end_point_list"`
 	ResolveConfig            types.String `tfsdk:"resolve_config"`
 	Tags                     types.List   `tfsdk:"tags"`
+
+	// Computed-only outputs reported by DescribeImageCaches.
+	Status          types.String `tfsdk:"status"`
+	SnapshotId      types.String `tfsdk:"snapshot_id"`
+	CreationTime    types.String `tfsdk:"creation_time"`
+	ExpireDateTime  types.String `tfsdk:"expire_date_time"`
+	LastMatchedTime types.String `tfsdk:"last_matched_time"`
+	ImageCacheType  types.String `tfsdk:"image_cache_type"`
+	Snapshotter     types.String `tfsdk:"snapshotter"`
+	Events          types.List   `tfsdk:"events"`
+}
+
+// TkeImageCacheEventModel maps one element of events.
+type TkeImageCacheEventModel struct {
+	ImageCacheId   types.String `tfsdk:"image_cache_id"`
+	Type           types.String `tfsdk:"type"`
+	Reason         types.String `tfsdk:"reason"`
+	Message        types.String `tfsdk:"message"`
+	FirstTimestamp types.String `tfsdk:"first_timestamp"`
+	LastTimestamp  types.String `tfsdk:"last_timestamp"`
 }
 
 // TkeImageCacheImageRegistryCredentialModel maps one element of
@@ -114,10 +134,10 @@ func (r *TkeImageCacheResource) Schema(ctx context.Context, _ resource.SchemaReq
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			"images": schema.ListAttribute{
+			"images": schema.SetAttribute{
 				ElementType: types.StringType,
 				Required:    true,
-				Description: "List of container images used to build the image cache. UpdateImageCache accepts it as well, so a change is applied in place.",
+				Description: "Set of container images used to build the image cache. UpdateImageCache accepts it as well, so a change is applied in place.",
 			},
 			"subnet_id": schema.StringAttribute{
 				Required:    true,
@@ -138,10 +158,10 @@ func (r *TkeImageCacheResource) Schema(ctx context.Context, _ resource.SchemaReq
 				Computed:    true,
 				Description: "Name of the image cache. UpdateImageCache accepts it as well, so a change is applied in place.",
 			},
-			"security_group_ids": schema.ListAttribute{
+			"security_group_ids": schema.SetAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
-				Description: "List of security group IDs. UpdateImageCache accepts it as well, so a change (including clearing the list with an explicit empty array) is applied in place.",
+				Description: "Set of security group IDs. UpdateImageCache accepts it as well, so a change (including clearing the set with an explicit empty array) is applied in place.",
 			},
 			"image_registry_credentials": schema.ListNestedAttribute{
 				// Plain Optional (NOT Computed): removing the configuration must
@@ -204,7 +224,7 @@ func (r *TkeImageCacheResource) Schema(ctx context.Context, _ resource.SchemaReq
 				},
 				Attributes: map[string]schema.Attribute{
 					"delete_policy": schema.StringAttribute{
-						Optional:    true,
+						Required:    true,
 						Description: "Whether the EIP is released after the container instance is deleted. `Never` means it is not released; any other value, including an empty string, means it is released.",
 					},
 					"internet_service_provider": schema.StringAttribute{
@@ -241,20 +261,20 @@ func (r *TkeImageCacheResource) Schema(ctx context.Context, _ resource.SchemaReq
 				},
 				Description: "Retention period of the image cache in days. It is automatically cleaned up after it expires. Default value: 0, which means it never expires. UpdateImageCache accepts it as well, so a change is applied in place.",
 			},
-			"registry_skip_verify_list": schema.ListAttribute{
+			"registry_skip_verify_list": schema.SetAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: "Do not verify the certificate when pulling images from the specified image registries, e.g. `[\"harbor.example.com\"]`. UpdateImageCache does not accept it, so a change forces replacement.",
-				PlanModifiers: []planmodifier.List{
-					listplanmodifier.RequiresReplace(),
+				PlanModifiers: []planmodifier.Set{
+					setplanmodifier.RequiresReplace(),
 				},
 			},
-			"registry_http_end_point_list": schema.ListAttribute{
+			"registry_http_end_point_list": schema.SetAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: "Use the HTTP protocol when pulling images from the specified image registries, e.g. `[\"harbor.example.com\"]`. UpdateImageCache does not accept it, so a change forces replacement.",
-				PlanModifiers: []planmodifier.List{
-					listplanmodifier.RequiresReplace(),
+				PlanModifiers: []planmodifier.Set{
+					setplanmodifier.RequiresReplace(),
 				},
 			},
 			"resolve_config": schema.StringAttribute{
@@ -293,6 +313,66 @@ func (r *TkeImageCacheResource) Schema(ctx context.Context, _ resource.SchemaReq
 						"value": schema.StringAttribute{
 							Optional:    true,
 							Description: "Tag value.",
+						},
+					},
+				},
+			},
+			"status": schema.StringAttribute{
+				Computed:    true,
+				Description: "Status of the image cache. Possible values: `Pending` (creating), `Ready` (created successfully), `Failed` (creation failed), `Updating` (updating), `UpdateFailed` (update failed). Only a `Ready` image cache can be used.",
+			},
+			"snapshot_id": schema.StringAttribute{
+				Computed:    true,
+				Description: "ID of the snapshot the image cache is built from.",
+			},
+			"creation_time": schema.StringAttribute{
+				Computed:    true,
+				Description: "Creation time of the image cache.",
+			},
+			"expire_date_time": schema.StringAttribute{
+				Computed:    true,
+				Description: "Expiration time of the image cache.",
+			},
+			"last_matched_time": schema.StringAttribute{
+				Computed:    true,
+				Description: "Time the image cache was last matched.",
+			},
+			"image_cache_type": schema.StringAttribute{
+				Computed:    true,
+				Description: "Type of the image cache.",
+			},
+			"snapshotter": schema.StringAttribute{
+				Computed:    true,
+				Description: "Snapshotter type the image cache uses.",
+			},
+			"events": schema.ListNestedAttribute{
+				Computed:    true,
+				Description: "Events recorded for the image cache, e.g. the failure reason when the status is `Failed`.",
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"image_cache_id": schema.StringAttribute{
+							Computed:    true,
+							Description: "ID of the image cache the event belongs to.",
+						},
+						"type": schema.StringAttribute{
+							Computed:    true,
+							Description: "Event type, `Normal` or `Warning`.",
+						},
+						"reason": schema.StringAttribute{
+							Computed:    true,
+							Description: "Short reason of the event.",
+						},
+						"message": schema.StringAttribute{
+							Computed:    true,
+							Description: "Detailed message of the event.",
+						},
+						"first_timestamp": schema.StringAttribute{
+							Computed:    true,
+							Description: "Time the event first occurred.",
+						},
+						"last_timestamp": schema.StringAttribute{
+							Computed:    true,
+							Description: "Time the event last occurred.",
 						},
 					},
 				},
@@ -337,19 +417,19 @@ func (r *TkeImageCacheResource) Create(ctx context.Context, req resource.CreateR
 	}
 
 	createImageCacheRequest := tkev20180525.NewCreateImageCacheRequest()
-	createImageCacheRequest.Images = fwHelper.PointersFromList[string](ctx, plan.Images, &resp.Diagnostics)
+	createImageCacheRequest.Images = fwHelper.PointersFromSet[string](ctx, plan.Images, &resp.Diagnostics)
 	createImageCacheRequest.SubnetId = fwHelper.StringPointerFromValue(plan.SubnetId)
 	createImageCacheRequest.VpcId = fwHelper.StringPointerFromValue(plan.VpcId)
 	createImageCacheRequest.ImageCacheName = fwHelper.StringPointerFromValue(plan.ImageCacheName)
-	createImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromList[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
+	createImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromSet[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
 	createImageCacheRequest.ImageRegistryCredentials = tkeImageCacheExpandCredentials(ctx, plan.ImageRegistryCredentials, &resp.Diagnostics)
 	createImageCacheRequest.ExistedEipId = fwHelper.StringPointerFromValue(plan.ExistedEipId)
 	createImageCacheRequest.AutoCreateEip = fwHelper.BoolPointerFromValue(plan.AutoCreateEip)
 	createImageCacheRequest.AutoCreateEipAttribute = tkeImageCacheExpandAutoCreateEipAttribute(ctx, plan.AutoCreateEipAttribute, &resp.Diagnostics)
 	createImageCacheRequest.ImageCacheSize = fwHelper.Uint64PointerFromValue(plan.ImageCacheSize)
 	createImageCacheRequest.RetentionDays = fwHelper.Uint64PointerFromValue(plan.RetentionDays)
-	createImageCacheRequest.RegistrySkipVerifyList = fwHelper.PointersFromList[string](ctx, plan.RegistrySkipVerifyList, &resp.Diagnostics)
-	createImageCacheRequest.RegistryHttpEndPointList = fwHelper.PointersFromList[string](ctx, plan.RegistryHttpEndPointList, &resp.Diagnostics)
+	createImageCacheRequest.RegistrySkipVerifyList = fwHelper.PointersFromSet[string](ctx, plan.RegistrySkipVerifyList, &resp.Diagnostics)
+	createImageCacheRequest.RegistryHttpEndPointList = fwHelper.PointersFromSet[string](ctx, plan.RegistryHttpEndPointList, &resp.Diagnostics)
 	createImageCacheRequest.ResolveConfig = fwHelper.StringPointerFromValue(plan.ResolveConfig)
 	createImageCacheRequest.Tags = tkeImageCacheExpandTags(ctx, plan.Tags, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
@@ -541,7 +621,7 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 	updateImageCacheRequest.ImageCacheId = fwHelper.String(imageCacheId)
 
 	if imagesChanged {
-		updateImageCacheRequest.Images = fwHelper.PointersFromList[string](ctx, plan.Images, &resp.Diagnostics)
+		updateImageCacheRequest.Images = fwHelper.PointersFromSet[string](ctx, plan.Images, &resp.Diagnostics)
 		updated = true
 	}
 
@@ -559,17 +639,17 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 		// request still cannot express it (the empty slice is dropped by the
 		// OmitEmpty encoder), so a clearing plan is routed through the
 		// common-request path below, which encodes an explicit empty array.
-		if tkeImageCacheListIsEmpty(securityGroupPlan) {
+		if tkeImageCacheSetIsEmpty(securityGroupPlan) {
 			emptyLists = append(emptyLists, tkeImageCacheParamSecurityGroupIds)
 		} else {
-			updateImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromList[string](ctx, securityGroupPlan, &resp.Diagnostics)
+			updateImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromSet[string](ctx, securityGroupPlan, &resp.Diagnostics)
 		}
 
 		updated = true
-	} else if !tkeImageCacheListIsEmpty(securityGroupPlan) {
-		// Unchanged non-empty list: still sent, because the cloud clears every
+	} else if !tkeImageCacheSetIsEmpty(securityGroupPlan) {
+		// Unchanged non-empty set: still sent, because the cloud clears every
 		// list omitted from an update request.
-		updateImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromList[string](ctx, securityGroupPlan, &resp.Diagnostics)
+		updateImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromSet[string](ctx, securityGroupPlan, &resp.Diagnostics)
 	}
 
 	if !plan.ImageCacheName.IsUnknown() && (imagesChanged || !plan.ImageCacheName.Equal(state.ImageCacheName)) {
@@ -741,6 +821,15 @@ func tkeImageCacheListIsEmpty(v types.List) bool {
 	return v.IsNull() || len(v.Elements()) == 0
 }
 
+// tkeImageCacheSetIsEmpty is tkeImageCacheListIsEmpty for a types.Set.
+func tkeImageCacheSetIsEmpty(v types.Set) bool {
+	if v.IsUnknown() {
+		return false
+	}
+
+	return v.IsNull() || len(v.Elements()) == 0
+}
+
 // tkeImageCacheListClearReplaces forces a replacement when a user-configurable
 // list is cleared (removed from the configuration or set to an empty list).
 // UpdateImageCache cannot clear Tags / ImageRegistryCredentials in place: the
@@ -792,11 +881,22 @@ func refreshTkeImageCacheModel(ctx context.Context, m *TkeImageCacheResourceMode
 	var diags diag.Diagnostics
 
 	m.ImageCacheName = fwHelper.StringValueOrPrev(item.ImageCacheName, m.ImageCacheName)
-	m.Images = fwHelper.ListFromPointersOrPrev(ctx, types.StringType, item.Images, m.Images, &diags)
+	m.Images = fwHelper.SetFromPointersOrPrev(ctx, types.StringType, item.Images, m.Images, &diags)
 	m.ImageRegistryCredentials = tkeImageCacheFlattenCredentialsOrPrev(ctx, item.ImageRegistryCredentials, m.ImageRegistryCredentials, &diags)
 	m.ImageCacheSize = fwHelper.Int64ValueFromUintOrPrev(item.ImageCacheSize, m.ImageCacheSize)
 	m.RetentionDays = fwHelper.Int64ValueFromUintOrPrev(item.RetentionDays, m.RetentionDays)
 	m.Tags = tkeImageCacheFlattenTagsOrPrev(ctx, item.Tags, m.Tags, &diags)
+
+	// Cloud-owned read-only outputs: the cloud truth is recorded so
+	// `terraform console` / outputs can read them and drift becomes visible.
+	m.Status = fwHelper.StringPointerValueOrNull(item.Status)
+	m.SnapshotId = fwHelper.StringPointerValueOrNull(item.SnapshotId)
+	m.CreationTime = fwHelper.StringPointerValueOrNull(item.CreationTime)
+	m.ExpireDateTime = fwHelper.StringPointerValueOrNull(item.ExpireDateTime)
+	m.LastMatchedTime = fwHelper.StringPointerValueOrNull(item.LastMatchedTime)
+	m.ImageCacheType = fwHelper.StringPointerValueOrNull(item.ImageCacheType)
+	m.Snapshotter = fwHelper.StringPointerValueOrNull(item.Snapshotter)
+	m.Events = tkeImageCacheFlattenEvents(ctx, item.Events, &diags)
 
 	return diags
 }
@@ -830,6 +930,57 @@ func applyTkeImageCacheReadBack(ctx context.Context, m *TkeImageCacheResourceMod
 	if m.Tags.IsUnknown() {
 		m.Tags = tkeImageCacheFlattenTags(ctx, item.Tags, diags)
 	}
+
+	// The Computed-only outputs are always unknown in the plan, so they are
+	// always resolved from the read-back.
+	m.Status = fwHelper.StringPointerValueOrNull(item.Status)
+	m.SnapshotId = fwHelper.StringPointerValueOrNull(item.SnapshotId)
+	m.CreationTime = fwHelper.StringPointerValueOrNull(item.CreationTime)
+	m.ExpireDateTime = fwHelper.StringPointerValueOrNull(item.ExpireDateTime)
+	m.LastMatchedTime = fwHelper.StringPointerValueOrNull(item.LastMatchedTime)
+	m.ImageCacheType = fwHelper.StringPointerValueOrNull(item.ImageCacheType)
+	m.Snapshotter = fwHelper.StringPointerValueOrNull(item.Snapshotter)
+	m.Events = tkeImageCacheFlattenEvents(ctx, item.Events, diags)
+}
+
+// tkeImageCacheFlattenEvents maps the cloud events into the model type.
+func tkeImageCacheFlattenEvents(ctx context.Context, events []*tkev20180525.ImageCacheEvent, diags *diag.Diagnostics) types.List {
+	if events == nil {
+		return types.ListNull(tkeImageCacheEventAttrType())
+	}
+
+	values := make([]TkeImageCacheEventModel, 0, len(events))
+	for _, event := range events {
+		if event == nil {
+			continue
+		}
+
+		values = append(values, TkeImageCacheEventModel{
+			ImageCacheId:   fwHelper.StringPointerValueOrNull(event.ImageCacheId),
+			Type:           fwHelper.StringPointerValueOrNull(event.Type),
+			Reason:         fwHelper.StringPointerValueOrNull(event.Reason),
+			Message:        fwHelper.StringPointerValueOrNull(event.Message),
+			FirstTimestamp: fwHelper.StringPointerValueOrNull(event.FirstTimestamp),
+			LastTimestamp:  fwHelper.StringPointerValueOrNull(event.LastTimestamp),
+		})
+	}
+
+	list, listDiags := types.ListValueFrom(ctx, tkeImageCacheEventAttrType(), values)
+	diags.Append(listDiags...)
+
+	return list
+}
+
+// tkeImageCacheEventAttrType is the framework type of one events element.
+func tkeImageCacheEventAttrType() types.ObjectType {
+	return types.ObjectType{AttrTypes: map[string]attr.Type{
+		"image_cache_id":  types.StringType,
+		"type":            types.StringType,
+		"reason":          types.StringType,
+		"message":         types.StringType,
+		"first_timestamp": types.StringType,
+		"last_timestamp":  types.StringType,
+	}}
 }
 
 // normalizeTkeImageCacheComputedUnknowns rewrites unknown attributes to null so
@@ -854,6 +1005,40 @@ func normalizeTkeImageCacheComputedUnknowns(m *TkeImageCacheResourceModel) {
 
 	if m.Tags.IsUnknown() {
 		m.Tags = types.ListNull(tkeImageCacheTagAttrType())
+	}
+
+	// Computed-only outputs: always null in the intermediate state, then the
+	// read-back fills them.
+	if m.Status.IsUnknown() {
+		m.Status = types.StringNull()
+	}
+
+	if m.SnapshotId.IsUnknown() {
+		m.SnapshotId = types.StringNull()
+	}
+
+	if m.CreationTime.IsUnknown() {
+		m.CreationTime = types.StringNull()
+	}
+
+	if m.ExpireDateTime.IsUnknown() {
+		m.ExpireDateTime = types.StringNull()
+	}
+
+	if m.LastMatchedTime.IsUnknown() {
+		m.LastMatchedTime = types.StringNull()
+	}
+
+	if m.ImageCacheType.IsUnknown() {
+		m.ImageCacheType = types.StringNull()
+	}
+
+	if m.Snapshotter.IsUnknown() {
+		m.Snapshotter = types.StringNull()
+	}
+
+	if m.Events.IsUnknown() {
+		m.Events = types.ListNull(tkeImageCacheEventAttrType())
 	}
 }
 

@@ -50,6 +50,15 @@ const (
 	tkeImageCacheTestSize           = int64(20)
 	tkeImageCacheTestCloudSize      = uint64(50)
 	tkeImageCacheTestRetentionDays  = int64(7)
+
+	tkeImageCacheTestCreationTime    = "2026-01-01 00:00:00"
+	tkeImageCacheTestExpireTime      = "2026-01-08 00:00:00"
+	tkeImageCacheTestLastMatchedTime = "2026-01-02 00:00:00"
+	tkeImageCacheTestSnapshotId      = "snap-12345"
+	tkeImageCacheTestType            = "manual"
+	tkeImageCacheTestSnapshotter     = "overlayfs"
+	tkeImageCacheTestEventReason     = "ImageCacheReady"
+	tkeImageCacheTestEventMessage    = "image cache is ready"
 )
 
 // tkeImageCacheStr is the string pointer helper of this resource's test
@@ -79,6 +88,22 @@ func tkeImageCacheTestItem() *tkev20180525.ImageCache {
 		Tags: []*tkev20180525.Tag{
 			{Key: tkeImageCacheStr(tkeImageCacheTestTagKey), Value: tkeImageCacheStr(tkeImageCacheTestTagValue)},
 		},
+		CreationTime:    tkeImageCacheStr(tkeImageCacheTestCreationTime),
+		ExpireDateTime:  tkeImageCacheStr(tkeImageCacheTestExpireTime),
+		LastMatchedTime: tkeImageCacheStr(tkeImageCacheTestLastMatchedTime),
+		SnapshotId:      tkeImageCacheStr(tkeImageCacheTestSnapshotId),
+		ImageCacheType:  tkeImageCacheStr(tkeImageCacheTestType),
+		Snapshotter:     tkeImageCacheStr(tkeImageCacheTestSnapshotter),
+		Events: []*tkev20180525.ImageCacheEvent{
+			{
+				ImageCacheId:   tkeImageCacheStr(tkeImageCacheTestId),
+				Type:           tkeImageCacheStr("Normal"),
+				Reason:         tkeImageCacheStr(tkeImageCacheTestEventReason),
+				Message:        tkeImageCacheStr(tkeImageCacheTestEventMessage),
+				FirstTimestamp: tkeImageCacheStr(tkeImageCacheTestCreationTime),
+				LastTimestamp:  tkeImageCacheStr(tkeImageCacheTestCreationTime),
+			},
+		},
 	}
 }
 
@@ -87,13 +112,13 @@ func tkeImageCacheTestModel() svtke.TkeImageCacheResourceModel {
 	return svtke.TkeImageCacheResourceModel{
 		Id:       types.StringValue(tkeImageCacheTestId),
 		Timeouts: tkeImageCacheTestTimeouts(),
-		Images: types.ListValueMust(types.StringType, []attr.Value{
+		Images: types.SetValueMust(types.StringType, []attr.Value{
 			types.StringValue(tkeImageCacheTestImage),
 		}),
 		SubnetId:       types.StringValue(tkeImageCacheTestSubnetId),
 		VpcId:          types.StringValue(tkeImageCacheTestVpcId),
 		ImageCacheName: types.StringValue(tkeImageCacheTestName),
-		SecurityGroupIds: types.ListValueMust(types.StringType, []attr.Value{
+		SecurityGroupIds: types.SetValueMust(types.StringType, []attr.Value{
 			types.StringValue(tkeImageCacheTestSecurityGroupA),
 			types.StringValue(tkeImageCacheTestSecurityGroupB),
 		}),
@@ -110,8 +135,8 @@ func tkeImageCacheTestModel() svtke.TkeImageCacheResourceModel {
 		AutoCreateEipAttribute:   types.ObjectNull(tkeImageCacheEipAttrType().AttrTypes),
 		ImageCacheSize:           types.Int64Value(tkeImageCacheTestSize),
 		RetentionDays:            types.Int64Value(tkeImageCacheTestRetentionDays),
-		RegistrySkipVerifyList:   types.ListNull(types.StringType),
-		RegistryHttpEndPointList: types.ListNull(types.StringType),
+		RegistrySkipVerifyList:   types.SetNull(types.StringType),
+		RegistryHttpEndPointList: types.SetNull(types.StringType),
 		ResolveConfig:            types.StringNull(),
 		Tags: types.ListValueMust(tkeImageCacheTagAttrType(), []attr.Value{
 			types.ObjectValueMust(tkeImageCacheTagAttrType().AttrTypes, map[string]attr.Value{
@@ -119,7 +144,37 @@ func tkeImageCacheTestModel() svtke.TkeImageCacheResourceModel {
 				"value": types.StringValue(tkeImageCacheTestTagValue),
 			}),
 		}),
+
+		Status:          types.StringValue("Ready"),
+		SnapshotId:      types.StringValue(tkeImageCacheTestSnapshotId),
+		CreationTime:    types.StringValue(tkeImageCacheTestCreationTime),
+		ExpireDateTime:  types.StringValue(tkeImageCacheTestExpireTime),
+		LastMatchedTime: types.StringValue(tkeImageCacheTestLastMatchedTime),
+		ImageCacheType:  types.StringValue(tkeImageCacheTestType),
+		Snapshotter:     types.StringValue(tkeImageCacheTestSnapshotter),
+		Events: types.ListValueMust(tkeImageCacheEventAttrType(), []attr.Value{
+			types.ObjectValueMust(tkeImageCacheEventAttrType().AttrTypes, map[string]attr.Value{
+				"image_cache_id":  types.StringValue(tkeImageCacheTestId),
+				"type":            types.StringValue("Normal"),
+				"reason":          types.StringValue(tkeImageCacheTestEventReason),
+				"message":         types.StringValue(tkeImageCacheTestEventMessage),
+				"first_timestamp": types.StringValue(tkeImageCacheTestCreationTime),
+				"last_timestamp":  types.StringValue(tkeImageCacheTestCreationTime),
+			}),
+		}),
 	}
+}
+
+// tkeImageCacheEventAttrType mirrors the attribute types of one events element.
+func tkeImageCacheEventAttrType() types.ObjectType {
+	return types.ObjectType{AttrTypes: map[string]attr.Type{
+		"image_cache_id":  types.StringType,
+		"type":            types.StringType,
+		"reason":          types.StringType,
+		"message":         types.StringType,
+		"first_timestamp": types.StringType,
+		"last_timestamp":  types.StringType,
+	}}
 }
 
 // tkeImageCacheTestUnknownComputed marks the attributes the framework plans as
@@ -895,7 +950,7 @@ func TestTkeImageCacheUpdateImagesKeepsTagsAndCredentials(t *testing.T) {
 	})
 
 	plannedModel := tkeImageCacheTestModel()
-	plannedModel.Images = types.ListValueMust(types.StringType, []attr.Value{
+	plannedModel.Images = types.SetValueMust(types.StringType, []attr.Value{
 		types.StringValue(tkeImageCacheTestDriftedImage),
 	})
 
@@ -1093,7 +1148,7 @@ func TestTkeImageCacheUpdateClearsSecurityGroupsViaEmptyArray(t *testing.T) {
 	})
 
 	plannedModel := tkeImageCacheTestModel()
-	plannedModel.SecurityGroupIds = types.ListNull(types.StringType)
+	plannedModel.SecurityGroupIds = types.SetNull(types.StringType)
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, tkeImageCacheTestModel())
@@ -1159,7 +1214,7 @@ func TestTkeImageCacheUpdateKeepsSecurityGroupsWithOtherChange(t *testing.T) {
 	})
 
 	plannedModel := tkeImageCacheTestModel()
-	plannedModel.SecurityGroupIds = types.ListValueMust(types.StringType, []attr.Value{
+	plannedModel.SecurityGroupIds = types.SetValueMust(types.StringType, []attr.Value{
 		types.StringValue(tkeImageCacheTestSecurityGroupA),
 	})
 
@@ -1338,6 +1393,233 @@ func tkeImageCacheTestAttrTypes(ctx *tkeImageCacheTestContext) map[string]tftype
 	}
 
 	return attrTypes
+}
+
+// TestTkeImageCacheComputedOutputs verifies the cloud-only fields reported by
+// DescribeImageCaches are exposed as Computed-only attributes and filled from
+// the read-back on Create / Update / Read, so `terraform console` can read
+// status / events / snapshot_id and troubleshooting does not require calling
+// the cloud API directly.
+func TestTkeImageCacheComputedOutputs(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(tkeClient, "CreateImageCache", func(req *tkev20180525.CreateImageCacheRequest) (*tkev20180525.CreateImageCacheResponse, error) {
+		return &tkev20180525.CreateImageCacheResponse{Response: &tkev20180525.CreateImageCacheResponseParams{
+			ImageCacheId: tkeImageCacheStr(tkeImageCacheTestId),
+			RequestId:    tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{tkeImageCacheTestItem()},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	// The Computed-only outputs are unknown in the plan.
+	model := tkeImageCacheTestModel()
+	model.Status = types.StringUnknown()
+	model.SnapshotId = types.StringUnknown()
+	model.CreationTime = types.StringUnknown()
+	model.ExpireDateTime = types.StringUnknown()
+	model.LastMatchedTime = types.StringUnknown()
+	model.ImageCacheType = types.StringUnknown()
+	model.Snapshotter = types.StringUnknown()
+	model.Events = types.ListUnknown(tkeImageCacheEventAttrType())
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	var got svtke.TkeImageCacheResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	if got.Status.ValueString() != "Ready" {
+		t.Errorf("status = %q, want %q", got.Status.ValueString(), "Ready")
+	}
+	if got.SnapshotId.ValueString() != tkeImageCacheTestSnapshotId {
+		t.Errorf("snapshot_id = %q, want %q", got.SnapshotId.ValueString(), tkeImageCacheTestSnapshotId)
+	}
+	if got.CreationTime.ValueString() != tkeImageCacheTestCreationTime {
+		t.Errorf("creation_time = %q, want %q", got.CreationTime.ValueString(), tkeImageCacheTestCreationTime)
+	}
+	if got.ExpireDateTime.ValueString() != tkeImageCacheTestExpireTime {
+		t.Errorf("expire_date_time = %q, want %q", got.ExpireDateTime.ValueString(), tkeImageCacheTestExpireTime)
+	}
+	if got.LastMatchedTime.ValueString() != tkeImageCacheTestLastMatchedTime {
+		t.Errorf("last_matched_time = %q, want %q", got.LastMatchedTime.ValueString(), tkeImageCacheTestLastMatchedTime)
+	}
+	if got.ImageCacheType.ValueString() != tkeImageCacheTestType {
+		t.Errorf("image_cache_type = %q, want %q", got.ImageCacheType.ValueString(), tkeImageCacheTestType)
+	}
+	if got.Snapshotter.ValueString() != tkeImageCacheTestSnapshotter {
+		t.Errorf("snapshotter = %q, want %q", got.Snapshotter.ValueString(), tkeImageCacheTestSnapshotter)
+	}
+	if len(got.Events.Elements()) != 1 {
+		t.Fatalf("events = %v, want 1 event", got.Events.Elements())
+	}
+
+	var event svtke.TkeImageCacheEventModel
+	if diags := got.Events.Elements()[0].(types.Object).As(context.Background(), &event, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("failed to decode event: %v", diags.Errors())
+	}
+	if event.Reason.ValueString() != tkeImageCacheTestEventReason {
+		t.Errorf("event reason = %q, want %q", event.Reason.ValueString(), tkeImageCacheTestEventReason)
+	}
+	if event.Message.ValueString() != tkeImageCacheTestEventMessage {
+		t.Errorf("event message = %q, want %q", event.Message.ValueString(), tkeImageCacheTestEventMessage)
+	}
+}
+
+// TestTkeImageCacheReadRefreshesComputedOutputs verifies Read records the cloud
+// truth for the computed-only outputs so out-of-band status changes show up.
+func TestTkeImageCacheReadRefreshesComputedOutputs(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		item := tkeImageCacheTestItem()
+		item.Status = tkeImageCacheStr("Failed")
+		item.SnapshotId = nil
+		item.Events = []*tkev20180525.ImageCacheEvent{
+			{
+				ImageCacheId: tkeImageCacheStr(tkeImageCacheTestId),
+				Type:         tkeImageCacheStr("Warning"),
+				Reason:       tkeImageCacheStr("BuildFailed"),
+				Message:      tkeImageCacheStr("image pull failed"),
+			},
+		}
+
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{item},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, tkeImageCacheTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, tkeImageCacheTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtke.TkeImageCacheResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	if got.Status.ValueString() != "Failed" {
+		t.Errorf("status = %q, want the cloud value %q", got.Status.ValueString(), "Failed")
+	}
+	if !got.SnapshotId.IsNull() {
+		t.Errorf("snapshot_id = %v, want null (the cloud omitted it)", got.SnapshotId)
+	}
+	if len(got.Events.Elements()) != 1 {
+		t.Fatalf("events = %v, want 1 event", got.Events.Elements())
+	}
+}
+
+// TestTkeImageCacheCollectionsAreSets verifies the order-insensitive
+// collections are schema sets: reordering the same members must not plan an
+// update, and Read must not produce a permanent diff when the cloud returns a
+// different order.
+func TestTkeImageCacheCollectionsAreSets(t *testing.T) {
+	ctx := newTkeImageCacheTestContext(t)
+
+	for _, name := range []string{"images", "security_group_ids", "registry_skip_verify_list", "registry_http_end_point_list"} {
+		attr := ctx.schema.Attributes[name]
+		if _, ok := attr.(schema.SetAttribute); !ok {
+			t.Errorf("%s is %T, want schema.SetAttribute (order-insensitive collection)", name, attr)
+		}
+	}
+
+	// Reordering the same members keeps the values equal.
+	a := types.SetValueMust(types.StringType, []attr.Value{
+		types.StringValue("a"),
+		types.StringValue("b"),
+	})
+	b := types.SetValueMust(types.StringType, []attr.Value{
+		types.StringValue("b"),
+		types.StringValue("a"),
+	})
+	if !a.Equal(b) {
+		t.Errorf("sets with the same members in a different order must be equal")
+	}
+}
+
+// TestTkeImageCacheReadOrderIndependentImages verifies Read passing the cloud
+// list in a different order does not create a diff (the state is a set).
+func TestTkeImageCacheReadOrderIndependentImages(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTkeImageCacheTestContext(t)
+	tkeClient := patchTkeImageCacheSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(tkeClient, "DescribeImageCaches", func(req *tkev20180525.DescribeImageCachesRequest) (*tkev20180525.DescribeImageCachesResponse, error) {
+		item := tkeImageCacheTestItem()
+		item.Images = []*string{
+			tkeImageCacheStr("nginx:1.28-alpine"),
+			tkeImageCacheStr(tkeImageCacheTestImage),
+		}
+
+		return &tkev20180525.DescribeImageCachesResponse{Response: &tkev20180525.DescribeImageCachesResponseParams{
+			ImageCaches: []*tkev20180525.ImageCache{item},
+			RequestId:   tkeImageCacheStr("fake-request-id"),
+		}}, nil
+	})
+
+	configured := tkeImageCacheTestModel()
+	configured.Images = types.SetValueMust(types.StringType, []attr.Value{
+		types.StringValue(tkeImageCacheTestImage),
+		types.StringValue("nginx:1.28-alpine"),
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, configured)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, configured)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtke.TkeImageCacheResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if !got.Images.Equal(configured.Images) {
+		t.Errorf("images = %v, want the same set as the configuration (order must not matter)", got.Images)
+	}
+}
+
+// TestTkeImageCacheAutoCreateEipDeletePolicyRequired verifies delete_policy is
+// Required per the API contract.
+func TestTkeImageCacheAutoCreateEipDeletePolicyRequired(t *testing.T) {
+	ctx := newTkeImageCacheTestContext(t)
+
+	attr, ok := ctx.schema.Attributes["auto_create_eip_attribute"].(schema.SingleNestedAttribute)
+	if !ok {
+		t.Fatalf("auto_create_eip_attribute is %T, want schema.SingleNestedAttribute", ctx.schema.Attributes["auto_create_eip_attribute"])
+	}
+
+	deletePolicy, ok := attr.Attributes["delete_policy"].(schema.StringAttribute)
+	if !ok {
+		t.Fatalf("delete_policy is %T, want schema.StringAttribute", attr.Attributes["delete_policy"])
+	}
+	if !deletePolicy.Required {
+		t.Error("delete_policy must be Required per the API contract")
+	}
 }
 
 // TestTkeImageCacheCreateWaitsForReady verifies Create waits for Status=Ready

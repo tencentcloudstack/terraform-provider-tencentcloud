@@ -50,7 +50,7 @@ resource "tencentcloud_tke_image_cache" "example" {
 
 The following arguments are supported:
 
-* `images` - (Required, List) List of container images used to build the image cache. UpdateImageCache accepts it as well, so a change is applied in place.
+* `images` - (Required, Set) Set of container images used to build the image cache. UpdateImageCache accepts it as well, so a change is applied in place.
 * `subnet_id` - (Required, String) ID of the subnet the instance belongs to. UpdateImageCache does not accept it, so a change forces replacement.
 * `vpc_id` - (Required, String) ID of the VPC the instance belongs to. UpdateImageCache does not accept it, so a change forces replacement.
 * `auto_create_eip_attribute` - (Optional, Object) Optional parameters for automatically creating an EIP. If this parameter is passed, an EIP is created automatically. This parameter is mutually exclusive with ExistedEipId. UpdateImageCache does not accept it, so a change forces replacement.
@@ -59,17 +59,17 @@ The following arguments are supported:
 * `image_cache_name` - (Optional, String) Name of the image cache. UpdateImageCache accepts it as well, so a change is applied in place.
 * `image_cache_size` - (Optional, Int) Size of the image cache in GiB. Default value: 20 GiB. For the value range, see the size limit of the high-performance cloud disk type in [Cloud Disk Types](https://cloud.tencent.com/document/product/362/2353). UpdateImageCache accepts it as well, so a change is applied in place.
 * `image_registry_credentials` - (Optional, List) Array of image registry credentials. UpdateImageCache accepts it as well, so a change is applied in place. Every update re-sends the configured credentials (the cloud clears any list an update request omits). Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource (which recreates the billed image cache build instance and snapshot).
-* `registry_http_end_point_list` - (Optional, List) Use the HTTP protocol when pulling images from the specified image registries, e.g. `["harbor.example.com"]`. UpdateImageCache does not accept it, so a change forces replacement.
-* `registry_skip_verify_list` - (Optional, List) Do not verify the certificate when pulling images from the specified image registries, e.g. `["harbor.example.com"]`. UpdateImageCache does not accept it, so a change forces replacement.
+* `registry_http_end_point_list` - (Optional, Set) Use the HTTP protocol when pulling images from the specified image registries, e.g. `["harbor.example.com"]`. UpdateImageCache does not accept it, so a change forces replacement.
+* `registry_skip_verify_list` - (Optional, Set) Do not verify the certificate when pulling images from the specified image registries, e.g. `["harbor.example.com"]`. UpdateImageCache does not accept it, so a change forces replacement.
 * `resolve_config` - (Optional, String) DNS on the host of the container instance during the custom image cache building process, e.g. "nameserver 4.4.4.4\nnameserver 8.8.8.8". UpdateImageCache does not accept it, so a change forces replacement.
 * `retention_days` - (Optional, Int) Retention period of the image cache in days. It is automatically cleaned up after it expires. Default value: 0, which means it never expires. UpdateImageCache accepts it as well, so a change is applied in place.
-* `security_group_ids` - (Optional, List) List of security group IDs. UpdateImageCache accepts it as well, so a change (including clearing the list with an explicit empty array) is applied in place.
+* `security_group_ids` - (Optional, Set) Set of security group IDs. UpdateImageCache accepts it as well, so a change (including clearing the set with an explicit empty array) is applied in place.
 * `tags` - (Optional, List) Tencent Cloud tags. UpdateImageCache accepts them as well, so a change is applied in place. Every update re-sends the configured tags (the cloud clears any list an update request omits). Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource (which recreates the billed image cache build instance and snapshot).
 * `timeouts` - (Optional, Object) The timeouts block allows you to specify the timeout for the create/update operations.
 
 The `auto_create_eip_attribute` object supports the following:
 
-* `delete_policy` - (Optional, String) Whether the EIP is released after the container instance is deleted. `Never` means it is not released; any other value, including an empty string, means it is released.
+* `delete_policy` - (Required, String) Whether the EIP is released after the container instance is deleted. `Never` means it is not released; any other value, including an empty string, means it is released.
 * `internet_max_bandwidth_out` - (Optional, Int) Upper limit of the EIP outbound bandwidth in Mbps. Note: this field may return null, indicating that no valid value can be obtained.
 * `internet_service_provider` - (Optional, String) EIP line type. Default value: `BGP`. Optional values for users who have been whitelisted for static single-line IPs: `CMCC` (China Mobile), `CTCC` (China Telecom), `CUCC` (China Unicom). Note: static single-line IPs are supported in only some regions.
 
@@ -89,7 +89,21 @@ The `tags` object supports the following:
 
 In addition to all arguments above, the following attributes are exported:
 
+  * `first_timestamp` - Time the event first occurred.
+  * `image_cache_id` - ID of the image cache the event belongs to.
+  * `last_timestamp` - Time the event last occurred.
+  * `message` - Detailed message of the event.
+  * `reason` - Short reason of the event.
+  * `type` - Event type, `Normal` or `Warning`.
+* `creation_time` - Creation time of the image cache.
+* `events` - Events recorded for the image cache, e.g. the failure reason when the status is `Failed`.
+* `expire_date_time` - Expiration time of the image cache.
 * `id` - ID of the image cache.
+* `image_cache_type` - Type of the image cache.
+* `last_matched_time` - Time the image cache was last matched.
+* `snapshot_id` - ID of the snapshot the image cache is built from.
+* `snapshotter` - Snapshotter type the image cache uses.
+* `status` - Status of the image cache. Possible values: `Pending` (creating), `Ready` (created successfully), `Failed` (creation failed), `Updating` (updating), `UpdateFailed` (update failed). Only a `Ready` image cache can be used.
 
 ## API Reference
 
