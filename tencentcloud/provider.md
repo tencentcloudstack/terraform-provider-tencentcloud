@@ -1671,6 +1671,10 @@ tencentcloud_tem_scale_rule
 tencentcloud_tem_gateway
 tencentcloud_tem_application_service
 
+TencentCloud TI-ONE(tione)
+Resource
+tencentcloud_tione_training_task
+
 TokenHub(tokenhub)
 Resource
 tencentcloud_tokenhub_api_key
