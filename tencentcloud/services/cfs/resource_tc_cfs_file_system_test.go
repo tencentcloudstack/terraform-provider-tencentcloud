@@ -200,13 +200,13 @@ func ptrStringCfsFS(s string) *string { return &s }
 func TestCfsFileSystem_NewFields_Schema(t *testing.T) {
 	res := localcfs.ResourceTencentCloudCfsFileSystem()
 	assert.NotNil(t, res)
-	assert.Contains(t, res.Schema, "snapshot_id")
-	assert.Contains(t, res.Schema, "auto_snapshot_policy_id")
-	assert.Contains(t, res.Schema, "enable_auto_scale_up")
+	assert.NotContains(t, res.Schema, "snapshot_id")
+	assert.NotContains(t, res.Schema, "auto_snapshot_policy_id")
+	assert.NotContains(t, res.Schema, "enable_auto_scale_up")
 	assert.Contains(t, res.Schema, "cfs_version")
 	assert.Contains(t, res.Schema, "meta_type")
 	assert.Contains(t, res.Schema, "scenario")
-	for _, key := range []string{"snapshot_id", "auto_snapshot_policy_id", "cfs_version", "meta_type", "scenario"} {
+	for _, key := range []string{"cfs_version", "meta_type", "scenario"} {
 		field := res.Schema[key]
 		assert.Equal(t, schema.TypeString, field.Type)
 		assert.True(t, field.Optional)
@@ -214,11 +214,6 @@ func TestCfsFileSystem_NewFields_Schema(t *testing.T) {
 		assert.Nil(t, field.ValidateFunc)
 		assert.NotEmpty(t, field.Description)
 	}
-	enableAutoScaleUp := res.Schema["enable_auto_scale_up"]
-	assert.Equal(t, schema.TypeBool, enableAutoScaleUp.Type)
-	assert.True(t, enableAutoScaleUp.Optional)
-	assert.True(t, enableAutoScaleUp.ForceNew)
-	assert.NotEmpty(t, enableAutoScaleUp.Description)
 }
 
 func TestCfsFileSystem_NewFields_Create(t *testing.T) {
@@ -278,33 +273,23 @@ func TestCfsFileSystem_NewFields_Create(t *testing.T) {
 	meta := newMockMetaCfsFileSystem()
 	res := localcfs.ResourceTencentCloudCfsFileSystem()
 	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
-		"availability_zone":       "ap-guangzhou-3",
-		"access_group_id":         "pgroup-basic",
-		"snapshot_id":             "snapcfs-abc1234",
-		"auto_snapshot_policy_id": "asp-abc123",
-		"enable_auto_scale_up":    true,
-		"cfs_version":             "v3.1",
-		"meta_type":               "basic",
-		"scenario":                "AgentSandbox",
+		"availability_zone": "ap-guangzhou-3",
+		"access_group_id":   "pgroup-basic",
+		"cfs_version":       "v3.1",
+		"meta_type":         "basic",
+		"scenario":          "AgentSandbox",
 	})
 
 	err := res.Create(d, meta)
 	assert.NoError(t, err)
 	assert.Equal(t, "cfs-new-fields", d.Id())
 	assert.NotNil(t, capturedRequest)
-	assert.NotNil(t, capturedRequest.SnapshotId)
-	assert.Equal(t, "snapcfs-abc1234", *capturedRequest.SnapshotId)
-	assert.NotNil(t, capturedRequest.AutoSnapshotPolicyId)
-	assert.Equal(t, "asp-abc123", *capturedRequest.AutoSnapshotPolicyId)
-	assert.NotNil(t, capturedRequest.EnableAutoScaleUp)
-	assert.Equal(t, true, *capturedRequest.EnableAutoScaleUp)
 	assert.NotNil(t, capturedRequest.CfsVersion)
 	assert.Equal(t, "v3.1", *capturedRequest.CfsVersion)
 	assert.NotNil(t, capturedRequest.MetaType)
 	assert.Equal(t, "basic", *capturedRequest.MetaType)
 	assert.NotNil(t, capturedRequest.Scenario)
 	assert.Equal(t, "AgentSandbox", *capturedRequest.Scenario)
-	assert.Equal(t, "asp-abc123", d.Get("auto_snapshot_policy_id").(string))
 	assert.Equal(t, "v3.1", d.Get("cfs_version").(string))
 	assert.Equal(t, "basic", d.Get("meta_type").(string))
 	assert.Equal(t, "AgentSandbox", d.Get("scenario").(string))
@@ -360,7 +345,6 @@ func TestCfsFileSystem_NewFields_Read(t *testing.T) {
 
 	err := res.Read(d, meta)
 	assert.NoError(t, err)
-	assert.Equal(t, "asp-abc123", d.Get("auto_snapshot_policy_id").(string))
 	assert.Equal(t, "v3.1", d.Get("cfs_version").(string))
 	assert.Equal(t, "basic", d.Get("meta_type").(string))
 	assert.Equal(t, "AgentSandbox", d.Get("scenario").(string))
@@ -412,7 +396,6 @@ func TestCfsFileSystem_NewFields_Read_Nil(t *testing.T) {
 
 	err := res.Read(d, meta)
 	assert.NoError(t, err)
-	assert.Equal(t, "", d.Get("auto_snapshot_policy_id").(string))
 	assert.Equal(t, "", d.Get("cfs_version").(string))
 	assert.Equal(t, "", d.Get("meta_type").(string))
 	assert.Equal(t, "", d.Get("scenario").(string))

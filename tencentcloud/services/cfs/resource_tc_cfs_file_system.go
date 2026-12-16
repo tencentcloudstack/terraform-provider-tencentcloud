@@ -126,25 +126,6 @@ func ResourceTencentCloudCfsFileSystem() *schema.Resource {
 				Computed:    true,
 				Description: "ID of the KMS key used for encryption. Required only when a general-purpose file system is encrypted. The general-purpose file system encryption is a whitelist feature and is not supported in all regions. To use it, please submit a ticket for application.",
 			},
-			"snapshot_id": {
-				Type:        schema.TypeString,
-				Optional:    true,
-				ForceNew:    true,
-				Description: "File system snapshot ID For valid values, see DescribeCfsSnapshots.",
-			},
-			"auto_snapshot_policy_id": {
-				Type:        schema.TypeString,
-				Optional:    true,
-				ForceNew:    true,
-				Computed:    true,
-				Description: "Scheduled snapshot policy ID For valid values, see DescribeAutoSnapshotPolicies.",
-			},
-			"enable_auto_scale_up": {
-				Type:        schema.TypeBool,
-				Optional:    true,
-				ForceNew:    true,
-				Description: "Indicates whether to enable the automatic scale-out policy. Only turbo file storage supports this feature.",
-			},
 			"cfs_version": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -166,6 +147,11 @@ func ResourceTencentCloudCfsFileSystem() *schema.Resource {
 				Computed:    true,
 				Description: "Business scenario. Valid values: AgentSandbox: Required when creating AgentCFS.",
 			},
+			"tags": {
+				Type:        schema.TypeMap,
+				Optional:    true,
+				Description: "Instance tags.",
+			},
 			// computed
 			"create_time": {
 				Type:        schema.TypeString,
@@ -176,11 +162,6 @@ func ResourceTencentCloudCfsFileSystem() *schema.Resource {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "Mount root-directory.",
-			},
-			"tags": {
-				Type:        schema.TypeMap,
-				Optional:    true,
-				Description: "Instance tags.",
 			},
 		},
 	}
@@ -234,18 +215,6 @@ func resourceTencentCloudCfsFileSystemCreate(d *schema.ResourceData, meta interf
 
 	if v, ok := d.GetOk("kms_key_id"); ok {
 		request.KmsKeyId = helper.String(v.(string))
-	}
-
-	if v, ok := d.GetOk("snapshot_id"); ok {
-		request.SnapshotId = helper.String(v.(string))
-	}
-
-	if v, ok := d.GetOk("auto_snapshot_policy_id"); ok {
-		request.AutoSnapshotPolicyId = helper.String(v.(string))
-	}
-
-	if v, ok := d.GetOkExists("enable_auto_scale_up"); ok {
-		request.EnableAutoScaleUp = helper.Bool(v.(bool))
 	}
 
 	if v, ok := d.GetOk("cfs_version"); ok {
@@ -356,9 +325,6 @@ func resourceTencentCloudCfsFileSystemRead(d *schema.ResourceData, meta interfac
 	if fileSystem.KmsKeyId != nil {
 		_ = d.Set("kms_key_id", fileSystem.KmsKeyId)
 	}
-	if fileSystem.AutoSnapshotPolicyId != nil {
-		_ = d.Set("auto_snapshot_policy_id", fileSystem.AutoSnapshotPolicyId)
-	}
 	if fileSystem.Version != nil {
 		_ = d.Set("cfs_version", fileSystem.Version)
 	}
@@ -414,7 +380,7 @@ func resourceTencentCloudCfsFileSystemUpdate(d *schema.ResourceData, meta interf
 		client: meta.(tccommon.ProviderMeta).GetAPIV3Conn(),
 	}
 
-	immutableArgs := []string{"ccn_id", "cidr_block", "net_interface", "encrypted", "kms_key_id", "snapshot_id", "auto_snapshot_policy_id", "enable_auto_scale_up", "cfs_version", "meta_type", "scenario"}
+	immutableArgs := []string{"ccn_id", "cidr_block", "net_interface", "encrypted", "kms_key_id", "cfs_version", "meta_type", "scenario"}
 
 	for _, v := range immutableArgs {
 		if d.HasChange(v) {
