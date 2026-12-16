@@ -1,4 +1,6 @@
-Provides a resource to create a sqlserver instance_tde
+Provides a resource to create a sqlserver instance tde
+
+~> **NOTE:** All instances under the same account (uin) can only choose the same key source, and cannot be changed when other instances are opened
 
 Example Usage
 
@@ -54,7 +56,7 @@ resource "tencentcloud_sqlserver_instance_tde" "example" {
 
 Import
 
-sqlserver instance_tde can be imported using the id, e.g.
+sqlserver instance tde can be imported using the id, e.g.
 
 ```
 terraform import tencentcloud_sqlserver_instance_tde.example mssql-farjz9tz

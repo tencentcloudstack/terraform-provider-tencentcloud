@@ -41,23 +41,15 @@ func ResourceTencentCloudSqlserverInstanceTDE() *schema.Resource {
 			},
 			"key_id": {
 				Optional:    true,
+				Computed:    true,
 				Type:        schema.TypeString,
 				Description: "Required when CertificateAttribution is kms.",
 			},
 			"key_region": {
 				Optional:    true,
+				Computed:    true,
 				Type:        schema.TypeString,
 				Description: "Required when CertificateAttribution is kms.",
-			},
-			"cmk_id": {
-				Computed:    true,
-				Type:        schema.TypeString,
-				Description: "ID of the user master key (CMK) purchased in KMS.",
-			},
-			"cmk_region": {
-				Computed:    true,
-				Type:        schema.TypeString,
-				Description: "Region to which the CMK belongs. CMKs in different regions are not interconnected.",
 			},
 		},
 	}
@@ -97,8 +89,8 @@ func resourceTencentCloudSqlserverInstanceTDERead(d *schema.ResourceData, meta i
 	}
 
 	if instanceTDE == nil {
+		log.Printf("[WARN]%s resource `tencentcloud_sqlserver_instance_tde` [%s] not found, please check if it has been deleted.\n", logId, d.Id())
 		d.SetId("")
-		log.Printf("[WARN]%s resource `SqlserverInstanceTDE` [%s] not found, please check if it has been deleted.\n", logId, d.Id())
 		return nil
 	}
 
@@ -116,11 +108,11 @@ func resourceTencentCloudSqlserverInstanceTDERead(d *schema.ResourceData, meta i
 		}
 
 		if instanceTDE.TDEConfig.CMKId != nil {
-			_ = d.Set("cmk_id", instanceTDE.TDEConfig.CMKId)
+			_ = d.Set("key_id", instanceTDE.TDEConfig.CMKId)
 		}
 
 		if instanceTDE.TDEConfig.CMKRegion != nil {
-			_ = d.Set("cmk_region", instanceTDE.TDEConfig.CMKRegion)
+			_ = d.Set("key_region", instanceTDE.TDEConfig.CMKRegion)
 		}
 	}
 
@@ -188,6 +180,11 @@ func resourceTencentCloudSqlserverInstanceTDEUpdate(d *schema.ResourceData, meta
 
 		if result == nil {
 			e = fmt.Errorf("update sqlserver instanceTDE instanceId %s flowId %d not exists", instanceId, flowId)
+			return resource.NonRetryableError(e)
+		}
+
+		if result.Status == nil {
+			e = fmt.Errorf("update sqlserver instanceTDE instanceId %s Status is nil", instanceId)
 			return resource.NonRetryableError(e)
 		}
 

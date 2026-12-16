@@ -4,12 +4,14 @@ layout: "tencentcloud"
 page_title: "TencentCloud: tencentcloud_sqlserver_instance_tde"
 sidebar_current: "docs-tencentcloud-resource-sqlserver_instance_tde"
 description: |-
-  Provides a resource to create a sqlserver instance_tde
+  Provides a resource to create a sqlserver instance tde
 ---
 
 # tencentcloud_sqlserver_instance_tde
 
-Provides a resource to create a sqlserver instance_tde
+Provides a resource to create a sqlserver instance tde
+
+~> **NOTE:** All instances under the same account (uin) can only choose the same key source, and cannot be changed when other instances are opened
 
 ## Example Usage
 
@@ -78,8 +80,7 @@ The following arguments are supported:
 In addition to all arguments above, the following attributes are exported:
 
 * `id` - ID of the resource.
-* `cmk_id` - ID of the user master key (CMK) purchased in KMS.
-* `cmk_region` - Region to which the CMK belongs. CMKs in different regions are not interconnected.
+
 
 ## API Reference
 
@@ -95,7 +96,7 @@ This resource interacts with the following TencentCloud APIs:
 
 ## Import
 
-sqlserver instance_tde can be imported using the id, e.g.
+sqlserver instance tde can be imported using the id, e.g.
 
 ```
 terraform import tencentcloud_sqlserver_instance_tde.example mssql-farjz9tz
