@@ -2393,6 +2393,10 @@ tencentcloud_tse_cngw_strategy_bind_group
 tencentcloud_tse_cngw_network_access_control
 tencentcloud_tse_cloud_native_api_gateway_ip_restriction
 
+TencentCloud TI Platform(tione)
+Resource
+tencentcloud_tione_notebook
+
 ClickHouse(CDWCH)
 Data Source
 tencentcloud_clickhouse_instances
