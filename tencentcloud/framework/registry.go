@@ -54,6 +54,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tco"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tdmysql"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/teo"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tione"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tokenhub"
 )
 
@@ -112,6 +113,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_tdmysql_specs":                          tdmysql.NewTdmysqlSpecsDataSource,
 	"tencentcloud_ags_sandbox_instances":                  ags.NewAgsSandboxInstancesDataSource,
 	"tencentcloud_cetcd_regions":                          cetcd.NewCetcdRegionsDataSource,
+	"tencentcloud_tione_images":                           tione.NewTioneImagesDataSource,
 }
 
 // functionsMap maps every framework function name to its factory. Function
