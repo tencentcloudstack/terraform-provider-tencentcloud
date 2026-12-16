@@ -154,3 +154,131 @@ func (me *DatabuddyService) DeleteAnalysisSpace(ctx context.Context, request *da
 
 	return
 }
+
+// CreateCatalog creates a data catalog and returns the new catalog id (the
+// create API is synchronous).
+func (me *DatabuddyService) CreateCatalog(ctx context.Context, request *databuddyv20260715.CreateCatalogRequest) (catalogId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.CreateCatalogResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().CreateCatalog(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create databuddy catalog failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create databuddy catalog failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Data == nil || response.Response.Data.CatalogId == nil {
+		err = fmt.Errorf("api %s returns empty catalog id", request.GetAction())
+		return
+	}
+
+	catalogId = *response.Response.Data.CatalogId
+	return
+}
+
+// GetCatalog describes one catalog by its name (exact lookup). A nil catalog
+// is judged "not found" by the caller; error codes get no second-guessing
+// here.
+func (me *DatabuddyService) GetCatalog(ctx context.Context, request *databuddyv20260715.GetCatalogRequest) (catalog *databuddyv20260715.Catalog, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.GetCatalogResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().GetCatalog(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("get databuddy catalog failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s get databuddy catalog failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Data != nil {
+		catalog = response.Response.Data.Catalog
+	}
+	return
+}
+
+// UpdateCatalog updates a catalog (the update API is synchronous).
+func (me *DatabuddyService) UpdateCatalog(ctx context.Context, request *databuddyv20260715.UpdateCatalogRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().UpdateCatalog(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("update databuddy catalog failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s update databuddy catalog failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DeleteCatalog deletes a catalog (the delete API is synchronous).
+func (me *DatabuddyService) DeleteCatalog(ctx context.Context, request *databuddyv20260715.DeleteCatalogRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().DeleteCatalog(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete databuddy catalog failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete databuddy catalog failed, reason:%+v", logId, err)
+	}
+
+	return
+}
