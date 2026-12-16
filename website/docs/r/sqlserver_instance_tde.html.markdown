@@ -69,6 +69,8 @@ The following arguments are supported:
 
 * `certificate_attribution` - (Required, String) Certificate attribution. self- means to use the account's own certificate, others- means to refer to the certificate of other accounts, and the default is self.
 * `instance_id` - (Required, String) Instance ID.
+* `key_id` - (Optional, String) Required when CertificateAttribution is kms.
+* `key_region` - (Optional, String) Required when CertificateAttribution is kms.
 * `quote_uin` - (Optional, String) Other referenced main account IDs, required when CertificateAttribute is others.
 
 ## Attributes Reference
@@ -76,7 +78,8 @@ The following arguments are supported:
 In addition to all arguments above, the following attributes are exported:
 
 * `id` - ID of the resource.
-
+* `cmk_id` - ID of the user master key (CMK) purchased in KMS.
+* `cmk_region` - Region to which the CMK belongs. CMKs in different regions are not interconnected.
 
 ## API Reference
 

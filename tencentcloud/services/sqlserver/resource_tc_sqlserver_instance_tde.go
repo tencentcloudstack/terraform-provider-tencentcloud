@@ -39,6 +39,26 @@ func ResourceTencentCloudSqlserverInstanceTDE() *schema.Resource {
 				Type:        schema.TypeString,
 				Description: "Other referenced main account IDs, required when CertificateAttribute is others.",
 			},
+			"key_id": {
+				Optional:    true,
+				Type:        schema.TypeString,
+				Description: "Required when CertificateAttribution is kms.",
+			},
+			"key_region": {
+				Optional:    true,
+				Type:        schema.TypeString,
+				Description: "Required when CertificateAttribution is kms.",
+			},
+			"cmk_id": {
+				Computed:    true,
+				Type:        schema.TypeString,
+				Description: "ID of the user master key (CMK) purchased in KMS.",
+			},
+			"cmk_region": {
+				Computed:    true,
+				Type:        schema.TypeString,
+				Description: "Region to which the CMK belongs. CMKs in different regions are not interconnected.",
+			},
 		},
 	}
 }
@@ -86,12 +106,22 @@ func resourceTencentCloudSqlserverInstanceTDERead(d *schema.ResourceData, meta i
 		_ = d.Set("instance_id", instanceTDE.InstanceId)
 	}
 
-	if instanceTDE.TDEConfig.CertificateAttribution != nil {
-		_ = d.Set("certificate_attribution", instanceTDE.TDEConfig.CertificateAttribution)
-	}
+	if instanceTDE.TDEConfig != nil {
+		if instanceTDE.TDEConfig.CertificateAttribution != nil {
+			_ = d.Set("certificate_attribution", instanceTDE.TDEConfig.CertificateAttribution)
+		}
 
-	if instanceTDE.TDEConfig.QuoteUin != nil {
-		_ = d.Set("quote_uin", instanceTDE.TDEConfig.QuoteUin)
+		if instanceTDE.TDEConfig.QuoteUin != nil {
+			_ = d.Set("quote_uin", instanceTDE.TDEConfig.QuoteUin)
+		}
+
+		if instanceTDE.TDEConfig.CMKId != nil {
+			_ = d.Set("cmk_id", instanceTDE.TDEConfig.CMKId)
+		}
+
+		if instanceTDE.TDEConfig.CMKRegion != nil {
+			_ = d.Set("cmk_region", instanceTDE.TDEConfig.CMKRegion)
+		}
 	}
 
 	return nil
@@ -116,6 +146,14 @@ func resourceTencentCloudSqlserverInstanceTDEUpdate(d *schema.ResourceData, meta
 
 	if v, ok := d.GetOk("quote_uin"); ok {
 		request.QuoteUin = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOk("key_id"); ok {
+		request.KeyId = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOk("key_region"); ok {
+		request.KeyRegion = helper.String(v.(string))
 	}
 
 	request.InstanceId = &instanceId
