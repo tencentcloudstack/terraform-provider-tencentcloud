@@ -17,8 +17,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
@@ -1296,11 +1294,8 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				},
 			},
 			"service_description": schema.StringAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Service description.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"charge_type": schema.StringAttribute{
@@ -1313,98 +1308,65 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				},
 			},
 			"resource_group_id": schema.StringAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Resource group ID for yearly/monthly subscription services. The value is null for pay-as-you-go services.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"model_info": schema.SingleNestedAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Attributes:  tioneModelServiceModelInfoAttributes,
 				Description: "Model information.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"image_info": schema.SingleNestedAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Attributes:  tioneModelServiceImageInfoAttributes,
 				Description: "Image information.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"env": schema.ListNestedAttribute{
 				Optional: true,
 				Computed: true,
-				PlanModifiers: []planmodifier.List{
-					listplanmodifier.UseStateForUnknown(),
-				},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: tioneModelServiceEnvVarAttributes,
 				},
 				Description: "Environment variables.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"resources": schema.SingleNestedAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Attributes:  tioneModelServiceResourceInfoAttributes,
 				Description: "Resource information.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"instance_type": schema.StringAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Type specifications corresponding to the postpaid instance.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"scale_mode": schema.StringAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Instance quantity adjusting mode. Defaults to manual.Supported valid values: AUTO (automatic), MANUAL (manual).Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"replicas": schema.Int64Attribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Expected number of running Pods. The instance is 0 when the stop status is reached.Corresponding relationships under different billing and scaling modes are as follows.PREPAID and POSTPAID_BY_HOUR:Corresponding number of instances in the manual scaling mode.Corresponding number of instances based on the default time-based policy in the auto-scaling mode.HYBRID_PAID: Corresponding number of instances for postpaid instances in the manual scaling mode.Corresponding number of instances under the default time-based policy for postpaid instances in the auto-scaling mode.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"horizontal_pod_autoscaler": schema.SingleNestedAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Attributes:  tioneModelServiceHorizontalPodAutoscalerAttributes,
 				Description: "HPA configurations.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"log_enable": schema.BoolAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Bool{
-					boolplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Whether to enable logs.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"log_config": schema.SingleNestedAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Attributes:  tioneModelServiceLogConfigAttributes,
 				Description: "Log configurations.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
@@ -1439,28 +1401,19 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 			"cron_scale_jobs": schema.ListNestedAttribute{
 				Optional: true,
 				Computed: true,
-				PlanModifiers: []planmodifier.List{
-					listplanmodifier.UseStateForUnknown(),
-				},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: tioneModelServiceCronScaleJobAttributes,
 				},
 				Description: "Scheduled scaling task.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"scale_strategy": schema.StringAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Scheduled scaling policy.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"hybrid_billing_prepaid_replicas": schema.Int64Attribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "This parameter is valid when the billing mode is HYBRID_PAID, and is used to identify the number of prepaid instances in the hybrid billing mode. The default value is 1 if this parameter is left unspecified.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"create_source": schema.StringAttribute{
@@ -1473,37 +1426,25 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				},
 			},
 			"model_hot_update_enable": schema.BoolAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Bool{
-					boolplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Whether to enable hot update for the model. By default, hot update is disabled.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"scheduled_action": schema.SingleNestedAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Attributes:  tioneModelServiceScheduledActionAttributes,
 				Description: "Deprecated. See the corresponding field in ServiceInfo.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"volume_mount": schema.SingleNestedAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Attributes:  tioneModelServiceVolumeMountAttributes,
 				Description: "Mounting.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"service_limit": schema.SingleNestedAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Attributes:  tioneModelServiceServiceLimitAttributes,
 				Description: "Deprecated. See the corresponding field in ServiceInfo.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
@@ -1515,11 +1456,8 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				},
 			},
 			"model_turbo_enable": schema.BoolAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Bool{
-					boolplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Whether to enable model acceleration, which is only valid for models in the StableDiffusion (dynamic acceleration) format.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"service_category": schema.StringAttribute{
@@ -1530,19 +1468,13 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				},
 			},
 			"command": schema.StringAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Service startup command.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"service_eip": schema.SingleNestedAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Attributes:  tioneModelServiceServiceEIPAttributes,
 				Description: "Settings of enabling the TI-ONE private network to access external resources.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
@@ -1551,11 +1483,8 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				Description: "Startup command of the service, entered in base64 format. When it is configured together with Command, only this parameter takes effect.",
 			},
 			"service_port": schema.Int64Attribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Service port, with the default value of 8501.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"deploy_type": schema.StringAttribute{
@@ -1568,53 +1497,35 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				},
 			},
 			"instance_per_replicas": schema.Int64Attribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Number of instances per replica. This parameter is valid only when the deployment type is DIST. Default value: 1.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"termination_grace_period_seconds": schema.Int64Attribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Graceful exit time limit of the service, in seconds. Default value: 30. Minimum value: 1.",
 			},
 			"pre_stop_command": schema.ListAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.List{
-					listplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				ElementType: types.StringType,
 				Description: "Command executed before the service instance stops. The instance ends after the command execution is completed or after the execution time exceeds the graceful exit time limit.",
 			},
 			"grpc_enable": schema.BoolAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Bool{
-					boolplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Whether to enable the gRPC port.",
 			},
 			"health_probe": schema.SingleNestedAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Attributes:  tioneModelServiceHealthProbeAttributes,
 				Description: "Health probe.",
 			},
 			"rolling_update": schema.SingleNestedAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Attributes:  tioneModelServiceRollingUpdateAttributes,
 				Description: "Rolling update configurations.",
 			},
@@ -1626,20 +1537,14 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 			"volume_mounts": schema.ListNestedAttribute{
 				Optional: true,
 				Computed: true,
-				PlanModifiers: []planmodifier.List{
-					listplanmodifier.UseStateForUnknown(),
-				},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: tioneModelServiceVolumeMountAttributes,
 				},
 				Description: "Batch data disk mounting configurations.",
 			},
 			"scheduling_strategy": schema.StringAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Scheduling strategy. [binpack] preferentially fills up a whole machine to avoid fragmented GPUs (default); [spread] preferentially spreads across nodes to ensure high service availability.",
 			},
 			"gateway_log_config": schema.SingleNestedAttribute{
@@ -1664,19 +1569,13 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				Attributes:  tioneModelServiceResourceSupplyAttributeAttributes,
 				Description: "Resource supply attributes (supply modes such as tide and spot). An empty value indicates regular pay-as-you-go.",
 				PlanModifiers: []planmodifier.Object{
-					// Replacement is decided on the configured leaves below, not
-					// on the object as a whole: comparing the whole object would
-					// treat a Computed leaf planned as unknown as a change and
-					// force a replacement even though nothing was configured.
+					objectplanmodifier.RequiresReplaceIfConfigured(),
 					objectplanmodifier.UseStateForUnknown(),
 				},
 			},
 			"infer_template_id": schema.StringAttribute{
-				Optional: true,
-				Computed: true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
+				Optional:    true,
+				Computed:    true,
 				Description: "Inference template ID.",
 			},
 			"priority": schema.Int64Attribute{
