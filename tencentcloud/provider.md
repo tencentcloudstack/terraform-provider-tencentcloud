@@ -2105,6 +2105,10 @@ tencentcloud_tdmysql_dbs_backup_policy_config
 tencentcloud_tdmysql_user
 tencentcloud_tdmysql_user_privilege_config
 
+TencentCloud TI-ONE(tione)
+Data Source
+tencentcloud_tione_images
+
 TencentDB for DBbrain(dbbrain)
 Data Source
 tencentcloud_dbbrain_sql_filters
@@ -2763,6 +2767,12 @@ tencentcloud_bi_datasource_cloud
 tencentcloud_bi_embed_token_apply
 tencentcloud_bi_embed_interval_apply
 
+Cloud Native Etcd(CETCD)
+Data Source
+tencentcloud_cetcd_available_versions
+tencentcloud_cetcd_quota
+tencentcloud_cetcd_regions
+
 CDWPG
 Data Source
 tencentcloud_cdwpg_instances
@@ -2992,3 +3002,7 @@ Resource
 tencentcloud_makers_project
 tencentcloud_makers_project_envs
 tencentcloud_makers_zone_custom_domain
+
+DataBuddy(databuddy)
+Resource
+tencentcloud_databuddy_analysis_space

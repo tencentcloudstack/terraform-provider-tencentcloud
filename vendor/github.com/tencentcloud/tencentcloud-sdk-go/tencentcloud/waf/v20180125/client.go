@@ -530,10 +530,13 @@ func NewAddCustomRuleResponse() (response *AddCustomRuleResponse) {
 // 可能返回的错误码:
 //  INTERNALERROR = "InternalError"
 //  INTERNALERROR_DBERR = "InternalError.DBErr"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  INVALIDPARAMETERVALUE_CELLENGTHEXCEEDLIMIT = "InvalidParameterValue.CELLengthExceedLimit"
 //  INVALIDPARAMETERVALUE_CELSYNTAXERR = "InvalidParameterValue.CELSyntaxErr"
-//  LIMITEXCEEDED = "LimitExceeded"
 //  LIMITEXCEEDED_SPECIFICATIONERR = "LimitExceeded.SpecificationErr"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
 func (c *Client) AddCustomRule(request *AddCustomRuleRequest) (response *AddCustomRuleResponse, err error) {
     return c.AddCustomRuleWithContext(context.Background(), request)
 }
@@ -544,10 +547,13 @@ func (c *Client) AddCustomRule(request *AddCustomRuleRequest) (response *AddCust
 // 可能返回的错误码:
 //  INTERNALERROR = "InternalError"
 //  INTERNALERROR_DBERR = "InternalError.DBErr"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  INVALIDPARAMETERVALUE_CELLENGTHEXCEEDLIMIT = "InvalidParameterValue.CELLengthExceedLimit"
 //  INVALIDPARAMETERVALUE_CELSYNTAXERR = "InvalidParameterValue.CELSyntaxErr"
-//  LIMITEXCEEDED = "LimitExceeded"
 //  LIMITEXCEEDED_SPECIFICATIONERR = "LimitExceeded.SpecificationErr"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
 func (c *Client) AddCustomRuleWithContext(ctx context.Context, request *AddCustomRuleRequest) (response *AddCustomRuleResponse, err error) {
     if request == nil {
         request = NewAddCustomRuleRequest()
@@ -687,6 +693,66 @@ func (c *Client) AddDomainWhiteRuleWithContext(ctx context.Context, request *Add
     return
 }
 
+func NewAddLLMSdkAccessRequest() (request *AddLLMSdkAccessRequest) {
+    request = &AddLLMSdkAccessRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "AddLLMSdkAccess")
+    
+    
+    return
+}
+
+func NewAddLLMSdkAccessResponse() (response *AddLLMSdkAccessResponse) {
+    response = &AddLLMSdkAccessResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// AddLLMSdkAccess
+// llmwaf-sdk新增接入配置接口
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+//  FAILEDOPERATION_MYSQLDBOPERATIONFAILED = "FailedOperation.MysqlDBOperationFailed"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
+func (c *Client) AddLLMSdkAccess(request *AddLLMSdkAccessRequest) (response *AddLLMSdkAccessResponse, err error) {
+    return c.AddLLMSdkAccessWithContext(context.Background(), request)
+}
+
+// AddLLMSdkAccess
+// llmwaf-sdk新增接入配置接口
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+//  FAILEDOPERATION_MYSQLDBOPERATIONFAILED = "FailedOperation.MysqlDBOperationFailed"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
+func (c *Client) AddLLMSdkAccessWithContext(ctx context.Context, request *AddLLMSdkAccessRequest) (response *AddLLMSdkAccessResponse, err error) {
+    if request == nil {
+        request = NewAddLLMSdkAccessRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "AddLLMSdkAccess")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("AddLLMSdkAccess require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewAddLLMSdkAccessResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewAddSpartaProtectionRequest() (request *AddSpartaProtectionRequest) {
     request = &AddSpartaProtectionRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -722,7 +788,10 @@ func NewAddSpartaProtectionResponse() (response *AddSpartaProtectionResponse) {
 //  INVALIDPARAMETER_PROTECTIONDOMAINPARAMETERERR = "InvalidParameter.ProtectionDomainParameterErr"
 //  INVALIDPARAMETER_TLSPARAMETERERR = "InvalidParameter.TLSParameterErr"
 //  INVALIDPARAMETER_UNAUTHORIZEDOPERATIONPARAMETERERR = "InvalidParameter.UnauthorizedOperationParameterErr"
+//  INVALIDPARAMETER_UPLOADMAXSIZEERR = "InvalidParameter.UploadMaxSizeErr"
+//  INVALIDPARAMETER_UPSTREAMIPSERR = "InvalidParameter.UpstreamIpsErr"
 //  INVALIDPARAMETER_UPSTREAMPARAMETERERR = "InvalidParameter.UpstreamParameterErr"
+//  INVALIDPARAMETER_UPSTREAMPOLICYERR = "InvalidParameter.UpstreamPolicyErr"
 //  INVALIDPARAMETER_XFFRESETPARAMETERERR = "InvalidParameter.XFFResetParameterErr"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  LIMITEXCEEDED = "LimitExceeded"
@@ -755,7 +824,10 @@ func (c *Client) AddSpartaProtection(request *AddSpartaProtectionRequest) (respo
 //  INVALIDPARAMETER_PROTECTIONDOMAINPARAMETERERR = "InvalidParameter.ProtectionDomainParameterErr"
 //  INVALIDPARAMETER_TLSPARAMETERERR = "InvalidParameter.TLSParameterErr"
 //  INVALIDPARAMETER_UNAUTHORIZEDOPERATIONPARAMETERERR = "InvalidParameter.UnauthorizedOperationParameterErr"
+//  INVALIDPARAMETER_UPLOADMAXSIZEERR = "InvalidParameter.UploadMaxSizeErr"
+//  INVALIDPARAMETER_UPSTREAMIPSERR = "InvalidParameter.UpstreamIpsErr"
 //  INVALIDPARAMETER_UPSTREAMPARAMETERERR = "InvalidParameter.UpstreamParameterErr"
+//  INVALIDPARAMETER_UPSTREAMPOLICYERR = "InvalidParameter.UpstreamPolicyErr"
 //  INVALIDPARAMETER_XFFRESETPARAMETERERR = "InvalidParameter.XFFResetParameterErr"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  LIMITEXCEEDED = "LimitExceeded"
@@ -820,7 +892,10 @@ func NewBatchOperateUserSignatureRulesResponse() (response *BatchOperateUserSign
 //  INVALIDPARAMETER_PROTECTIONDOMAINPARAMETERERR = "InvalidParameter.ProtectionDomainParameterErr"
 //  INVALIDPARAMETER_TLSPARAMETERERR = "InvalidParameter.TLSParameterErr"
 //  INVALIDPARAMETER_UNAUTHORIZEDOPERATIONPARAMETERERR = "InvalidParameter.UnauthorizedOperationParameterErr"
+//  INVALIDPARAMETER_UPLOADMAXSIZEERR = "InvalidParameter.UploadMaxSizeErr"
+//  INVALIDPARAMETER_UPSTREAMIPSERR = "InvalidParameter.UpstreamIpsErr"
 //  INVALIDPARAMETER_UPSTREAMPARAMETERERR = "InvalidParameter.UpstreamParameterErr"
+//  INVALIDPARAMETER_UPSTREAMPOLICYERR = "InvalidParameter.UpstreamPolicyErr"
 //  INVALIDPARAMETER_XFFRESETPARAMETERERR = "InvalidParameter.XFFResetParameterErr"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  LIMITEXCEEDED = "LimitExceeded"
@@ -853,7 +928,10 @@ func (c *Client) BatchOperateUserSignatureRules(request *BatchOperateUserSignatu
 //  INVALIDPARAMETER_PROTECTIONDOMAINPARAMETERERR = "InvalidParameter.ProtectionDomainParameterErr"
 //  INVALIDPARAMETER_TLSPARAMETERERR = "InvalidParameter.TLSParameterErr"
 //  INVALIDPARAMETER_UNAUTHORIZEDOPERATIONPARAMETERERR = "InvalidParameter.UnauthorizedOperationParameterErr"
+//  INVALIDPARAMETER_UPLOADMAXSIZEERR = "InvalidParameter.UploadMaxSizeErr"
+//  INVALIDPARAMETER_UPSTREAMIPSERR = "InvalidParameter.UpstreamIpsErr"
 //  INVALIDPARAMETER_UPSTREAMPARAMETERERR = "InvalidParameter.UpstreamParameterErr"
+//  INVALIDPARAMETER_UPSTREAMPOLICYERR = "InvalidParameter.UpstreamPolicyErr"
 //  INVALIDPARAMETER_XFFRESETPARAMETERERR = "InvalidParameter.XFFResetParameterErr"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  LIMITEXCEEDED = "LimitExceeded"
@@ -967,6 +1045,60 @@ func (c *Client) CreateAccessExportWithContext(ctx context.Context, request *Cre
     request.SetContext(ctx)
     
     response = NewCreateAccessExportResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewCreateAndUpdateBatchCCRuleRequest() (request *CreateAndUpdateBatchCCRuleRequest) {
+    request = &CreateAndUpdateBatchCCRuleRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "CreateAndUpdateBatchCCRule")
+    
+    
+    return
+}
+
+func NewCreateAndUpdateBatchCCRuleResponse() (response *CreateAndUpdateBatchCCRuleResponse) {
+    response = &CreateAndUpdateBatchCCRuleResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// CreateAndUpdateBatchCCRule
+// 批量cc规则配置接口
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_THENAMEOFTHEBATCHPROTECTIONRULECANNOTBEEMPTY = "FailedOperation.TheNameOfTheBatchProtectionRuleCannotBeEmpty"
+//  INTERNALERROR_DBERR = "InternalError.DBErr"
+//  INVALIDPARAMETER = "InvalidParameter"
+func (c *Client) CreateAndUpdateBatchCCRule(request *CreateAndUpdateBatchCCRuleRequest) (response *CreateAndUpdateBatchCCRuleResponse, err error) {
+    return c.CreateAndUpdateBatchCCRuleWithContext(context.Background(), request)
+}
+
+// CreateAndUpdateBatchCCRule
+// 批量cc规则配置接口
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_THENAMEOFTHEBATCHPROTECTIONRULECANNOTBEEMPTY = "FailedOperation.TheNameOfTheBatchProtectionRuleCannotBeEmpty"
+//  INTERNALERROR_DBERR = "InternalError.DBErr"
+//  INVALIDPARAMETER = "InvalidParameter"
+func (c *Client) CreateAndUpdateBatchCCRuleWithContext(ctx context.Context, request *CreateAndUpdateBatchCCRuleRequest) (response *CreateAndUpdateBatchCCRuleResponse, err error) {
+    if request == nil {
+        request = NewCreateAndUpdateBatchCCRuleRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "CreateAndUpdateBatchCCRule")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("CreateAndUpdateBatchCCRule require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewCreateAndUpdateBatchCCRuleResponse()
     err = c.Send(request, response)
     return
 }
@@ -2413,7 +2545,10 @@ func NewDeleteCustomRuleResponse() (response *DeleteCustomRuleResponse) {
 //
 // 可能返回的错误码:
 //  INTERNALERROR = "InternalError"
+//  INTERNALERROR_DBERR = "InternalError.DBErr"
+//  INVALIDPARAMETER = "InvalidParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
 func (c *Client) DeleteCustomRule(request *DeleteCustomRuleRequest) (response *DeleteCustomRuleResponse, err error) {
     return c.DeleteCustomRuleWithContext(context.Background(), request)
 }
@@ -2423,7 +2558,10 @@ func (c *Client) DeleteCustomRule(request *DeleteCustomRuleRequest) (response *D
 //
 // 可能返回的错误码:
 //  INTERNALERROR = "InternalError"
+//  INTERNALERROR_DBERR = "InternalError.DBErr"
+//  INVALIDPARAMETER = "InvalidParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
 func (c *Client) DeleteCustomRuleWithContext(ctx context.Context, request *DeleteCustomRuleRequest) (response *DeleteCustomRuleResponse, err error) {
     if request == nil {
         request = NewDeleteCustomRuleRequest()
@@ -2813,6 +2951,168 @@ func (c *Client) DeleteIpAccessControlV2WithContext(ctx context.Context, request
     return
 }
 
+func NewDeleteLLMContentRuleRequest() (request *DeleteLLMContentRuleRequest) {
+    request = &DeleteLLMContentRuleRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DeleteLLMContentRule")
+    
+    
+    return
+}
+
+func NewDeleteLLMContentRuleResponse() (response *DeleteLLMContentRuleResponse) {
+    response = &DeleteLLMContentRuleResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DeleteLLMContentRule
+// 删除大模型内容防护规则
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) DeleteLLMContentRule(request *DeleteLLMContentRuleRequest) (response *DeleteLLMContentRuleResponse, err error) {
+    return c.DeleteLLMContentRuleWithContext(context.Background(), request)
+}
+
+// DeleteLLMContentRule
+// 删除大模型内容防护规则
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) DeleteLLMContentRuleWithContext(ctx context.Context, request *DeleteLLMContentRuleRequest) (response *DeleteLLMContentRuleResponse, err error) {
+    if request == nil {
+        request = NewDeleteLLMContentRuleRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DeleteLLMContentRule")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DeleteLLMContentRule require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDeleteLLMContentRuleResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDeleteLLMKeywordLibraryRequest() (request *DeleteLLMKeywordLibraryRequest) {
+    request = &DeleteLLMKeywordLibraryRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DeleteLLMKeywordLibrary")
+    
+    
+    return
+}
+
+func NewDeleteLLMKeywordLibraryResponse() (response *DeleteLLMKeywordLibraryResponse) {
+    response = &DeleteLLMKeywordLibraryResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DeleteLLMKeywordLibrary
+// 删除词库列表
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) DeleteLLMKeywordLibrary(request *DeleteLLMKeywordLibraryRequest) (response *DeleteLLMKeywordLibraryResponse, err error) {
+    return c.DeleteLLMKeywordLibraryWithContext(context.Background(), request)
+}
+
+// DeleteLLMKeywordLibrary
+// 删除词库列表
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) DeleteLLMKeywordLibraryWithContext(ctx context.Context, request *DeleteLLMKeywordLibraryRequest) (response *DeleteLLMKeywordLibraryResponse, err error) {
+    if request == nil {
+        request = NewDeleteLLMKeywordLibraryRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DeleteLLMKeywordLibrary")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DeleteLLMKeywordLibrary require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDeleteLLMKeywordLibraryResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDeleteLLMSdkAccessRequest() (request *DeleteLLMSdkAccessRequest) {
+    request = &DeleteLLMSdkAccessRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DeleteLLMSdkAccess")
+    
+    
+    return
+}
+
+func NewDeleteLLMSdkAccessResponse() (response *DeleteLLMSdkAccessResponse) {
+    response = &DeleteLLMSdkAccessResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DeleteLLMSdkAccess
+// llmwaf-sdk删除接入配置接口
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) DeleteLLMSdkAccess(request *DeleteLLMSdkAccessRequest) (response *DeleteLLMSdkAccessResponse, err error) {
+    return c.DeleteLLMSdkAccessWithContext(context.Background(), request)
+}
+
+// DeleteLLMSdkAccess
+// llmwaf-sdk删除接入配置接口
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) DeleteLLMSdkAccessWithContext(ctx context.Context, request *DeleteLLMSdkAccessRequest) (response *DeleteLLMSdkAccessResponse, err error) {
+    if request == nil {
+        request = NewDeleteLLMSdkAccessRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DeleteLLMSdkAccess")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DeleteLLMSdkAccess require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDeleteLLMSdkAccessResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewDeleteOwaspRuleStatusRequest() (request *DeleteOwaspRuleStatusRequest) {
     request = &DeleteOwaspRuleStatusRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -2836,13 +3136,9 @@ func NewDeleteOwaspRuleStatusResponse() (response *DeleteOwaspRuleStatusResponse
 // 解除门神规则的状态锁
 //
 // 可能返回的错误码:
-//  FAILEDOPERATION_THENUMBEROFONETIMEDELETIONSREACHEDTHEUPPERLIMIT = "FailedOperation.TheNumberOfOneTimeDeletionsReachedTheUpperLimit"
 //  INTERNALERROR = "InternalError"
-//  INTERNALERROR_DBERR = "InternalError.DBErr"
-//  INVALIDPARAMETER = "InvalidParameter"
-//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  LIMITEXCEEDED = "LimitExceeded"
 //  RESOURCENOTFOUND = "ResourceNotFound"
-//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
 func (c *Client) DeleteOwaspRuleStatus(request *DeleteOwaspRuleStatusRequest) (response *DeleteOwaspRuleStatusResponse, err error) {
     return c.DeleteOwaspRuleStatusWithContext(context.Background(), request)
 }
@@ -2851,13 +3147,9 @@ func (c *Client) DeleteOwaspRuleStatus(request *DeleteOwaspRuleStatusRequest) (r
 // 解除门神规则的状态锁
 //
 // 可能返回的错误码:
-//  FAILEDOPERATION_THENUMBEROFONETIMEDELETIONSREACHEDTHEUPPERLIMIT = "FailedOperation.TheNumberOfOneTimeDeletionsReachedTheUpperLimit"
 //  INTERNALERROR = "InternalError"
-//  INTERNALERROR_DBERR = "InternalError.DBErr"
-//  INVALIDPARAMETER = "InvalidParameter"
-//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  LIMITEXCEEDED = "LimitExceeded"
 //  RESOURCENOTFOUND = "ResourceNotFound"
-//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
 func (c *Client) DeleteOwaspRuleStatusWithContext(ctx context.Context, request *DeleteOwaspRuleStatusRequest) (response *DeleteOwaspRuleStatusResponse, err error) {
     if request == nil {
         request = NewDeleteOwaspRuleStatusRequest()
@@ -3174,10 +3466,10 @@ func NewDeleteSessionResponse() (response *DeleteSessionResponse) {
 // 删除CC攻击的session设置
 //
 // 可能返回的错误码:
-//  FAILEDOPERATION_SESSIONINUSED = "FailedOperation.SessionInUsed"
 //  INTERNALERROR = "InternalError"
 //  INTERNALERROR_DBERR = "InternalError.DBErr"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_SESSIONINUSED = "UnsupportedOperation.SessionInUsed"
 func (c *Client) DeleteSession(request *DeleteSessionRequest) (response *DeleteSessionResponse, err error) {
     return c.DeleteSessionWithContext(context.Background(), request)
 }
@@ -3186,10 +3478,10 @@ func (c *Client) DeleteSession(request *DeleteSessionRequest) (response *DeleteS
 // 删除CC攻击的session设置
 //
 // 可能返回的错误码:
-//  FAILEDOPERATION_SESSIONINUSED = "FailedOperation.SessionInUsed"
 //  INTERNALERROR = "InternalError"
 //  INTERNALERROR_DBERR = "InternalError.DBErr"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_SESSIONINUSED = "UnsupportedOperation.SessionInUsed"
 func (c *Client) DeleteSessionWithContext(ctx context.Context, request *DeleteSessionRequest) (response *DeleteSessionResponse, err error) {
     if request == nil {
         request = NewDeleteSessionRequest()
@@ -3621,6 +3913,130 @@ func (c *Client) DescribeAccessIndexWithContext(ctx context.Context, request *De
     request.SetContext(ctx)
     
     response = NewDescribeAccessIndexResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDescribeAfterPayInstancesRequest() (request *DescribeAfterPayInstancesRequest) {
+    request = &DescribeAfterPayInstancesRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DescribeAfterPayInstances")
+    
+    
+    return
+}
+
+func NewDescribeAfterPayInstancesResponse() (response *DescribeAfterPayInstancesResponse) {
+    response = &DescribeAfterPayInstancesResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeAfterPayInstances
+// 查询后付费实例列表。响应结构与 DescribeInstances 保持一致，全量返回实例字段（含各类套餐包信息），并额外填充 LLMTokenUsage（当天 token 消耗量与近 7 天趋势）。
+//
+// 
+//
+// 针对按量后付费基础安全实例（Edition 为 sparta-waf / clb-waf），额外返回实例维度的实时统计，用于控制台「实例管理」页展示：
+//
+// 1. DomainCount：实时去重后的接入域名数（含云原生防护对象默认虚拟域名）；
+//
+// 2. ExpertRuleCount：实时开启的专家规则数，口径为接入域名数 × 1；
+//
+// 3. CustomRuleCount：该实例下所有接入域名的实时自定义规则条数之和。
+//
+// 
+//
+// 注意事项：
+//
+// - 上述 3 个字段均为调用时刻的实时快照，非按小时的计费计量值；
+//
+// - 与账单接口 DescribeWafPostpaidBillDetail 返回的小时计量值（DomainUsage / ExpertUsage / CustomUsage）可能存在差异：账单侧按自然小时计量、包含小时内已删除的规则，且自定义规则在多实例共用同一域名时会平分并向上取整，而本接口不做平分、不含已删除规则；
+//
+// - Edition 为 llm-sdk-waf 等非基础安全实例无域名接入与规则概念，上述 3 个字段固定为 0。
+//
+// 可能返回的错误码:
+//  AUTHFAILURE = "AuthFailure"
+//  DRYRUNOPERATION = "DryRunOperation"
+//  FAILEDOPERATION = "FailedOperation"
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  MISSINGPARAMETER = "MissingParameter"
+//  OPERATIONDENIED = "OperationDenied"
+//  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
+//  RESOURCEINUSE = "ResourceInUse"
+//  RESOURCEINSUFFICIENT = "ResourceInsufficient"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+//  RESOURCEUNAVAILABLE = "ResourceUnavailable"
+//  RESOURCESSOLDOUT = "ResourcesSoldOut"
+//  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNKNOWNPARAMETER = "UnknownParameter"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) DescribeAfterPayInstances(request *DescribeAfterPayInstancesRequest) (response *DescribeAfterPayInstancesResponse, err error) {
+    return c.DescribeAfterPayInstancesWithContext(context.Background(), request)
+}
+
+// DescribeAfterPayInstances
+// 查询后付费实例列表。响应结构与 DescribeInstances 保持一致，全量返回实例字段（含各类套餐包信息），并额外填充 LLMTokenUsage（当天 token 消耗量与近 7 天趋势）。
+//
+// 
+//
+// 针对按量后付费基础安全实例（Edition 为 sparta-waf / clb-waf），额外返回实例维度的实时统计，用于控制台「实例管理」页展示：
+//
+// 1. DomainCount：实时去重后的接入域名数（含云原生防护对象默认虚拟域名）；
+//
+// 2. ExpertRuleCount：实时开启的专家规则数，口径为接入域名数 × 1；
+//
+// 3. CustomRuleCount：该实例下所有接入域名的实时自定义规则条数之和。
+//
+// 
+//
+// 注意事项：
+//
+// - 上述 3 个字段均为调用时刻的实时快照，非按小时的计费计量值；
+//
+// - 与账单接口 DescribeWafPostpaidBillDetail 返回的小时计量值（DomainUsage / ExpertUsage / CustomUsage）可能存在差异：账单侧按自然小时计量、包含小时内已删除的规则，且自定义规则在多实例共用同一域名时会平分并向上取整，而本接口不做平分、不含已删除规则；
+//
+// - Edition 为 llm-sdk-waf 等非基础安全实例无域名接入与规则概念，上述 3 个字段固定为 0。
+//
+// 可能返回的错误码:
+//  AUTHFAILURE = "AuthFailure"
+//  DRYRUNOPERATION = "DryRunOperation"
+//  FAILEDOPERATION = "FailedOperation"
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  MISSINGPARAMETER = "MissingParameter"
+//  OPERATIONDENIED = "OperationDenied"
+//  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
+//  RESOURCEINUSE = "ResourceInUse"
+//  RESOURCEINSUFFICIENT = "ResourceInsufficient"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+//  RESOURCEUNAVAILABLE = "ResourceUnavailable"
+//  RESOURCESSOLDOUT = "ResourcesSoldOut"
+//  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNKNOWNPARAMETER = "UnknownParameter"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) DescribeAfterPayInstancesWithContext(ctx context.Context, request *DescribeAfterPayInstancesRequest) (response *DescribeAfterPayInstancesResponse, err error) {
+    if request == nil {
+        request = NewDescribeAfterPayInstancesRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DescribeAfterPayInstances")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeAfterPayInstances require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeAfterPayInstancesResponse()
     err = c.Send(request, response)
     return
 }
@@ -6517,6 +6933,58 @@ func (c *Client) DescribeIpHitItemsWithContext(ctx context.Context, request *Des
     return
 }
 
+func NewDescribeLLMContentRuleListRequest() (request *DescribeLLMContentRuleListRequest) {
+    request = &DescribeLLMContentRuleListRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DescribeLLMContentRuleList")
+    
+    
+    return
+}
+
+func NewDescribeLLMContentRuleListResponse() (response *DescribeLLMContentRuleListResponse) {
+    response = &DescribeLLMContentRuleListResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeLLMContentRuleList
+// 获取LLM大模型内容防护规则
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  INTERNALERROR_DBERR = "InternalError.DBErr"
+func (c *Client) DescribeLLMContentRuleList(request *DescribeLLMContentRuleListRequest) (response *DescribeLLMContentRuleListResponse, err error) {
+    return c.DescribeLLMContentRuleListWithContext(context.Background(), request)
+}
+
+// DescribeLLMContentRuleList
+// 获取LLM大模型内容防护规则
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  INTERNALERROR_DBERR = "InternalError.DBErr"
+func (c *Client) DescribeLLMContentRuleListWithContext(ctx context.Context, request *DescribeLLMContentRuleListRequest) (response *DescribeLLMContentRuleListResponse, err error) {
+    if request == nil {
+        request = NewDescribeLLMContentRuleListRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DescribeLLMContentRuleList")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeLLMContentRuleList require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeLLMContentRuleListResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewDescribeLLMContentSecCheckRequest() (request *DescribeLLMContentSecCheckRequest) {
     request = &DescribeLLMContentSecCheckRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -6577,6 +7045,390 @@ func (c *Client) DescribeLLMContentSecCheckWithContext(ctx context.Context, requ
     request.SetContext(ctx)
     
     response = NewDescribeLLMContentSecCheckResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDescribeLLMHourBillDetailRequest() (request *DescribeLLMHourBillDetailRequest) {
+    request = &DescribeLLMHourBillDetailRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DescribeLLMHourBillDetail")
+    
+    
+    return
+}
+
+func NewDescribeLLMHourBillDetailResponse() (response *DescribeLLMHourBillDetailResponse) {
+    response = &DescribeLLMHourBillDetailResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeLLMHourBillDetail
+// 查询单实例、单日的按小时账单明细，包含账单预估总额、分项费用、分时趋势和分时明细
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETER_LLMCONTENTEMPTY = "InvalidParameter.LLMContentEmpty"
+//  INVALIDPARAMETER_LLMINTERNALERROR = "InvalidParameter.LLMInternalError"
+//  INVALIDPARAMETER_LLMINVALIDTYPE = "InvalidParameter.LLMInvalidType"
+//  INVALIDPARAMETER_LLMNORULES = "InvalidParameter.LLMNoRules"
+//  INVALIDPARAMETER_LLMPARSEFAILED = "InvalidParameter.LLMParseFailed"
+//  INVALIDPARAMETER_LLMREQUESTIDEMPTY = "InvalidParameter.LLMRequestIdEmpty"
+//  INVALIDPARAMETER_LLMSERVICEIDEMPTY = "InvalidParameter.LLMServiceIdEmpty"
+//  INVALIDPARAMETER_LLMSWITCHOFF = "InvalidParameter.LLMSwitchOff"
+func (c *Client) DescribeLLMHourBillDetail(request *DescribeLLMHourBillDetailRequest) (response *DescribeLLMHourBillDetailResponse, err error) {
+    return c.DescribeLLMHourBillDetailWithContext(context.Background(), request)
+}
+
+// DescribeLLMHourBillDetail
+// 查询单实例、单日的按小时账单明细，包含账单预估总额、分项费用、分时趋势和分时明细
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETER_LLMCONTENTEMPTY = "InvalidParameter.LLMContentEmpty"
+//  INVALIDPARAMETER_LLMINTERNALERROR = "InvalidParameter.LLMInternalError"
+//  INVALIDPARAMETER_LLMINVALIDTYPE = "InvalidParameter.LLMInvalidType"
+//  INVALIDPARAMETER_LLMNORULES = "InvalidParameter.LLMNoRules"
+//  INVALIDPARAMETER_LLMPARSEFAILED = "InvalidParameter.LLMParseFailed"
+//  INVALIDPARAMETER_LLMREQUESTIDEMPTY = "InvalidParameter.LLMRequestIdEmpty"
+//  INVALIDPARAMETER_LLMSERVICEIDEMPTY = "InvalidParameter.LLMServiceIdEmpty"
+//  INVALIDPARAMETER_LLMSWITCHOFF = "InvalidParameter.LLMSwitchOff"
+func (c *Client) DescribeLLMHourBillDetailWithContext(ctx context.Context, request *DescribeLLMHourBillDetailRequest) (response *DescribeLLMHourBillDetailResponse, err error) {
+    if request == nil {
+        request = NewDescribeLLMHourBillDetailRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DescribeLLMHourBillDetail")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeLLMHourBillDetail require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeLLMHourBillDetailResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDescribeLLMKeywordLibraryRequest() (request *DescribeLLMKeywordLibraryRequest) {
+    request = &DescribeLLMKeywordLibraryRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DescribeLLMKeywordLibrary")
+    
+    
+    return
+}
+
+func NewDescribeLLMKeywordLibraryResponse() (response *DescribeLLMKeywordLibraryResponse) {
+    response = &DescribeLLMKeywordLibraryResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeLLMKeywordLibrary
+// 查询关键词列表
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETER_LLMCONTENTEMPTY = "InvalidParameter.LLMContentEmpty"
+//  INVALIDPARAMETER_LLMINTERNALERROR = "InvalidParameter.LLMInternalError"
+//  INVALIDPARAMETER_LLMINVALIDTYPE = "InvalidParameter.LLMInvalidType"
+//  INVALIDPARAMETER_LLMNORULES = "InvalidParameter.LLMNoRules"
+//  INVALIDPARAMETER_LLMPARSEFAILED = "InvalidParameter.LLMParseFailed"
+//  INVALIDPARAMETER_LLMREQUESTIDEMPTY = "InvalidParameter.LLMRequestIdEmpty"
+//  INVALIDPARAMETER_LLMSERVICEIDEMPTY = "InvalidParameter.LLMServiceIdEmpty"
+//  INVALIDPARAMETER_LLMSWITCHOFF = "InvalidParameter.LLMSwitchOff"
+func (c *Client) DescribeLLMKeywordLibrary(request *DescribeLLMKeywordLibraryRequest) (response *DescribeLLMKeywordLibraryResponse, err error) {
+    return c.DescribeLLMKeywordLibraryWithContext(context.Background(), request)
+}
+
+// DescribeLLMKeywordLibrary
+// 查询关键词列表
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETER_LLMCONTENTEMPTY = "InvalidParameter.LLMContentEmpty"
+//  INVALIDPARAMETER_LLMINTERNALERROR = "InvalidParameter.LLMInternalError"
+//  INVALIDPARAMETER_LLMINVALIDTYPE = "InvalidParameter.LLMInvalidType"
+//  INVALIDPARAMETER_LLMNORULES = "InvalidParameter.LLMNoRules"
+//  INVALIDPARAMETER_LLMPARSEFAILED = "InvalidParameter.LLMParseFailed"
+//  INVALIDPARAMETER_LLMREQUESTIDEMPTY = "InvalidParameter.LLMRequestIdEmpty"
+//  INVALIDPARAMETER_LLMSERVICEIDEMPTY = "InvalidParameter.LLMServiceIdEmpty"
+//  INVALIDPARAMETER_LLMSWITCHOFF = "InvalidParameter.LLMSwitchOff"
+func (c *Client) DescribeLLMKeywordLibraryWithContext(ctx context.Context, request *DescribeLLMKeywordLibraryRequest) (response *DescribeLLMKeywordLibraryResponse, err error) {
+    if request == nil {
+        request = NewDescribeLLMKeywordLibraryRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DescribeLLMKeywordLibrary")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeLLMKeywordLibrary require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeLLMKeywordLibraryResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDescribeLLMSdkAccessRequest() (request *DescribeLLMSdkAccessRequest) {
+    request = &DescribeLLMSdkAccessRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DescribeLLMSdkAccess")
+    
+    
+    return
+}
+
+func NewDescribeLLMSdkAccessResponse() (response *DescribeLLMSdkAccessResponse) {
+    response = &DescribeLLMSdkAccessResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeLLMSdkAccess
+// 查询sdk接入配置
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETER_LLMCONTENTEMPTY = "InvalidParameter.LLMContentEmpty"
+//  INVALIDPARAMETER_LLMINTERNALERROR = "InvalidParameter.LLMInternalError"
+//  INVALIDPARAMETER_LLMINVALIDTYPE = "InvalidParameter.LLMInvalidType"
+//  INVALIDPARAMETER_LLMNORULES = "InvalidParameter.LLMNoRules"
+//  INVALIDPARAMETER_LLMPARSEFAILED = "InvalidParameter.LLMParseFailed"
+//  INVALIDPARAMETER_LLMREQUESTIDEMPTY = "InvalidParameter.LLMRequestIdEmpty"
+//  INVALIDPARAMETER_LLMSERVICEIDEMPTY = "InvalidParameter.LLMServiceIdEmpty"
+//  INVALIDPARAMETER_LLMSWITCHOFF = "InvalidParameter.LLMSwitchOff"
+func (c *Client) DescribeLLMSdkAccess(request *DescribeLLMSdkAccessRequest) (response *DescribeLLMSdkAccessResponse, err error) {
+    return c.DescribeLLMSdkAccessWithContext(context.Background(), request)
+}
+
+// DescribeLLMSdkAccess
+// 查询sdk接入配置
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETER_LLMCONTENTEMPTY = "InvalidParameter.LLMContentEmpty"
+//  INVALIDPARAMETER_LLMINTERNALERROR = "InvalidParameter.LLMInternalError"
+//  INVALIDPARAMETER_LLMINVALIDTYPE = "InvalidParameter.LLMInvalidType"
+//  INVALIDPARAMETER_LLMNORULES = "InvalidParameter.LLMNoRules"
+//  INVALIDPARAMETER_LLMPARSEFAILED = "InvalidParameter.LLMParseFailed"
+//  INVALIDPARAMETER_LLMREQUESTIDEMPTY = "InvalidParameter.LLMRequestIdEmpty"
+//  INVALIDPARAMETER_LLMSERVICEIDEMPTY = "InvalidParameter.LLMServiceIdEmpty"
+//  INVALIDPARAMETER_LLMSWITCHOFF = "InvalidParameter.LLMSwitchOff"
+func (c *Client) DescribeLLMSdkAccessWithContext(ctx context.Context, request *DescribeLLMSdkAccessRequest) (response *DescribeLLMSdkAccessResponse, err error) {
+    if request == nil {
+        request = NewDescribeLLMSdkAccessRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DescribeLLMSdkAccess")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeLLMSdkAccess require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeLLMSdkAccessResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDescribeLLMWafDLPRulesRequest() (request *DescribeLLMWafDLPRulesRequest) {
+    request = &DescribeLLMWafDLPRulesRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DescribeLLMWafDLPRules")
+    
+    
+    return
+}
+
+func NewDescribeLLMWafDLPRulesResponse() (response *DescribeLLMWafDLPRulesResponse) {
+    response = &DescribeLLMWafDLPRulesResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeLLMWafDLPRules
+// 查询 DLP 规则
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETER_LLMCONTENTEMPTY = "InvalidParameter.LLMContentEmpty"
+//  INVALIDPARAMETER_LLMINTERNALERROR = "InvalidParameter.LLMInternalError"
+//  INVALIDPARAMETER_LLMINVALIDTYPE = "InvalidParameter.LLMInvalidType"
+//  INVALIDPARAMETER_LLMNORULES = "InvalidParameter.LLMNoRules"
+//  INVALIDPARAMETER_LLMPARSEFAILED = "InvalidParameter.LLMParseFailed"
+//  INVALIDPARAMETER_LLMREQUESTIDEMPTY = "InvalidParameter.LLMRequestIdEmpty"
+//  INVALIDPARAMETER_LLMSERVICEIDEMPTY = "InvalidParameter.LLMServiceIdEmpty"
+//  INVALIDPARAMETER_LLMSWITCHOFF = "InvalidParameter.LLMSwitchOff"
+func (c *Client) DescribeLLMWafDLPRules(request *DescribeLLMWafDLPRulesRequest) (response *DescribeLLMWafDLPRulesResponse, err error) {
+    return c.DescribeLLMWafDLPRulesWithContext(context.Background(), request)
+}
+
+// DescribeLLMWafDLPRules
+// 查询 DLP 规则
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETER_LLMCONTENTEMPTY = "InvalidParameter.LLMContentEmpty"
+//  INVALIDPARAMETER_LLMINTERNALERROR = "InvalidParameter.LLMInternalError"
+//  INVALIDPARAMETER_LLMINVALIDTYPE = "InvalidParameter.LLMInvalidType"
+//  INVALIDPARAMETER_LLMNORULES = "InvalidParameter.LLMNoRules"
+//  INVALIDPARAMETER_LLMPARSEFAILED = "InvalidParameter.LLMParseFailed"
+//  INVALIDPARAMETER_LLMREQUESTIDEMPTY = "InvalidParameter.LLMRequestIdEmpty"
+//  INVALIDPARAMETER_LLMSERVICEIDEMPTY = "InvalidParameter.LLMServiceIdEmpty"
+//  INVALIDPARAMETER_LLMSWITCHOFF = "InvalidParameter.LLMSwitchOff"
+func (c *Client) DescribeLLMWafDLPRulesWithContext(ctx context.Context, request *DescribeLLMWafDLPRulesRequest) (response *DescribeLLMWafDLPRulesResponse, err error) {
+    if request == nil {
+        request = NewDescribeLLMWafDLPRulesRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DescribeLLMWafDLPRules")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeLLMWafDLPRules require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeLLMWafDLPRulesResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDescribeLLMWafProtectRulesRequest() (request *DescribeLLMWafProtectRulesRequest) {
+    request = &DescribeLLMWafProtectRulesRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DescribeLLMWafProtectRules")
+    
+    
+    return
+}
+
+func NewDescribeLLMWafProtectRulesResponse() (response *DescribeLLMWafProtectRulesResponse) {
+    response = &DescribeLLMWafProtectRulesResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeLLMWafProtectRules
+// 查询 LLM 规则请求
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETER_LLMCONTENTEMPTY = "InvalidParameter.LLMContentEmpty"
+//  INVALIDPARAMETER_LLMINTERNALERROR = "InvalidParameter.LLMInternalError"
+//  INVALIDPARAMETER_LLMINVALIDTYPE = "InvalidParameter.LLMInvalidType"
+//  INVALIDPARAMETER_LLMNORULES = "InvalidParameter.LLMNoRules"
+//  INVALIDPARAMETER_LLMPARSEFAILED = "InvalidParameter.LLMParseFailed"
+//  INVALIDPARAMETER_LLMREQUESTIDEMPTY = "InvalidParameter.LLMRequestIdEmpty"
+//  INVALIDPARAMETER_LLMSERVICEIDEMPTY = "InvalidParameter.LLMServiceIdEmpty"
+//  INVALIDPARAMETER_LLMSWITCHOFF = "InvalidParameter.LLMSwitchOff"
+func (c *Client) DescribeLLMWafProtectRules(request *DescribeLLMWafProtectRulesRequest) (response *DescribeLLMWafProtectRulesResponse, err error) {
+    return c.DescribeLLMWafProtectRulesWithContext(context.Background(), request)
+}
+
+// DescribeLLMWafProtectRules
+// 查询 LLM 规则请求
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETER_LLMCONTENTEMPTY = "InvalidParameter.LLMContentEmpty"
+//  INVALIDPARAMETER_LLMINTERNALERROR = "InvalidParameter.LLMInternalError"
+//  INVALIDPARAMETER_LLMINVALIDTYPE = "InvalidParameter.LLMInvalidType"
+//  INVALIDPARAMETER_LLMNORULES = "InvalidParameter.LLMNoRules"
+//  INVALIDPARAMETER_LLMPARSEFAILED = "InvalidParameter.LLMParseFailed"
+//  INVALIDPARAMETER_LLMREQUESTIDEMPTY = "InvalidParameter.LLMRequestIdEmpty"
+//  INVALIDPARAMETER_LLMSERVICEIDEMPTY = "InvalidParameter.LLMServiceIdEmpty"
+//  INVALIDPARAMETER_LLMSWITCHOFF = "InvalidParameter.LLMSwitchOff"
+func (c *Client) DescribeLLMWafProtectRulesWithContext(ctx context.Context, request *DescribeLLMWafProtectRulesRequest) (response *DescribeLLMWafProtectRulesResponse, err error) {
+    if request == nil {
+        request = NewDescribeLLMWafProtectRulesRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DescribeLLMWafProtectRules")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeLLMWafProtectRules require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeLLMWafProtectRulesResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDescribeLLMWafToolCallRulesRequest() (request *DescribeLLMWafToolCallRulesRequest) {
+    request = &DescribeLLMWafToolCallRulesRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DescribeLLMWafToolCallRules")
+    
+    
+    return
+}
+
+func NewDescribeLLMWafToolCallRulesResponse() (response *DescribeLLMWafToolCallRulesResponse) {
+    response = &DescribeLLMWafToolCallRulesResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeLLMWafToolCallRules
+// 查询 Tool Call 规则
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETER_LLMCONTENTEMPTY = "InvalidParameter.LLMContentEmpty"
+//  INVALIDPARAMETER_LLMINTERNALERROR = "InvalidParameter.LLMInternalError"
+//  INVALIDPARAMETER_LLMINVALIDTYPE = "InvalidParameter.LLMInvalidType"
+//  INVALIDPARAMETER_LLMNORULES = "InvalidParameter.LLMNoRules"
+//  INVALIDPARAMETER_LLMPARSEFAILED = "InvalidParameter.LLMParseFailed"
+//  INVALIDPARAMETER_LLMREQUESTIDEMPTY = "InvalidParameter.LLMRequestIdEmpty"
+//  INVALIDPARAMETER_LLMSERVICEIDEMPTY = "InvalidParameter.LLMServiceIdEmpty"
+//  INVALIDPARAMETER_LLMSWITCHOFF = "InvalidParameter.LLMSwitchOff"
+func (c *Client) DescribeLLMWafToolCallRules(request *DescribeLLMWafToolCallRulesRequest) (response *DescribeLLMWafToolCallRulesResponse, err error) {
+    return c.DescribeLLMWafToolCallRulesWithContext(context.Background(), request)
+}
+
+// DescribeLLMWafToolCallRules
+// 查询 Tool Call 规则
+//
+// 可能返回的错误码:
+//  INVALIDPARAMETER_LLMCONTENTEMPTY = "InvalidParameter.LLMContentEmpty"
+//  INVALIDPARAMETER_LLMINTERNALERROR = "InvalidParameter.LLMInternalError"
+//  INVALIDPARAMETER_LLMINVALIDTYPE = "InvalidParameter.LLMInvalidType"
+//  INVALIDPARAMETER_LLMNORULES = "InvalidParameter.LLMNoRules"
+//  INVALIDPARAMETER_LLMPARSEFAILED = "InvalidParameter.LLMParseFailed"
+//  INVALIDPARAMETER_LLMREQUESTIDEMPTY = "InvalidParameter.LLMRequestIdEmpty"
+//  INVALIDPARAMETER_LLMSERVICEIDEMPTY = "InvalidParameter.LLMServiceIdEmpty"
+//  INVALIDPARAMETER_LLMSWITCHOFF = "InvalidParameter.LLMSwitchOff"
+func (c *Client) DescribeLLMWafToolCallRulesWithContext(ctx context.Context, request *DescribeLLMWafToolCallRulesRequest) (response *DescribeLLMWafToolCallRulesResponse, err error) {
+    if request == nil {
+        request = NewDescribeLLMWafToolCallRulesRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DescribeLLMWafToolCallRules")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeLLMWafToolCallRules require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeLLMWafToolCallRulesResponse()
     err = c.Send(request, response)
     return
 }
@@ -9217,6 +10069,60 @@ func (c *Client) DestroyPostCLSFlowWithContext(ctx context.Context, request *Des
     return
 }
 
+func NewEnableClientMsgRequest() (request *EnableClientMsgRequest) {
+    request = &EnableClientMsgRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "EnableClientMsg")
+    
+    
+    return
+}
+
+func NewEnableClientMsgResponse() (response *EnableClientMsgResponse) {
+    response = &EnableClientMsgResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// EnableClientMsg
+// 开关开启后，会将客户端的ip和port透传到后端
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) EnableClientMsg(request *EnableClientMsgRequest) (response *EnableClientMsgResponse, err error) {
+    return c.EnableClientMsgWithContext(context.Background(), request)
+}
+
+// EnableClientMsg
+// 开关开启后，会将客户端的ip和port透传到后端
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) EnableClientMsgWithContext(ctx context.Context, request *EnableClientMsgRequest) (response *EnableClientMsgResponse, err error) {
+    if request == nil {
+        request = NewEnableClientMsgRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "EnableClientMsg")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("EnableClientMsg require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewEnableClientMsgResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewEnableRateLimitsV2Request() (request *EnableRateLimitsV2Request) {
     request = &EnableRateLimitsV2Request{
         BaseRequest: &tchttp.BaseRequest{},
@@ -9240,23 +10146,8 @@ func NewEnableRateLimitsV2Response() (response *EnableRateLimitsV2Response) {
 // 批量更改自研版限流规则开关
 //
 // 可能返回的错误码:
-//  AUTHFAILURE = "AuthFailure"
-//  FAILEDOPERATION = "FailedOperation"
-//  FAILEDOPERATION_CKAFKAINTERNALERROR = "FailedOperation.CKafkaInternalError"
-//  FAILEDOPERATION_CLSINTERNALERROR = "FailedOperation.CLSInternalError"
 //  INTERNALERROR = "InternalError"
-//  INVALIDPARAMETER = "InvalidParameter"
-//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  LIMITEXCEEDED = "LimitExceeded"
-//  MISSINGPARAMETER = "MissingParameter"
-//  OPERATIONDENIED = "OperationDenied"
-//  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
-//  RESOURCEINUSE = "ResourceInUse"
-//  RESOURCEINSUFFICIENT = "ResourceInsufficient"
-//  RESOURCENOTFOUND = "ResourceNotFound"
-//  RESOURCEUNAVAILABLE = "ResourceUnavailable"
-//  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
-//  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
 func (c *Client) EnableRateLimitsV2(request *EnableRateLimitsV2Request) (response *EnableRateLimitsV2Response, err error) {
     return c.EnableRateLimitsV2WithContext(context.Background(), request)
@@ -9266,23 +10157,8 @@ func (c *Client) EnableRateLimitsV2(request *EnableRateLimitsV2Request) (respons
 // 批量更改自研版限流规则开关
 //
 // 可能返回的错误码:
-//  AUTHFAILURE = "AuthFailure"
-//  FAILEDOPERATION = "FailedOperation"
-//  FAILEDOPERATION_CKAFKAINTERNALERROR = "FailedOperation.CKafkaInternalError"
-//  FAILEDOPERATION_CLSINTERNALERROR = "FailedOperation.CLSInternalError"
 //  INTERNALERROR = "InternalError"
-//  INVALIDPARAMETER = "InvalidParameter"
-//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  LIMITEXCEEDED = "LimitExceeded"
-//  MISSINGPARAMETER = "MissingParameter"
-//  OPERATIONDENIED = "OperationDenied"
-//  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
-//  RESOURCEINUSE = "ResourceInUse"
-//  RESOURCEINSUFFICIENT = "ResourceInsufficient"
-//  RESOURCENOTFOUND = "ResourceNotFound"
-//  RESOURCEUNAVAILABLE = "ResourceUnavailable"
-//  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
-//  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
 func (c *Client) EnableRateLimitsV2WithContext(ctx context.Context, request *EnableRateLimitsV2Request) (response *EnableRateLimitsV2Response, err error) {
     if request == nil {
@@ -9297,6 +10173,60 @@ func (c *Client) EnableRateLimitsV2WithContext(ctx context.Context, request *Ena
     request.SetContext(ctx)
     
     response = NewEnableRateLimitsV2Response()
+    err = c.Send(request, response)
+    return
+}
+
+func NewExportLLMKeywordLibRequest() (request *ExportLLMKeywordLibRequest) {
+    request = &ExportLLMKeywordLibRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "ExportLLMKeywordLib")
+    
+    
+    return
+}
+
+func NewExportLLMKeywordLibResponse() (response *ExportLLMKeywordLibResponse) {
+    response = &ExportLLMKeywordLibResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// ExportLLMKeywordLib
+// 导出词库文件
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) ExportLLMKeywordLib(request *ExportLLMKeywordLibRequest) (response *ExportLLMKeywordLibResponse, err error) {
+    return c.ExportLLMKeywordLibWithContext(context.Background(), request)
+}
+
+// ExportLLMKeywordLib
+// 导出词库文件
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) ExportLLMKeywordLibWithContext(ctx context.Context, request *ExportLLMKeywordLibRequest) (response *ExportLLMKeywordLibResponse, err error) {
+    if request == nil {
+        request = NewExportLLMKeywordLibRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "ExportLLMKeywordLib")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("ExportLLMKeywordLib require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewExportLLMKeywordLibResponse()
     err = c.Send(request, response)
     return
 }
@@ -12137,6 +13067,10 @@ func NewModifyInstanceElasticModeResponse() (response *ModifyInstanceElasticMode
 }
 
 // ModifyInstanceElasticMode
+// 接口无用，没有人调用
+//
+// 
+//
 // 修改实例的QPS弹性计费开关
 //
 // 可能返回的错误码:
@@ -12165,6 +13099,10 @@ func (c *Client) ModifyInstanceElasticMode(request *ModifyInstanceElasticModeReq
 }
 
 // ModifyInstanceElasticMode
+// 接口无用，没有人调用
+//
+// 
+//
 // 修改实例的QPS弹性计费开关
 //
 // 可能返回的错误码:
@@ -12469,6 +13407,458 @@ func (c *Client) ModifyIpAccessControlWithContext(ctx context.Context, request *
     request.SetContext(ctx)
     
     response = NewModifyIpAccessControlResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewModifyLLMContentRuleRequest() (request *ModifyLLMContentRuleRequest) {
+    request = &ModifyLLMContentRuleRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "ModifyLLMContentRule")
+    
+    
+    return
+}
+
+func NewModifyLLMContentRuleResponse() (response *ModifyLLMContentRuleResponse) {
+    response = &ModifyLLMContentRuleResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// ModifyLLMContentRule
+// 更新大模型内容安全规则
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED_CONTENTRULEERR = "LimitExceeded.ContentRuleErr"
+//  LIMITEXCEEDED_LIMITRULEERR = "LimitExceeded.LimitRuleErr"
+//  LIMITEXCEEDED_SPECIFICATIONERR = "LimitExceeded.SpecificationErr"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) ModifyLLMContentRule(request *ModifyLLMContentRuleRequest) (response *ModifyLLMContentRuleResponse, err error) {
+    return c.ModifyLLMContentRuleWithContext(context.Background(), request)
+}
+
+// ModifyLLMContentRule
+// 更新大模型内容安全规则
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED_CONTENTRULEERR = "LimitExceeded.ContentRuleErr"
+//  LIMITEXCEEDED_LIMITRULEERR = "LimitExceeded.LimitRuleErr"
+//  LIMITEXCEEDED_SPECIFICATIONERR = "LimitExceeded.SpecificationErr"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) ModifyLLMContentRuleWithContext(ctx context.Context, request *ModifyLLMContentRuleRequest) (response *ModifyLLMContentRuleResponse, err error) {
+    if request == nil {
+        request = NewModifyLLMContentRuleRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "ModifyLLMContentRule")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("ModifyLLMContentRule require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewModifyLLMContentRuleResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewModifyLLMContentRuleStatusRequest() (request *ModifyLLMContentRuleStatusRequest) {
+    request = &ModifyLLMContentRuleStatusRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "ModifyLLMContentRuleStatus")
+    
+    
+    return
+}
+
+func NewModifyLLMContentRuleStatusResponse() (response *ModifyLLMContentRuleStatusResponse) {
+    response = &ModifyLLMContentRuleStatusResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// ModifyLLMContentRuleStatus
+// 切换大模型内容防护规则开关
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) ModifyLLMContentRuleStatus(request *ModifyLLMContentRuleStatusRequest) (response *ModifyLLMContentRuleStatusResponse, err error) {
+    return c.ModifyLLMContentRuleStatusWithContext(context.Background(), request)
+}
+
+// ModifyLLMContentRuleStatus
+// 切换大模型内容防护规则开关
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) ModifyLLMContentRuleStatusWithContext(ctx context.Context, request *ModifyLLMContentRuleStatusRequest) (response *ModifyLLMContentRuleStatusResponse, err error) {
+    if request == nil {
+        request = NewModifyLLMContentRuleStatusRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "ModifyLLMContentRuleStatus")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("ModifyLLMContentRuleStatus require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewModifyLLMContentRuleStatusResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewModifyLLMKeywordLibraryRequest() (request *ModifyLLMKeywordLibraryRequest) {
+    request = &ModifyLLMKeywordLibraryRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "ModifyLLMKeywordLibrary")
+    
+    
+    return
+}
+
+func NewModifyLLMKeywordLibraryResponse() (response *ModifyLLMKeywordLibraryResponse) {
+    response = &ModifyLLMKeywordLibraryResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// ModifyLLMKeywordLibrary
+// 用户修改自定义词库
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) ModifyLLMKeywordLibrary(request *ModifyLLMKeywordLibraryRequest) (response *ModifyLLMKeywordLibraryResponse, err error) {
+    return c.ModifyLLMKeywordLibraryWithContext(context.Background(), request)
+}
+
+// ModifyLLMKeywordLibrary
+// 用户修改自定义词库
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) ModifyLLMKeywordLibraryWithContext(ctx context.Context, request *ModifyLLMKeywordLibraryRequest) (response *ModifyLLMKeywordLibraryResponse, err error) {
+    if request == nil {
+        request = NewModifyLLMKeywordLibraryRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "ModifyLLMKeywordLibrary")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("ModifyLLMKeywordLibrary require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewModifyLLMKeywordLibraryResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewModifyLLMSdkAccessRequest() (request *ModifyLLMSdkAccessRequest) {
+    request = &ModifyLLMSdkAccessRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "ModifyLLMSdkAccess")
+    
+    
+    return
+}
+
+func NewModifyLLMSdkAccessResponse() (response *ModifyLLMSdkAccessResponse) {
+    response = &ModifyLLMSdkAccessResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// ModifyLLMSdkAccess
+// llmwaf-sdk边界接入配置接口
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) ModifyLLMSdkAccess(request *ModifyLLMSdkAccessRequest) (response *ModifyLLMSdkAccessResponse, err error) {
+    return c.ModifyLLMSdkAccessWithContext(context.Background(), request)
+}
+
+// ModifyLLMSdkAccess
+// llmwaf-sdk边界接入配置接口
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) ModifyLLMSdkAccessWithContext(ctx context.Context, request *ModifyLLMSdkAccessRequest) (response *ModifyLLMSdkAccessResponse, err error) {
+    if request == nil {
+        request = NewModifyLLMSdkAccessRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "ModifyLLMSdkAccess")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("ModifyLLMSdkAccess require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewModifyLLMSdkAccessResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewModifyLLMStatusRequest() (request *ModifyLLMStatusRequest) {
+    request = &ModifyLLMStatusRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "ModifyLLMStatus")
+    
+    
+    return
+}
+
+func NewModifyLLMStatusResponse() (response *ModifyLLMStatusResponse) {
+    response = &ModifyLLMStatusResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// ModifyLLMStatus
+// 修改大模型防护的模块开关状态，支持总开关及各子模块独立开关的开启/关闭操作。开启前需确保实例已购买大模型防护能力，未购买时开启操作会返回 AuthFailure.ErrCodeNoPurchased 错误。
+//
+// 可能返回的错误码:
+//  AUTHFAILURE_ERRCODENOPURCHASED = "AuthFailure.ErrCodeNoPurchased"
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
+func (c *Client) ModifyLLMStatus(request *ModifyLLMStatusRequest) (response *ModifyLLMStatusResponse, err error) {
+    return c.ModifyLLMStatusWithContext(context.Background(), request)
+}
+
+// ModifyLLMStatus
+// 修改大模型防护的模块开关状态，支持总开关及各子模块独立开关的开启/关闭操作。开启前需确保实例已购买大模型防护能力，未购买时开启操作会返回 AuthFailure.ErrCodeNoPurchased 错误。
+//
+// 可能返回的错误码:
+//  AUTHFAILURE_ERRCODENOPURCHASED = "AuthFailure.ErrCodeNoPurchased"
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
+func (c *Client) ModifyLLMStatusWithContext(ctx context.Context, request *ModifyLLMStatusRequest) (response *ModifyLLMStatusResponse, err error) {
+    if request == nil {
+        request = NewModifyLLMStatusRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "ModifyLLMStatus")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("ModifyLLMStatus require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewModifyLLMStatusResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewModifyLLMWafDLPRuleRequest() (request *ModifyLLMWafDLPRuleRequest) {
+    request = &ModifyLLMWafDLPRuleRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "ModifyLLMWafDLPRule")
+    
+    
+    return
+}
+
+func NewModifyLLMWafDLPRuleResponse() (response *ModifyLLMWafDLPRuleResponse) {
+    response = &ModifyLLMWafDLPRuleResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// ModifyLLMWafDLPRule
+// 修改llmwaf DLP 规则
+//
+// 可能返回的错误码:
+//  AUTHFAILURE_ERRCODENOPURCHASED = "AuthFailure.ErrCodeNoPurchased"
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
+func (c *Client) ModifyLLMWafDLPRule(request *ModifyLLMWafDLPRuleRequest) (response *ModifyLLMWafDLPRuleResponse, err error) {
+    return c.ModifyLLMWafDLPRuleWithContext(context.Background(), request)
+}
+
+// ModifyLLMWafDLPRule
+// 修改llmwaf DLP 规则
+//
+// 可能返回的错误码:
+//  AUTHFAILURE_ERRCODENOPURCHASED = "AuthFailure.ErrCodeNoPurchased"
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
+func (c *Client) ModifyLLMWafDLPRuleWithContext(ctx context.Context, request *ModifyLLMWafDLPRuleRequest) (response *ModifyLLMWafDLPRuleResponse, err error) {
+    if request == nil {
+        request = NewModifyLLMWafDLPRuleRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "ModifyLLMWafDLPRule")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("ModifyLLMWafDLPRule require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewModifyLLMWafDLPRuleResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewModifyLLMWafProtectRuleRequest() (request *ModifyLLMWafProtectRuleRequest) {
+    request = &ModifyLLMWafProtectRuleRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "ModifyLLMWafProtectRule")
+    
+    
+    return
+}
+
+func NewModifyLLMWafProtectRuleResponse() (response *ModifyLLMWafProtectRuleResponse) {
+    response = &ModifyLLMWafProtectRuleResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// ModifyLLMWafProtectRule
+// 修改 LLM 规则
+//
+// 可能返回的错误码:
+//  AUTHFAILURE_ERRCODENOPURCHASED = "AuthFailure.ErrCodeNoPurchased"
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
+func (c *Client) ModifyLLMWafProtectRule(request *ModifyLLMWafProtectRuleRequest) (response *ModifyLLMWafProtectRuleResponse, err error) {
+    return c.ModifyLLMWafProtectRuleWithContext(context.Background(), request)
+}
+
+// ModifyLLMWafProtectRule
+// 修改 LLM 规则
+//
+// 可能返回的错误码:
+//  AUTHFAILURE_ERRCODENOPURCHASED = "AuthFailure.ErrCodeNoPurchased"
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
+func (c *Client) ModifyLLMWafProtectRuleWithContext(ctx context.Context, request *ModifyLLMWafProtectRuleRequest) (response *ModifyLLMWafProtectRuleResponse, err error) {
+    if request == nil {
+        request = NewModifyLLMWafProtectRuleRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "ModifyLLMWafProtectRule")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("ModifyLLMWafProtectRule require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewModifyLLMWafProtectRuleResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewModifyLLMWafToolCallRuleRequest() (request *ModifyLLMWafToolCallRuleRequest) {
+    request = &ModifyLLMWafToolCallRuleRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "ModifyLLMWafToolCallRule")
+    
+    
+    return
+}
+
+func NewModifyLLMWafToolCallRuleResponse() (response *ModifyLLMWafToolCallRuleResponse) {
+    response = &ModifyLLMWafToolCallRuleResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// ModifyLLMWafToolCallRule
+// 修改 Tool Call 规则
+//
+// 可能返回的错误码:
+//  AUTHFAILURE_ERRCODENOPURCHASED = "AuthFailure.ErrCodeNoPurchased"
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
+func (c *Client) ModifyLLMWafToolCallRule(request *ModifyLLMWafToolCallRuleRequest) (response *ModifyLLMWafToolCallRuleResponse, err error) {
+    return c.ModifyLLMWafToolCallRuleWithContext(context.Background(), request)
+}
+
+// ModifyLLMWafToolCallRule
+// 修改 Tool Call 规则
+//
+// 可能返回的错误码:
+//  AUTHFAILURE_ERRCODENOPURCHASED = "AuthFailure.ErrCodeNoPurchased"
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
+func (c *Client) ModifyLLMWafToolCallRuleWithContext(ctx context.Context, request *ModifyLLMWafToolCallRuleRequest) (response *ModifyLLMWafToolCallRuleResponse, err error) {
+    if request == nil {
+        request = NewModifyLLMWafToolCallRuleRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "ModifyLLMWafToolCallRule")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("ModifyLLMWafToolCallRule require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewModifyLLMWafToolCallRuleResponse()
     err = c.Send(request, response)
     return
 }
@@ -13206,7 +14596,10 @@ func NewModifySpartaProtectionResponse() (response *ModifySpartaProtectionRespon
 //  INVALIDPARAMETER_PROTECTIONDOMAINPARAMETERERR = "InvalidParameter.ProtectionDomainParameterErr"
 //  INVALIDPARAMETER_SUPPORTTLSCONFFAILED = "InvalidParameter.SupportTLSConfFailed"
 //  INVALIDPARAMETER_TLSPARAMETERERR = "InvalidParameter.TLSParameterErr"
+//  INVALIDPARAMETER_UPLOADMAXSIZEERR = "InvalidParameter.UploadMaxSizeErr"
+//  INVALIDPARAMETER_UPSTREAMIPSERR = "InvalidParameter.UpstreamIpsErr"
 //  INVALIDPARAMETER_UPSTREAMPARAMETERERR = "InvalidParameter.UpstreamParameterErr"
+//  INVALIDPARAMETER_UPSTREAMPOLICYERR = "InvalidParameter.UpstreamPolicyErr"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  LIMITEXCEEDED = "LimitExceeded"
 //  MISSINGPARAMETER = "MissingParameter"
@@ -13235,7 +14628,10 @@ func (c *Client) ModifySpartaProtection(request *ModifySpartaProtectionRequest) 
 //  INVALIDPARAMETER_PROTECTIONDOMAINPARAMETERERR = "InvalidParameter.ProtectionDomainParameterErr"
 //  INVALIDPARAMETER_SUPPORTTLSCONFFAILED = "InvalidParameter.SupportTLSConfFailed"
 //  INVALIDPARAMETER_TLSPARAMETERERR = "InvalidParameter.TLSParameterErr"
+//  INVALIDPARAMETER_UPLOADMAXSIZEERR = "InvalidParameter.UploadMaxSizeErr"
+//  INVALIDPARAMETER_UPSTREAMIPSERR = "InvalidParameter.UpstreamIpsErr"
 //  INVALIDPARAMETER_UPSTREAMPARAMETERERR = "InvalidParameter.UpstreamParameterErr"
+//  INVALIDPARAMETER_UPSTREAMPOLICYERR = "InvalidParameter.UpstreamPolicyErr"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  LIMITEXCEEDED = "LimitExceeded"
 //  MISSINGPARAMETER = "MissingParameter"
@@ -13897,6 +15293,58 @@ func (c *Client) QueryBypassAllStatusWithContext(ctx context.Context, request *Q
     return
 }
 
+func NewQueryClientMsgRequest() (request *QueryClientMsgRequest) {
+    request = &QueryClientMsgRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "QueryClientMsg")
+    
+    
+    return
+}
+
+func NewQueryClientMsgResponse() (response *QueryClientMsgResponse) {
+    response = &QueryClientMsgResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// QueryClientMsg
+// 查询是否开启透传客户端信息
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) QueryClientMsg(request *QueryClientMsgRequest) (response *QueryClientMsgResponse, err error) {
+    return c.QueryClientMsgWithContext(context.Background(), request)
+}
+
+// QueryClientMsg
+// 查询是否开启透传客户端信息
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) QueryClientMsgWithContext(ctx context.Context, request *QueryClientMsgRequest) (response *QueryClientMsgResponse, err error) {
+    if request == nil {
+        request = NewQueryClientMsgRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "QueryClientMsg")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("QueryClientMsg require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewQueryClientMsgResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewRefreshAccessCheckResultRequest() (request *RefreshAccessCheckResultRequest) {
     request = &RefreshAccessCheckResultRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -13921,6 +15369,7 @@ func NewRefreshAccessCheckResultResponse() (response *RefreshAccessCheckResultRe
 //
 // 可能返回的错误码:
 //  INTERNALERROR = "InternalError"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
 func (c *Client) RefreshAccessCheckResult(request *RefreshAccessCheckResultRequest) (response *RefreshAccessCheckResultResponse, err error) {
     return c.RefreshAccessCheckResultWithContext(context.Background(), request)
 }
@@ -13930,6 +15379,7 @@ func (c *Client) RefreshAccessCheckResult(request *RefreshAccessCheckResultReque
 //
 // 可能返回的错误码:
 //  INTERNALERROR = "InternalError"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
 func (c *Client) RefreshAccessCheckResultWithContext(ctx context.Context, request *RefreshAccessCheckResultRequest) (response *RefreshAccessCheckResultResponse, err error) {
     if request == nil {
         request = NewRefreshAccessCheckResultRequest()
@@ -14761,21 +16211,35 @@ func NewUpsertSessionResponse() (response *UpsertSessionResponse) {
 }
 
 // UpsertSession
-// Waf  会话定义 Upsert接口
+// 新增或更新WAF会话（Session）定义
+//
+// 说明：SessionID传-1时为新增，传已有ID时为更新。每个域名最多支持10条会话规则。
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
+//  INTERNALERROR = "InternalError"
+//  INTERNALERROR_DBERR = "InternalError.DBErr"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  LIMITEXCEEDED_SPECIFICATIONERR = "LimitExceeded.SpecificationErr"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
 func (c *Client) UpsertSession(request *UpsertSessionRequest) (response *UpsertSessionResponse, err error) {
     return c.UpsertSessionWithContext(context.Background(), request)
 }
 
 // UpsertSession
-// Waf  会话定义 Upsert接口
+// 新增或更新WAF会话（Session）定义
+//
+// 说明：SessionID传-1时为新增，传已有ID时为更新。每个域名最多支持10条会话规则。
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
+//  INTERNALERROR = "InternalError"
+//  INTERNALERROR_DBERR = "InternalError.DBErr"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  LIMITEXCEEDED_SPECIFICATIONERR = "LimitExceeded.SpecificationErr"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
 func (c *Client) UpsertSessionWithContext(ctx context.Context, request *UpsertSessionRequest) (response *UpsertSessionResponse, err error) {
     if request == nil {
         request = NewUpsertSessionRequest()

@@ -35,10 +35,12 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/antiddos"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/bdrc"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cam"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cetcd"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/config"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cos"
 	crs "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/crs"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/csip"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/databuddy"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/dlc"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/fwm"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ioa"
@@ -52,6 +54,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tco"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tdmysql"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/teo"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tione"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tke"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tokenhub"
 )
@@ -70,6 +73,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_cos_vector_bucket":                    cos.NewCosVectorBucketResource,
 	"tencentcloud_cos_vector_bucket_policy":             cos.NewCosVectorBucketPolicyResource,
 	"tencentcloud_cos_vector_index":                     cos.NewCosVectorIndexResource,
+	"tencentcloud_databuddy_analysis_space":             databuddy.NewDatabuddyAnalysisSpaceResource,
 	"tencentcloud_fwm_strategy_order_config":            fwm.NewFwmStrategyOrderConfigResource,
 	"tencentcloud_fwm_edge_acl_rule_order_config":       fwm.NewFwmEdgeAclRuleOrderConfigResource,
 	"tencentcloud_fwm_security_group_rule_order_config": fwm.NewFwmSecurityGroupRuleOrderConfigResource,
@@ -84,6 +88,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_oceanus_cluster":                      oceanus.NewOceanusClusterResource,
 	"tencentcloud_ssm_secret_version_v2":                ssm.NewSsmSecretVersionV2Resource,
 	"tencentcloud_tdmysql_clone_instance":               tdmysql.NewTdmysqlCloneInstanceResource,
+	"tencentcloud_tdmysql_standby_db_instance":          tdmysql.NewTdmysqlStandbyDbInstanceResource,
 	"tencentcloud_tdmysql_dbs_backup":                   tdmysql.NewTdmysqlDbsBackupResource,
 	"tencentcloud_tdmysql_dbs_backup_policy_config":     tdmysql.NewTdmysqlDbsBackupPolicyConfigResource,
 	"tencentcloud_tdmysql_user":                         tdmysql.NewTdmysqlUserResource,
@@ -94,6 +99,8 @@ var resourcesMap = map[string]func() resource.Resource{
 
 // dataSourcesMap maps every framework data source type name to its factory.
 var dataSourcesMap = map[string]func() datasource.DataSource{
+	"tencentcloud_cetcd_available_versions":               cetcd.NewCetcdAvailableVersionsDataSource,
+	"tencentcloud_cetcd_quota":                            cetcd.NewCetcdQuotaDataSource,
 	"tencentcloud_csip_check_view_risks":                  csip.NewCsipCheckViewRisksDataSource,
 	"tencentcloud_config_list_aggregate_compliance_packs": config.NewConfigListAggregateCompliancePacksDataSource,
 	"tencentcloud_cos_vector_buckets":                     cos.NewCosVectorBucketsDataSource,
@@ -107,6 +114,8 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_tdmysql_db_engines":                     tdmysql.NewTdmysqlDbEnginesDataSource,
 	"tencentcloud_tdmysql_specs":                          tdmysql.NewTdmysqlSpecsDataSource,
 	"tencentcloud_ags_sandbox_instances":                  ags.NewAgsSandboxInstancesDataSource,
+	"tencentcloud_cetcd_regions":                          cetcd.NewCetcdRegionsDataSource,
+	"tencentcloud_tione_images":                           tione.NewTioneImagesDataSource,
 }
 
 // functionsMap maps every framework function name to its factory. Function

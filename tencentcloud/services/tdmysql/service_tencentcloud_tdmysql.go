@@ -1258,3 +1258,48 @@ func (me *TdmysqlService) WaitTdmysqlCloneInstanceDestroyed(ctx context.Context,
 
 	return
 }
+
+// CreateStandbyDBInstance creates a TDSQL Boundless standby (disaster
+// recovery) instance. The API is ASYNC: the response carries the new
+// standby instance id plus the flow id of the creation task, both of which
+// the caller needs (the flow id only feeds WaitTdmysqlCloneInstanceFlowResult).
+func (me *TdmysqlService) CreateStandbyDBInstance(ctx context.Context, request *tdmysqlv20211122.CreateStandbyDBInstanceRequest) (instanceId string, flowId int64, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tdmysqlv20211122.CreateStandbyDBInstanceResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTdmysqlV20211122Client().CreateStandbyDBInstance(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create tdmysql standby db instance failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create tdmysql standby db instance failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.InstanceId == nil {
+		err = fmt.Errorf("api %s returns empty instance id", request.GetAction())
+		return
+	}
+
+	instanceId = *response.Response.InstanceId
+	if response.Response.FlowId != nil {
+		flowId = *response.Response.FlowId
+	}
+
+	return
+}

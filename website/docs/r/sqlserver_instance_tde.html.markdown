@@ -4,12 +4,14 @@ layout: "tencentcloud"
 page_title: "TencentCloud: tencentcloud_sqlserver_instance_tde"
 sidebar_current: "docs-tencentcloud-resource-sqlserver_instance_tde"
 description: |-
-  Provides a resource to create a sqlserver instance_tde
+  Provides a resource to create a sqlserver instance tde
 ---
 
 # tencentcloud_sqlserver_instance_tde
 
-Provides a resource to create a sqlserver instance_tde
+Provides a resource to create a sqlserver instance tde
+
+~> **NOTE:** All instances under the same account (uin) can only choose the same key source, and cannot be changed when other instances are opened, Once TDE is activated, it cannot be deactivated
 
 ## Example Usage
 
@@ -69,6 +71,8 @@ The following arguments are supported:
 
 * `certificate_attribution` - (Required, String) Certificate attribution. self- means to use the account's own certificate, others- means to refer to the certificate of other accounts, and the default is self.
 * `instance_id` - (Required, String) Instance ID.
+* `key_id` - (Optional, String) Required when CertificateAttribution is kms.
+* `key_region` - (Optional, String) Required when CertificateAttribution is kms.
 * `quote_uin` - (Optional, String) Other referenced main account IDs, required when CertificateAttribute is others.
 
 ## Attributes Reference
@@ -92,7 +96,7 @@ This resource interacts with the following TencentCloud APIs:
 
 ## Import
 
-sqlserver instance_tde can be imported using the id, e.g.
+sqlserver instance tde can be imported using the id, e.g.
 
 ```
 terraform import tencentcloud_sqlserver_instance_tde.example mssql-farjz9tz

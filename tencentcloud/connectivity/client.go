@@ -45,6 +45,7 @@ import (
 	cdwch "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwch/v20200915"
 	cdwdoris "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwdoris/v20211228"
 	cdwpg "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwpg/v20201230"
+	cetcd "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd/v20220325"
 	cfs "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cfs/v20190719"
 	cfw "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cfw/v20190904"
 	chdfs "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/chdfs/v20201112"
@@ -62,6 +63,7 @@ import (
 	cwp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cwp/v20180228"
 	cynosdb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cynosdb/v20190107"
 	dasb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dasb/v20191018"
+	databuddyv20260715 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/databuddy/v20260715"
 	dayu "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dayu/v20180709"
 	dbbrain "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dbbrain/v20210527"
 	dbdcv20201029 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dbdc/v20201029"
@@ -119,6 +121,7 @@ import (
 	tem "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tem/v20210701"
 	teo "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/teo/v20220901"
 	thpc "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/thpc/v20230321"
+	tionev20211111 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tione/v20211111"
 	tkev20180525 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke/v20180525"
 	tkev20220501 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke/v20220501"
 	tokenhubv20260322 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tokenhub/v20260322"
@@ -237,6 +240,7 @@ type TencentCloudClient struct {
 	captchaConn           *captchaintl.Client
 	wedataConn            *wedata.Client
 	wedatav20250806Conn   *wedatav20250806.Client
+	cetcdv20220325Conn    *cetcd.Client
 	albv20251030Conn      *albv20251030.Client
 	wafConn               *waf.Client
 	cfwConn               *cfw.Client
@@ -254,6 +258,7 @@ type TencentCloudClient struct {
 	cdwdorisConn          *cdwdoris.Client
 	controlcenterConn     *controlcenter.Client
 	thpcConn              *thpc.Client
+	tionev20211111Conn    *tionev20211111.Client
 	tokenhubv20260322Conn *tokenhubv20260322.Client
 	//omit nil client
 	omitNilConn                 *common.Client
@@ -290,6 +295,7 @@ type TencentCloudClient struct {
 	vcubev20220410Conn          *vcubev20220410.Client
 	advisorv20200721Conn        *advisorv20200721.Client
 	tdmysqlv20211122Conn        *tdmysqlv20211122.Client
+	databuddyv20260715Conn      *databuddyv20260715.Client
 }
 
 // NewClientProfile returns a new ClientProfile
@@ -1838,6 +1844,18 @@ func (me *TencentCloudClient) UseWedataV20250806Client() *wedatav20250806.Client
 	return me.wedatav20250806Conn
 }
 
+// UseCetcdV20220325Client return CETCD client for service
+func (me *TencentCloudClient) UseCetcdV20220325Client() *cetcd.Client {
+	if me.cetcdv20220325Conn != nil {
+		return me.cetcdv20220325Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.cetcdv20220325Conn, _ = cetcd.NewClient(me.Credential, me.Region, cpf)
+	me.cetcdv20220325Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.cetcdv20220325Conn
+}
+
 // UseAlbV20251030Client return ALB client for service
 func (me *TencentCloudClient) UseAlbV20251030Client() *albv20251030.Client {
 	if me.albv20251030Conn != nil {
@@ -2506,6 +2524,18 @@ func (me *TencentCloudClient) UseTdmysqlV20211122Client() *tdmysqlv20211122.Clie
 	return me.tdmysqlv20211122Conn
 }
 
+// UseDatabuddyV20260715Client return DataBuddy client for service
+func (me *TencentCloudClient) UseDatabuddyV20260715Client() *databuddyv20260715.Client {
+	if me.databuddyv20260715Conn != nil {
+		return me.databuddyv20260715Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.databuddyv20260715Conn, _ = databuddyv20260715.NewClient(me.Credential, me.Region, cpf)
+	me.databuddyv20260715Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.databuddyv20260715Conn
+}
+
 // UseTokenhubV20260322Client return TokenHub client for service
 func (me *TencentCloudClient) UseTokenhubV20260322Client() *tokenhubv20260322.Client {
 	if me.tokenhubv20260322Conn != nil {
@@ -2516,4 +2546,16 @@ func (me *TencentCloudClient) UseTokenhubV20260322Client() *tokenhubv20260322.Cl
 	me.tokenhubv20260322Conn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.tokenhubv20260322Conn
+}
+
+// UseTioneV20211111Client return TIONE client for service
+func (me *TencentCloudClient) UseTioneV20211111Client() *tionev20211111.Client {
+	if me.tionev20211111Conn != nil {
+		return me.tionev20211111Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.tionev20211111Conn, _ = tionev20211111.NewClient(me.Credential, me.Region, cpf)
+	me.tionev20211111Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.tionev20211111Conn
 }
