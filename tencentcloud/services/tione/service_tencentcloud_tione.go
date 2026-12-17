@@ -2,6 +2,7 @@ package tione
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -13,6 +14,16 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
 	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
+)
+
+const (
+	// TioneModelServiceActionStop is the ModifyModelService ServiceAction that
+	// stops a running model service.
+	TioneModelServiceActionStop = "STOP"
+
+	// TioneModelServiceStatusStopped is the DescribeModelService Status value
+	// reported once a model service has been stopped.
+	TioneModelServiceStatusStopped = "Stopped"
 )
 
 // NewTioneService returns a TioneService bound to the given client.
@@ -235,6 +246,103 @@ func (me *TioneService) WaitTioneModelServiceResult(ctx context.Context, service
 			return resource.NonRetryableError(fmt.Errorf("model service %s failed with status %s", serviceId, status))
 		default:
 			return resource.RetryableError(fmt.Errorf("model service %s status is %s, waiting for Normal", serviceId, status))
+		}
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, model service[%s], reason[%s]\n", logId, request.GetAction(), serviceId, err.Error())
+	}
+
+	return
+}
+
+// StopTioneModelService stops a running model service so that it can be
+// deleted: a running service cannot be deleted, so ModifyModelService is
+// called with ServiceAction "STOP" and the caller waits until
+// DescribeModelService reports the Stopped status. A service that is already
+// stopped (or already gone) is left untouched.
+func (me *TioneService) StopTioneModelService(ctx context.Context, serviceId, tiProjectId, serviceCategory string, timeout time.Duration) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	describeRequest := tionev20211111.NewDescribeModelServiceRequest()
+	describeRequest.ServiceId = fwHelper.String(serviceId)
+	if tiProjectId != "" {
+		describeRequest.TiProjectId = fwHelper.String(tiProjectId)
+	}
+	if serviceCategory != "" {
+		describeRequest.ServiceCategory = fwHelper.String(serviceCategory)
+	}
+
+	service, err := me.DescribeModelService(ctx, describeRequest)
+	if err != nil {
+		if errors.Is(err, fwHelper.ErrNotFound) {
+			// Already gone: nothing left to stop.
+			return nil
+		}
+		return
+	}
+	if service == nil || fwHelper.StringOrEmpty(service.Status) == TioneModelServiceStatusStopped {
+		return nil
+	}
+
+	modifyModelServiceRequest := tionev20211111.NewModifyModelServiceRequest()
+	modifyModelServiceRequest.ServiceId = fwHelper.String(serviceId)
+	if tiProjectId != "" {
+		modifyModelServiceRequest.TiProjectId = fwHelper.String(tiProjectId)
+	}
+	modifyModelServiceRequest.ServiceAction = fwHelper.String(TioneModelServiceActionStop)
+	if err = me.ModifyModelService(ctx, modifyModelServiceRequest); err != nil {
+		return
+	}
+
+	err = me.waitTioneModelServiceStopped(ctx, serviceId, tiProjectId, serviceCategory, timeout)
+	if err != nil {
+		log.Printf("[CRITAL]%s stop model service[%s] failed, reason[%s]\n", logId, serviceId, err.Error())
+	}
+
+	return
+}
+
+// waitTioneModelServiceStopped polls DescribeModelService until the model
+// service reaches the Stopped status, which is the terminal status of a
+// ServiceAction "STOP" update.
+func (me *TioneService) waitTioneModelServiceStopped(ctx context.Context, serviceId, tiProjectId, serviceCategory string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tionev20211111.NewDescribeModelServiceRequest()
+	)
+	request.ServiceId = fwHelper.String(serviceId)
+	if tiProjectId != "" {
+		request.TiProjectId = fwHelper.String(tiProjectId)
+	}
+	if serviceCategory != "" {
+		request.ServiceCategory = fwHelper.String(serviceCategory)
+	}
+
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTioneV20211111Client().DescribeModelService(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe model service failed, Response is nil."))
+		}
+
+		if response.Response.Service == nil {
+			// Deleted while waiting: there is nothing left to stop.
+			return nil
+		}
+
+		status := fwHelper.StringOrEmpty(response.Response.Service.Status)
+		switch status {
+		case TioneModelServiceStatusStopped:
+			return nil
+		case "CREATE_FAILED", "TIMEOUT_EXCEPTION", "Abnormal":
+			return resource.NonRetryableError(fmt.Errorf("model service %s failed with status %s while stopping", serviceId, status))
+		default:
+			return resource.RetryableError(fmt.Errorf("model service %s status is %s, waiting for Stopped", serviceId, status))
 		}
 	})
 

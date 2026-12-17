@@ -1,5 +1,5 @@
 ---
-subcategory: "TI-ONE(tione)"
+subcategory: "TencentCloud TI-ONE(tione)"
 layout: "tencentcloud"
 page_title: "TencentCloud: tencentcloud_tione_model_service"
 sidebar_current: "docs-tencentcloud-resource-tione_model_service"
@@ -455,7 +455,10 @@ This resource interacts with the following TencentCloud APIs:
   - [DescribeModelService](https://www.tencentcloud.com/search/?wd=DescribeModelService&type=document&lang=en)
   - [ModifyModelService](https://www.tencentcloud.com/search/?wd=ModifyModelService&type=document&lang=en)
   - [ModifyServiceGroupWeights](https://www.tencentcloud.com/search/?wd=ModifyServiceGroupWeights&type=document&lang=en)
-* Delete: [DeleteModelService](https://www.tencentcloud.com/search/?wd=DeleteModelService&type=document&lang=en)
+* Delete:
+  - [DeleteModelService](https://www.tencentcloud.com/search/?wd=DeleteModelService&type=document&lang=en)
+  - [DescribeModelService](https://www.tencentcloud.com/search/?wd=DescribeModelService&type=document&lang=en)
+  - [ModifyModelService](https://www.tencentcloud.com/search/?wd=ModifyModelService&type=document&lang=en)
 
 ## Import
 

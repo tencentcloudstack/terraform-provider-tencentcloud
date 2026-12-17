@@ -17,6 +17,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
@@ -847,10 +849,12 @@ var tioneModelServiceResourceInfoAttributes = map[string]schema.Attribute{
 	},
 	"real_gpu": schema.Int64Attribute{
 		Optional:    true,
+		Computed:    true,
 		Description: "It is not required for creation or update operations. This field is used for display only.The actual GPU card resources for postpaid instances using fractional GPU cards. This value represents the total number of actual physical GPU cards consumed.RealGpu=100 indicates the consumption of 1 GPU card. Depending on the actual instance type, this may represent: 4 instances each using a 1/4 card, 2 instances each using a 1/2 card, or 1 instance using a full card.",
 	},
 	"real_gpu_detail_set": schema.ListNestedAttribute{
 		Optional: true,
+		Computed: true,
 		NestedObject: schema.NestedAttributeObject{
 			Attributes: tioneModelServiceGpuDetailAttributes,
 		},
@@ -882,10 +886,12 @@ var tioneModelServiceResourceInfoAttributes = map[string]schema.Attribute{
 var tioneModelServiceGpuDetailAttributes = map[string]schema.Attribute{
 	"name": schema.StringAttribute{
 		Optional:    true,
+		Computed:    true,
 		Description: "GPU card type. Enumeration values: V100, A100, T4.Note: This field may return null, indicating that no valid values can be obtained.",
 	},
 	"value": schema.Int64Attribute{
 		Optional:    true,
+		Computed:    true,
 		Description: "GPU card quantity, in 1/100 cards. For example, 100 represents 1 card.Note: This field may return null, indicating that no valid values can be obtained.",
 	},
 }
@@ -1231,11 +1237,24 @@ var tioneModelServiceGatewayConfigAttributes = map[string]schema.Attribute{
 var tioneModelServiceResourceSupplyAttributeAttributes = map[string]schema.Attribute{
 	"supply_type": schema.StringAttribute{
 		Optional:    true,
+		Computed:    true,
 		Description: "Resource supply type. TIDE: tide; SPOT: spot; empty: regular pay-as-you-go.",
+		PlanModifiers: []planmodifier.String{
+			// Replacement is decided per configured leaf: an omitted Computed
+			// leaf must not force a replacement just because it is planned as
+			// unknown (e.g. when the state still holds null for it).
+			stringplanmodifier.RequiresReplaceIfConfigured(),
+			stringplanmodifier.UseStateForUnknown(),
+		},
 	},
 	"cluster_type": schema.StringAttribute{
 		Optional:    true,
+		Computed:    true,
 		Description: "Cluster type. Enumeration values: DEFAULT: default cluster; THIRD: third-party cluster. Default value: DEFAULT.",
+		PlanModifiers: []planmodifier.String{
+			stringplanmodifier.RequiresReplaceIfConfigured(),
+			stringplanmodifier.UseStateForUnknown(),
+		},
 	},
 }
 
@@ -1277,8 +1296,11 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				},
 			},
 			"service_description": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 				Description: "Service description.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"charge_type": schema.StringAttribute{
@@ -1291,65 +1313,98 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				},
 			},
 			"resource_group_id": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 				Description: "Resource group ID for yearly/monthly subscription services. The value is null for pay-as-you-go services.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"model_info": schema.SingleNestedAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
 				Attributes:  tioneModelServiceModelInfoAttributes,
 				Description: "Model information.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"image_info": schema.SingleNestedAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
 				Attributes:  tioneModelServiceImageInfoAttributes,
 				Description: "Image information.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"env": schema.ListNestedAttribute{
 				Optional: true,
 				Computed: true,
+				PlanModifiers: []planmodifier.List{
+					listplanmodifier.UseStateForUnknown(),
+				},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: tioneModelServiceEnvVarAttributes,
 				},
 				Description: "Environment variables.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"resources": schema.SingleNestedAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
 				Attributes:  tioneModelServiceResourceInfoAttributes,
 				Description: "Resource information.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"instance_type": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 				Description: "Type specifications corresponding to the postpaid instance.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"scale_mode": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 				Description: "Instance quantity adjusting mode. Defaults to manual.Supported valid values: AUTO (automatic), MANUAL (manual).Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"replicas": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Int64{
+					int64planmodifier.UseStateForUnknown(),
+				},
 				Description: "Expected number of running Pods. The instance is 0 when the stop status is reached.Corresponding relationships under different billing and scaling modes are as follows.PREPAID and POSTPAID_BY_HOUR:Corresponding number of instances in the manual scaling mode.Corresponding number of instances based on the default time-based policy in the auto-scaling mode.HYBRID_PAID: Corresponding number of instances for postpaid instances in the manual scaling mode.Corresponding number of instances under the default time-based policy for postpaid instances in the auto-scaling mode.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"horizontal_pod_autoscaler": schema.SingleNestedAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
 				Attributes:  tioneModelServiceHorizontalPodAutoscalerAttributes,
 				Description: "HPA configurations.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"log_enable": schema.BoolAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
 				Description: "Whether to enable logs.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"log_config": schema.SingleNestedAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
 				Attributes:  tioneModelServiceLogConfigAttributes,
 				Description: "Log configurations.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
@@ -1384,19 +1439,28 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 			"cron_scale_jobs": schema.ListNestedAttribute{
 				Optional: true,
 				Computed: true,
+				PlanModifiers: []planmodifier.List{
+					listplanmodifier.UseStateForUnknown(),
+				},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: tioneModelServiceCronScaleJobAttributes,
 				},
 				Description: "Scheduled scaling task.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"scale_strategy": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 				Description: "Scheduled scaling policy.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"hybrid_billing_prepaid_replicas": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Int64{
+					int64planmodifier.UseStateForUnknown(),
+				},
 				Description: "This parameter is valid when the billing mode is HYBRID_PAID, and is used to identify the number of prepaid instances in the hybrid billing mode. The default value is 1 if this parameter is left unspecified.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"create_source": schema.StringAttribute{
@@ -1409,25 +1473,37 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				},
 			},
 			"model_hot_update_enable": schema.BoolAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
 				Description: "Whether to enable hot update for the model. By default, hot update is disabled.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"scheduled_action": schema.SingleNestedAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
 				Attributes:  tioneModelServiceScheduledActionAttributes,
 				Description: "Deprecated. See the corresponding field in ServiceInfo.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"volume_mount": schema.SingleNestedAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
 				Attributes:  tioneModelServiceVolumeMountAttributes,
 				Description: "Mounting.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"service_limit": schema.SingleNestedAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
 				Attributes:  tioneModelServiceServiceLimitAttributes,
 				Description: "Deprecated. See the corresponding field in ServiceInfo.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
@@ -1439,8 +1515,11 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				},
 			},
 			"model_turbo_enable": schema.BoolAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
 				Description: "Whether to enable model acceleration, which is only valid for models in the StableDiffusion (dynamic acceleration) format.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"service_category": schema.StringAttribute{
@@ -1451,13 +1530,19 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				},
 			},
 			"command": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 				Description: "Service startup command.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"service_eip": schema.SingleNestedAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
 				Attributes:  tioneModelServiceServiceEIPAttributes,
 				Description: "Settings of enabling the TI-ONE private network to access external resources.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
@@ -1466,8 +1551,11 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				Description: "Startup command of the service, entered in base64 format. When it is configured together with Command, only this parameter takes effect.",
 			},
 			"service_port": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Int64{
+					int64planmodifier.UseStateForUnknown(),
+				},
 				Description: "Service port, with the default value of 8501.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"deploy_type": schema.StringAttribute{
@@ -1480,35 +1568,53 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				},
 			},
 			"instance_per_replicas": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Int64{
+					int64planmodifier.UseStateForUnknown(),
+				},
 				Description: "Number of instances per replica. This parameter is valid only when the deployment type is DIST. Default value: 1.Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"termination_grace_period_seconds": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Int64{
+					int64planmodifier.UseStateForUnknown(),
+				},
 				Description: "Graceful exit time limit of the service, in seconds. Default value: 30. Minimum value: 1.",
 			},
 			"pre_stop_command": schema.ListAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.List{
+					listplanmodifier.UseStateForUnknown(),
+				},
 				ElementType: types.StringType,
 				Description: "Command executed before the service instance stops. The instance ends after the command execution is completed or after the execution time exceeds the graceful exit time limit.",
 			},
 			"grpc_enable": schema.BoolAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
 				Description: "Whether to enable the gRPC port.",
 			},
 			"health_probe": schema.SingleNestedAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
 				Attributes:  tioneModelServiceHealthProbeAttributes,
 				Description: "Health probe.",
 			},
 			"rolling_update": schema.SingleNestedAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
 				Attributes:  tioneModelServiceRollingUpdateAttributes,
 				Description: "Rolling update configurations.",
 			},
@@ -1520,14 +1626,20 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 			"volume_mounts": schema.ListNestedAttribute{
 				Optional: true,
 				Computed: true,
+				PlanModifiers: []planmodifier.List{
+					listplanmodifier.UseStateForUnknown(),
+				},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: tioneModelServiceVolumeMountAttributes,
 				},
 				Description: "Batch data disk mounting configurations.",
 			},
 			"scheduling_strategy": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 				Description: "Scheduling strategy. [binpack] preferentially fills up a whole machine to avoid fragmented GPUs (default); [spread] preferentially spreads across nodes to ensure high service availability.",
 			},
 			"gateway_log_config": schema.SingleNestedAttribute{
@@ -1552,13 +1664,19 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				Attributes:  tioneModelServiceResourceSupplyAttributeAttributes,
 				Description: "Resource supply attributes (supply modes such as tide and spot). An empty value indicates regular pay-as-you-go.",
 				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.RequiresReplaceIfConfigured(),
+					// Replacement is decided on the configured leaves below, not
+					// on the object as a whole: comparing the whole object would
+					// treat a Computed leaf planned as unknown as a change and
+					// force a replacement even though nothing was configured.
 					objectplanmodifier.UseStateForUnknown(),
 				},
 			},
 			"infer_template_id": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 				Description: "Inference template ID.",
 			},
 			"priority": schema.Int64Attribute{
@@ -2456,23 +2574,21 @@ func flattenTioneModelServiceModelInfo(ctx context.Context, cloud *tionev2021111
 		}
 	}
 	merged := tioneModelServiceModelInfoModel{
-		ModelVersionId:     fwHelper.StringValueOrPrev(cloud.ModelVersionId, prevModel.ModelVersionId),
-		ModelId:            fwHelper.StringValueOrPrev(cloud.ModelId, prevModel.ModelId),
-		ModelName:          fwHelper.StringValueOrPrev(cloud.ModelName, prevModel.ModelName),
-		ModelVersion:       fwHelper.StringValueOrPrev(cloud.ModelVersion, prevModel.ModelVersion),
-		ModelSource:        fwHelper.StringValueOrPrev(cloud.ModelSource, prevModel.ModelSource),
+		ModelVersionId:     fwHelper.StringValueOrPrevEmptyAsNull(cloud.ModelVersionId, prevModel.ModelVersionId),
+		ModelId:            fwHelper.StringValueOrPrevEmptyAsNull(cloud.ModelId, prevModel.ModelId),
+		ModelName:          fwHelper.StringValueOrPrevEmptyAsNull(cloud.ModelName, prevModel.ModelName),
+		ModelVersion:       fwHelper.StringValueOrPrevEmptyAsNull(cloud.ModelVersion, prevModel.ModelVersion),
+		ModelSource:        fwHelper.StringValueOrPrevEmptyAsNull(cloud.ModelSource, prevModel.ModelSource),
 		CosPathInfo:        flattenTioneModelServiceCosPathInfo(ctx, cloud.CosPathInfo, prevModel.CosPathInfo, diags),
 		GooseFSx:           flattenTioneModelServiceGooseFSx(ctx, cloud.GooseFSx, prevModel.GooseFSx, diags),
-		AlgorithmFramework: fwHelper.StringValueOrPrev(cloud.AlgorithmFramework, prevModel.AlgorithmFramework),
-		ModelType:          fwHelper.StringValueOrPrev(cloud.ModelType, prevModel.ModelType),
-		ModelFormat:        fwHelper.StringValueOrPrev(cloud.ModelFormat, prevModel.ModelFormat),
+		AlgorithmFramework: fwHelper.StringValueOrPrevEmptyAsNull(cloud.AlgorithmFramework, prevModel.AlgorithmFramework),
+		ModelType:          fwHelper.StringValueOrPrevEmptyAsNull(cloud.ModelType, prevModel.ModelType),
+		ModelFormat:        fwHelper.StringValueOrPrevEmptyAsNull(cloud.ModelFormat, prevModel.ModelFormat),
 		IsPrivateModel:     fwHelper.BoolValueOrPrev(cloud.IsPrivateModel, prevModel.IsPrivateModel),
-		ModelCategory:      fwHelper.StringValueOrPrev(cloud.ModelCategory, prevModel.ModelCategory),
+		ModelCategory:      fwHelper.StringValueOrPrevEmptyAsNull(cloud.ModelCategory, prevModel.ModelCategory),
 		PublicDataSource:   flattenTioneModelServicePublicDataSourceFS(ctx, cloud.PublicDataSource, prevModel.PublicDataSource, diags),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceCosPathInfoModel returns the typed-null model for CosPathInfo.
@@ -2503,14 +2619,12 @@ func flattenTioneModelServiceCosPathInfo(ctx context.Context, cloud *tionev20211
 		}
 	}
 	merged := tioneModelServiceCosPathInfoModel{
-		Bucket:      fwHelper.StringValueOrPrev(cloud.Bucket, prevModel.Bucket),
-		Region:      fwHelper.StringValueOrPrev(cloud.Region, prevModel.Region),
+		Bucket:      fwHelper.StringValueOrPrevEmptyAsNull(cloud.Bucket, prevModel.Bucket),
+		Region:      fwHelper.StringValueOrPrevEmptyAsNull(cloud.Region, prevModel.Region),
 		Paths:       fwHelper.ListFromPointersOrPrev[string](ctx, types.StringType, cloud.Paths, prevModel.Paths, diags),
-		MountParams: fwHelper.StringValueOrPrev(cloud.MountParams, prevModel.MountParams),
+		MountParams: fwHelper.StringValueOrPrevEmptyAsNull(cloud.MountParams, prevModel.MountParams),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceGooseFSxModel returns the typed-null model for GooseFSx.
@@ -2539,12 +2653,10 @@ func flattenTioneModelServiceGooseFSx(ctx context.Context, cloud *tionev20211111
 		}
 	}
 	merged := tioneModelServiceGooseFSxModel{
-		Id:   fwHelper.StringValueOrPrev(cloud.Id, prevModel.Id),
-		Path: fwHelper.StringValueOrPrev(cloud.Path, prevModel.Path),
+		Id:   fwHelper.StringValueOrPrevEmptyAsNull(cloud.Id, prevModel.Id),
+		Path: fwHelper.StringValueOrPrevEmptyAsNull(cloud.Path, prevModel.Path),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServicePublicDataSourceFSModel returns the typed-null model for PublicDataSourceFS.
@@ -2573,12 +2685,10 @@ func flattenTioneModelServicePublicDataSourceFS(ctx context.Context, cloud *tion
 		}
 	}
 	merged := tioneModelServicePublicDataSourceFSModel{
-		DataSourceId: fwHelper.StringValueOrPrev(cloud.DataSourceId, prevModel.DataSourceId),
-		SubPath:      fwHelper.StringValueOrPrev(cloud.SubPath, prevModel.SubPath),
+		DataSourceId: fwHelper.StringValueOrPrevEmptyAsNull(cloud.DataSourceId, prevModel.DataSourceId),
+		SubPath:      fwHelper.StringValueOrPrevEmptyAsNull(cloud.SubPath, prevModel.SubPath),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceImageInfoModel returns the typed-null model for ImageInfo.
@@ -2613,18 +2723,16 @@ func flattenTioneModelServiceImageInfo(ctx context.Context, cloud *tionev2021111
 		}
 	}
 	merged := tioneModelServiceImageInfoModel{
-		ImageType:           fwHelper.StringValueOrPrev(cloud.ImageType, prevModel.ImageType),
-		ImageUrl:            fwHelper.StringValueOrPrev(cloud.ImageUrl, prevModel.ImageUrl),
-		RegistryRegion:      fwHelper.StringValueOrPrev(cloud.RegistryRegion, prevModel.RegistryRegion),
-		RegistryId:          fwHelper.StringValueOrPrev(cloud.RegistryId, prevModel.RegistryId),
+		ImageType:           fwHelper.StringValueOrPrevEmptyAsNull(cloud.ImageType, prevModel.ImageType),
+		ImageUrl:            fwHelper.StringValueOrPrevEmptyAsNull(cloud.ImageUrl, prevModel.ImageUrl),
+		RegistryRegion:      fwHelper.StringValueOrPrevEmptyAsNull(cloud.RegistryRegion, prevModel.RegistryRegion),
+		RegistryId:          fwHelper.StringValueOrPrevEmptyAsNull(cloud.RegistryId, prevModel.RegistryId),
 		AllowSaveAllContent: fwHelper.BoolValueOrPrev(cloud.AllowSaveAllContent, prevModel.AllowSaveAllContent),
-		ImageName:           fwHelper.StringValueOrPrev(cloud.ImageName, prevModel.ImageName),
+		ImageName:           fwHelper.StringValueOrPrevEmptyAsNull(cloud.ImageName, prevModel.ImageName),
 		SupportDataPipeline: fwHelper.BoolValueOrPrev(cloud.SupportDataPipeline, prevModel.SupportDataPipeline),
 		ImageSecret:         flattenTioneModelServiceImageSecret(ctx, cloud.ImageSecret, prevModel.ImageSecret, diags),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceImageSecretModel returns the typed-null model for ImageSecret.
@@ -2655,14 +2763,12 @@ func flattenTioneModelServiceImageSecret(ctx context.Context, cloud *tionev20211
 		}
 	}
 	merged := tioneModelServiceImageSecretModel{
-		KeyId:    fwHelper.StringValueOrPrev(cloud.KeyId, prevModel.KeyId),
-		Username: fwHelper.StringValueOrPrev(cloud.Username, prevModel.Username),
-		Password: fwHelper.StringValueOrPrev(cloud.Password, prevModel.Password),
-		SecretId: fwHelper.StringValueOrPrev(cloud.SecretId, prevModel.SecretId),
+		KeyId:    fwHelper.StringValueOrPrevEmptyAsNull(cloud.KeyId, prevModel.KeyId),
+		Username: fwHelper.StringValueOrPrevEmptyAsNull(cloud.Username, prevModel.Username),
+		Password: fwHelper.StringValueOrPrevEmptyAsNull(cloud.Password, prevModel.Password),
+		SecretId: fwHelper.StringValueOrPrevEmptyAsNull(cloud.SecretId, prevModel.SecretId),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceEnvVarModel returns the typed-null model for EnvVar.
@@ -2692,13 +2798,11 @@ func flattenTioneModelServiceEnvVar(ctx context.Context, cloud *tionev20211111.E
 		}
 	}
 	merged := tioneModelServiceEnvVarModel{
-		Name:      fwHelper.StringValueOrPrev(cloud.Name, prevModel.Name),
-		Value:     fwHelper.StringValueOrPrev(cloud.Value, prevModel.Value),
+		Name:      fwHelper.StringValueOrPrevEmptyAsNull(cloud.Name, prevModel.Name),
+		Value:     fwHelper.StringValueOrPrevEmptyAsNull(cloud.Value, prevModel.Value),
 		IsPrivate: fwHelper.BoolValueOrPrev(cloud.IsPrivate, prevModel.IsPrivate),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // flattenTioneModelServiceEnvVarList converts cloud EnvVar items into a list.
@@ -2770,7 +2874,7 @@ func flattenTioneModelServiceResourceInfo(ctx context.Context, cloud *tionev2021
 		Cpu:              fwHelper.Int64ValueFromUintOrPrev(cloud.Cpu, prevModel.Cpu),
 		Memory:           fwHelper.Int64ValueFromUintOrPrev(cloud.Memory, prevModel.Memory),
 		Gpu:              fwHelper.Int64ValueFromUintOrPrev(cloud.Gpu, prevModel.Gpu),
-		GpuType:          fwHelper.StringValueOrPrev(cloud.GpuType, prevModel.GpuType),
+		GpuType:          fwHelper.StringValueOrPrevEmptyAsNull(cloud.GpuType, prevModel.GpuType),
 		RealGpu:          fwHelper.Int64ValueFromUintOrPrev(cloud.RealGpu, prevModel.RealGpu),
 		RealGpuDetailSet: flattenTioneModelServiceGpuDetailList(ctx, cloud.RealGpuDetailSet, prevModel.RealGpuDetailSet, diags),
 		EnableRDMA:       fwHelper.BoolValueOrPrev(cloud.EnableRDMA, prevModel.EnableRDMA),
@@ -2779,9 +2883,7 @@ func flattenTioneModelServiceResourceInfo(ctx context.Context, cloud *tionev2021
 		DataDisk:         fwHelper.Int64ValueFromUintOrPrev(cloud.DataDisk, prevModel.DataDisk),
 		Rdma:             fwHelper.Int64ValueFromUintOrPrev(cloud.Rdma, prevModel.Rdma),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceGpuDetailModel returns the typed-null model for GpuDetail.
@@ -2810,12 +2912,10 @@ func flattenTioneModelServiceGpuDetail(ctx context.Context, cloud *tionev2021111
 		}
 	}
 	merged := tioneModelServiceGpuDetailModel{
-		Name:  fwHelper.StringValueOrPrev(cloud.Name, prevModel.Name),
+		Name:  fwHelper.StringValueOrPrevEmptyAsNull(cloud.Name, prevModel.Name),
 		Value: fwHelper.Int64ValueFromUintOrPrev(cloud.Value, prevModel.Value),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // flattenTioneModelServiceGpuDetailList converts cloud GpuDetail items into a list.
@@ -2884,9 +2984,7 @@ func flattenTioneModelServiceHorizontalPodAutoscaler(ctx context.Context, cloud 
 		ScaleUpStabilizationWindowSeconds:   fwHelper.Int64ValueOrPrev(cloud.ScaleUpStabilizationWindowSeconds, prevModel.ScaleUpStabilizationWindowSeconds),
 		ScaleDownStabilizationWindowSeconds: fwHelper.Int64ValueOrPrev(cloud.ScaleDownStabilizationWindowSeconds, prevModel.ScaleDownStabilizationWindowSeconds),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceOptionModel returns the typed-null model for Option.
@@ -2915,12 +3013,10 @@ func flattenTioneModelServiceOption(ctx context.Context, cloud *tionev20211111.O
 		}
 	}
 	merged := tioneModelServiceOptionModel{
-		Name:  fwHelper.StringValueOrPrev(cloud.Name, prevModel.Name),
+		Name:  fwHelper.StringValueOrPrevEmptyAsNull(cloud.Name, prevModel.Name),
 		Value: fwHelper.Int64ValueOrPrev(cloud.Value, prevModel.Value),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // flattenTioneModelServiceOptionList converts cloud Option items into a list.
@@ -2980,12 +3076,10 @@ func flattenTioneModelServiceLogConfig(ctx context.Context, cloud *tionev2021111
 		}
 	}
 	merged := tioneModelServiceLogConfigModel{
-		LogsetId: fwHelper.StringValueOrPrev(cloud.LogsetId, prevModel.LogsetId),
-		TopicId:  fwHelper.StringValueOrPrev(cloud.TopicId, prevModel.TopicId),
+		LogsetId: fwHelper.StringValueOrPrevEmptyAsNull(cloud.LogsetId, prevModel.LogsetId),
+		TopicId:  fwHelper.StringValueOrPrevEmptyAsNull(cloud.TopicId, prevModel.TopicId),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceTagModel returns the typed-null model for Tag.
@@ -3014,12 +3108,10 @@ func flattenTioneModelServiceTag(ctx context.Context, cloud *tionev20211111.Tag,
 		}
 	}
 	merged := tioneModelServiceTagModel{
-		TagKey:   fwHelper.StringValueOrPrev(cloud.TagKey, prevModel.TagKey),
-		TagValue: fwHelper.StringValueOrPrev(cloud.TagValue, prevModel.TagValue),
+		TagKey:   fwHelper.StringValueOrPrevEmptyAsNull(cloud.TagKey, prevModel.TagKey),
+		TagValue: fwHelper.StringValueOrPrevEmptyAsNull(cloud.TagValue, prevModel.TagValue),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // flattenTioneModelServiceTagSet converts cloud Tag items into a set.
@@ -3073,16 +3165,14 @@ func flattenTioneModelServiceCronScaleJob(ctx context.Context, cloud *tionev2021
 		}
 	}
 	merged := tioneModelServiceCronScaleJobModel{
-		Schedule:       fwHelper.StringValueOrPrev(cloud.Schedule, prevModel.Schedule),
-		Name:           fwHelper.StringValueOrPrev(cloud.Name, prevModel.Name),
+		Schedule:       fwHelper.StringValueOrPrevEmptyAsNull(cloud.Schedule, prevModel.Schedule),
+		Name:           fwHelper.StringValueOrPrevEmptyAsNull(cloud.Name, prevModel.Name),
 		TargetReplicas: fwHelper.Int64ValueOrPrev(cloud.TargetReplicas, prevModel.TargetReplicas),
 		MinReplicas:    fwHelper.Int64ValueOrPrev(cloud.MinReplicas, prevModel.MinReplicas),
 		MaxReplicas:    fwHelper.Int64ValueOrPrev(cloud.MaxReplicas, prevModel.MaxReplicas),
 		ExcludeDates:   fwHelper.ListFromPointersOrPrev[string](ctx, types.StringType, cloud.ExcludeDates, prevModel.ExcludeDates, diags),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // flattenTioneModelServiceCronScaleJobList converts cloud CronScaleJob items into a list.
@@ -3143,11 +3233,9 @@ func flattenTioneModelServiceScheduledAction(ctx context.Context, cloud *tionev2
 	}
 	merged := tioneModelServiceScheduledActionModel{
 		ScheduleStop:     fwHelper.BoolValueOrPrev(cloud.ScheduleStop, prevModel.ScheduleStop),
-		ScheduleStopTime: fwHelper.StringValueOrPrev(cloud.ScheduleStopTime, prevModel.ScheduleStopTime),
+		ScheduleStopTime: fwHelper.StringValueOrPrevEmptyAsNull(cloud.ScheduleStopTime, prevModel.ScheduleStopTime),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceVolumeMountModel returns the typed-null model for VolumeMount.
@@ -3179,13 +3267,11 @@ func flattenTioneModelServiceVolumeMount(ctx context.Context, cloud *tionev20211
 	}
 	merged := tioneModelServiceVolumeMountModel{
 		CFSConfig:        flattenTioneModelServiceCFSConfig(ctx, cloud.CFSConfig, prevModel.CFSConfig, diags),
-		VolumeSourceType: fwHelper.StringValueOrPrev(cloud.VolumeSourceType, prevModel.VolumeSourceType),
-		MountPath:        fwHelper.StringValueOrPrev(cloud.MountPath, prevModel.MountPath),
+		VolumeSourceType: fwHelper.StringValueOrPrevEmptyAsNull(cloud.VolumeSourceType, prevModel.VolumeSourceType),
+		MountPath:        fwHelper.StringValueOrPrevEmptyAsNull(cloud.MountPath, prevModel.MountPath),
 		PublicDataSource: flattenTioneModelServicePublicDataSourceFS(ctx, cloud.PublicDataSource, prevModel.PublicDataSource, diags),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // flattenTioneModelServiceVolumeMountList converts cloud VolumeMount items into a list.
@@ -3248,15 +3334,13 @@ func flattenTioneModelServiceCFSConfig(ctx context.Context, cloud *tionev2021111
 		}
 	}
 	merged := tioneModelServiceCFSConfigModel{
-		Id:              fwHelper.StringValueOrPrev(cloud.Id, prevModel.Id),
-		Path:            fwHelper.StringValueOrPrev(cloud.Path, prevModel.Path),
-		MountType:       fwHelper.StringValueOrPrev(cloud.MountType, prevModel.MountType),
-		Protocol:        fwHelper.StringValueOrPrev(cloud.Protocol, prevModel.Protocol),
+		Id:              fwHelper.StringValueOrPrevEmptyAsNull(cloud.Id, prevModel.Id),
+		Path:            fwHelper.StringValueOrPrevEmptyAsNull(cloud.Path, prevModel.Path),
+		MountType:       fwHelper.StringValueOrPrevEmptyAsNull(cloud.MountType, prevModel.MountType),
+		Protocol:        fwHelper.StringValueOrPrevEmptyAsNull(cloud.Protocol, prevModel.Protocol),
 		IsPresetStorage: fwHelper.BoolValueOrPrev(cloud.IsPresetStorage, prevModel.IsPresetStorage),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceServiceLimitModel returns the typed-null model for ServiceLimit.
@@ -3292,9 +3376,7 @@ func flattenTioneModelServiceServiceLimit(ctx context.Context, cloud *tionev2021
 		EnableInstanceReqLimit: fwHelper.BoolValueOrPrev(cloud.EnableInstanceReqLimit, prevModel.EnableInstanceReqLimit),
 		InstanceReqLimit:       fwHelper.Int64ValueOrPrev(cloud.InstanceReqLimit, prevModel.InstanceReqLimit),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceServiceEIPModel returns the typed-null model for ServiceEIP.
@@ -3325,12 +3407,10 @@ func flattenTioneModelServiceServiceEIP(ctx context.Context, cloud *tionev202111
 	}
 	merged := tioneModelServiceServiceEIPModel{
 		EnableEIP: fwHelper.BoolValueOrPrev(cloud.EnableEIP, prevModel.EnableEIP),
-		VpcId:     fwHelper.StringValueOrPrev(cloud.VpcId, prevModel.VpcId),
-		SubnetId:  fwHelper.StringValueOrPrev(cloud.SubnetId, prevModel.SubnetId),
+		VpcId:     fwHelper.StringValueOrPrevEmptyAsNull(cloud.VpcId, prevModel.VpcId),
+		SubnetId:  fwHelper.StringValueOrPrevEmptyAsNull(cloud.SubnetId, prevModel.SubnetId),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceHealthProbeModel returns the typed-null model for HealthProbe.
@@ -3364,9 +3444,7 @@ func flattenTioneModelServiceHealthProbe(ctx context.Context, cloud *tionev20211
 		ReadinessProbe: flattenTioneModelServiceProbe(ctx, cloud.ReadinessProbe, prevModel.ReadinessProbe, diags),
 		StartupProbe:   flattenTioneModelServiceProbe(ctx, cloud.StartupProbe, prevModel.StartupProbe, diags),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceProbeModel returns the typed-null model for Probe.
@@ -3406,9 +3484,7 @@ func flattenTioneModelServiceProbe(ctx context.Context, cloud *tionev20211111.Pr
 		FailureThreshold:    fwHelper.Int64ValueOrPrev(cloud.FailureThreshold, prevModel.FailureThreshold),
 		SuccessThreshold:    fwHelper.Int64ValueOrPrev(cloud.SuccessThreshold, prevModel.SuccessThreshold),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceProbeActionModel returns the typed-null model for ProbeAction.
@@ -3442,11 +3518,9 @@ func flattenTioneModelServiceProbeAction(ctx context.Context, cloud *tionev20211
 		HTTPGet:    flattenTioneModelServiceHTTPGetAction(ctx, cloud.HTTPGet, prevModel.HTTPGet, diags),
 		Exec:       flattenTioneModelServiceExecAction(ctx, cloud.Exec, prevModel.Exec, diags),
 		TCPSocket:  flattenTioneModelServiceTCPSocketAction(ctx, cloud.TCPSocket, prevModel.TCPSocket, diags),
-		ActionType: fwHelper.StringValueOrPrev(cloud.ActionType, prevModel.ActionType),
+		ActionType: fwHelper.StringValueOrPrevEmptyAsNull(cloud.ActionType, prevModel.ActionType),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceHTTPGetActionModel returns the typed-null model for HTTPGetAction.
@@ -3475,12 +3549,10 @@ func flattenTioneModelServiceHTTPGetAction(ctx context.Context, cloud *tionev202
 		}
 	}
 	merged := tioneModelServiceHTTPGetActionModel{
-		Path: fwHelper.StringValueOrPrev(cloud.Path, prevModel.Path),
+		Path: fwHelper.StringValueOrPrevEmptyAsNull(cloud.Path, prevModel.Path),
 		Port: fwHelper.Int64ValueOrPrev(cloud.Port, prevModel.Port),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceExecActionModel returns the typed-null model for ExecAction.
@@ -3510,9 +3582,7 @@ func flattenTioneModelServiceExecAction(ctx context.Context, cloud *tionev202111
 	merged := tioneModelServiceExecActionModel{
 		Command: fwHelper.ListFromPointersOrPrev[string](ctx, types.StringType, cloud.Command, prevModel.Command, diags),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceTCPSocketActionModel returns the typed-null model for TCPSocketAction.
@@ -3542,9 +3612,7 @@ func flattenTioneModelServiceTCPSocketAction(ctx context.Context, cloud *tionev2
 	merged := tioneModelServiceTCPSocketActionModel{
 		Port: fwHelper.Int64ValueOrPrev(cloud.Port, prevModel.Port),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceRollingUpdateModel returns the typed-null model for RollingUpdate.
@@ -3576,9 +3644,7 @@ func flattenTioneModelServiceRollingUpdate(ctx context.Context, cloud *tionev202
 		MaxUnavailable: flattenTioneModelServiceNumOrPercent(ctx, cloud.MaxUnavailable, prevModel.MaxUnavailable, diags),
 		MaxSurge:       flattenTioneModelServiceNumOrPercent(ctx, cloud.MaxSurge, prevModel.MaxSurge, diags),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // emptyTioneModelServiceNumOrPercentModel returns the typed-null model for NumOrPercent.
@@ -3607,12 +3673,30 @@ func flattenTioneModelServiceNumOrPercent(ctx context.Context, cloud *tionev2021
 		}
 	}
 	merged := tioneModelServiceNumOrPercentModel{
-		Type:  fwHelper.StringValueOrPrev(cloud.Type, prevModel.Type),
+		Type:  fwHelper.StringValueOrPrevEmptyAsNull(cloud.Type, prevModel.Type),
 		Value: fwHelper.Int64ValueOrPrev(cloud.Value, prevModel.Value),
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
+}
+
+// tioneModelServiceFlattenObject builds a nested object from the merged model
+// and records a typed null when every leaf is null: the cloud returns an empty
+// message for unset nested objects (for example an ImageSecret whose
+// credentials are all empty), and recording {} would differ from a
+// configuration that omits the object (null) and produce a spurious
+// `{} -> null` diff.
+func tioneModelServiceFlattenObject(ctx context.Context, attrTypes map[string]attr.Type, model interface{}, diags *diag.Diagnostics) types.Object {
+	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, model)
 	diags.Append(objectDiags...)
-	return result
+	if result.IsNull() || result.IsUnknown() {
+		return result
+	}
+	for _, value := range result.Attributes() {
+		if !value.IsNull() {
+			return result
+		}
+	}
+	return types.ObjectNull(attrTypes)
 }
 
 // emptyTioneModelServiceResourceSupplyAttributeModel returns the typed-null model for ResourceSupplyAttribute.
@@ -3640,13 +3724,17 @@ func flattenTioneModelServiceResourceSupplyAttribute(ctx context.Context, cloud 
 			return types.ObjectNull(attrTypes)
 		}
 	}
-	merged := tioneModelServiceResourceSupplyAttributeModel{
-		SupplyType:  fwHelper.StringValueOrPrev(cloud.SupplyType, prevModel.SupplyType),
-		ClusterType: fwHelper.StringValueOrPrev(cloud.ClusterType, prevModel.ClusterType),
+	supplyType := types.StringValue("")
+	if cloud.SupplyType != nil {
+		supplyType = types.StringValue(*cloud.SupplyType)
+	} else if !prevModel.SupplyType.IsNull() && !prevModel.SupplyType.IsUnknown() {
+		supplyType = prevModel.SupplyType
 	}
-	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, merged)
-	diags.Append(objectDiags...)
-	return result
+	merged := tioneModelServiceResourceSupplyAttributeModel{
+		SupplyType:  supplyType,
+		ClusterType: fwHelper.StringValueOrPrevEmptyAsNull(cloud.ClusterType, prevModel.ClusterType),
+	}
+	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
 // expandTioneModelServiceWeights expands the weights list into SDK entries.
@@ -3674,6 +3762,10 @@ func expandTioneModelServiceWeights(ctx context.Context, value types.List, diags
 func buildTioneModelServiceCreateRequest(ctx context.Context, plan *TioneModelServiceResourceModel, diags *diag.Diagnostics) *tionev20211111.CreateModelServiceRequest {
 	out := tionev20211111.NewCreateModelServiceRequest()
 	out.TiProjectId = fwHelper.StringPointerFromValue(plan.TiProjectId)
+	// ServiceGroupId addresses an existing group (adding a new version to it)
+	// while ServiceGroupName names a group. Both configured values are
+	// forwarded: the API still requires ServiceGroupName when ServiceGroupId
+	// is sent (otherwise it fails with MissingParameter [ServiceGroupName]).
 	out.ServiceGroupId = fwHelper.StringPointerFromValue(plan.ServiceGroupId)
 	out.ServiceGroupName = fwHelper.StringPointerFromValue(plan.ServiceGroupName)
 	out.ServiceDescription = fwHelper.StringPointerFromValue(plan.ServiceDescription)
@@ -3691,7 +3783,15 @@ func buildTioneModelServiceCreateRequest(ctx context.Context, plan *TioneModelSe
 	out.LogConfig = expandTioneModelServiceLogConfig(ctx, plan.LogConfig, diags)
 	out.AuthorizationEnable = fwHelper.BoolPointerFromValue(plan.AuthorizationEnable)
 	out.Tags = expandTioneModelServiceTagSet(ctx, plan.Tags, diags)
-	out.NewVersion = fwHelper.BoolPointerFromValue(plan.NewVersion)
+	// Adding a version to an existing group needs NewVersion=true; without it
+	// the API falls back to the "create a new group" branch. When the caller
+	// configured service_group_id but left new_version unset, enable it so the
+	// id is honored instead of creating another group.
+	if !plan.NewVersion.IsNull() && !plan.NewVersion.IsUnknown() {
+		out.NewVersion = fwHelper.BoolPointerFromValue(plan.NewVersion)
+	} else if !plan.ServiceGroupId.IsNull() && !plan.ServiceGroupId.IsUnknown() && plan.ServiceGroupId.ValueString() != "" {
+		out.NewVersion = fwHelper.Bool(true)
+	}
 	out.CronScaleJobs = expandTioneModelServiceCronScaleJobList(ctx, plan.CronScaleJobs, diags)
 	out.ScaleStrategy = fwHelper.StringPointerFromValue(plan.ScaleStrategy)
 	out.HybridBillingPrepaidReplicas = fwHelper.Int64PointerFromValue(plan.HybridBillingPrepaidReplicas)
@@ -3881,6 +3981,83 @@ func tioneModelServiceModifyNeeded(plan, state *TioneModelServiceResourceModel) 
 	return false
 }
 
+// applyTioneModelServiceValueHasUnknown reports whether a value carries an
+// unknown somewhere inside it: the value itself, an object leaf, or a list /
+// set element.
+func applyTioneModelServiceValueHasUnknown(value attr.Value) bool {
+	if value == nil || value.IsNull() {
+		return false
+	}
+	if value.IsUnknown() {
+		return true
+	}
+	switch v := value.(type) {
+	case types.Object:
+		for _, leaf := range v.Attributes() {
+			if applyTioneModelServiceValueHasUnknown(leaf) {
+				return true
+			}
+		}
+	case types.List:
+		for _, elem := range v.Elements() {
+			if applyTioneModelServiceValueHasUnknown(elem) {
+				return true
+			}
+		}
+	case types.Set:
+		for _, elem := range v.Elements() {
+			if applyTioneModelServiceValueHasUnknown(elem) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// applyTioneModelServiceNullIfUnknown turns an unresolved unknown leaf into a
+// typed null so it can never leak into the state; known values pass through.
+func applyTioneModelServiceNullIfUnknown(value attr.Value) attr.Value {
+	if value == nil || !value.IsUnknown() {
+		return value
+	}
+	switch value.(type) {
+	case types.String:
+		return types.StringNull()
+	case types.Int64:
+		return types.Int64Null()
+	case types.Bool:
+		return types.BoolNull()
+	case types.Float64:
+		return types.Float64Null()
+	default:
+		return value
+	}
+}
+
+// applyTioneModelServiceResolveUnknownLeaves replaces unknown leaves of a
+// known planned object with the values resolved by the read-back flatten while
+// keeping known planned leaves verbatim (apply plan-equality invariant:
+// Terraform requires the final state to equal every known planned value).
+func applyTioneModelServiceResolveUnknownLeaves(ctx context.Context, plan types.Object, resolved types.Object, attrTypes map[string]attr.Type, diags *diag.Diagnostics) types.Object {
+	if resolved.IsNull() || resolved.IsUnknown() {
+		return resolved
+	}
+	planAttrs := plan.Attributes()
+	resolvedAttrs := resolved.Attributes()
+	merged := make(map[string]attr.Value, len(attrTypes))
+	for name := range attrTypes {
+		planValue := planAttrs[name]
+		if !applyTioneModelServiceValueHasUnknown(planValue) {
+			merged[name] = planValue
+			continue
+		}
+		merged[name] = applyTioneModelServiceNullIfUnknown(resolvedAttrs[name])
+	}
+	result, objectDiags := types.ObjectValue(attrTypes, merged)
+	diags.Append(objectDiags...)
+	return result
+}
+
 // applyTioneModelServiceReadBack merges the post-write read-back into the
 // PLANNED model for Create and Update: a KNOWN planned value stays verbatim,
 // and a planned UNKNOWN value adopts the cloud value.
@@ -3918,6 +4095,14 @@ func applyTioneModelServiceReadBack(ctx context.Context, plan *TioneModelService
 	}
 	if plan.Resources.IsUnknown() {
 		plan.Resources = flattenTioneModelServiceResourceInfo(ctx, serviceInfo.Resources, types.ObjectNull(TioneModelServiceResourceInfoAttrTypes()), diags)
+	} else if !plan.Resources.IsNull() && applyTioneModelServiceValueHasUnknown(plan.Resources) {
+		// resources is configured but its display-only Computed leaves
+		// (real_gpu, real_gpu_detail_set) are omitted and therefore planned
+		// unknown. Resolve them from the read-back while keeping the known
+		// planned leaves verbatim, otherwise the unknown leaks into the state
+		// ("provider still indicated an unknown value after apply").
+		resolved := flattenTioneModelServiceResourceInfo(ctx, serviceInfo.Resources, plan.Resources, diags)
+		plan.Resources = applyTioneModelServiceResolveUnknownLeaves(ctx, plan.Resources, resolved, TioneModelServiceResourceInfoAttrTypes(), diags)
 	}
 	if plan.InstanceType.IsUnknown() {
 		plan.InstanceType = fwHelper.StringPointerValueOrNull(serviceInfo.InstanceType)
@@ -4008,6 +4193,11 @@ func applyTioneModelServiceReadBack(ctx context.Context, plan *TioneModelService
 	}
 	if plan.ResourceSupplyAttribute.IsUnknown() {
 		plan.ResourceSupplyAttribute = flattenTioneModelServiceResourceSupplyAttribute(ctx, item.ResourceSupplyAttribute, types.ObjectNull(TioneModelServiceResourceSupplyAttributeAttrTypes()), diags)
+	} else if !plan.ResourceSupplyAttribute.IsNull() {
+		// The leaves are Optional+Computed: a leaf omitted from the configuration
+		// is planned unknown, so it must be resolved from the read-back before
+		// the state is persisted.
+		plan.ResourceSupplyAttribute = flattenTioneModelServiceResourceSupplyAttribute(ctx, item.ResourceSupplyAttribute, plan.ResourceSupplyAttribute, diags)
 	}
 	if plan.InferTemplateId.IsUnknown() {
 		plan.InferTemplateId = fwHelper.StringPointerValueOrNull(serviceInfo.InferTemplateId)
@@ -4496,12 +4686,30 @@ func (r *TioneModelServiceResource) Delete(ctx context.Context, req resource.Del
 	}
 
 	serviceId := state.Id.ValueString()
+	service := NewTioneService(r.Client())
+
+	timeout, timeoutDiags := state.Timeouts.Delete(ctx, defaultTioneModelServiceTimeout)
+	resp.Diagnostics.Append(timeoutDiags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// A running model service cannot be deleted: stop it first through
+	// ModifyModelService(ServiceAction "STOP") and wait until it reaches the
+	// Stopped status before calling DeleteModelService.
+	if err := service.StopTioneModelService(ctx, serviceId, state.TiProjectId.ValueString(), state.ServiceCategory.ValueString(), timeout); err != nil {
+		resp.Diagnostics.AddError(
+			"Error stopping TI-ONE model service before delete",
+			fmt.Sprintf("stopping model service %s failed: %v", serviceId, err),
+		)
+		return
+	}
+
 	deleteModelServiceRequest := tionev20211111.NewDeleteModelServiceRequest()
 	deleteModelServiceRequest.ServiceId = fwHelper.String(serviceId)
 	deleteModelServiceRequest.TiProjectId = fwHelper.StringPointerFromValue(state.TiProjectId)
 	deleteModelServiceRequest.ServiceCategory = fwHelper.StringPointerFromValue(state.ServiceCategory)
 
-	service := NewTioneService(r.Client())
 	if err := service.DeleteModelService(ctx, deleteModelServiceRequest); err != nil {
 		resp.Diagnostics.AddError(
 			"Error deleting TI-ONE model service",
