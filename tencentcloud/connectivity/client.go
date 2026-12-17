@@ -258,6 +258,7 @@ type TencentCloudClient struct {
 	cdwdorisConn          *cdwdoris.Client
 	controlcenterConn     *controlcenter.Client
 	thpcConn              *thpc.Client
+	tionev20211111Conn    *tionev20211111.Client
 	tokenhubv20260322Conn *tokenhubv20260322.Client
 	//omit nil client
 	omitNilConn                 *common.Client
@@ -295,7 +296,6 @@ type TencentCloudClient struct {
 	advisorv20200721Conn        *advisorv20200721.Client
 	tdmysqlv20211122Conn        *tdmysqlv20211122.Client
 	databuddyv20260715Conn      *databuddyv20260715.Client
-	tionev20211111Conn          *tionev20211111.Client
 }
 
 // NewClientProfile returns a new ClientProfile
@@ -2536,18 +2536,6 @@ func (me *TencentCloudClient) UseDatabuddyV20260715Client() *databuddyv20260715.
 	return me.databuddyv20260715Conn
 }
 
-// UseTioneV20211111Client return TI-ONE client for service
-func (me *TencentCloudClient) UseTioneV20211111Client() *tionev20211111.Client {
-	if me.tionev20211111Conn != nil {
-		return me.tionev20211111Conn
-	}
-	cpf := me.NewClientProfile(300)
-	me.tionev20211111Conn, _ = tionev20211111.NewClient(me.Credential, me.Region, cpf)
-	me.tionev20211111Conn.WithHttpTransport(&LogRoundTripper{})
-
-	return me.tionev20211111Conn
-}
-
 // UseTokenhubV20260322Client return TokenHub client for service
 func (me *TencentCloudClient) UseTokenhubV20260322Client() *tokenhubv20260322.Client {
 	if me.tokenhubv20260322Conn != nil {
@@ -2558,4 +2546,16 @@ func (me *TencentCloudClient) UseTokenhubV20260322Client() *tokenhubv20260322.Cl
 	me.tokenhubv20260322Conn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.tokenhubv20260322Conn
+}
+
+// UseTioneV20211111Client return TIONE client for service
+func (me *TencentCloudClient) UseTioneV20211111Client() *tionev20211111.Client {
+	if me.tionev20211111Conn != nil {
+		return me.tionev20211111Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.tionev20211111Conn, _ = tionev20211111.NewClient(me.Credential, me.Region, cpf)
+	me.tionev20211111Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.tionev20211111Conn
 }

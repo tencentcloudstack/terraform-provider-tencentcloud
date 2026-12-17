@@ -2104,6 +2104,13 @@ tencentcloud_tdmysql_dbs_backup_policy_config
 tencentcloud_tdmysql_user
 tencentcloud_tdmysql_user_privilege_config
 
+TencentCloud TI-ONE(tione)
+Data Source
+tencentcloud_tione_images
+
+Resource
+tencentcloud_tione_model_service
+
 TencentDB for DBbrain(dbbrain)
 Data Source
 tencentcloud_dbbrain_sql_filters
@@ -3002,6 +3009,3 @@ DataBuddy(databuddy)
 Resource
 tencentcloud_databuddy_analysis_space
 
-TI-ONE(tione)
-Resource
-tencentcloud_tione_model_service
