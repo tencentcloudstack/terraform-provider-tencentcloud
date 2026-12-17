@@ -92,6 +92,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_tdmysql_dbs_backup_policy_config":     tdmysql.NewTdmysqlDbsBackupPolicyConfigResource,
 	"tencentcloud_tdmysql_user":                         tdmysql.NewTdmysqlUserResource,
 	"tencentcloud_tdmysql_user_privilege_config":        tdmysql.NewTdmysqlUserPrivilegeConfigResource,
+	"tencentcloud_tione_training_task":                  tione.NewTioneTrainingTaskResource,
 	"tencentcloud_tokenhub_api_key":                     tokenhub.NewTokenhubApiKeyResource,
 }
 
