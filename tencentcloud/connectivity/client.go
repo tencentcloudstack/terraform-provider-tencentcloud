@@ -2139,18 +2139,6 @@ func (me *TencentCloudClient) UseThpcV20230321Client() *thpc.Client {
 	return me.thpcConn
 }
 
-// UseTioneV20211111Client return TIONE client for service
-func (me *TencentCloudClient) UseTioneV20211111Client() *tionev20211111.Client {
-	if me.tionev20211111Conn != nil {
-		return me.tionev20211111Conn
-	}
-	cpf := me.NewClientProfile(300)
-	me.tionev20211111Conn, _ = tionev20211111.NewClient(me.Credential, me.Region, cpf)
-	me.tionev20211111Conn.WithHttpTransport(&LogRoundTripper{})
-
-	return me.tionev20211111Conn
-}
-
 // UseEmrV20190103Client return EMR client for service
 func (me *TencentCloudClient) UseEmrV20190103Client() *emr.Client {
 	if me.emrv20190103Conn != nil {
@@ -2558,4 +2546,16 @@ func (me *TencentCloudClient) UseTokenhubV20260322Client() *tokenhubv20260322.Cl
 	me.tokenhubv20260322Conn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.tokenhubv20260322Conn
+}
+
+// UseTioneV20211111Client return TIONE client for service
+func (me *TencentCloudClient) UseTioneV20211111Client() *tionev20211111.Client {
+	if me.tionev20211111Conn != nil {
+		return me.tionev20211111Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.tionev20211111Conn, _ = tionev20211111.NewClient(me.Credential, me.Region, cpf)
+	me.tionev20211111Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.tionev20211111Conn
 }
