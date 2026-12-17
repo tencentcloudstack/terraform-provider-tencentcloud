@@ -35,24 +35,24 @@ import (
 // cache). A resource without ResourceWithImportState is rejected by Terraform with a
 // clear "does not support import" error instead of silently destroying the cache.
 var (
-	_ resource.ResourceWithConfigure = &TkeImageCacheResource{}
+	_ resource.ResourceWithConfigure = &KubernetesImageCacheResource{}
 )
 
-// NewTkeImageCacheResource is the factory referenced by
+// NewKubernetesImageCacheResource is the factory referenced by
 // tencentcloud/framework/registry.go to register this resource.
-func NewTkeImageCacheResource() resource.Resource {
-	return &TkeImageCacheResource{}
+func NewKubernetesImageCacheResource() resource.Resource {
+	return &KubernetesImageCacheResource{}
 }
 
-// TkeImageCacheResource implements resource.Resource for
-// tencentcloud_tke_image_cache.
-type TkeImageCacheResource struct {
+// KubernetesImageCacheResource implements resource.Resource for
+// tencentcloud_kubernetes_image_cache.
+type KubernetesImageCacheResource struct {
 	fw.ResourceWithConfigure
 }
 
-// TkeImageCacheResourceModel maps the schema attributes; each attribute
+// KubernetesImageCacheResourceModel maps the schema attributes; each attribute
 // appears exactly once.
-type TkeImageCacheResourceModel struct {
+type KubernetesImageCacheResourceModel struct {
 	Id types.String `tfsdk:"id"`
 
 	Timeouts timeouts.Value `tfsdk:"timeouts"`
@@ -84,8 +84,8 @@ type TkeImageCacheResourceModel struct {
 	Events          types.List   `tfsdk:"events"`
 }
 
-// TkeImageCacheEventModel maps one element of events.
-type TkeImageCacheEventModel struct {
+// KubernetesImageCacheEventModel maps one element of events.
+type KubernetesImageCacheEventModel struct {
 	ImageCacheId   types.String `tfsdk:"image_cache_id"`
 	Type           types.String `tfsdk:"type"`
 	Reason         types.String `tfsdk:"reason"`
@@ -94,37 +94,37 @@ type TkeImageCacheEventModel struct {
 	LastTimestamp  types.String `tfsdk:"last_timestamp"`
 }
 
-// TkeImageCacheImageRegistryCredentialModel maps one element of
+// KubernetesImageCacheImageRegistryCredentialModel maps one element of
 // image_registry_credentials.
-type TkeImageCacheImageRegistryCredentialModel struct {
+type KubernetesImageCacheImageRegistryCredentialModel struct {
 	Server   types.String `tfsdk:"server"`
 	Username types.String `tfsdk:"username"`
 	Password types.String `tfsdk:"password"`
 	Name     types.String `tfsdk:"name"`
 }
 
-// TkeImageCacheTagModel maps one element of tags.
-type TkeImageCacheTagModel struct {
+// KubernetesImageCacheTagModel maps one element of tags.
+type KubernetesImageCacheTagModel struct {
 	Key   types.String `tfsdk:"key"`
 	Value types.String `tfsdk:"value"`
 }
 
-// TkeImageCacheAutoCreateEipAttributeModel maps auto_create_eip_attribute.
-type TkeImageCacheAutoCreateEipAttributeModel struct {
+// KubernetesImageCacheAutoCreateEipAttributeModel maps auto_create_eip_attribute.
+type KubernetesImageCacheAutoCreateEipAttributeModel struct {
 	DeletePolicy            types.String `tfsdk:"delete_policy"`
 	InternetServiceProvider types.String `tfsdk:"internet_service_provider"`
 	InternetMaxBandwidthOut types.Int64  `tfsdk:"internet_max_bandwidth_out"`
 }
 
-func (r *TkeImageCacheResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = "tencentcloud_tke_image_cache"
+func (r *KubernetesImageCacheResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = "tencentcloud_kubernetes_image_cache"
 }
 
-func (r *TkeImageCacheResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (r *KubernetesImageCacheResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Provides a resource to manage a TKE image cache.",
+		Description: "Provides a resource to manage a Kubernetes image cache.",
 		Blocks: map[string]schema.Block{
-			"timeouts": tkeImageCacheTimeoutsBlock(ctx),
+			"timeouts": kubernetesImageCacheTimeoutsBlock(ctx),
 		},
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -178,7 +178,7 @@ func (r *TkeImageCacheResource) Schema(ctx context.Context, _ resource.SchemaReq
 				Optional:    true,
 				Description: "Array of image registry credentials. UpdateImageCache accepts it as well, so a change is applied in place. Every update re-sends the configured credentials (the cloud clears any list an update request omits). Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource (which recreates the billed image cache build instance and snapshot).",
 				PlanModifiers: []planmodifier.List{
-					tkeImageCacheListClearReplaces{},
+					kubernetesImageCacheListClearReplaces{},
 				},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
@@ -302,7 +302,7 @@ func (r *TkeImageCacheResource) Schema(ctx context.Context, _ resource.SchemaReq
 				Optional:    true,
 				Description: "Tencent Cloud tags. UpdateImageCache accepts them as well, so a change is applied in place. Every update re-sends the configured tags (the cloud clears any list an update request omits). Clearing the list is not supported by UpdateImageCache, so removing the configuration forces replacement of the resource (which recreates the billed image cache build instance and snapshot).",
 				PlanModifiers: []planmodifier.List{
-					tkeImageCacheListClearReplaces{},
+					kubernetesImageCacheListClearReplaces{},
 				},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
@@ -381,17 +381,17 @@ func (r *TkeImageCacheResource) Schema(ctx context.Context, _ resource.SchemaReq
 	}
 }
 
-// defaultTkeImageCacheAsyncTimeout is the built-in maximum duration to wait for
+// defaultKubernetesImageCacheAsyncTimeout is the built-in maximum duration to wait for
 // the image cache to become Ready (a create moves Pending -> Ready, an update
 // moves Updating -> Ready; real deployments take minutes) when the practitioner
 // does not override it through the `timeouts` block.
-const defaultTkeImageCacheAsyncTimeout = 30 * time.Minute
+const defaultKubernetesImageCacheAsyncTimeout = 30 * time.Minute
 
-// tkeImageCacheTimeoutsBlock builds the `timeouts` block from the official
+// kubernetesImageCacheTimeoutsBlock builds the `timeouts` block from the official
 // terraform-plugin-framework-timeouts module. That module leaves the block
 // itself undescribed (only the attributes carry descriptions), so the block
 // description is restored here to keep the schema self-explanatory.
-func tkeImageCacheTimeoutsBlock(ctx context.Context) schema.Block {
+func kubernetesImageCacheTimeoutsBlock(ctx context.Context) schema.Block {
 	block := timeouts.Block(ctx, timeouts.Opts{
 		Create:            true,
 		Update:            true,
@@ -409,8 +409,8 @@ func tkeImageCacheTimeoutsBlock(ctx context.Context) schema.Block {
 }
 
 // Create handles `terraform apply` for new resources.
-func (r *TkeImageCacheResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan TkeImageCacheResourceModel
+func (r *KubernetesImageCacheResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan KubernetesImageCacheResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -422,16 +422,16 @@ func (r *TkeImageCacheResource) Create(ctx context.Context, req resource.CreateR
 	createImageCacheRequest.VpcId = fwHelper.StringPointerFromValue(plan.VpcId)
 	createImageCacheRequest.ImageCacheName = fwHelper.StringPointerFromValue(plan.ImageCacheName)
 	createImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromSet[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
-	createImageCacheRequest.ImageRegistryCredentials = tkeImageCacheExpandCredentials(ctx, plan.ImageRegistryCredentials, &resp.Diagnostics)
+	createImageCacheRequest.ImageRegistryCredentials = kubernetesImageCacheExpandCredentials(ctx, plan.ImageRegistryCredentials, &resp.Diagnostics)
 	createImageCacheRequest.ExistedEipId = fwHelper.StringPointerFromValue(plan.ExistedEipId)
 	createImageCacheRequest.AutoCreateEip = fwHelper.BoolPointerFromValue(plan.AutoCreateEip)
-	createImageCacheRequest.AutoCreateEipAttribute = tkeImageCacheExpandAutoCreateEipAttribute(ctx, plan.AutoCreateEipAttribute, &resp.Diagnostics)
+	createImageCacheRequest.AutoCreateEipAttribute = kubernetesImageCacheExpandAutoCreateEipAttribute(ctx, plan.AutoCreateEipAttribute, &resp.Diagnostics)
 	createImageCacheRequest.ImageCacheSize = fwHelper.Uint64PointerFromValue(plan.ImageCacheSize)
 	createImageCacheRequest.RetentionDays = fwHelper.Uint64PointerFromValue(plan.RetentionDays)
 	createImageCacheRequest.RegistrySkipVerifyList = fwHelper.PointersFromSet[string](ctx, plan.RegistrySkipVerifyList, &resp.Diagnostics)
 	createImageCacheRequest.RegistryHttpEndPointList = fwHelper.PointersFromSet[string](ctx, plan.RegistryHttpEndPointList, &resp.Diagnostics)
 	createImageCacheRequest.ResolveConfig = fwHelper.StringPointerFromValue(plan.ResolveConfig)
-	createImageCacheRequest.Tags = tkeImageCacheExpandTags(ctx, plan.Tags, &resp.Diagnostics)
+	createImageCacheRequest.Tags = kubernetesImageCacheExpandTags(ctx, plan.Tags, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -440,7 +440,7 @@ func (r *TkeImageCacheResource) Create(ctx context.Context, req resource.CreateR
 
 	// The timeout is resolved BEFORE the write API so a malformed duration
 	// fails the apply without any cloud-side effect.
-	timeout, timeoutDiags := plan.Timeouts.Create(ctx, defaultTkeImageCacheAsyncTimeout)
+	timeout, timeoutDiags := plan.Timeouts.Create(ctx, defaultKubernetesImageCacheAsyncTimeout)
 	resp.Diagnostics.Append(timeoutDiags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -449,7 +449,7 @@ func (r *TkeImageCacheResource) Create(ctx context.Context, req resource.CreateR
 	imageCacheId, err := service.CreateImageCache(ctx, createImageCacheRequest)
 	if err != nil {
 		resp.Diagnostics.AddError(
-			"Error creating TKE image cache",
+			"Error creating Kubernetes image cache",
 			fmt.Sprintf("CreateImageCache failed: %v", err),
 		)
 
@@ -459,7 +459,7 @@ func (r *TkeImageCacheResource) Create(ctx context.Context, req resource.CreateR
 	// Never write an empty id into state.
 	if imageCacheId == "" {
 		resp.Diagnostics.AddError(
-			"Error creating TKE image cache",
+			"Error creating Kubernetes image cache",
 			"CreateImageCache returned an empty image cache id.",
 		)
 
@@ -470,10 +470,10 @@ func (r *TkeImageCacheResource) Create(ctx context.Context, req resource.CreateR
 
 	// `plan` is normalized (unknown -> null) and persisted below only to leave
 	// a destroyable resource in state on a partial failure; the final state is
-	// written from `planned` after applyTkeImageCacheReadBack fills the
+	// written from `planned` after applyKubernetesImageCacheReadBack fills the
 	// unknowns from the read-back.
 	planned := plan
-	normalizeTkeImageCacheComputedUnknowns(&plan)
+	normalizeKubernetesImageCacheComputedUnknowns(&plan)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
@@ -484,9 +484,9 @@ func (r *TkeImageCacheResource) Create(ctx context.Context, req resource.CreateR
 	// cloud rejects operations on a cache that is not Ready yet. Wait for Ready
 	// BEFORE the read-back so a partial failure still leaves a destroyable
 	// resource in state.
-	if err := service.WaitTkeImageCacheReady(ctx, imageCacheId, timeout); err != nil {
+	if err := service.WaitKubernetesImageCacheReady(ctx, imageCacheId, timeout); err != nil {
 		resp.Diagnostics.AddError(
-			"Error waiting for TKE image cache to be ready",
+			"Error waiting for Kubernetes image cache to be ready",
 			fmt.Sprintf("image cache %s did not become Ready: %v", imageCacheId, err),
 		)
 
@@ -498,27 +498,27 @@ func (r *TkeImageCacheResource) Create(ctx context.Context, req resource.CreateR
 
 	imageCaches, err := service.DescribeImageCaches(ctx, describeImageCachesRequest)
 	if err != nil {
-		resp.Diagnostics.AddError("Error reading TKE image cache after create", err.Error())
+		resp.Diagnostics.AddError("Error reading Kubernetes image cache after create", err.Error())
 		return
 	}
 
-	item := findTkeImageCache(imageCaches, imageCacheId)
+	item := findKubernetesImageCache(imageCaches, imageCacheId)
 	if item == nil {
 		resp.Diagnostics.AddError(
-			"TKE image cache not readable after create",
+			"Kubernetes image cache not readable after create",
 			fmt.Sprintf("image cache %s was created but cannot be read back", imageCacheId),
 		)
 
 		return
 	}
 
-	applyTkeImageCacheReadBack(ctx, &planned, item, &resp.Diagnostics)
+	applyKubernetesImageCacheReadBack(ctx, &planned, item, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &planned)...)
 }
 
 // Read handles `terraform refresh` and post-apply state refresh.
-func (r *TkeImageCacheResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state TkeImageCacheResourceModel
+func (r *KubernetesImageCacheResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state KubernetesImageCacheResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -533,37 +533,37 @@ func (r *TkeImageCacheResource) Read(ctx context.Context, req resource.ReadReque
 
 	imageCaches, err := service.DescribeImageCaches(ctx, describeImageCachesRequest)
 	if err != nil {
-		resp.Diagnostics.AddError("Error reading TKE image cache", err.Error())
+		resp.Diagnostics.AddError("Error reading Kubernetes image cache", err.Error())
 		return
 	}
 
-	item := findTkeImageCache(imageCaches, imageCacheId)
+	item := findKubernetesImageCache(imageCaches, imageCacheId)
 
 	// Confirmed "not found" on the cloud side => drop it from state so
 	// Terraform plans a recreation.
 	if item == nil {
 		resp.Diagnostics.AddWarning(
 			"Resource not found",
-			fmt.Sprintf("TKE image cache %s not found, removing from state.", imageCacheId),
+			fmt.Sprintf("Kubernetes image cache %s not found, removing from state.", imageCacheId),
 		)
 
 		resp.State.RemoveResource(ctx)
 		return
 	}
 
-	resp.Diagnostics.Append(refreshTkeImageCacheModel(ctx, &state, item)...)
+	resp.Diagnostics.Append(refreshKubernetesImageCacheModel(ctx, &state, item)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
 // Update handles in-place modifications through UpdateImageCache.
-func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan TkeImageCacheResourceModel
+func (r *KubernetesImageCacheResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan KubernetesImageCacheResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	var state TkeImageCacheResourceModel
+	var state KubernetesImageCacheResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -575,7 +575,7 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 
 	// The timeout is resolved BEFORE the write API so a malformed duration fails
 	// the apply without any cloud-side effect.
-	timeout, timeoutDiags := plan.Timeouts.Update(ctx, defaultTkeImageCacheAsyncTimeout)
+	timeout, timeoutDiags := plan.Timeouts.Update(ctx, defaultKubernetesImageCacheAsyncTimeout)
 	resp.Diagnostics.Append(timeoutDiags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -599,7 +599,7 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 	// declares. `tags` and `image_registry_credentials` are plain Optional
 	// (not Computed), which is what makes a removal plan a KNOWN null instead
 	// of "(known after apply)"; a clearing plan carries
-	// `tkeImageCacheListClearReplaces` and never reaches Update (the cloud
+	// `kubernetesImageCacheListClearReplaces` and never reaches Update (the cloud
 	// cannot clear those two lists in place).
 	//
 	// `images` is only sent when it actually changed: a rebuild is expensive
@@ -639,14 +639,14 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 		// request still cannot express it (the empty slice is dropped by the
 		// OmitEmpty encoder), so a clearing plan is routed through the
 		// common-request path below, which encodes an explicit empty array.
-		if tkeImageCacheSetIsEmpty(securityGroupPlan) {
-			emptyLists = append(emptyLists, tkeImageCacheParamSecurityGroupIds)
+		if kubernetesImageCacheSetIsEmpty(securityGroupPlan) {
+			emptyLists = append(emptyLists, kubernetesImageCacheParamSecurityGroupIds)
 		} else {
 			updateImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromSet[string](ctx, securityGroupPlan, &resp.Diagnostics)
 		}
 
 		updated = true
-	} else if !tkeImageCacheSetIsEmpty(securityGroupPlan) {
+	} else if !kubernetesImageCacheSetIsEmpty(securityGroupPlan) {
 		// Unchanged non-empty set: still sent, because the cloud clears every
 		// list omitted from an update request.
 		updateImageCacheRequest.SecurityGroupIds = fwHelper.PointersFromSet[string](ctx, securityGroupPlan, &resp.Diagnostics)
@@ -673,15 +673,15 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 	// is sent for the list. An UNKNOWN plan (creation adopt / no config) must
 	// not wipe the cloud-side list, so nothing is sent and the read-back
 	// resolves it.
-	if !plan.ImageRegistryCredentials.IsUnknown() && !tkeImageCacheListIsEmpty(plan.ImageRegistryCredentials) {
-		updateImageCacheRequest.ImageRegistryCredentials = tkeImageCacheExpandCredentials(ctx, plan.ImageRegistryCredentials, &resp.Diagnostics)
+	if !plan.ImageRegistryCredentials.IsUnknown() && !kubernetesImageCacheListIsEmpty(plan.ImageRegistryCredentials) {
+		updateImageCacheRequest.ImageRegistryCredentials = kubernetesImageCacheExpandCredentials(ctx, plan.ImageRegistryCredentials, &resp.Diagnostics)
 	}
 
 	if !plan.ImageRegistryCredentials.IsUnknown() && !plan.ImageRegistryCredentials.Equal(state.ImageRegistryCredentials) {
-		if tkeImageCacheListIsEmpty(plan.ImageRegistryCredentials) && !tkeImageCacheListIsEmpty(state.ImageRegistryCredentials) {
+		if kubernetesImageCacheListIsEmpty(plan.ImageRegistryCredentials) && !kubernetesImageCacheListIsEmpty(state.ImageRegistryCredentials) {
 			resp.Diagnostics.AddAttributeError(
 				path.Root("image_registry_credentials"),
-				"Cannot clear TKE image cache credentials in place",
+				"Cannot clear Kubernetes image cache credentials in place",
 				"UpdateImageCache cannot clear image_registry_credentials: an empty list is rejected or ignored by the cloud. "+
 					"Removing the configuration requires replacing the resource.",
 			)
@@ -693,15 +693,15 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 	}
 
 	// tags: same full-state semantics as image_registry_credentials.
-	if !plan.Tags.IsUnknown() && !tkeImageCacheListIsEmpty(plan.Tags) {
-		updateImageCacheRequest.Tags = tkeImageCacheExpandTags(ctx, plan.Tags, &resp.Diagnostics)
+	if !plan.Tags.IsUnknown() && !kubernetesImageCacheListIsEmpty(plan.Tags) {
+		updateImageCacheRequest.Tags = kubernetesImageCacheExpandTags(ctx, plan.Tags, &resp.Diagnostics)
 	}
 
 	if !plan.Tags.IsUnknown() && !plan.Tags.Equal(state.Tags) {
-		if tkeImageCacheListIsEmpty(plan.Tags) && !tkeImageCacheListIsEmpty(state.Tags) {
+		if kubernetesImageCacheListIsEmpty(plan.Tags) && !kubernetesImageCacheListIsEmpty(state.Tags) {
 			resp.Diagnostics.AddAttributeError(
 				path.Root("tags"),
-				"Cannot clear TKE image cache tags in place",
+				"Cannot clear Kubernetes image cache tags in place",
 				"UpdateImageCache cannot clear tags: an empty list is rejected or ignored by the cloud. "+
 					"Removing the configuration requires replacing the resource.",
 			)
@@ -723,9 +723,9 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 		// it. The two waits share the configured timeout: what the first wait
 		// consumes is subtracted from the second, so the total wait never
 		// exceeds the `timeouts.update` value.
-		if err := service.WaitTkeImageCacheReady(ctx, imageCacheId, timeout); err != nil {
+		if err := service.WaitKubernetesImageCacheReady(ctx, imageCacheId, timeout); err != nil {
 			resp.Diagnostics.AddError(
-				"Error waiting for TKE image cache to be ready before update",
+				"Error waiting for Kubernetes image cache to be ready before update",
 				fmt.Sprintf("image cache %s is not Ready: %v", imageCacheId, err),
 			)
 
@@ -743,16 +743,16 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 
 		if err != nil {
 			resp.Diagnostics.AddError(
-				"Error updating TKE image cache",
+				"Error updating Kubernetes image cache",
 				fmt.Sprintf("UpdateImageCache failed: %v", err),
 			)
 
 			return
 		}
 
-		if err := service.WaitTkeImageCacheReady(ctx, imageCacheId, remaining); err != nil {
+		if err := service.WaitKubernetesImageCacheReady(ctx, imageCacheId, remaining); err != nil {
 			resp.Diagnostics.AddError(
-				"Error waiting for TKE image cache to be ready after update",
+				"Error waiting for Kubernetes image cache to be ready after update",
 				fmt.Sprintf("image cache %s did not become Ready: %v", imageCacheId, err),
 			)
 
@@ -765,14 +765,14 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 
 	imageCaches, err := service.DescribeImageCaches(ctx, describeImageCachesRequest)
 	if err != nil {
-		resp.Diagnostics.AddError("Error reading TKE image cache after update", err.Error())
+		resp.Diagnostics.AddError("Error reading Kubernetes image cache after update", err.Error())
 		return
 	}
 
-	item := findTkeImageCache(imageCaches, imageCacheId)
+	item := findKubernetesImageCache(imageCaches, imageCacheId)
 	if item == nil {
 		resp.Diagnostics.AddError(
-			"TKE image cache not readable after update",
+			"Kubernetes image cache not readable after update",
 			fmt.Sprintf("image cache %s was updated but cannot be read back", imageCacheId),
 		)
 
@@ -780,14 +780,14 @@ func (r *TkeImageCacheResource) Update(ctx context.Context, req resource.UpdateR
 	}
 
 	plan.Id = state.Id
-	applyTkeImageCacheReadBack(ctx, &plan, item, &resp.Diagnostics)
+	applyKubernetesImageCacheReadBack(ctx, &plan, item, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
 // Delete handles resource deletion. DeleteImageCaches is synchronous: it
 // returns no task id, so there is nothing to wait for.
-func (r *TkeImageCacheResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state TkeImageCacheResourceModel
+func (r *KubernetesImageCacheResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state KubernetesImageCacheResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -802,7 +802,7 @@ func (r *TkeImageCacheResource) Delete(ctx context.Context, req resource.DeleteR
 
 	if err := service.DeleteImageCaches(ctx, deleteImageCachesRequest); err != nil {
 		resp.Diagnostics.AddError(
-			"Error deleting TKE image cache",
+			"Error deleting Kubernetes image cache",
 			fmt.Sprintf("DeleteImageCaches failed: %v", err),
 		)
 
@@ -810,10 +810,10 @@ func (r *TkeImageCacheResource) Delete(ctx context.Context, req resource.DeleteR
 	}
 }
 
-// tkeImageCacheListIsEmpty reports whether a list value is a known empty list
+// kubernetesImageCacheListIsEmpty reports whether a list value is a known empty list
 // (null or an explicit empty list). An unknown value is not "empty": it must
 // be resolved from the read-back.
-func tkeImageCacheListIsEmpty(v types.List) bool {
+func kubernetesImageCacheListIsEmpty(v types.List) bool {
 	if v.IsUnknown() {
 		return false
 	}
@@ -821,8 +821,8 @@ func tkeImageCacheListIsEmpty(v types.List) bool {
 	return v.IsNull() || len(v.Elements()) == 0
 }
 
-// tkeImageCacheSetIsEmpty is tkeImageCacheListIsEmpty for a types.Set.
-func tkeImageCacheSetIsEmpty(v types.Set) bool {
+// kubernetesImageCacheSetIsEmpty is kubernetesImageCacheListIsEmpty for a types.Set.
+func kubernetesImageCacheSetIsEmpty(v types.Set) bool {
 	if v.IsUnknown() {
 		return false
 	}
@@ -830,7 +830,7 @@ func tkeImageCacheSetIsEmpty(v types.Set) bool {
 	return v.IsNull() || len(v.Elements()) == 0
 }
 
-// tkeImageCacheListClearReplaces forces a replacement when a user-configurable
+// kubernetesImageCacheListClearReplaces forces a replacement when a user-configurable
 // list is cleared (removed from the configuration or set to an empty list).
 // UpdateImageCache cannot clear Tags / ImageRegistryCredentials in place: the
 // typed SDK request drops an empty slice (`omitnil,omitempty` + OmitEmpty), and
@@ -842,29 +842,29 @@ func tkeImageCacheSetIsEmpty(v types.Set) bool {
 // a "clear one list" change rebuilds the billed build instance (2C4G pod) and a
 // new snapshot. Remove the whole `resource` block instead when the cache is no
 // longer needed.
-type tkeImageCacheListClearReplaces struct{}
+type kubernetesImageCacheListClearReplaces struct{}
 
-func (tkeImageCacheListClearReplaces) Description(_ context.Context) string {
+func (kubernetesImageCacheListClearReplaces) Description(_ context.Context) string {
 	return "Clearing this list is not supported by UpdateImageCache and forces replacement of the resource."
 }
 
-func (m tkeImageCacheListClearReplaces) MarkdownDescription(ctx context.Context) string {
+func (m kubernetesImageCacheListClearReplaces) MarkdownDescription(ctx context.Context) string {
 	return m.Description(ctx)
 }
 
-func (tkeImageCacheListClearReplaces) PlanModifyList(_ context.Context, req planmodifier.ListRequest, resp *planmodifier.ListResponse) {
+func (kubernetesImageCacheListClearReplaces) PlanModifyList(_ context.Context, req planmodifier.ListRequest, resp *planmodifier.ListResponse) {
 	// Only a transition away from a non-empty prior state is a clearing plan:
 	// creation (null state) and a stable null config never replace.
-	if req.PlanValue.IsUnknown() || tkeImageCacheListIsEmpty(req.StateValue) {
+	if req.PlanValue.IsUnknown() || kubernetesImageCacheListIsEmpty(req.StateValue) {
 		return
 	}
 
-	if tkeImageCacheListIsEmpty(req.PlanValue) {
+	if kubernetesImageCacheListIsEmpty(req.PlanValue) {
 		resp.RequiresReplace = true
 	}
 }
 
-// refreshTkeImageCacheModel copies cloud-owned fields into the model for READ
+// refreshKubernetesImageCacheModel copies cloud-owned fields into the model for READ
 // (refresh / import): the cloud truth is recorded and drift becomes visible.
 // It is never called from the apply path.
 //
@@ -873,7 +873,7 @@ func (tkeImageCacheListClearReplaces) PlanModifyList(_ context.Context, req plan
 // registry_http_end_point_list and resolve_config are create-only on the cloud
 // side (DescribeImageCaches does not return them), so Read keeps the
 // configured value.
-func refreshTkeImageCacheModel(ctx context.Context, m *TkeImageCacheResourceModel, item *tkev20180525.ImageCache) diag.Diagnostics {
+func refreshKubernetesImageCacheModel(ctx context.Context, m *KubernetesImageCacheResourceModel, item *tkev20180525.ImageCache) diag.Diagnostics {
 	if item == nil {
 		return nil
 	}
@@ -882,10 +882,10 @@ func refreshTkeImageCacheModel(ctx context.Context, m *TkeImageCacheResourceMode
 
 	m.ImageCacheName = fwHelper.StringValueOrPrev(item.ImageCacheName, m.ImageCacheName)
 	m.Images = fwHelper.SetFromPointersOrPrev(ctx, types.StringType, item.Images, m.Images, &diags)
-	m.ImageRegistryCredentials = tkeImageCacheFlattenCredentialsOrPrev(ctx, item.ImageRegistryCredentials, m.ImageRegistryCredentials, &diags)
+	m.ImageRegistryCredentials = kubernetesImageCacheFlattenCredentialsOrPrev(ctx, item.ImageRegistryCredentials, m.ImageRegistryCredentials, &diags)
 	m.ImageCacheSize = fwHelper.Int64ValueFromUintOrPrev(item.ImageCacheSize, m.ImageCacheSize)
 	m.RetentionDays = fwHelper.Int64ValueFromUintOrPrev(item.RetentionDays, m.RetentionDays)
-	m.Tags = tkeImageCacheFlattenTagsOrPrev(ctx, item.Tags, m.Tags, &diags)
+	m.Tags = kubernetesImageCacheFlattenTagsOrPrev(ctx, item.Tags, m.Tags, &diags)
 
 	// Cloud-owned read-only outputs: the cloud truth is recorded so
 	// `terraform console` / outputs can read them and drift becomes visible.
@@ -896,17 +896,17 @@ func refreshTkeImageCacheModel(ctx context.Context, m *TkeImageCacheResourceMode
 	m.LastMatchedTime = fwHelper.StringPointerValueOrNull(item.LastMatchedTime)
 	m.ImageCacheType = fwHelper.StringPointerValueOrNull(item.ImageCacheType)
 	m.Snapshotter = fwHelper.StringPointerValueOrNull(item.Snapshotter)
-	m.Events = tkeImageCacheFlattenEvents(ctx, item.Events, &diags)
+	m.Events = kubernetesImageCacheFlattenEvents(ctx, item.Events, &diags)
 
 	return diags
 }
 
-// applyTkeImageCacheReadBack merges the post-write read-back into the PLANNED
+// applyKubernetesImageCacheReadBack merges the post-write read-back into the PLANNED
 // model for Create and Update: a known planned value stays verbatim (never
 // adopting a diverging cloud value, which would fail the apply with
 // "inconsistent result after apply"), an unknown planned value adopts the
 // cloud value and is never persisted as unknown.
-func applyTkeImageCacheReadBack(ctx context.Context, m *TkeImageCacheResourceModel, item *tkev20180525.ImageCache, diags *diag.Diagnostics) {
+func applyKubernetesImageCacheReadBack(ctx context.Context, m *KubernetesImageCacheResourceModel, item *tkev20180525.ImageCache, diags *diag.Diagnostics) {
 	if item == nil {
 		return
 	}
@@ -924,11 +924,11 @@ func applyTkeImageCacheReadBack(ctx context.Context, m *TkeImageCacheResourceMod
 	}
 
 	if m.ImageRegistryCredentials.IsUnknown() {
-		m.ImageRegistryCredentials = tkeImageCacheFlattenCredentials(ctx, item.ImageRegistryCredentials, m.ImageRegistryCredentials, diags)
+		m.ImageRegistryCredentials = kubernetesImageCacheFlattenCredentials(ctx, item.ImageRegistryCredentials, m.ImageRegistryCredentials, diags)
 	}
 
 	if m.Tags.IsUnknown() {
-		m.Tags = tkeImageCacheFlattenTags(ctx, item.Tags, diags)
+		m.Tags = kubernetesImageCacheFlattenTags(ctx, item.Tags, diags)
 	}
 
 	// The Computed-only outputs are always unknown in the plan, so they are
@@ -940,22 +940,22 @@ func applyTkeImageCacheReadBack(ctx context.Context, m *TkeImageCacheResourceMod
 	m.LastMatchedTime = fwHelper.StringPointerValueOrNull(item.LastMatchedTime)
 	m.ImageCacheType = fwHelper.StringPointerValueOrNull(item.ImageCacheType)
 	m.Snapshotter = fwHelper.StringPointerValueOrNull(item.Snapshotter)
-	m.Events = tkeImageCacheFlattenEvents(ctx, item.Events, diags)
+	m.Events = kubernetesImageCacheFlattenEvents(ctx, item.Events, diags)
 }
 
-// tkeImageCacheFlattenEvents maps the cloud events into the model type.
-func tkeImageCacheFlattenEvents(ctx context.Context, events []*tkev20180525.ImageCacheEvent, diags *diag.Diagnostics) types.List {
+// kubernetesImageCacheFlattenEvents maps the cloud events into the model type.
+func kubernetesImageCacheFlattenEvents(ctx context.Context, events []*tkev20180525.ImageCacheEvent, diags *diag.Diagnostics) types.List {
 	if events == nil {
-		return types.ListNull(tkeImageCacheEventAttrType())
+		return types.ListNull(kubernetesImageCacheEventAttrType())
 	}
 
-	values := make([]TkeImageCacheEventModel, 0, len(events))
+	values := make([]KubernetesImageCacheEventModel, 0, len(events))
 	for _, event := range events {
 		if event == nil {
 			continue
 		}
 
-		values = append(values, TkeImageCacheEventModel{
+		values = append(values, KubernetesImageCacheEventModel{
 			ImageCacheId:   fwHelper.StringPointerValueOrNull(event.ImageCacheId),
 			Type:           fwHelper.StringPointerValueOrNull(event.Type),
 			Reason:         fwHelper.StringPointerValueOrNull(event.Reason),
@@ -965,14 +965,14 @@ func tkeImageCacheFlattenEvents(ctx context.Context, events []*tkev20180525.Imag
 		})
 	}
 
-	list, listDiags := types.ListValueFrom(ctx, tkeImageCacheEventAttrType(), values)
+	list, listDiags := types.ListValueFrom(ctx, kubernetesImageCacheEventAttrType(), values)
 	diags.Append(listDiags...)
 
 	return list
 }
 
-// tkeImageCacheEventAttrType is the framework type of one events element.
-func tkeImageCacheEventAttrType() types.ObjectType {
+// kubernetesImageCacheEventAttrType is the framework type of one events element.
+func kubernetesImageCacheEventAttrType() types.ObjectType {
 	return types.ObjectType{AttrTypes: map[string]attr.Type{
 		"image_cache_id":  types.StringType,
 		"type":            types.StringType,
@@ -983,10 +983,10 @@ func tkeImageCacheEventAttrType() types.ObjectType {
 	}}
 }
 
-// normalizeTkeImageCacheComputedUnknowns rewrites unknown attributes to null so
+// normalizeKubernetesImageCacheComputedUnknowns rewrites unknown attributes to null so
 // the model can be persisted into state before the read-back fills them with
 // the cloud-side values.
-func normalizeTkeImageCacheComputedUnknowns(m *TkeImageCacheResourceModel) {
+func normalizeKubernetesImageCacheComputedUnknowns(m *KubernetesImageCacheResourceModel) {
 	if m.ImageCacheName.IsUnknown() {
 		m.ImageCacheName = types.StringNull()
 	}
@@ -1000,11 +1000,11 @@ func normalizeTkeImageCacheComputedUnknowns(m *TkeImageCacheResourceModel) {
 	}
 
 	if m.ImageRegistryCredentials.IsUnknown() {
-		m.ImageRegistryCredentials = types.ListNull(tkeImageCacheCredentialAttrType())
+		m.ImageRegistryCredentials = types.ListNull(kubernetesImageCacheCredentialAttrType())
 	}
 
 	if m.Tags.IsUnknown() {
-		m.Tags = types.ListNull(tkeImageCacheTagAttrType())
+		m.Tags = types.ListNull(kubernetesImageCacheTagAttrType())
 	}
 
 	// Computed-only outputs: always null in the intermediate state, then the
@@ -1038,13 +1038,13 @@ func normalizeTkeImageCacheComputedUnknowns(m *TkeImageCacheResourceModel) {
 	}
 
 	if m.Events.IsUnknown() {
-		m.Events = types.ListNull(tkeImageCacheEventAttrType())
+		m.Events = types.ListNull(kubernetesImageCacheEventAttrType())
 	}
 }
 
-// tkeImageCacheCredentialAttrType is the framework type of one
+// kubernetesImageCacheCredentialAttrType is the framework type of one
 // image_registry_credentials element.
-func tkeImageCacheCredentialAttrType() types.ObjectType {
+func kubernetesImageCacheCredentialAttrType() types.ObjectType {
 	return types.ObjectType{AttrTypes: map[string]attr.Type{
 		"server":   types.StringType,
 		"username": types.StringType,
@@ -1053,22 +1053,22 @@ func tkeImageCacheCredentialAttrType() types.ObjectType {
 	}}
 }
 
-// tkeImageCacheTagAttrType is the framework type of one tags element.
-func tkeImageCacheTagAttrType() types.ObjectType {
+// kubernetesImageCacheTagAttrType is the framework type of one tags element.
+func kubernetesImageCacheTagAttrType() types.ObjectType {
 	return types.ObjectType{AttrTypes: map[string]attr.Type{
 		"key":   types.StringType,
 		"value": types.StringType,
 	}}
 }
 
-// tkeImageCacheExpandCredentials converts image_registry_credentials into the
+// kubernetesImageCacheExpandCredentials converts image_registry_credentials into the
 // SDK structure.
-func tkeImageCacheExpandCredentials(ctx context.Context, value types.List, diags *diag.Diagnostics) []*tkev20180525.ImageRegistryCredential {
+func kubernetesImageCacheExpandCredentials(ctx context.Context, value types.List, diags *diag.Diagnostics) []*tkev20180525.ImageRegistryCredential {
 	if value.IsNull() || value.IsUnknown() {
 		return nil
 	}
 
-	var items []TkeImageCacheImageRegistryCredentialModel
+	var items []KubernetesImageCacheImageRegistryCredentialModel
 	diags.Append(value.ElementsAs(ctx, &items, false)...)
 	if diags.HasError() {
 		return nil
@@ -1087,13 +1087,13 @@ func tkeImageCacheExpandCredentials(ctx context.Context, value types.List, diags
 	return credentials
 }
 
-// tkeImageCacheExpandTags converts tags into the SDK structure.
-func tkeImageCacheExpandTags(ctx context.Context, value types.List, diags *diag.Diagnostics) []*tkev20180525.Tag {
+// kubernetesImageCacheExpandTags converts tags into the SDK structure.
+func kubernetesImageCacheExpandTags(ctx context.Context, value types.List, diags *diag.Diagnostics) []*tkev20180525.Tag {
 	if value.IsNull() || value.IsUnknown() {
 		return nil
 	}
 
-	var items []TkeImageCacheTagModel
+	var items []KubernetesImageCacheTagModel
 	diags.Append(value.ElementsAs(ctx, &items, false)...)
 	if diags.HasError() {
 		return nil
@@ -1110,14 +1110,14 @@ func tkeImageCacheExpandTags(ctx context.Context, value types.List, diags *diag.
 	return tags
 }
 
-// tkeImageCacheExpandAutoCreateEipAttribute converts auto_create_eip_attribute
+// kubernetesImageCacheExpandAutoCreateEipAttribute converts auto_create_eip_attribute
 // into the SDK structure.
-func tkeImageCacheExpandAutoCreateEipAttribute(ctx context.Context, value types.Object, diags *diag.Diagnostics) *tkev20180525.EipAttribute {
+func kubernetesImageCacheExpandAutoCreateEipAttribute(ctx context.Context, value types.Object, diags *diag.Diagnostics) *tkev20180525.EipAttribute {
 	if value.IsNull() || value.IsUnknown() {
 		return nil
 	}
 
-	var item TkeImageCacheAutoCreateEipAttributeModel
+	var item KubernetesImageCacheAutoCreateEipAttributeModel
 	diags.Append(value.As(ctx, &item, basetypes.ObjectAsOptions{})...)
 	if diags.HasError() {
 		return nil
@@ -1130,10 +1130,10 @@ func tkeImageCacheExpandAutoCreateEipAttribute(ctx context.Context, value types.
 	}
 }
 
-// tkeImageCacheCredentialModelFromListElement decodes one element of a
+// kubernetesImageCacheCredentialModelFromListElement decodes one element of a
 // credentials types.List; ok is false when the element is unusable.
-func tkeImageCacheCredentialModelFromListElement(ctx context.Context, element attr.Value, diags *diag.Diagnostics) (TkeImageCacheImageRegistryCredentialModel, bool) {
-	var model TkeImageCacheImageRegistryCredentialModel
+func kubernetesImageCacheCredentialModelFromListElement(ctx context.Context, element attr.Value, diags *diag.Diagnostics) (KubernetesImageCacheImageRegistryCredentialModel, bool) {
+	var model KubernetesImageCacheImageRegistryCredentialModel
 	if element == nil || element.IsNull() || element.IsUnknown() {
 		return model, false
 	}
@@ -1144,14 +1144,14 @@ func tkeImageCacheCredentialModelFromListElement(ctx context.Context, element at
 	return model, !diags.HasError()
 }
 
-// tkeImageCachePasswordOrPrev keeps the password from the previous model value
+// kubernetesImageCachePasswordOrPrev keeps the password from the previous model value
 // when the cloud reports the credential without a usable password
 // (DescribeImageCaches masks it as an empty value). `index` is the position of
 // the credential inside the cloud list; the value at the same index of `prev`
 // is reused. Falls back to null when the cloud reports a real password, when
 // there is no usable previous element at that position, or when the previous
 // password is unknown.
-func tkeImageCachePasswordOrPrev(ctx context.Context, cloud *string, index int, prev types.List, diags *diag.Diagnostics) types.String {
+func kubernetesImageCachePasswordOrPrev(ctx context.Context, cloud *string, index int, prev types.List, diags *diag.Diagnostics) types.String {
 	if cloud != nil && *cloud != "" {
 		return types.StringValue(*cloud)
 	}
@@ -1165,7 +1165,7 @@ func tkeImageCachePasswordOrPrev(ctx context.Context, cloud *string, index int, 
 		return types.StringNull()
 	}
 
-	model, ok := tkeImageCacheCredentialModelFromListElement(ctx, elements[index], diags)
+	model, ok := kubernetesImageCacheCredentialModelFromListElement(ctx, elements[index], diags)
 	if !ok || model.Password.IsNull() || model.Password.IsUnknown() {
 		return types.StringNull()
 	}
@@ -1173,24 +1173,24 @@ func tkeImageCachePasswordOrPrev(ctx context.Context, cloud *string, index int, 
 	return model.Password
 }
 
-// tkeImageCacheFlattenCredentials maps the cloud credentials into the model
+// kubernetesImageCacheFlattenCredentials maps the cloud credentials into the model
 // type (nil becomes null, an empty list stays an empty list). `prev` carries
 // the previous model value; its passwords are re-used when the cloud reports
-// the masked ones (see tkeImageCachePasswordOrPrev). The read-back callers
+// the masked ones (see kubernetesImageCachePasswordOrPrev). The read-back callers
 // pass the planned value, so an unknown planned password element is kept
 // planned; the refresh caller passes the previous state.
-func tkeImageCacheFlattenCredentials(ctx context.Context, credentials []*tkev20180525.ImageRegistryCredential, prev types.List, diags *diag.Diagnostics) types.List {
+func kubernetesImageCacheFlattenCredentials(ctx context.Context, credentials []*tkev20180525.ImageRegistryCredential, prev types.List, diags *diag.Diagnostics) types.List {
 	if credentials == nil {
-		return types.ListNull(tkeImageCacheCredentialAttrType())
+		return types.ListNull(kubernetesImageCacheCredentialAttrType())
 	}
 
-	values := make([]TkeImageCacheImageRegistryCredentialModel, 0, len(credentials))
+	values := make([]KubernetesImageCacheImageRegistryCredentialModel, 0, len(credentials))
 	for index, credential := range credentials {
 		if credential == nil {
 			continue
 		}
 
-		values = append(values, TkeImageCacheImageRegistryCredentialModel{
+		values = append(values, KubernetesImageCacheImageRegistryCredentialModel{
 			Server:   fwHelper.StringPointerValueOrNull(credential.Server),
 			Username: fwHelper.StringPointerValueOrNull(credential.Username),
 			// DescribeImageCaches reports the password masked (an empty value,
@@ -1198,74 +1198,74 @@ func tkeImageCacheFlattenCredentials(ctx context.Context, credentials []*tkev201
 			// cloud side, so the PREVIOUS configured value is kept: writing the
 			// masked value into state would diff forever and re-trigger an
 			// update on every plan (the caller keeps prev when the list is
-			// empty through tkeImageCacheFlattenCredentialsOrPrev; this guard
+			// empty through kubernetesImageCacheFlattenCredentialsOrPrev; this guard
 			// covers a NON-empty cloud list whose passwords are masked).
-			Password: tkeImageCachePasswordOrPrev(ctx, credential.Password, index, prev, diags),
+			Password: kubernetesImageCachePasswordOrPrev(ctx, credential.Password, index, prev, diags),
 			Name:     fwHelper.StringPointerValueOrNull(credential.Name),
 		})
 	}
 
-	list, listDiags := types.ListValueFrom(ctx, tkeImageCacheCredentialAttrType(), values)
+	list, listDiags := types.ListValueFrom(ctx, kubernetesImageCacheCredentialAttrType(), values)
 	diags.Append(listDiags...)
 
 	return list
 }
 
-// tkeImageCacheFlattenCredentialsOrPrev keeps the previous value when the cloud
+// kubernetesImageCacheFlattenCredentialsOrPrev keeps the previous value when the cloud
 // omits the field or reports an empty list (user-configurable attribute,
-// refresh path). See tkeImageCacheFlattenTagsOrPrev for the null/empty rules.
-func tkeImageCacheFlattenCredentialsOrPrev(ctx context.Context, credentials []*tkev20180525.ImageRegistryCredential, prev types.List, diags *diag.Diagnostics) types.List {
+// refresh path). See kubernetesImageCacheFlattenTagsOrPrev for the null/empty rules.
+func kubernetesImageCacheFlattenCredentialsOrPrev(ctx context.Context, credentials []*tkev20180525.ImageRegistryCredential, prev types.List, diags *diag.Diagnostics) types.List {
 	if len(credentials) == 0 {
-		return tkeImageCacheEmptyListOrPrev(prev, tkeImageCacheCredentialAttrType())
+		return kubernetesImageCacheEmptyListOrPrev(prev, kubernetesImageCacheCredentialAttrType())
 	}
 
-	return tkeImageCacheFlattenCredentials(ctx, credentials, prev, diags)
+	return kubernetesImageCacheFlattenCredentials(ctx, credentials, prev, diags)
 }
 
-// tkeImageCacheFlattenTags maps the cloud tags into the model type.
-func tkeImageCacheFlattenTags(ctx context.Context, tags []*tkev20180525.Tag, diags *diag.Diagnostics) types.List {
+// kubernetesImageCacheFlattenTags maps the cloud tags into the model type.
+func kubernetesImageCacheFlattenTags(ctx context.Context, tags []*tkev20180525.Tag, diags *diag.Diagnostics) types.List {
 	if tags == nil {
-		return types.ListNull(tkeImageCacheTagAttrType())
+		return types.ListNull(kubernetesImageCacheTagAttrType())
 	}
 
-	values := make([]TkeImageCacheTagModel, 0, len(tags))
+	values := make([]KubernetesImageCacheTagModel, 0, len(tags))
 	for _, tag := range tags {
 		if tag == nil {
 			continue
 		}
 
-		values = append(values, TkeImageCacheTagModel{
+		values = append(values, KubernetesImageCacheTagModel{
 			Key:   fwHelper.StringPointerValueOrNull(tag.Key),
 			Value: fwHelper.StringPointerValueOrNull(tag.Value),
 		})
 	}
 
-	list, listDiags := types.ListValueFrom(ctx, tkeImageCacheTagAttrType(), values)
+	list, listDiags := types.ListValueFrom(ctx, kubernetesImageCacheTagAttrType(), values)
 	diags.Append(listDiags...)
 
 	return list
 }
 
-// tkeImageCacheFlattenTagsOrPrev keeps the previous value when the cloud omits
+// kubernetesImageCacheFlattenTagsOrPrev keeps the previous value when the cloud omits
 // the field or reports it as empty (user-configurable attribute, refresh
 // path). The cloud answers an unset list with `[]`, which must NOT be written
 // into state as an empty list: a configuration that omits the attribute is a
 // null list, and `[] -> null` would show up as a permanent diff on every plan.
 // An explicitly configured empty list stays an empty list; a non-empty
 // previous value that the cloud cleared becomes null so the drift is visible.
-func tkeImageCacheFlattenTagsOrPrev(ctx context.Context, tags []*tkev20180525.Tag, prev types.List, diags *diag.Diagnostics) types.List {
+func kubernetesImageCacheFlattenTagsOrPrev(ctx context.Context, tags []*tkev20180525.Tag, prev types.List, diags *diag.Diagnostics) types.List {
 	if len(tags) == 0 {
-		return tkeImageCacheEmptyListOrPrev(prev, tkeImageCacheTagAttrType())
+		return kubernetesImageCacheEmptyListOrPrev(prev, kubernetesImageCacheTagAttrType())
 	}
 
-	return tkeImageCacheFlattenTags(ctx, tags, diags)
+	return kubernetesImageCacheFlattenTags(ctx, tags, diags)
 }
 
-// tkeImageCacheEmptyListOrPrev normalizes the "cloud has no members" case of a
+// kubernetesImageCacheEmptyListOrPrev normalizes the "cloud has no members" case of a
 // user-configurable list: null/unknown previous values become null, an
 // explicitly configured empty list is preserved, and a non-empty previous
 // value the cloud cleared becomes null so the next plan refreshes it.
-func tkeImageCacheEmptyListOrPrev(prev types.List, elemType attr.Type) types.List {
+func kubernetesImageCacheEmptyListOrPrev(prev types.List, elemType attr.Type) types.List {
 	if prev.IsNull() || prev.IsUnknown() {
 		return types.ListNull(elemType)
 	}
@@ -1277,8 +1277,8 @@ func tkeImageCacheEmptyListOrPrev(prev types.List, elemType attr.Type) types.Lis
 	return types.ListNull(elemType)
 }
 
-// findTkeImageCache picks this resource's own item from a describe list.
-func findTkeImageCache(imageCaches []*tkev20180525.ImageCache, imageCacheId string) *tkev20180525.ImageCache {
+// findKubernetesImageCache picks this resource's own item from a describe list.
+func findKubernetesImageCache(imageCaches []*tkev20180525.ImageCache, imageCacheId string) *tkev20180525.ImageCache {
 	for _, imageCache := range imageCaches {
 		if imageCache != nil && imageCache.ImageCacheId != nil && *imageCache.ImageCacheId == imageCacheId {
 			return imageCache

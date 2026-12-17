@@ -4634,7 +4634,7 @@ func (me *TkeService) DescribeKubernetesClusterRollOutSequenceTagConfigById(ctx 
 	return
 }
 
-// CreateImageCache creates a TKE image cache. The API is synchronous: it
+// CreateImageCache creates a Kubernetes image cache. The API is synchronous: it
 // returns the new image cache id and no task id.
 func (me *TkeService) CreateImageCache(ctx context.Context, request *tke.CreateImageCacheRequest) (imageCacheId string, errRet error) {
 	var (
@@ -4730,9 +4730,9 @@ func (me *TkeService) DescribeImageCaches(ctx context.Context, request *tke.Desc
 	return
 }
 
-// UpdateImageCache updates a TKE image cache. It returns no task id; the
+// UpdateImageCache updates a Kubernetes image cache. It returns no task id; the
 // cache itself still moves asynchronously Updating -> Ready (tracked by
-// WaitTkeImageCacheReady), so callers must wait around this call.
+// WaitKubernetesImageCacheReady), so callers must wait around this call.
 func (me *TkeService) UpdateImageCache(ctx context.Context, request *tke.UpdateImageCacheRequest) (errRet error) {
 	logId := tccommon.GetLogId(ctx)
 	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
@@ -4743,7 +4743,7 @@ func (me *TkeService) UpdateImageCache(ctx context.Context, request *tke.UpdateI
 			// try again later` while the cache is still Pending (the API is
 			// rebuilding the instance). Retry that code within the write
 			// retry timeout instead of failing the apply.
-			if isTkeImageCacheRetryableInternalError(e) {
+			if isKubernetesImageCacheRetryableInternalError(e) {
 				return resource.RetryableError(e)
 			}
 
@@ -4767,13 +4767,13 @@ func (me *TkeService) UpdateImageCache(ctx context.Context, request *tke.UpdateI
 }
 
 const (
-	// tkeImageCacheActionUpdateImageCache is the UpdateImageCache action name.
-	tkeImageCacheActionUpdateImageCache = "UpdateImageCache"
+	// kubernetesImageCacheActionUpdateImageCache is the UpdateImageCache action name.
+	kubernetesImageCacheActionUpdateImageCache = "UpdateImageCache"
 
-	// tkeImageCacheParamSecurityGroupIds is the request field name of the
+	// kubernetesImageCacheParamSecurityGroupIds is the request field name of the
 	// security group list. It is addressed by name by the explicit-empty-list
 	// path below.
-	tkeImageCacheParamSecurityGroupIds = "SecurityGroupIds"
+	kubernetesImageCacheParamSecurityGroupIds = "SecurityGroupIds"
 )
 
 // UpdateImageCacheWithEmptyLists sends UpdateImageCache with the given list
@@ -4796,7 +4796,7 @@ const (
 // the schema instead.
 func (me *TkeService) UpdateImageCacheWithEmptyLists(ctx context.Context, request *tke.UpdateImageCacheRequest, emptyLists ...string) (errRet error) {
 	logId := tccommon.GetLogId(ctx)
-	action := tkeImageCacheActionUpdateImageCache
+	action := kubernetesImageCacheActionUpdateImageCache
 
 	defer func() {
 		if errRet != nil {
@@ -4836,7 +4836,7 @@ func (me *TkeService) UpdateImageCacheWithEmptyLists(ctx context.Context, reques
 
 		response := tchttp.NewCommonResponse()
 		if e := me.client.UseOmitNilClient("tke").Send(commonRequest, response); e != nil {
-			if isTkeImageCacheRetryableInternalError(e) {
+			if isKubernetesImageCacheRetryableInternalError(e) {
 				return resource.RetryableError(e)
 			}
 
@@ -4854,19 +4854,19 @@ func (me *TkeService) UpdateImageCacheWithEmptyLists(ctx context.Context, reques
 	return
 }
 
-// tkeImageCacheStatusReady / tkeImageCacheStatusPending / ... are the Status
+// kubernetesImageCacheStatusReady / kubernetesImageCacheStatusPending / ... are the Status
 // values DescribeImageCaches reports for an image cache. Only Ready means the
 // cache can be used or updated; Pending / Updating are the transient states of
 // a create / update.
 const (
-	tkeImageCacheStatusPending      = "Pending"
-	tkeImageCacheStatusReady        = "Ready"
-	tkeImageCacheStatusFailed       = "Failed"
-	tkeImageCacheStatusUpdating     = "Updating"
-	tkeImageCacheStatusUpdateFailed = "UpdateFailed"
+	kubernetesImageCacheStatusPending      = "Pending"
+	kubernetesImageCacheStatusReady        = "Ready"
+	kubernetesImageCacheStatusFailed       = "Failed"
+	kubernetesImageCacheStatusUpdating     = "Updating"
+	kubernetesImageCacheStatusUpdateFailed = "UpdateFailed"
 )
 
-// isTkeImageCacheRetryableInternalError reports whether an UpdateImageCache
+// isKubernetesImageCacheRetryableInternalError reports whether an UpdateImageCache
 // error is the transient `InternalError: Please try again later` the cloud
 // answers while the cache is still Pending. The code is matched through the
 // SDK error type (same as fwHelper.IsSDKErrorCode; that helper has no
@@ -4874,7 +4874,7 @@ const (
 // retried: a permanent InternalError keeps its normal non-retryable
 // classification through tccommon.RetryError. A wrapped error that lost the
 // SDK type falls back to its text, so the same classification applies.
-func isTkeImageCacheRetryableInternalError(err error) bool {
+func isKubernetesImageCacheRetryableInternalError(err error) bool {
 	if err == nil {
 		return false
 	}
@@ -4889,7 +4889,7 @@ func isTkeImageCacheRetryableInternalError(err error) bool {
 		strings.Contains(err.Error(), "try again later")
 }
 
-// WaitTkeImageCacheReady waits until the image cache reaches Status=Ready, the
+// WaitKubernetesImageCacheReady waits until the image cache reaches Status=Ready, the
 // terminal state after Create / Update. The API is asynchronous (create moves
 // Pending -> Ready, update moves Updating -> Ready; both take minutes in real
 // deployments), so the caller waits here (and, for Update, BEFORE calling
@@ -4900,7 +4900,7 @@ func isTkeImageCacheRetryableInternalError(err error) bool {
 // The caller passes a shared budget (e.g. the timeouts.update value minus
 // what has already been consumed in the same apply step), so consecutive
 // waits do not multiply the configured timeout.
-func (me *TkeService) WaitTkeImageCacheReady(ctx context.Context, imageCacheId string, timeout time.Duration) (errRet error) {
+func (me *TkeService) WaitKubernetesImageCacheReady(ctx context.Context, imageCacheId string, timeout time.Duration) (errRet error) {
 	logId := tccommon.GetLogId(ctx)
 
 	errRet = resource.Retry(timeout, func() *resource.RetryError {
@@ -4918,7 +4918,7 @@ func (me *TkeService) WaitTkeImageCacheReady(ctx context.Context, imageCacheId s
 			return resource.NonRetryableError(fmt.Errorf("describe image cache %s failed, Response is nil.", imageCacheId))
 		}
 
-		item := findTkeImageCache(result.Response.ImageCaches, imageCacheId)
+		item := findKubernetesImageCache(result.Response.ImageCaches, imageCacheId)
 		if item == nil {
 			return resource.NonRetryableError(fmt.Errorf("image cache %s was not found while waiting for it to be ready", imageCacheId))
 		}
@@ -4929,12 +4929,12 @@ func (me *TkeService) WaitTkeImageCacheReady(ctx context.Context, imageCacheId s
 		}
 
 		switch status {
-		case tkeImageCacheStatusReady:
+		case kubernetesImageCacheStatusReady:
 			return nil
-		case tkeImageCacheStatusFailed, tkeImageCacheStatusUpdateFailed:
+		case kubernetesImageCacheStatusFailed, kubernetesImageCacheStatusUpdateFailed:
 			return resource.NonRetryableError(fmt.Errorf("image cache %s failed, status is %s", imageCacheId, status))
 		default:
-			return resource.RetryableError(fmt.Errorf("image cache %s status is %s, waiting for %s", imageCacheId, status, tkeImageCacheStatusReady))
+			return resource.RetryableError(fmt.Errorf("image cache %s status is %s, waiting for %s", imageCacheId, status, kubernetesImageCacheStatusReady))
 		}
 	})
 
@@ -4945,7 +4945,7 @@ func (me *TkeService) WaitTkeImageCacheReady(ctx context.Context, imageCacheId s
 	return
 }
 
-// DeleteImageCaches deletes TKE image caches. The API is synchronous: it
+// DeleteImageCaches deletes Kubernetes image caches. The API is synchronous: it
 // returns no task id.
 func (me *TkeService) DeleteImageCaches(ctx context.Context, request *tke.DeleteImageCachesRequest) (errRet error) {
 	logId := tccommon.GetLogId(ctx)

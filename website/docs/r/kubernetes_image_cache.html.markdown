@@ -1,22 +1,22 @@
 ---
 subcategory: "Tencent Kubernetes Engine(TKE)"
 layout: "tencentcloud"
-page_title: "TencentCloud: tencentcloud_tke_image_cache"
-sidebar_current: "docs-tencentcloud-resource-tke_image_cache"
+page_title: "TencentCloud: tencentcloud_kubernetes_image_cache"
+sidebar_current: "docs-tencentcloud-resource-kubernetes_image_cache"
 description: |-
-  Provides a resource to manage a TKE image cache.
+  Provides a resource to manage a Kubernetes image cache.
 ---
 
-# tencentcloud_tke_image_cache
+# tencentcloud_kubernetes_image_cache
 
-Provides a resource to manage a TKE image cache.
+Provides a resource to manage a Kubernetes image cache.
 
-~> **NOTE:** `tencentcloud_tke_image_cache` does not support `terraform import`: DescribeImageCaches does not return `subnet_id` / `vpc_id`, which are required and force replacement, so an imported state would always plan a rebuild of the billed image cache. Keep the resource definition under version control and create it with Terraform.
+~> **NOTE:** `tencentcloud_kubernetes_image_cache` does not support `terraform import`: DescribeImageCaches does not return `subnet_id` / `vpc_id`, which are required and force replacement, so an imported state would always plan a rebuild of the billed image cache. Keep the resource definition under version control and create it with Terraform.
 
 ## Example Usage
 
 ```hcl
-resource "tencentcloud_tke_image_cache" "example" {
+resource "tencentcloud_kubernetes_image_cache" "example" {
   images             = ["nginx:1.27-alpine"]
   subnet_id          = "subnet-12345678"
   vpc_id             = "vpc-12345678"
