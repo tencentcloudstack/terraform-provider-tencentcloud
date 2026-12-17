@@ -2105,6 +2105,8 @@ tencentcloud_tdmysql_user
 tencentcloud_tdmysql_user_privilege_config
 
 TencentCloud TI-ONE(tione)
+Resource
+tencentcloud_tione_notebook
 Data Source
 tencentcloud_tione_images
 
