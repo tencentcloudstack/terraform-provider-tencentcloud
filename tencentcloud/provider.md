@@ -2107,6 +2107,8 @@ tencentcloud_tdmysql_user_privilege_config
 TencentCloud TI-ONE(tione)
 Data Source
 tencentcloud_tione_images
+Resource
+tencentcloud_tione_log_export
 
 TencentDB for DBbrain(dbbrain)
 Data Source
