@@ -2108,6 +2108,9 @@ TencentCloud TI-ONE(tione)
 Data Source
 tencentcloud_tione_images
 
+Resource
+tencentcloud_tione_model_service
+
 TencentDB for DBbrain(dbbrain)
 Data Source
 tencentcloud_dbbrain_sql_filters
@@ -3005,3 +3008,4 @@ tencentcloud_makers_zone_custom_domain
 DataBuddy(databuddy)
 Resource
 tencentcloud_databuddy_analysis_space
+
