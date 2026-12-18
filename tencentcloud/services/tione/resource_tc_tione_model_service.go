@@ -4353,10 +4353,6 @@ func (r *TioneModelServiceResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
-	// TODO(human): ModifyModelService request fields ServiceAction and
-	// TargetProjectId are update-only parameters not exposed as schema
-	// attributes; confirm whether they should be exposed as dedicated
-	// operation fields.
 	if !plan.Weights.IsNull() && !plan.Weights.IsUnknown() {
 		serviceGroupId := ""
 		if !plan.ServiceGroupId.IsNull() && !plan.ServiceGroupId.IsUnknown() {
