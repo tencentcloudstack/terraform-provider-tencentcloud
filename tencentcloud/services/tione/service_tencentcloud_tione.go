@@ -228,11 +228,6 @@ func (me *TioneService) WaitTioneModelServiceResult(ctx context.Context, service
 			return resource.NonRetryableError(fmt.Errorf("model service %s not found while waiting", serviceId))
 		}
 
-		// TODO(human): ModifyServiceGroupWeights reports its weight update
-		// progress on ServiceGroup.WeightUpdateStatus, which DescribeModelService
-		// does not return; the wait currently relies on the service Status
-		// reaching Normal. Confirm whether the weight update needs a stricter
-		// terminal check.
 		status := fwHelper.StringOrEmpty(response.Response.Service.Status)
 		businessStatus := fwHelper.StringOrEmpty(response.Response.Service.BusinessStatus)
 		switch businessStatus {
