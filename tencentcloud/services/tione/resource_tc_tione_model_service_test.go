@@ -132,7 +132,7 @@ func tioneModelServiceTestModel() svtione.TioneModelServiceResourceModel {
 		ResourceSupplyAttribute:       types.ObjectNull(svtione.TioneModelServiceResourceSupplyAttributeAttrTypes()),
 		InferTemplateId:               types.StringNull(),
 		Priority:                      types.Int64Null(),
-		Weights:                       types.ListNull(types.ObjectType{AttrTypes: svtione.TioneModelServiceWeightEntryAttrTypes()}),
+		Weight:                        types.Int64Null(),
 	}
 }
 
@@ -142,15 +142,6 @@ func tioneModelServiceTestUnknownComputed(m svtione.TioneModelServiceResourceMod
 	m.ModelInfo = types.ObjectUnknown(svtione.TioneModelServiceModelInfoAttrTypes())
 
 	return m
-}
-
-func tioneModelServiceTestWeights() types.List {
-	return types.ListValueMust(types.ObjectType{AttrTypes: svtione.TioneModelServiceWeightEntryAttrTypes()}, []attr.Value{
-		types.ObjectValueMust(svtione.TioneModelServiceWeightEntryAttrTypes(), map[string]attr.Value{
-			"service_id": types.StringValue(tioneModelServiceTestId),
-			"weight":     types.Int64Value(tioneModelServiceTestWeight),
-		}),
-	})
 }
 
 func patchTioneSdkClient(patches *gomonkey.Patches, client *connectivity.TencentCloudClient) *tionev20211111.Client {
@@ -452,6 +443,88 @@ func TestTioneModelServiceCreateResolvesUnknownResourceLeaves(t *testing.T) {
 	}
 	if v := detail["value"].(types.Int64); v.ValueInt64() != 70 {
 		t.Errorf("real_gpu_detail_set[0].value = %v, want 70", v)
+	}
+}
+
+// TestTioneModelServiceCreateResolvesUnknownWeight verifies that an omitted
+// Optional+Computed weight (planned unknown) is resolved from the read-back
+// instead of leaking an unknown into the state.
+func TestTioneModelServiceCreateResolvesUnknownWeight(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneModelServiceTestContext(t)
+	tioneClient := patchTioneSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(tioneClient, "CreateModelService", func(req *tionev20211111.CreateModelServiceRequest) (*tionev20211111.CreateModelServiceResponse, error) {
+		return &tionev20211111.CreateModelServiceResponse{Response: &tionev20211111.CreateModelServiceResponseParams{
+			Service:   &tionev20211111.Service{ServiceId: tioneModelServiceStr(tioneModelServiceTestId)},
+			RequestId: tioneModelServiceStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(tioneClient, "DescribeModelService", func(req *tionev20211111.DescribeModelServiceRequest) (*tionev20211111.DescribeModelServiceResponse, error) {
+		service := tioneModelServiceTestService()
+		cloudWeight := tioneModelServiceTestWeight
+		service.Weight = &cloudWeight
+
+		return &tionev20211111.DescribeModelServiceResponse{Response: &tionev20211111.DescribeModelServiceResponseParams{
+			Service:   service,
+			RequestId: tioneModelServiceStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := tioneModelServiceTestUnknownComputed(tioneModelServiceTestModel())
+	model.Weight = types.Int64Unknown()
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	var got svtione.TioneModelServiceResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Weight.IsUnknown() || got.Weight.ValueInt64() != tioneModelServiceTestWeight {
+		t.Errorf("weight = %v, want the read-back value %d", got.Weight, tioneModelServiceTestWeight)
+	}
+}
+
+// TestTioneModelServiceReadBackfillsWeight verifies that Read records the
+// cloud-side weight when the state does not carry one.
+func TestTioneModelServiceReadBackfillsWeight(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneModelServiceTestContext(t)
+	tioneClient := patchTioneSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(tioneClient, "DescribeModelService", func(req *tionev20211111.DescribeModelServiceRequest) (*tionev20211111.DescribeModelServiceResponse, error) {
+		service := tioneModelServiceTestService()
+		cloudWeight := tioneModelServiceTestWeight
+		service.Weight = &cloudWeight
+
+		return &tionev20211111.DescribeModelServiceResponse{Response: &tionev20211111.DescribeModelServiceResponseParams{
+			Service:   service,
+			RequestId: tioneModelServiceStr("fake-request-id"),
+		}}, nil
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, tioneModelServiceTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, tioneModelServiceTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtione.TioneModelServiceResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Weight.IsUnknown() || got.Weight.ValueInt64() != tioneModelServiceTestWeight {
+		t.Errorf("weight = %v, want the cloud value %d", got.Weight, tioneModelServiceTestWeight)
 	}
 }
 
@@ -945,14 +1018,18 @@ func TestTioneModelServiceUpdateWeights(t *testing.T) {
 		}}, nil
 	})
 	patches.ApplyMethodFunc(tioneClient, "DescribeModelService", func(req *tionev20211111.DescribeModelServiceRequest) (*tionev20211111.DescribeModelServiceResponse, error) {
+		service := tioneModelServiceTestService()
+		cloudWeight := tioneModelServiceTestWeight
+		service.Weight = &cloudWeight
+
 		return &tionev20211111.DescribeModelServiceResponse{Response: &tionev20211111.DescribeModelServiceResponseParams{
-			Service:   tioneModelServiceTestService(),
+			Service:   service,
 			RequestId: tioneModelServiceStr("fake-request-id"),
 		}}, nil
 	})
 
 	plannedModel := tioneModelServiceTestModel()
-	plannedModel.Weights = tioneModelServiceTestWeights()
+	plannedModel.Weight = types.Int64Value(tioneModelServiceTestWeight)
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, tioneModelServiceTestModel())

@@ -251,6 +251,67 @@ func (me *TioneService) WaitTioneModelServiceResult(ctx context.Context, service
 	return
 }
 
+// WaitTioneModelServiceWeight polls DescribeModelService until the service
+// weight reported by the cloud equals expectedWeight. ModifyServiceGroupWeights
+// is asynchronous and does not return a task id, so the weight value itself is
+// the completion signal.
+func (me *TioneService) WaitTioneModelServiceWeight(ctx context.Context, serviceId, tiProjectId, serviceCategory string, expectedWeight int64, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tionev20211111.NewDescribeModelServiceRequest()
+	)
+	request.ServiceId = fwHelper.String(serviceId)
+	if tiProjectId != "" {
+		request.TiProjectId = fwHelper.String(tiProjectId)
+	}
+	if serviceCategory != "" {
+		request.ServiceCategory = fwHelper.String(serviceCategory)
+	}
+
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTioneV20211111Client().DescribeModelService(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe model service failed, Response is nil."))
+		}
+
+		if response.Response.Service == nil {
+			return resource.NonRetryableError(fmt.Errorf("model service %s not found while waiting for weight", serviceId))
+		}
+
+		service := response.Response.Service
+		switch fwHelper.StringOrEmpty(service.BusinessStatus) {
+		case "CREATE_FAILED", "TIMEOUT_EXCEPTION", "RELEASE_FAILED", "WHITELIST_RELEASE_FAILED":
+			return resource.NonRetryableError(fmt.Errorf("model service %s failed with business status %s while updating weight", serviceId, fwHelper.StringOrEmpty(service.BusinessStatus)))
+		}
+		switch fwHelper.StringOrEmpty(service.Status) {
+		case "CREATE_FAILED", "TIMEOUT_EXCEPTION", "Abnormal":
+			return resource.NonRetryableError(fmt.Errorf("model service %s failed with status %s while updating weight", serviceId, fwHelper.StringOrEmpty(service.Status)))
+		}
+
+		if service.Weight != nil && *service.Weight == expectedWeight {
+			return nil
+		}
+
+		currentWeight := "null"
+		if service.Weight != nil {
+			currentWeight = fmt.Sprintf("%d", *service.Weight)
+		}
+
+		return resource.RetryableError(fmt.Errorf("model service %s weight is %s, waiting for %d", serviceId, currentWeight, expectedWeight))
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, model service[%s], reason[%s]\n", logId, request.GetAction(), serviceId, err.Error())
+	}
+
+	return
+}
+
 // StopTioneModelService stops a running model service so that it can be
 // deleted: a running service cannot be deleted, so ModifyModelService is
 // called with ServiceAction "STOP" and the caller waits until

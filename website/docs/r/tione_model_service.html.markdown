@@ -117,7 +117,7 @@ The following arguments are supported:
 * `timeouts` - (Optional, Object) The timeouts block allows you to specify the timeout for the create/update operations.
 * `volume_mount` - (Optional, Object) Mounting.Note: This field may return null, indicating that no valid values can be obtained.
 * `volume_mounts` - (Optional, List) Batch data disk mounting configurations.
-* `weights` - (Optional, List) Weight settings.
+* `weight` - (Optional, Int) Traffic weight value. Under a ServiceGroup, different service versions allocate traffic according to weight proportions.
 
 The `cron_scale_jobs` object supports the following:
 
@@ -430,11 +430,6 @@ The `public_data_source` object of `volume_mounts` supports the following:
 
 * `data_source_id` - (Optional, String) Data source ID.
 * `sub_path` - (Optional, String) Relative subpath to the data source.
-
-The `weights` object supports the following:
-
-* `service_id` - (Required, String) Service ID.
-* `weight` - (Required, Int) Traffic weight value. Under a ServiceGroup, different service versions allocate traffic according to weight proportions.
 
 ## Attributes Reference
 

@@ -282,12 +282,6 @@ type tioneModelServiceResourceSupplyAttributeModel struct {
 	ClusterType types.String `tfsdk:"cluster_type"`
 }
 
-// tioneModelServiceWeightEntryModel maps one element of the weights list.
-type tioneModelServiceWeightEntryModel struct {
-	ServiceId types.String `tfsdk:"service_id"`
-	Weight    types.Int64  `tfsdk:"weight"`
-}
-
 // TioneModelServiceResourceModel maps every schema attribute; each one appears
 // here exactly once.
 type TioneModelServiceResourceModel struct {
@@ -342,7 +336,7 @@ type TioneModelServiceResourceModel struct {
 	ResourceSupplyAttribute       types.Object           `tfsdk:"resource_supply_attribute"`
 	InferTemplateId               types.String           `tfsdk:"infer_template_id"`
 	Priority                      types.Int64            `tfsdk:"priority"`
-	Weights                       types.List             `tfsdk:"weights"`
+	Weight                        types.Int64            `tfsdk:"weight"`
 }
 
 // TioneModelServiceModelInfoAttrTypes returns the attribute types of ModelInfo.
@@ -633,15 +627,6 @@ func TioneModelServiceResourceSupplyAttributeAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
 		"supply_type":  types.StringType,
 		"cluster_type": types.StringType,
-	}
-}
-
-// TioneModelServiceWeightEntryAttrTypes returns the attribute types of the
-// weights list element.
-func TioneModelServiceWeightEntryAttrTypes() map[string]attr.Type {
-	return map[string]attr.Type{
-		"service_id": types.StringType,
-		"weight":     types.Int64Type,
 	}
 }
 
@@ -1582,21 +1567,10 @@ func (r *TioneModelServiceResource) Schema(ctx context.Context, _ resource.Schem
 				Optional:    true,
 				Description: "Service priority. Value range: [0, 9].",
 			},
-			"weights": schema.ListNestedAttribute{
+			"weight": schema.Int64Attribute{
 				Optional:    true,
-				Description: "Weight settings.",
-				NestedObject: schema.NestedAttributeObject{
-					Attributes: map[string]schema.Attribute{
-						"service_id": schema.StringAttribute{
-							Required:    true,
-							Description: "Service ID.",
-						},
-						"weight": schema.Int64Attribute{
-							Required:    true,
-							Description: "Traffic weight value. Under a ServiceGroup, different service versions allocate traffic according to weight proportions.",
-						},
-					},
-				},
+				Computed:    true,
+				Description: "Traffic weight value. Under a ServiceGroup, different service versions allocate traffic according to weight proportions.",
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -3636,24 +3610,22 @@ func flattenTioneModelServiceResourceSupplyAttribute(ctx context.Context, cloud 
 	return tioneModelServiceFlattenObject(ctx, attrTypes, merged, diags)
 }
 
-// expandTioneModelServiceWeights expands the weights list into SDK entries.
-func expandTioneModelServiceWeights(ctx context.Context, value types.List, diags *diag.Diagnostics) []*tionev20211111.WeightEntry {
-	if value.IsNull() || value.IsUnknown() {
+// expandTioneModelServiceWeights expands the configured weight into the
+// ModifyServiceGroupWeights weight entries. The entry's ServiceId is the
+// service id returned by CreateModelService, so it is taken from the resource
+// id instead of being exposed in the schema; only the weight value is
+// configurable.
+func expandTioneModelServiceWeights(serviceId string, weight types.Int64) []*tionev20211111.WeightEntry {
+	if weight.IsNull() || weight.IsUnknown() {
 		return nil
 	}
-	var models []tioneModelServiceWeightEntryModel
-	diags.Append(value.ElementsAs(ctx, &models, false)...)
-	if diags.HasError() {
-		return nil
+
+	return []*tionev20211111.WeightEntry{
+		{
+			ServiceId: fwHelper.String(serviceId),
+			Weight:    fwHelper.Uint64PointerFromValue(weight),
+		},
 	}
-	out := make([]*tionev20211111.WeightEntry, 0, len(models))
-	for i := range models {
-		entry := &tionev20211111.WeightEntry{}
-		entry.ServiceId = fwHelper.StringPointerFromValue(models[i].ServiceId)
-		entry.Weight = fwHelper.Uint64PointerFromValue(models[i].Weight)
-		out = append(out, entry)
-	}
-	return out
 }
 
 // buildTioneModelServiceCreateRequest aggregates the planned attributes into
@@ -4098,6 +4070,9 @@ func applyTioneModelServiceReadBack(ctx context.Context, plan *TioneModelService
 		// the state is persisted.
 		plan.ResourceSupplyAttribute = flattenTioneModelServiceResourceSupplyAttribute(ctx, item.ResourceSupplyAttribute, plan.ResourceSupplyAttribute, diags)
 	}
+	if plan.Weight.IsUnknown() {
+		plan.Weight = fwHelper.Int64ValueOrNull(item.Weight)
+	}
 	if plan.InferTemplateId.IsUnknown() {
 		plan.InferTemplateId = fwHelper.StringPointerValueOrNull(serviceInfo.InferTemplateId)
 	}
@@ -4154,6 +4129,7 @@ func refreshTioneModelServiceModel(ctx context.Context, m *TioneModelServiceReso
 	m.VolumeMounts = flattenTioneModelServiceVolumeMountList(ctx, serviceInfo.VolumeMounts, m.VolumeMounts, &localDiags)
 	m.SchedulingStrategy = fwHelper.StringValueOrPrev(serviceInfo.SchedulingStrategy, m.SchedulingStrategy)
 	m.ResourceSupplyAttribute = flattenTioneModelServiceResourceSupplyAttribute(ctx, item.ResourceSupplyAttribute, m.ResourceSupplyAttribute, &localDiags)
+	m.Weight = fwHelper.Int64ValueOrPrev(item.Weight, m.Weight)
 	m.InferTemplateId = fwHelper.StringValueOrPrev(serviceInfo.InferTemplateId, m.InferTemplateId)
 	return localDiags
 }
@@ -4279,6 +4255,9 @@ func normalizeTioneModelServiceComputedUnknowns(m *TioneModelServiceResourceMode
 	if m.ResourceSupplyAttribute.IsUnknown() {
 		m.ResourceSupplyAttribute = types.ObjectNull(TioneModelServiceResourceSupplyAttributeAttrTypes())
 	}
+	if m.Weight.IsUnknown() {
+		m.Weight = types.Int64Null()
+	}
 	if m.InferTemplateId.IsUnknown() {
 		m.InferTemplateId = types.StringNull()
 	}
@@ -4353,7 +4332,7 @@ func (r *TioneModelServiceResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
-	if !plan.Weights.IsNull() && !plan.Weights.IsUnknown() {
+	if !plan.Weight.IsNull() && !plan.Weight.IsUnknown() {
 		serviceGroupId := ""
 		if !plan.ServiceGroupId.IsNull() && !plan.ServiceGroupId.IsUnknown() {
 			serviceGroupId = plan.ServiceGroupId.ValueString()
@@ -4370,11 +4349,8 @@ func (r *TioneModelServiceResource) Create(ctx context.Context, req resource.Cre
 		}
 		modifyServiceGroupWeightsRequest := tionev20211111.NewModifyServiceGroupWeightsRequest()
 		modifyServiceGroupWeightsRequest.ServiceGroupId = fwHelper.String(serviceGroupId)
-		modifyServiceGroupWeightsRequest.Weights = expandTioneModelServiceWeights(ctx, plan.Weights, &resp.Diagnostics)
+		modifyServiceGroupWeightsRequest.Weights = expandTioneModelServiceWeights(serviceId, plan.Weight)
 		modifyServiceGroupWeightsRequest.TiProjectId = fwHelper.StringPointerFromValue(plan.TiProjectId)
-		if resp.Diagnostics.HasError() {
-			return
-		}
 		if err := service.ModifyServiceGroupWeights(ctx, modifyServiceGroupWeightsRequest); err != nil {
 			resp.Diagnostics.AddError(
 				"Error applying TI-ONE model service weights",
@@ -4382,7 +4358,7 @@ func (r *TioneModelServiceResource) Create(ctx context.Context, req resource.Cre
 			)
 			return
 		}
-		if err := service.WaitTioneModelServiceResult(ctx, serviceId, plan.TiProjectId.ValueString(), plan.ServiceCategory.ValueString(), timeout); err != nil {
+		if err := service.WaitTioneModelServiceWeight(ctx, serviceId, plan.TiProjectId.ValueString(), plan.ServiceCategory.ValueString(), plan.Weight.ValueInt64(), timeout); err != nil {
 			resp.Diagnostics.AddError(
 				"Error waiting for TI-ONE model service weights",
 				fmt.Sprintf("model service weights wait failed: %v", err),
@@ -4509,7 +4485,7 @@ func (r *TioneModelServiceResource) Update(ctx context.Context, req resource.Upd
 		}
 	}
 
-	if !plan.Weights.IsUnknown() && !plan.Weights.Equal(state.Weights) {
+	if !plan.Weight.IsUnknown() && !plan.Weight.Equal(state.Weight) {
 		serviceGroupId := ""
 		if !plan.ServiceGroupId.IsNull() && !plan.ServiceGroupId.IsUnknown() {
 			serviceGroupId = plan.ServiceGroupId.ValueString()
@@ -4526,11 +4502,8 @@ func (r *TioneModelServiceResource) Update(ctx context.Context, req resource.Upd
 		}
 		modifyServiceGroupWeightsRequest := tionev20211111.NewModifyServiceGroupWeightsRequest()
 		modifyServiceGroupWeightsRequest.ServiceGroupId = fwHelper.String(serviceGroupId)
-		modifyServiceGroupWeightsRequest.Weights = expandTioneModelServiceWeights(ctx, plan.Weights, &resp.Diagnostics)
+		modifyServiceGroupWeightsRequest.Weights = expandTioneModelServiceWeights(serviceId, plan.Weight)
 		modifyServiceGroupWeightsRequest.TiProjectId = fwHelper.StringPointerFromValue(plan.TiProjectId)
-		if resp.Diagnostics.HasError() {
-			return
-		}
 		if err := service.ModifyServiceGroupWeights(ctx, modifyServiceGroupWeightsRequest); err != nil {
 			resp.Diagnostics.AddError(
 				"Error updating TI-ONE model service weights",
@@ -4538,7 +4511,7 @@ func (r *TioneModelServiceResource) Update(ctx context.Context, req resource.Upd
 			)
 			return
 		}
-		if err := service.WaitTioneModelServiceResult(ctx, serviceId, tiProjectId, serviceCategory, timeout); err != nil {
+		if err := service.WaitTioneModelServiceWeight(ctx, serviceId, tiProjectId, serviceCategory, plan.Weight.ValueInt64(), timeout); err != nil {
 			resp.Diagnostics.AddError(
 				"Error waiting for TI-ONE model service weights update",
 				fmt.Sprintf("model service weights wait failed: %v", err),
