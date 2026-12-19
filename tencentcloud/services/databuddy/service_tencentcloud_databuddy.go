@@ -101,6 +101,58 @@ func (me *DatabuddyService) GetAnalysisSpace(ctx context.Context, request *datab
 	return
 }
 
+// ListQueryRuns queries the run records of a SQL query. The API pages with
+// PageNumber/PageSize, so the method loops internally and returns the whole
+// list (the total count stays an implementation detail of the paging loop).
+func (me *DatabuddyService) ListQueryRuns(ctx context.Context, request *databuddyv20260715.ListQueryRunsRequest) (items []*databuddyv20260715.QueryRun, err error) {
+	var (
+		logId      = tccommon.GetLogId(ctx)
+		response   *databuddyv20260715.ListQueryRunsResponse
+		pageNumber int64 = 1
+		pageSize   int64 = 100
+	)
+
+	for {
+		request.PageNumber = &pageNumber
+		request.PageSize = &pageSize
+
+		err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseDatabuddyV20260715Client().ListQueryRuns(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("list databuddy query runs failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if err != nil {
+			log.Printf("[CRITAL]%s list databuddy query runs failed, reason:%+v", logId, err)
+			return
+		}
+
+		if response.Response.Data == nil || len(response.Response.Data.Items) < 1 {
+			break
+		}
+
+		items = append(items, response.Response.Data.Items...)
+		if len(response.Response.Data.Items) < int(pageSize) {
+			break
+		}
+
+		pageNumber++
+	}
+
+	return
+}
+
 // UpdateAnalysisSpace updates an analysis space (the update API is
 // synchronous).
 func (me *DatabuddyService) UpdateAnalysisSpace(ctx context.Context, request *databuddyv20260715.UpdateAnalysisSpaceRequest) (err error) {
