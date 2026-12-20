@@ -29,6 +29,9 @@ const (
 	// 操作失败。
 	FAILEDOPERATION = "FailedOperation"
 
+	// AutoML 工作流创建或启动失败，实验未创建成功。常见原因：资源组无效或不可用、训练数据配置错误、工作流创建或启动失败。
+	FAILEDOPERATION_AUTOMLWORKFLOWSTARTERROR = "FailedOperation.AutoMlWorkflowStartError"
+
 	// 调用 <serviceName> 服务的接口 <apiName> 失败：<message>。
 	FAILEDOPERATION_CALLTHIRDPARTAPIERROR = "FailedOperation.CallThirdPartApiError"
 
@@ -241,6 +244,9 @@ const (
 
 	// 参数 <parameter> 不能为 null。
 	INVALIDPARAMETERVALUE_PARAMNULLERROR = "InvalidParameterValue.ParamNullError"
+
+	// 调度时间范围 派生预览实例数超过上限 50，请缩小时间范围或增大周期步长
+	INVALIDPARAMETERVALUE_SCHEDULEDTIMECONFIGPREVIEWOVERFLOW = "InvalidParameterValue.ScheduledTimeConfigPreviewOverflow"
 
 	// 指定的标签不存在
 	INVALIDPARAMETERVALUE_TAGNOTEXIST = "InvalidParameterValue.TagNotExist"

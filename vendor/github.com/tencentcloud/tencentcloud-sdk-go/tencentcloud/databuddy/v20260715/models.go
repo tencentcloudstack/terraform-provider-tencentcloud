@@ -22,21 +22,33 @@ import (
 
 // Predefined struct for user
 type AddConsoleUsersRequestParams struct {
-	// <p>用户 UIN 列表，单次最多100个</p>
+	// <p>角色 ID 列表，可通过 ListConsoleRoles 接口获取</p><p>枚举值：</p><ul><li>2001： 控制台管理员</li><li>2002： 控制台成员</li></ul>
+	RoleIds []*string `json:"RoleIds,omitnil,omitempty" name:"RoleIds"`
+
+	// <p>用户 UIN 列表，单次最多100个，与 UserNames 二选一必传，同时传入或均不传入将返回错误。仅支持添加 CAM 中已存在的账号。</p>
 	UserUins []*string `json:"UserUins,omitnil,omitempty" name:"UserUins"`
 
-	// <p>角色 ID 列表</p><p>枚举值：</p><ul><li>2001： 控制台管理员</li><li>2002： 控制台成员</li></ul><p>可通过 ListConsoleRoles 接口获取</p>
-	RoleIds []*string `json:"RoleIds,omitnil,omitempty" name:"RoleIds"`
+	// <p>要创建的角色SSO账号名列表，与 UserUins 二选一必传，同时传入或均不传入将返回错误</p><p>入参限制：字母、数字以及 +=,.@-_ 字符，最长 64 个字符</p>
+	UserNames []*string `json:"UserNames,omitnil,omitempty" name:"UserNames"`
+
+	// <p>Cam角色ID</p><p>身份提供商类型为SAML，且支持控制台登录的角色ID，您可以调用GetRole接口获取Role id：https://cloud.tencent.com/document/product/598/36221</p>
+	CamRoleId *string `json:"CamRoleId,omitnil,omitempty" name:"CamRoleId"`
 }
 
 type AddConsoleUsersRequest struct {
 	*tchttp.BaseRequest
 	
-	// <p>用户 UIN 列表，单次最多100个</p>
+	// <p>角色 ID 列表，可通过 ListConsoleRoles 接口获取</p><p>枚举值：</p><ul><li>2001： 控制台管理员</li><li>2002： 控制台成员</li></ul>
+	RoleIds []*string `json:"RoleIds,omitnil,omitempty" name:"RoleIds"`
+
+	// <p>用户 UIN 列表，单次最多100个，与 UserNames 二选一必传，同时传入或均不传入将返回错误。仅支持添加 CAM 中已存在的账号。</p>
 	UserUins []*string `json:"UserUins,omitnil,omitempty" name:"UserUins"`
 
-	// <p>角色 ID 列表</p><p>枚举值：</p><ul><li>2001： 控制台管理员</li><li>2002： 控制台成员</li></ul><p>可通过 ListConsoleRoles 接口获取</p>
-	RoleIds []*string `json:"RoleIds,omitnil,omitempty" name:"RoleIds"`
+	// <p>要创建的角色SSO账号名列表，与 UserUins 二选一必传，同时传入或均不传入将返回错误</p><p>入参限制：字母、数字以及 +=,.@-_ 字符，最长 64 个字符</p>
+	UserNames []*string `json:"UserNames,omitnil,omitempty" name:"UserNames"`
+
+	// <p>Cam角色ID</p><p>身份提供商类型为SAML，且支持控制台登录的角色ID，您可以调用GetRole接口获取Role id：https://cloud.tencent.com/document/product/598/36221</p>
+	CamRoleId *string `json:"CamRoleId,omitnil,omitempty" name:"CamRoleId"`
 }
 
 func (r *AddConsoleUsersRequest) ToJsonString() string {
@@ -51,8 +63,10 @@ func (r *AddConsoleUsersRequest) FromJsonString(s string) error {
 	if err := json.Unmarshal([]byte(s), &f); err != nil {
 		return err
 	}
-	delete(f, "UserUins")
 	delete(f, "RoleIds")
+	delete(f, "UserUins")
+	delete(f, "UserNames")
+	delete(f, "CamRoleId")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "AddConsoleUsersRequest has unknown keys!", "")
 	}
@@ -85,7 +99,7 @@ func (r *AddConsoleUsersResponse) FromJsonString(s string) error {
 }
 
 type AddConsoleUsersRsp struct {
-	// 操作是否成功
+	// <p>操作是否成功</p>
 	Status *bool `json:"Status,omitnil,omitempty" name:"Status"`
 }
 
@@ -609,10 +623,10 @@ type Audit struct {
 }
 
 type AutoMlConf struct {
-	// 评估指标：acc/auc/f1/mse/mae/rmse
+	// 评估指标（必填）。取值范围随实验类型不同：CLASSIFICATION：auto/f1/log_loss/precision/accuracy/roc_auc/rmse/mae（默认 auto，等价 log_loss）；REGRESSION：auto/deviance/rmse/mae/r2/mse（默认 auto，等价 deviance）；FORECASTING：smape/mse/rmse/mae/mdape（默认 smape）
 	EvaluationMetric *string `json:"EvaluationMetric,omitnil,omitempty" name:"EvaluationMetric"`
 
-	// 搜索空间列表
+	// 搜索空间算法框架列表（必填）。取值范围随实验类型不同：CLASSIFICATION、REGRESSION：sklearn/xgboost/lightgbm；FORECASTING：Prophet/ARIMA/Deep-AR。未传或为空时默认使用该实验类型支持的全部算法
 	SearchSpace []*string `json:"SearchSpace,omitnil,omitempty" name:"SearchSpace"`
 
 	// 最大运行时间（分钟），默认60
@@ -913,6 +927,111 @@ type CommonTagInfo struct {
 
 	// 标签是否已删除。true表示该LabelId在meta_biz_label中查不到记录，标签已被物理删除；false（默认）表示标签仍存在
 	Deleted *bool `json:"Deleted,omitnil,omitempty" name:"Deleted"`
+}
+
+type ComputeAccessInfo struct {
+	// 接入连接详情
+	AccessConnectionDetail *string `json:"AccessConnectionDetail,omitnil,omitempty" name:"AccessConnectionDetail"`
+
+	// 接入方式类型。枚举值：0（未指定）、1（引擎 JDBC 连接）、2（引擎 ODBC 连接）
+	AccessType *int64 `json:"AccessType,omitnil,omitempty" name:"AccessType"`
+}
+
+type ComputeBasicInfo struct {
+	// 集群类型（引擎内核类型）。枚举值：SPARK（Spark 集群）、RAY（Ray 集群）、Flink（实时集群）、DORIS（TCHouse-D 集群）
+	ClusterType *string `json:"ClusterType,omitnil,omitempty" name:"ClusterType"`
+
+	// <p>引擎 ID</p>
+	EngineId *string `json:"EngineId,omitnil,omitempty" name:"EngineId"`
+
+	// 根据计算资源状态映射的执行可用状态。枚举值：0 不可用、1 可用
+	ExecAvailableStatus *int64 `json:"ExecAvailableStatus,omitnil,omitempty" name:"ExecAvailableStatus"`
+
+	// <p>[已废弃，请使用 ComputeResourceId]（原描述：资源 ID）</p>
+	ResourceId *string `json:"ResourceId,omitnil,omitempty" name:"ResourceId"`
+
+	// <p>资源名称</p>
+	ResourceName *string `json:"ResourceName,omitnil,omitempty" name:"ResourceName"`
+
+	// 资源状态。枚举值：1 待创建、2 创建中、3 运行中、4 已停止、5 停止中、6 启动中、7 更新中、8 删除中、9 已删除、10 隔离中、11 已隔离、13 失败、14 续费中、15 待支付（12 未使用）
+	ResourceStatus *int64 `json:"ResourceStatus,omitnil,omitempty" name:"ResourceStatus"`
+
+	// 资源类型。枚举值：1（平台集群，仅 CPU，用于数据接入，不支持集群类型）、2（作业集群，批量作业运行）、3（交互式集群，即席分析，支持 Spark/Doris 等引擎内核，内核由 Config.ClusterType 指定）、4（实时集群，Flink 实时任务）
+	ResourceType *int64 `json:"ResourceType,omitnil,omitempty" name:"ResourceType"`
+
+	// <p>Flink SQL 任务开关状态（仅实时集群 ClusterType=Flink 有意义；值域与 Oceanus ClusterSession.Status 对齐）。0-未指定；1-未开启；2-开启中；3-已开启（可承接 Flink SQL 查询）；4-开启失败；5-关闭中。上游筛选口径：ResourceType=4 且 ClusterType=Flink 且 FlinkSQLStatus=3</p>
+	FlinkSQLStatus *int64 `json:"FlinkSQLStatus,omitnil,omitempty" name:"FlinkSQLStatus"`
+
+	// 计算资源 ID（规范命名，替代已废弃的 ResourceId）；与 ResourceId 双写同值
+	ComputeResourceId *string `json:"ComputeResourceId,omitnil,omitempty" name:"ComputeResourceId"`
+
+	// 计费模式。枚举值：postpaid（按量计费）、prepaid（包年包月）
+	BillType *string `json:"BillType,omitnil,omitempty" name:"BillType"`
+}
+
+type ComputeConfig struct {
+	// <p>是否开启自动启停（默认 true）</p>
+	AutoStartStop *bool `json:"AutoStartStop,omitnil,omitempty" name:"AutoStartStop"`
+
+	// <p>自动停止时间（秒），开启 AutoStartStop 后生效，集群空闲超过该时长自动挂起，传引擎时按分钟换算</p>
+	AutoStopSeconds *int64 `json:"AutoStopSeconds,omitnil,omitempty" name:"AutoStopSeconds"`
+
+	// <p>集群类型（引擎内核类型），仅 ResourceType=3（交互式集群）等支持集群类型的场景生效。枚举值：SPARK（Spark 集群，默认）、RAY（Ray 集群，DLC Serverless Ray）、Flink（Flink 实时集群）、DORIS（Doris 集群，TCHouse-D）。不传默认 SPARK；平台集群（ResourceType=1）不支持此参数，列表集群类型显示为空</p>
+	ClusterType *string `json:"ClusterType,omitnil,omitempty" name:"ClusterType"`
+
+	// <p>计算类型：枚举值 1-CPU（默认）、2-GPU；取值 2 时需同时传 InstanceType 和 InstanceCount</p>
+	ComputeType *int64 `json:"ComputeType,omitnil,omitempty" name:"ComputeType"`
+
+	// <p>扩展信息（JSON 字符串）</p>
+	Ext *string `json:"Ext,omitnil,omitempty" name:"Ext"`
+
+	// <p>GPU 机器数量，范围 [1, 50]</p>
+	InstanceCount *int64 `json:"InstanceCount,omitnil,omitempty" name:"InstanceCount"`
+
+	// <p>GPU 机器规格，如 GN10X.2XLARGE40</p>
+	InstanceType *string `json:"InstanceType,omitnil,omitempty" name:"InstanceType"`
+
+	// <p>是否支持机器学习：true-支持，false-不支持（默认 false）</p>
+	MLEnabled *bool `json:"MLEnabled,omitnil,omitempty" name:"MLEnabled"`
+
+	// <p>最大 CU 数（仅数据接入/数据计算型可选，最小 1，最大 256，步长 1，且 max_cu &gt;= min_cu）</p>
+	MaxCU *int64 `json:"MaxCU,omitnil,omitempty" name:"MaxCU"`
+
+	// <p>数据分析型：单实例最大并发数（可选，最小 1，最大 512，步长 1，默认 32）</p>
+	MaxConcurrency *int64 `json:"MaxConcurrency,omitnil,omitempty" name:"MaxConcurrency"`
+
+	// <p>数据分析型: 实例个数，可选，最小 1，最大 200，步长 1</p>
+	MaxInstances *int64 `json:"MaxInstances,omitnil,omitempty" name:"MaxInstances"`
+
+	// <p>最小 CU 数（仅数据接入/数据计算型可选，最小 1，最大 256，步长 1）</p>
+	MinCU *int64 `json:"MinCU,omitnil,omitempty" name:"MinCU"`
+
+	// <p>交互式集群：最小实例数</p>
+	MinInstances *int64 `json:"MinInstances,omitnil,omitempty" name:"MinInstances"`
+
+	// <p>数据分析型：单实例配额（CU，可选，最小 1，最大 256，步长 1）</p>
+	SingleInstanceQuota *int64 `json:"SingleInstanceQuota,omitnil,omitempty" name:"SingleInstanceQuota"`
+
+	// <p>规格标识</p>
+	Spec *string `json:"Spec,omitnil,omitempty" name:"Spec"`
+
+	// <p>规格快照（JSON 字符串）</p>
+	SpecSnapshot *string `json:"SpecSnapshot,omitnil,omitempty" name:"SpecSnapshot"`
+
+	// <p>子网 ID</p>
+	SubnetId *string `json:"SubnetId,omitnil,omitempty" name:"SubnetId"`
+
+	// <p>VPC ID</p>
+	VpcId *string `json:"VpcId,omitnil,omitempty" name:"VpcId"`
+
+	// <p>计算资源id</p>
+	BoundResourceId *string `json:"BoundResourceId,omitnil,omitempty" name:"BoundResourceId"`
+
+	// <p>已绑定的计算资源 ID（规范命名，替代已废弃的 BoundResourceId）；空表示未绑定；与 BoundResourceId 双写同值</p>
+	BoundComputeResourceId *string `json:"BoundComputeResourceId,omitnil,omitempty" name:"BoundComputeResourceId"`
+
+	// <p>可用区</p>
+	Zone *string `json:"Zone,omitnil,omitempty" name:"Zone"`
 }
 
 type ConsoleGroupInfo struct {
@@ -1283,6 +1402,134 @@ type CreateCatalogRsp struct {
 }
 
 // Predefined struct for user
+type CreateComputeRequestParams struct {
+	// <p>工作空间 ID</p>
+	WorkspaceId *string `json:"WorkspaceId,omitnil,omitempty" name:"WorkspaceId"`
+
+	// <p>计算资源名称，字母、数字、下划线，最大 128 字符</p>
+	ResourceName *string `json:"ResourceName,omitnil,omitempty" name:"ResourceName"`
+
+	// 计算资源类型，必填，无默认值，需显式指定下列取值之一。枚举值：1（平台集群，仅 CPU，用于数据接入，不支持集群类型）、2（作业集群，批量作业运行）、3（交互式集群，即席分析，支持 Spark/Doris 等引擎内核，内核由 Config.ClusterType 指定）、4（实时集群，Flink 实时任务）。需创建带引擎内核的集群（如 Spark）请传 3，并配合 Config.ClusterType 字段
+	ResourceType *int64 `json:"ResourceType,omitnil,omitempty" name:"ResourceType"`
+
+	// 计费模式。枚举值：postpaid（按量计费，默认值）、prepaid（包年包月）。规则：取值 prepaid 时必须同时传 PayInfo（TimeSpan 取 1~120）；取值 postpaid 时不应传 PayInfo；不传默认 postpaid
+	BillType *string `json:"BillType,omitnil,omitempty" name:"BillType"`
+
+	// <p>资源配置信息</p>
+	Config *ComputeConfig `json:"Config,omitnil,omitempty" name:"Config"`
+
+	// 资源创建方式，可选，不传默认为 0。枚举值：0（未指定）、1（仅创建，集群创建后不自动启动）、2（创建并启动，集群创建后自动拉起）。0 与 1 行为一致，均为仅创建；ResourceType=2（作业集群）时后端强制按 2 处理，此参数不生效
+	CreateType *int64 `json:"CreateType,omitnil,omitempty" name:"CreateType"`
+
+	// <p>描述信息，最大 300 字符，可选</p>
+	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
+
+	// 引擎 ID，仅包年包月（BillType=prepaid）场景需要传入：Ray 集群传在 DLC 购买页预创建的引擎 ID，TCHouse-D（ClusterType=DORIS）集群传在 TCHouse-D 购买页预生成的集群 ID；按量计费（postpaid）场景无需传入，由平台自动创建引擎
+	EngineId *string `json:"EngineId,omitnil,omitempty" name:"EngineId"`
+
+	// 引擎镜像版本，可选。对应引擎镜像 ID，如 "Standard-S 1.1"、"Ai-Universal"。不传默认使用最新版本；传入时需在配置的镜像列表中存在，否则报错
+	EngineVersion *string `json:"EngineVersion,omitnil,omitempty" name:"EngineVersion"`
+
+	// 付费信息，仅 BillType=prepaid（包年包月）时必填，postpaid 时不应传。TimeSpan：购买时长，必填，1~120；TimeUnit：时长单位，m-月（默认）、y-年；AutoRenew：续费方式，0-手动续费（默认）、1-自动续费、2-明确不续费
+	PayInfo *PayInfoOpenAPI `json:"PayInfo,omitnil,omitempty" name:"PayInfo"`
+}
+
+type CreateComputeRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>工作空间 ID</p>
+	WorkspaceId *string `json:"WorkspaceId,omitnil,omitempty" name:"WorkspaceId"`
+
+	// <p>计算资源名称，字母、数字、下划线，最大 128 字符</p>
+	ResourceName *string `json:"ResourceName,omitnil,omitempty" name:"ResourceName"`
+
+	// 计算资源类型，必填，无默认值，需显式指定下列取值之一。枚举值：1（平台集群，仅 CPU，用于数据接入，不支持集群类型）、2（作业集群，批量作业运行）、3（交互式集群，即席分析，支持 Spark/Doris 等引擎内核，内核由 Config.ClusterType 指定）、4（实时集群，Flink 实时任务）。需创建带引擎内核的集群（如 Spark）请传 3，并配合 Config.ClusterType 字段
+	ResourceType *int64 `json:"ResourceType,omitnil,omitempty" name:"ResourceType"`
+
+	// 计费模式。枚举值：postpaid（按量计费，默认值）、prepaid（包年包月）。规则：取值 prepaid 时必须同时传 PayInfo（TimeSpan 取 1~120）；取值 postpaid 时不应传 PayInfo；不传默认 postpaid
+	BillType *string `json:"BillType,omitnil,omitempty" name:"BillType"`
+
+	// <p>资源配置信息</p>
+	Config *ComputeConfig `json:"Config,omitnil,omitempty" name:"Config"`
+
+	// 资源创建方式，可选，不传默认为 0。枚举值：0（未指定）、1（仅创建，集群创建后不自动启动）、2（创建并启动，集群创建后自动拉起）。0 与 1 行为一致，均为仅创建；ResourceType=2（作业集群）时后端强制按 2 处理，此参数不生效
+	CreateType *int64 `json:"CreateType,omitnil,omitempty" name:"CreateType"`
+
+	// <p>描述信息，最大 300 字符，可选</p>
+	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
+
+	// 引擎 ID，仅包年包月（BillType=prepaid）场景需要传入：Ray 集群传在 DLC 购买页预创建的引擎 ID，TCHouse-D（ClusterType=DORIS）集群传在 TCHouse-D 购买页预生成的集群 ID；按量计费（postpaid）场景无需传入，由平台自动创建引擎
+	EngineId *string `json:"EngineId,omitnil,omitempty" name:"EngineId"`
+
+	// 引擎镜像版本，可选。对应引擎镜像 ID，如 "Standard-S 1.1"、"Ai-Universal"。不传默认使用最新版本；传入时需在配置的镜像列表中存在，否则报错
+	EngineVersion *string `json:"EngineVersion,omitnil,omitempty" name:"EngineVersion"`
+
+	// 付费信息，仅 BillType=prepaid（包年包月）时必填，postpaid 时不应传。TimeSpan：购买时长，必填，1~120；TimeUnit：时长单位，m-月（默认）、y-年；AutoRenew：续费方式，0-手动续费（默认）、1-自动续费、2-明确不续费
+	PayInfo *PayInfoOpenAPI `json:"PayInfo,omitnil,omitempty" name:"PayInfo"`
+}
+
+func (r *CreateComputeRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateComputeRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "WorkspaceId")
+	delete(f, "ResourceName")
+	delete(f, "ResourceType")
+	delete(f, "BillType")
+	delete(f, "Config")
+	delete(f, "CreateType")
+	delete(f, "Description")
+	delete(f, "EngineId")
+	delete(f, "EngineVersion")
+	delete(f, "PayInfo")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateComputeRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateComputeResponseParams struct {
+	// <p>创建计算资源返回结果</p>
+	Data *CreateComputeRsp `json:"Data,omitnil,omitempty" name:"Data"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type CreateComputeResponse struct {
+	*tchttp.BaseResponse
+	Response *CreateComputeResponseParams `json:"Response"`
+}
+
+func (r *CreateComputeResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateComputeResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+type CreateComputeRsp struct {
+	// [已废弃，请使用 ComputeResourceId] 创建成功返回的计算资源 ID；与 ComputeResourceId 双写同值
+	ResourceId *string `json:"ResourceId,omitnil,omitempty" name:"ResourceId"`
+
+	// 创建成功返回的计算资源 ID（规范命名，替代已废弃的 ResourceId）；与 ResourceId 双写同值
+	ComputeResourceId *string `json:"ComputeResourceId,omitnil,omitempty" name:"ComputeResourceId"`
+}
+
+// Predefined struct for user
 type CreateConsoleGroupRequestParams struct {
 	// <p>用户组名称</p>
 	GroupName *string `json:"GroupName,omitnil,omitempty" name:"GroupName"`
@@ -1360,7 +1607,7 @@ type CreateConsoleGroupRsp struct {
 
 // Predefined struct for user
 type CreateExperimentRequestParams struct {
-	// <p>工作空间ID（必填），可通过 ListWorkspaces 接口获取</p>
+	// <p>工作空间ID（必填），可通过 ListWorkspaces 接口获取（返回 Items[].WorkspaceId）</p>
 	WorkspaceId *string `json:"WorkspaceId,omitnil,omitempty" name:"WorkspaceId"`
 
 	// <p>实验名称（必填），同一工作空间内唯一</p>
@@ -1372,26 +1619,26 @@ type CreateExperimentRequestParams struct {
 	// <p>实验描述（可选），建议长度不超过 1024 字符</p>
 	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
 
-	// <p>Studio目录树文件夹节点ID，即实验所在的目录节点，可通过 ListFiles 接口获取</p>
+	// <p>Studio目录树文件夹节点ID（可选），即实验所在的目录节点，可通过 ListFiles 接口获取（返回 Items[].Node.FileId）</p>
 	StudioId *string `json:"StudioId,omitnil,omitempty" name:"StudioId"`
 
-	// <p>实验标签列表（可选），key/value 均为字符串</p>
+	// <p>实验标签列表（可选），由调用方自定义的 key/value 键值对（key、value 均为字符串），无需从其他接口获取；系统保留标签 key 会被忽略</p>
 	Tags []*ExperimentTag `json:"Tags,omitnil,omitempty" name:"Tags"`
 
-	// <p>AutoML配置（可选，仅 Type 为 CLASSIFICATION/REGRESSION/FORECASTING 时需要），包含评估指标、搜索空间、最大运行时间/次数/并发等</p>
+	// <p>AutoML配置（可选，仅 Type 为 CLASSIFICATION/REGRESSION/FORECASTING 时需要），包含评估指标、搜索空间、最大运行时间/次数/并发等。未传时默认值：MaxRuntimeMinutes=60、MaxRunCount=100、MaxConcurrency=1；EvaluationMetric 与 SearchSpace 默认值见字段说明</p>
 	AutoMlConf *AutoMlConf `json:"AutoMlConf,omitnil,omitempty" name:"AutoMlConf"`
 
-	// <p>训练数据配置（可选，仅 AutoML 类型实验需要），指定训练数据表（Catalog.Schema.Table 三段式）与目标标签列</p>
+	// <p>训练数据配置（可选，仅 AutoML 类型实验需要），指定训练数据表（Catalog.Schema.Table 三段式，可通过 ListCatalogs/ListSchemas/ListTables 接口获取）与目标标签列</p>
 	TrainingData *TrainingData `json:"TrainingData,omitnil,omitempty" name:"TrainingData"`
 
-	// <p>计算资源组ID（可选），指定实验运行所使用的计算资源，可通过 ListComputeResourceOptions 接口获取</p>
+	// <p>计算资源组ID（Type 为 CLASSIFICATION/REGRESSION/FORECASTING 时必填，其他类型可选），指定实验运行所使用的计算资源，可通过 ListComputeResourceOptions 接口获取（返回 Resources[].BasicInfo.ResourceId）</p>
 	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
 }
 
 type CreateExperimentRequest struct {
 	*tchttp.BaseRequest
 	
-	// <p>工作空间ID（必填），可通过 ListWorkspaces 接口获取</p>
+	// <p>工作空间ID（必填），可通过 ListWorkspaces 接口获取（返回 Items[].WorkspaceId）</p>
 	WorkspaceId *string `json:"WorkspaceId,omitnil,omitempty" name:"WorkspaceId"`
 
 	// <p>实验名称（必填），同一工作空间内唯一</p>
@@ -1403,19 +1650,19 @@ type CreateExperimentRequest struct {
 	// <p>实验描述（可选），建议长度不超过 1024 字符</p>
 	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
 
-	// <p>Studio目录树文件夹节点ID，即实验所在的目录节点，可通过 ListFiles 接口获取</p>
+	// <p>Studio目录树文件夹节点ID（可选），即实验所在的目录节点，可通过 ListFiles 接口获取（返回 Items[].Node.FileId）</p>
 	StudioId *string `json:"StudioId,omitnil,omitempty" name:"StudioId"`
 
-	// <p>实验标签列表（可选），key/value 均为字符串</p>
+	// <p>实验标签列表（可选），由调用方自定义的 key/value 键值对（key、value 均为字符串），无需从其他接口获取；系统保留标签 key 会被忽略</p>
 	Tags []*ExperimentTag `json:"Tags,omitnil,omitempty" name:"Tags"`
 
-	// <p>AutoML配置（可选，仅 Type 为 CLASSIFICATION/REGRESSION/FORECASTING 时需要），包含评估指标、搜索空间、最大运行时间/次数/并发等</p>
+	// <p>AutoML配置（可选，仅 Type 为 CLASSIFICATION/REGRESSION/FORECASTING 时需要），包含评估指标、搜索空间、最大运行时间/次数/并发等。未传时默认值：MaxRuntimeMinutes=60、MaxRunCount=100、MaxConcurrency=1；EvaluationMetric 与 SearchSpace 默认值见字段说明</p>
 	AutoMlConf *AutoMlConf `json:"AutoMlConf,omitnil,omitempty" name:"AutoMlConf"`
 
-	// <p>训练数据配置（可选，仅 AutoML 类型实验需要），指定训练数据表（Catalog.Schema.Table 三段式）与目标标签列</p>
+	// <p>训练数据配置（可选，仅 AutoML 类型实验需要），指定训练数据表（Catalog.Schema.Table 三段式，可通过 ListCatalogs/ListSchemas/ListTables 接口获取）与目标标签列</p>
 	TrainingData *TrainingData `json:"TrainingData,omitnil,omitempty" name:"TrainingData"`
 
-	// <p>计算资源组ID（可选），指定实验运行所使用的计算资源，可通过 ListComputeResourceOptions 接口获取</p>
+	// <p>计算资源组ID（Type 为 CLASSIFICATION/REGRESSION/FORECASTING 时必填，其他类型可选），指定实验运行所使用的计算资源，可通过 ListComputeResourceOptions 接口获取（返回 Resources[].BasicInfo.ResourceId）</p>
 	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
 }
 
@@ -4641,10 +4888,10 @@ type EntityTypeMeta struct {
 }
 
 type ExperimentTag struct {
-	// 标签键
+	// 标签键（调用方自定义，系统保留 key 会被忽略）
 	Key *string `json:"Key,omitnil,omitempty" name:"Key"`
 
-	// 标签值
+	// 标签值（调用方自定义）
 	Value *string `json:"Value,omitnil,omitempty" name:"Value"`
 }
 
@@ -4787,16 +5034,16 @@ type ExpressionVO struct {
 }
 
 type FeatureLookup struct {
-	// 特征表全名
+	// 特征表全名（必填，三段式：catalog.schema.table_name），可通过 ListCatalogs、ListSchemas、ListTables 接口获取
 	TableName *string `json:"TableName,omitnil,omitempty" name:"TableName"`
 
-	// 关联键
+	// 关联键（必填），列名可通过 GetTable 接口获取（返回 Table.Columns[].Name）；事实表中用于 join 特征表 primary key 的列名；事实表与特征表 PK 列名一致时填一个，不一致时数量需与特征表 PK 一致
 	LookupKey []*string `json:"LookupKey,omitnil,omitempty" name:"LookupKey"`
 
-	// 时间戳关联键
+	// 时间戳关联键（可选，TimeSeries 特征表 / point-in-time join 时必填），列名可通过 GetTable 接口获取（返回 Table.Columns[].Name）；时序预测场景下若不指定，运行时默认使用事实表的 TimestampColumn
 	TimestampLookupKey *string `json:"TimestampLookupKey,omitnil,omitempty" name:"TimestampLookupKey"`
 
-	// 特征列名列表
+	// 特征列名列表，列名可通过 GetTable 接口获取（返回 Table.Columns[].Name）
 	FeatureNames []*string `json:"FeatureNames,omitnil,omitempty" name:"FeatureNames"`
 }
 
@@ -5369,6 +5616,18 @@ type GetAnalysisSpaceRsp struct {
 	// <p>用户头像</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Avatar *string `json:"Avatar,omitnil,omitempty" name:"Avatar"`
+
+	// 健康度汇总（2026-11）；HealthStatus=UNCHECKED 表示从未成功检查过或结果已过期。
+	Health *AnalysisAgentHealth `json:"Health,omitnil,omitempty" name:"Health"`
+
+	// <p>数据资产准备状态：READY（就绪）/ PREPARING（准备中，不能对话、不能再次编辑资源）/ FAILED（准备失败，资源已回滚到提交前）</p>
+	PrepareStatus *string `json:"PrepareStatus,omitnil,omitempty" name:"PrepareStatus"`
+
+	// <p>最近一次准备失败的原因，仅 FAILED 时有值</p>
+	PrepareError *string `json:"PrepareError,omitnil,omitempty" name:"PrepareError"`
+
+	// <p>分析报告偏好：TRACEABLE=分析溯源，PRESENTATION=汇报与分享。</p>
+	ReportStyle *string `json:"ReportStyle,omitnil,omitempty" name:"ReportStyle"`
 }
 
 // Predefined struct for user
@@ -5540,6 +5799,114 @@ type GetCatalogRsp struct {
 	// catalog详情
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Catalog *Catalog `json:"Catalog,omitnil,omitempty" name:"Catalog"`
+}
+
+// Predefined struct for user
+type GetComputeRequestParams struct {
+	// 工作空间 ID
+	WorkspaceId *string `json:"WorkspaceId,omitnil,omitempty" name:"WorkspaceId"`
+
+	// 计算资源 ID，可通过 ListComputes 接口获取（返回字段 Items[].BasicInfo.ResourceId）。替代已废弃的 ResourceId；过渡期 ComputeResourceId 与 ResourceId 至少传一个，同时传时必须一致
+	ComputeResourceId *string `json:"ComputeResourceId,omitnil,omitempty" name:"ComputeResourceId"`
+}
+
+type GetComputeRequest struct {
+	*tchttp.BaseRequest
+	
+	// 工作空间 ID
+	WorkspaceId *string `json:"WorkspaceId,omitnil,omitempty" name:"WorkspaceId"`
+
+	// 计算资源 ID，可通过 ListComputes 接口获取（返回字段 Items[].BasicInfo.ResourceId）。替代已废弃的 ResourceId；过渡期 ComputeResourceId 与 ResourceId 至少传一个，同时传时必须一致
+	ComputeResourceId *string `json:"ComputeResourceId,omitnil,omitempty" name:"ComputeResourceId"`
+}
+
+func (r *GetComputeRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *GetComputeRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "WorkspaceId")
+	delete(f, "ComputeResourceId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "GetComputeRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type GetComputeResponseParams struct {
+	// 查询计算资源详情返回结果
+	Data *GetComputeRsp `json:"Data,omitnil,omitempty" name:"Data"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type GetComputeResponse struct {
+	*tchttp.BaseResponse
+	Response *GetComputeResponseParams `json:"Response"`
+}
+
+func (r *GetComputeResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *GetComputeResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+type GetComputeRsp struct {
+	// 接入信息列表
+	AccessInfos []*ComputeAccessInfo `json:"AccessInfos,omitnil,omitempty" name:"AccessInfos"`
+
+	// 基本信息
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	BasicInfo *ComputeBasicInfo `json:"BasicInfo,omitnil,omitempty" name:"BasicInfo"`
+
+	// 计费模式。枚举值：postpaid（按量计费）、prepaid（包年包月）
+	BillType *string `json:"BillType,omitnil,omitempty" name:"BillType"`
+
+	// 资源能力列表：当前调用者对该计算资源拥有的操作能力，由平台 ACL 权限按最高档位收敛后返回。取值：read（查看资源）、read1（备用查看标识，历史兼容字段，始终与 read 成对返回、语义相同且无独立业务含义，调用方按 read 判断即可）、edit（编辑资源配置）、delete（删除资源）、manage（管理资源，含授权、变配与绑定）、run（启动资源）、stop（停止资源）、use（使用资源提交任务）。返回规则：MANAGE 档返回 read/read1/delete/edit/manage/run/stop/use 共 8 项；EDIT 档返回 read/read1/edit/run/stop/use；USE 档返回 read/read1/use；VIEW 档返回 read/read1；无查看权限时 GetCompute 直接返回权限错误，不返回空列表
+	Capabilities []*string `json:"Capabilities,omitnil,omitempty" name:"Capabilities"`
+
+	// 创建时间，Unix 时间戳（毫秒）
+	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
+
+	// 创建者
+	Creator *string `json:"Creator,omitnil,omitempty" name:"Creator"`
+
+	// 描述信息
+	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
+
+	// 引擎 ID
+	EngineId *string `json:"EngineId,omitnil,omitempty" name:"EngineId"`
+
+	// 引擎地域
+	EngineRegion *string `json:"EngineRegion,omitnil,omitempty" name:"EngineRegion"`
+
+	// 到期时间，Unix 时间戳（毫秒）
+	ExpirationTime *string `json:"ExpirationTime,omitnil,omitempty" name:"ExpirationTime"`
+
+	// 付费信息
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	PayInfo *PayInfoOpenAPI `json:"PayInfo,omitnil,omitempty" name:"PayInfo"`
+
+	// 资源配置信息
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	ResourceConfig *ComputeConfig `json:"ResourceConfig,omitnil,omitempty" name:"ResourceConfig"`
+
+	// 更新时间，Unix 时间戳（毫秒）
+	UpdateTime *string `json:"UpdateTime,omitnil,omitempty" name:"UpdateTime"`
 }
 
 // Predefined struct for user
@@ -6208,10 +6575,6 @@ type GetQueryRunRsp struct {
 
 	// <p>执行开始时间</p>
 	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
-
-	// <p>Dashboard 配置</p>
-	// 注意：此字段可能返回 null，表示取不到有效值。
-	DashBoardConf *string `json:"DashBoardConf,omitnil,omitempty" name:"DashBoardConf"`
 
 	// <p>结果数据</p>
 	Data *string `json:"Data,omitnil,omitempty" name:"Data"`
@@ -7822,7 +8185,7 @@ func (r *KillWorkflowRunResponse) FromJsonString(s string) error {
 }
 
 type Label struct {
-	// 列名
+	// 列名，可通过 GetTable 接口获取（返回 Table.Columns[].Name）
 	ColumnName *string `json:"ColumnName,omitnil,omitempty" name:"ColumnName"`
 
 	// 缺失值填充
@@ -10425,9 +10788,6 @@ type ListTagsRequestParams struct {
 	// <p>标签类型列表（可选，多选，不传默认查询类型1和2）</p><p>枚举值：</p><ul><li>1：GOVERNANCE_LABEL：治理标签</li><li>2：CUSTOM_LABEL：自定义标签</li><li>3：PROPERTY_LABEL：属性标签</li><li>4：DESENSITIZATION_LABEL：脱敏标签</li></ul>
 	Types []*int64 `json:"Types,omitnil,omitempty" name:"Types"`
 
-	// <p>已废弃，请使用Keyword。关键词（可选，模糊查询标签名称，优先级高于TagNames）</p>
-	KeyWord *string `json:"KeyWord,omitnil,omitempty" name:"KeyWord"`
-
 	// <p>排序方式列表（可选），不传默认按 ID 降序；每项格式为 "字段名 方向"</p><p>支持字段：</p><ul><li>CreateTime：创建时间</li><li>Id：标签ID</li></ul><p>支持方向：asc（升序）、desc（降序），不区分大小写</p><p>⚠️ 字段名或方向非法时返回参数错误</p>
 	OrderBy []*string `json:"OrderBy,omitnil,omitempty" name:"OrderBy"`
 
@@ -10471,9 +10831,6 @@ type ListTagsRequest struct {
 	// <p>标签类型列表（可选，多选，不传默认查询类型1和2）</p><p>枚举值：</p><ul><li>1：GOVERNANCE_LABEL：治理标签</li><li>2：CUSTOM_LABEL：自定义标签</li><li>3：PROPERTY_LABEL：属性标签</li><li>4：DESENSITIZATION_LABEL：脱敏标签</li></ul>
 	Types []*int64 `json:"Types,omitnil,omitempty" name:"Types"`
 
-	// <p>已废弃，请使用Keyword。关键词（可选，模糊查询标签名称，优先级高于TagNames）</p>
-	KeyWord *string `json:"KeyWord,omitnil,omitempty" name:"KeyWord"`
-
 	// <p>排序方式列表（可选），不传默认按 ID 降序；每项格式为 "字段名 方向"</p><p>支持字段：</p><ul><li>CreateTime：创建时间</li><li>Id：标签ID</li></ul><p>支持方向：asc（升序）、desc（降序），不区分大小写</p><p>⚠️ 字段名或方向非法时返回参数错误</p>
 	OrderBy []*string `json:"OrderBy,omitnil,omitempty" name:"OrderBy"`
 
@@ -10516,7 +10873,6 @@ func (r *ListTagsRequest) FromJsonString(s string) error {
 	delete(f, "TagNames")
 	delete(f, "Control")
 	delete(f, "Types")
-	delete(f, "KeyWord")
 	delete(f, "OrderBy")
 	delete(f, "SourceTypes")
 	delete(f, "SecurityTypes")
@@ -12151,13 +12507,16 @@ type NameIdentifier struct {
 	// <p>TCLAKE Catalog取值：（注册中0，待测试1，连接成功2，连接失败3，删除中4，已删除5）<br>SETATS Catalog取值：（Creating=30, Available=31, Deleted=32, Scaling=33, Isolated=34, Failed=35，未知=0）</p>
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
 
-	// 数据源连接ID（仅 CONNECTION 来源时返回）
+	// <p>数据源连接ID（仅 CONNECTION 来源时返回）</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	ConnectionId *string `json:"ConnectionId,omitnil,omitempty" name:"ConnectionId"`
 
-	// 数据源连接名称（仅CatalogSource=CONNECTION）
+	// <p>数据源连接名称（仅CatalogSource=CONNECTION）</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	ConnectionName *string `json:"ConnectionName,omitnil,omitempty" name:"ConnectionName"`
+
+	// <p>数据源类型（仅 CONNECTION 来源时返回）</p>
+	ConnectionType *string `json:"ConnectionType,omitnil,omitempty" name:"ConnectionType"`
 }
 
 type NodeDataVO struct {
@@ -12341,6 +12700,17 @@ type Partitioning struct {
 
 	// 截断分区策略
 	TruncatePartitioning *TruncatePartitioning `json:"TruncatePartitioning,omitnil,omitempty" name:"TruncatePartitioning"`
+}
+
+type PayInfoOpenAPI struct {
+	// 自动续费。枚举值：0-手动续费（默认）、1-自动续费、2-明确不续费；后付费无需续费，固定 0
+	AutoRenew *int64 `json:"AutoRenew,omitnil,omitempty" name:"AutoRenew"`
+
+	// 购买/续费时长，包年包月必填，最少 1，最长 120
+	TimeSpan *int64 `json:"TimeSpan,omitnil,omitempty" name:"TimeSpan"`
+
+	// 时长单位。枚举值：m（月，默认）、y（年）；实时集群包年包月仅接受 m 或 y
+	TimeUnit *string `json:"TimeUnit,omitnil,omitempty" name:"TimeUnit"`
 }
 
 type PermissionDetail struct {
@@ -13270,7 +13640,7 @@ type RunActionBrief struct {
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	OpStatus *bool `json:"OpStatus,omitnil,omitempty" name:"OpStatus"`
 
-	// 工作流运行ID。重跑 / 终止场景返回被操作的运行ID；运行工作流场景为空
+	// 工作流运行ID。运行工作流场景为本次新创建的运行ID；重跑 / 终止场景为被操作的运行ID
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	WorkflowRunId *string `json:"WorkflowRunId,omitnil,omitempty" name:"WorkflowRunId"`
 }
@@ -14488,6 +14858,15 @@ type TagItem struct {
 
 	// 关联的脱敏策略简要信息（仅Type=4时回填）
 	MaskPolicy *TagMaskPolicyBrief `json:"MaskPolicy,omitnil,omitempty" name:"MaskPolicy"`
+
+	// 是否已软删进回收站（v3.5 新增）；ListTags 恒返回 false（回收站不通过 OpenAPI 暴露）
+	IsDeleted *bool `json:"IsDeleted,omitnil,omitempty" name:"IsDeleted"`
+
+	// 删除人 UIN（仅 IsDeleted=true 时有值）
+	DeletedBy *string `json:"DeletedBy,omitnil,omitempty" name:"DeletedBy"`
+
+	// 删除时间（13 位毫秒时间戳，仅 IsDeleted=true 时有值；0 表示未知）
+	DeletedTime *string `json:"DeletedTime,omitnil,omitempty" name:"DeletedTime"`
 }
 
 type TagMaskPolicyBrief struct {
@@ -14683,22 +15062,22 @@ type TaskTypeProperty struct {
 }
 
 type TrainingData struct {
-	// Catalog名称
+	// Catalog名称（必填，三段式第一部分），可通过 ListCatalogs 接口获取（返回 Items[].Name）
 	Catalog *string `json:"Catalog,omitnil,omitempty" name:"Catalog"`
 
-	// Schema名称
+	// Schema名称（必填，三段式第二部分），可通过 ListSchemas 接口获取（返回 Items[].Name）
 	Schema *string `json:"Schema,omitnil,omitempty" name:"Schema"`
 
-	// Table名称
+	// Table名称（必填，三段式第三部分），可通过 ListTables 接口获取（返回 Items[].Name）
 	Table *string `json:"Table,omitnil,omitempty" name:"Table"`
 
-	// 目标标签列
+	// 目标标签列（必填），列名可通过 GetTable 接口获取（返回 Table.Columns[].Name）；分类为结果列、回归为标签列、时序预测为预测目标列
 	TargetLabel *Label `json:"TargetLabel,omitnil,omitempty" name:"TargetLabel"`
 
-	// 忽略的列
+	// 忽略的列（可选），列名可通过 GetTable 接口获取（返回 Table.Columns[].Name）
 	DiscardedLabels []*Label `json:"DiscardedLabels,omitnil,omitempty" name:"DiscardedLabels"`
 
-	// 预测列
+	// 时序预测 时间列（可选，仅预测类型需要），列名可通过 GetTable 接口获取（返回 Table.Columns[].Name）
 	PredictionLabel *Label `json:"PredictionLabel,omitnil,omitempty" name:"PredictionLabel"`
 
 	// 时间间隔单位
@@ -14707,16 +15086,16 @@ type TrainingData struct {
 	// 时序步长
 	ForecastHorizon *int64 `json:"ForecastHorizon,omitnil,omitempty" name:"ForecastHorizon"`
 
-	// 结果集Catalog名称
+	// 结果集Catalog名称（可选，三段式第一部分），可通过 ListCatalogs 接口获取（返回 Items[].Name）
 	StorageCatalog *string `json:"StorageCatalog,omitnil,omitempty" name:"StorageCatalog"`
 
-	// 结果集Schema名称
+	// 结果集Schema名称（可选，三段式第二部分），可通过 ListSchemas 接口获取（返回 Items[].Name）
 	StorageSchema *string `json:"StorageSchema,omitnil,omitempty" name:"StorageSchema"`
 
-	// 结果集Table名称
+	// 结果集Table名称（可选，三段式第三部分），可通过 ListTables 接口获取（返回 Items[].Name）
 	StorageTable *string `json:"StorageTable,omitnil,omitempty" name:"StorageTable"`
 
-	// 选中的列
+	// 选中的列（可选），列名可通过 GetTable 接口获取（返回 Table.Columns[].Name）
 	SelectedLabels []*Label `json:"SelectedLabels,omitnil,omitempty" name:"SelectedLabels"`
 
 	// 特征查找配置
@@ -15029,6 +15408,103 @@ func (r *UpdateCatalogResponse) FromJsonString(s string) error {
 type UpdateCatalogRsp struct {
 	// 是否成功
 	Result *bool `json:"Result,omitnil,omitempty" name:"Result"`
+}
+
+// Predefined struct for user
+type UpdateComputeRequestParams struct {
+	// <p>工作空间 ID</p>
+	WorkspaceId *string `json:"WorkspaceId,omitnil,omitempty" name:"WorkspaceId"`
+
+	// 计算资源 ID，可通过 ListComputes 接口获取（返回字段 Items[].BasicInfo.ResourceId）。替代已废弃的 ResourceId；过渡期 ComputeResourceId 与 ResourceId 至少传一个，同时传时必须一致
+	ComputeResourceId *string `json:"ComputeResourceId,omitnil,omitempty" name:"ComputeResourceId"`
+
+	// <p>资源配置信息</p>
+	Config *ComputeConfig `json:"Config,omitnil,omitempty" name:"Config"`
+
+	// <p>描述信息</p>
+	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
+
+	// <p>计算资源名称</p>
+	ResourceName *string `json:"ResourceName,omitnil,omitempty" name:"ResourceName"`
+
+	// <p>更新字段掩码，空列表表示全量更新，包含 &quot;Config&quot; 触发引擎变配</p>
+	UpdateFields []*string `json:"UpdateFields,omitnil,omitempty" name:"UpdateFields"`
+}
+
+type UpdateComputeRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>工作空间 ID</p>
+	WorkspaceId *string `json:"WorkspaceId,omitnil,omitempty" name:"WorkspaceId"`
+
+	// 计算资源 ID，可通过 ListComputes 接口获取（返回字段 Items[].BasicInfo.ResourceId）。替代已废弃的 ResourceId；过渡期 ComputeResourceId 与 ResourceId 至少传一个，同时传时必须一致
+	ComputeResourceId *string `json:"ComputeResourceId,omitnil,omitempty" name:"ComputeResourceId"`
+
+	// <p>资源配置信息</p>
+	Config *ComputeConfig `json:"Config,omitnil,omitempty" name:"Config"`
+
+	// <p>描述信息</p>
+	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
+
+	// <p>计算资源名称</p>
+	ResourceName *string `json:"ResourceName,omitnil,omitempty" name:"ResourceName"`
+
+	// <p>更新字段掩码，空列表表示全量更新，包含 &quot;Config&quot; 触发引擎变配</p>
+	UpdateFields []*string `json:"UpdateFields,omitnil,omitempty" name:"UpdateFields"`
+}
+
+func (r *UpdateComputeRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *UpdateComputeRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "WorkspaceId")
+	delete(f, "ComputeResourceId")
+	delete(f, "Config")
+	delete(f, "Description")
+	delete(f, "ResourceName")
+	delete(f, "UpdateFields")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "UpdateComputeRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type UpdateComputeResponseParams struct {
+	// <p>更新计算资源返回结果</p>
+	Data *UpdateComputeRsp `json:"Data,omitnil,omitempty" name:"Data"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type UpdateComputeResponse struct {
+	*tchttp.BaseResponse
+	Response *UpdateComputeResponseParams `json:"Response"`
+}
+
+func (r *UpdateComputeResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *UpdateComputeResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+type UpdateComputeRsp struct {
+	// 操作是否成功
+	Status *bool `json:"Status,omitnil,omitempty" name:"Status"`
 }
 
 // Predefined struct for user
