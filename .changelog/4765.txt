@@ -1,0 +1,3 @@
+```release-note:bug
+resource/tencentcloud_cls_alarm_notice: fix the issue that removing `web_callbacks` does not take effect on update
+```

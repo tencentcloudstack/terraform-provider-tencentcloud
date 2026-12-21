@@ -1224,6 +1224,16 @@ func resourceTencentCloudClsAlarmNoticeUpdate(d *schema.ResourceData, meta inter
 				}
 				request.WebCallbacks = append(request.WebCallbacks, &webCallback)
 			}
+		} else if d.HasChange("web_callbacks") {
+			// Send an explicit empty array to clear existing callbacks, because the server keeps the
+			// original value for any field that is not present in the request.
+			// WebCallbacks belongs to the same config group as Type/NoticeReceivers (simple mode),
+			// so it must be sent together with that group when clearing.
+			// When notice_rules (advanced mode) is configured, the server already clears the simple
+			// mode group, so there is no need to send the empty array.
+			if _, ok := d.GetOk("notice_rules"); !ok {
+				request.WebCallbacks = []*cls.WebCallback{}
+			}
 		}
 
 		if v, ok := d.GetOk("jump_domain"); ok {
