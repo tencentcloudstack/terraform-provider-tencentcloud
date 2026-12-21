@@ -117,6 +117,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_ags_sandbox_instances":                  ags.NewAgsSandboxInstancesDataSource,
 	"tencentcloud_cetcd_regions":                          cetcd.NewCetcdRegionsDataSource,
 	"tencentcloud_tione_images":                           tione.NewTioneImagesDataSource,
+	"tencentcloud_tione_training_tasks":                   tione.NewTioneTrainingTasksDataSource,
 }
 
 // functionsMap maps every framework function name to its factory. Function
