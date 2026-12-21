@@ -465,6 +465,62 @@ func (me *TioneService) DescribePresetImageList(ctx context.Context, request *ti
 	return
 }
 
+// DescribeTrainingTasks returns the full training task list. The request
+// carries Offset/Limit, so the pagination loop is built into this method: a
+// unique-filter query terminates after the first round, a data-source query
+// keeps paging until the full set is fetched. The API's TotalCount is an
+// internal paging detail and never part of the return value.
+func (me *TioneService) DescribeTrainingTasks(ctx context.Context, request *tionev20211111.DescribeTrainingTasksRequest) (trainingTaskSet []*tionev20211111.TrainingTaskSetItem, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tionev20211111.DescribeTrainingTasksResponse
+		offset   = uint64(0)
+		limit    = uint64(50)
+	)
+
+	trainingTaskSet = make([]*tionev20211111.TrainingTaskSetItem, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTioneV20211111Client().DescribeTrainingTasks(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe training tasks failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe training tasks failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.TrainingTaskSet) < 1 {
+			break
+		}
+
+		trainingTaskSet = append(trainingTaskSet, response.Response.TrainingTaskSet...)
+
+		if uint64(len(response.Response.TrainingTaskSet)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
 // DescribeNotebooks returns the full notebook list. The request carries
 // Offset/Limit, so the pagination loop is built into this method: a
 // unique-filter query terminates after the first round, a data-source query
