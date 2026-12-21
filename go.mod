@@ -46,7 +46,7 @@ require (
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/clb v1.3.173
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cloudaudit v1.3.40
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cls v1.3.212
-	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.231
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.235
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/config v1.3.176
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cvm v1.3.183
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cwp v1.3.30
@@ -144,7 +144,7 @@ require (
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tcss v1.1.50
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tdmysql v1.3.211
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/thpc v1.0.998
-	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tione v1.3.230
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tione v1.3.235
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tokenhub v1.3.228
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/vcube v1.3.20
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/vdb v1.3.121

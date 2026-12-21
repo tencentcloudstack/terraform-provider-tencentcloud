@@ -2109,6 +2109,7 @@ TencentCloud TI-ONE(tione)
 Data Source
 tencentcloud_tione_images
 tencentcloud_tione_training_tasks
+tencentcloud_tione_notebooks
 
 Resource
 tencentcloud_tione_model_service
