@@ -55,6 +55,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tdmysql"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/teo"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tione"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tke"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tokenhub"
 )
 
@@ -92,6 +93,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_tdmysql_dbs_backup_policy_config":     tdmysql.NewTdmysqlDbsBackupPolicyConfigResource,
 	"tencentcloud_tdmysql_user":                         tdmysql.NewTdmysqlUserResource,
 	"tencentcloud_tdmysql_user_privilege_config":        tdmysql.NewTdmysqlUserPrivilegeConfigResource,
+	"tencentcloud_kubernetes_image_cache":               tke.NewKubernetesImageCacheResource,
 	"tencentcloud_tione_model_service":                  tione.NewTioneModelServiceResource,
 	"tencentcloud_tokenhub_api_key":                     tokenhub.NewTokenhubApiKeyResource,
 }
