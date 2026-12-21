@@ -399,6 +399,84 @@ func TestWafResponsePageReadApiError(t *testing.T) {
 	}
 }
 
+// TestWafResponsePageReadDetectsDrift verifies Read records the cloud truth:
+// the state holds the original name, the cloud now answers a different name,
+// and Read must write the cloud value back so the drift shows in the next plan.
+func TestWafResponsePageReadDetectsDrift(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newWafResponsePageTestContext(t)
+	wafClient := patchWafResponsePageSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(wafClient, "DescribeCustomPage", func(req *wafv20180125.DescribeCustomPageRequest) (*wafv20180125.DescribeCustomPageResponse, error) {
+		drifted := wafResponsePageTestItem()
+		drifted.Name = wafResponsePageStr("cloud-renamed-page")
+		drifted.Description = wafResponsePageStr("cloud-updated-desc")
+
+		return &wafv20180125.DescribeCustomPageResponse{Response: &wafv20180125.DescribeCustomPageResponseParams{
+			Pages:     []*wafv20180125.CustomPageItem{drifted},
+			RequestId: wafResponsePageStr("fake-request-id"),
+		}}, nil
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, wafResponsePageTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, wafResponsePageTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svwaf.WafResponsePageResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Name.ValueString() != "cloud-renamed-page" {
+		t.Errorf("name = %q, want the cloud value %q", got.Name.ValueString(), "cloud-renamed-page")
+	}
+	if got.Desc.ValueString() != "cloud-updated-desc" {
+		t.Errorf("desc = %q, want the cloud value %q", got.Desc.ValueString(), "cloud-updated-desc")
+	}
+}
+
+// TestWafResponsePageUpdateNoop verifies Update only persists the plan: every
+// configurable attribute is RequiresReplace, so no cloud API is called from
+// the Update body.
+func TestWafResponsePageUpdateNoop(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newWafResponsePageTestContext(t)
+	wafClient := patchWafResponsePageSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(wafClient, "AddResponsePage", func(req *wafv20180125.AddResponsePageRequest) (*wafv20180125.AddResponsePageResponse, error) {
+		return nil, fmt.Errorf("AddResponsePage must not be called from Update")
+	})
+	patches.ApplyMethodFunc(wafClient, "DeleteResponsePage", func(req *wafv20180125.DeleteResponsePageRequest) (*wafv20180125.DeleteResponsePageResponse, error) {
+		return nil, fmt.Errorf("DeleteResponsePage must not be called from Update")
+	})
+
+	plannedModel := wafResponsePageTestModel()
+	plannedModel.Desc = types.StringValue("updated description")
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, wafResponsePageTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, wafResponsePageTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	var got svwaf.WafResponsePageResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Desc.ValueString() != "updated description" {
+		t.Errorf("desc = %q, want the planned value %q", got.Desc.ValueString(), "updated description")
+	}
+}
+
 // TestWafResponsePageDeleteSuccess verifies Delete sends the delete request
 // with the tracked page id.
 func TestWafResponsePageDeleteSuccess(t *testing.T) {
