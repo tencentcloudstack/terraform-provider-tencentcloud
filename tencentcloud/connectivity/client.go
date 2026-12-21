@@ -189,6 +189,7 @@ type TencentCloudClient struct {
 	sqlserverConn         *sqlserver.Client
 	postgreConn           *postgre.Client
 	ckafkaConn            *ckafka.Client
+	ckafkav20190819Conn   *ckafka.Client
 	auditConn             *audit.Client
 	cynosConn             *cynosdb.Client
 	vodConn               *vod.Client
@@ -1086,6 +1087,18 @@ func (me *TencentCloudClient) UseCkafkaClient(iacExtInfo ...IacExtInfo) *ckafka.
 	me.ckafkaConn.WithHttpTransport(&logRoundTripper)
 
 	return me.ckafkaConn
+}
+
+// UseCkafkaV20190819Client return CKAFKA client for service
+func (me *TencentCloudClient) UseCkafkaV20190819Client() *ckafka.Client {
+	if me.ckafkav20190819Conn != nil {
+		return me.ckafkav20190819Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.ckafkav20190819Conn, _ = ckafka.NewClient(me.Credential, me.Region, cpf)
+	me.ckafkav20190819Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.ckafkav20190819Conn
 }
 
 // UseAuditClient returns audit client for service

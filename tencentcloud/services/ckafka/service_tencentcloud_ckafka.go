@@ -815,7 +815,7 @@ func (me *CkafkaService) DeleteCkafkaTopic(ctx context.Context, instanceId strin
 	if errRet != nil {
 		return
 	}
-	//重试超时时间
+	// Retry timeout
 	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
 		topicList, err := me.DescribeCkafkaTopics(ctx, instanceId, name)
 		if err != nil {
@@ -2051,6 +2051,141 @@ func (me *CkafkaService) DescribeInstancesByFilter(ctx context.Context, param ma
 		}
 
 		offset += limit
+	}
+
+	return
+}
+
+func (me *CkafkaService) DescribeCkafkaInstances(ctx context.Context, request *ckafka.DescribeInstancesRequest) (instances []*ckafka.Instance, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *ckafka.DescribeInstancesResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	instances = make([]*ckafka.Instance, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseCkafkaV20190819Client().DescribeInstances(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil || result.Response.Result == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe instances failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			return nil, errRet
+		}
+
+		if len(response.Response.Result.InstanceList) < 1 {
+			break
+		}
+
+		instances = append(instances, response.Response.Result.InstanceList...)
+
+		if len(response.Response.Result.InstanceList) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+const (
+	CkafkaRoutineMaintenanceTaskStatusSuccess = int64(0)
+	CkafkaRoutineMaintenanceTaskStatusFailed  = int64(1)
+)
+
+func (me *CkafkaService) ModifyCkafkaRoutineMaintenanceTask(ctx context.Context, request *ckafka.ModifyRoutineMaintenanceTaskRequest) (flowId int64, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *ckafka.ModifyRoutineMaintenanceTaskResponse
+	)
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCkafkaV20190819Client().ModifyRoutineMaintenanceTask(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify routine maintenance task failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s modify routine maintenance task failed, reason:%+v", logId, errRet)
+		return
+	}
+
+	if response.Response.Result == nil || response.Response.Result.Data == nil || response.Response.Result.Data.FlowId == nil {
+		errRet = fmt.Errorf("api %s returns empty flow id", request.GetAction())
+		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		return
+	}
+
+	flowId = *response.Response.Result.Data.FlowId
+
+	return
+}
+
+func (me *CkafkaService) WaitCkafkaRoutineMaintenanceTaskResult(ctx context.Context, flowId int64, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = ckafka.NewDescribeTaskStatusRequest()
+	)
+
+	request.FlowId = helper.Int64(flowId)
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseCkafkaV20190819Client().DescribeTaskStatus(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil || response.Response.Result == nil || response.Response.Result.Status == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeTaskStatus flow %d returns empty status", flowId))
+		}
+
+		switch *response.Response.Result.Status {
+		case CkafkaRoutineMaintenanceTaskStatusSuccess:
+			return nil
+		case CkafkaRoutineMaintenanceTaskStatusFailed:
+			return resource.NonRetryableError(fmt.Errorf("ckafka routine maintenance task flow %d failed", flowId))
+		default:
+			return resource.RetryableError(fmt.Errorf("ckafka routine maintenance task flow %d is still running", flowId))
+		}
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, flow[%d], reason[%s]\n", logId, request.GetAction(), flowId, err.Error())
 	}
 
 	return
