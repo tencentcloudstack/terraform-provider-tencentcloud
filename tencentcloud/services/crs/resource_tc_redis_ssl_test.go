@@ -324,8 +324,8 @@ func TestRedisSsl_Update_EnablePassesNewFields(t *testing.T) {
 	assert.Equal(t, "required", d.Get("encryption_mode"))
 }
 
-// TestRedisSsl_Update_DisablePassesAddressType tests Update sends AddressType to CloseSSL
-func TestRedisSsl_Update_DisablePassesAddressType(t *testing.T) {
+// TestRedisSsl_Update_DisableWithoutAddressType tests Update does not send AddressType to CloseSSL
+func TestRedisSsl_Update_DisableWithoutAddressType(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
@@ -336,7 +336,7 @@ func TestRedisSsl_Update_DisablePassesAddressType(t *testing.T) {
 	patches.ApplyMethodFunc(redisClient, "CloseSSL", func(request *redis.CloseSSLRequest) (*redis.CloseSSLResponse, error) {
 		closeCalled = true
 		assert.Equal(t, "crs-cqdfdzvt", *request.InstanceId)
-		assert.Equal(t, int64(3), *request.AddressType)
+		assert.Nil(t, request.AddressType)
 		resp := redis.NewCloseSSLResponse()
 		resp.Response = &redis.CloseSSLResponseParams{
 			TaskId:    ptrInt64RedisSsl(0),
