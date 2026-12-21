@@ -97,7 +97,7 @@ resource "tencentcloud_redis_instance" "example" {
 
 resource "tencentcloud_redis_ssl" "example" {
   instance_id = tencentcloud_redis_instance.example.id
-  ssl_config  = "disabled"
+  ssl_config  = "enabled"
 }
 ```
 
@@ -105,7 +105,7 @@ resource "tencentcloud_redis_ssl" "example" {
 
 The following arguments are supported:
 
-* `instance_id` - (Required, String) The ID of instance.
+* `instance_id` - (Required, String, ForceNew) The ID of instance.
 * `ssl_config` - (Required, String) The SSL configuration status of the instance: `enabled`,`disabled`.
 * `address_type` - (Optional, Int) SSL address type. Enumeration values: 0: Unlimited.; 1: Private IPv4 address.; 2: Private IPv6 address.; 3: Public network.; -1: Unspecified. Default value: 0.
 * `cert_id` - (Optional, String) Certificate ID of the SSL certificate service. Required when CertSource=1.

@@ -142,6 +142,7 @@ func TestRedisSsl_Schema(t *testing.T) {
 
 	assert.Contains(t, res.Schema, "instance_id")
 	assert.True(t, res.Schema["instance_id"].Required)
+	assert.True(t, res.Schema["instance_id"].ForceNew)
 
 	assert.Contains(t, res.Schema, "ssl_config")
 	assert.True(t, res.Schema["ssl_config"].Required)
@@ -200,7 +201,7 @@ func TestRedisSsl_Read_Success(t *testing.T) {
 	assert.Equal(t, "required", d.Get("encryption_mode"))
 }
 
-// TestRedisSsl_Read_NilResponse tests Read clears state when response is nil
+// TestRedisSsl_Read_NilResponse tests Read returns an error when response is nil
 func TestRedisSsl_Read_NilResponse(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
@@ -223,8 +224,8 @@ func TestRedisSsl_Read_NilResponse(t *testing.T) {
 	d.SetId("crs-cqdfdzvt")
 
 	err := res.Read(d, meta)
-	assert.NoError(t, err)
-	assert.Equal(t, "", d.Id())
+	assert.Error(t, err)
+	assert.Equal(t, "crs-cqdfdzvt", d.Id())
 }
 
 // TestRedisSsl_Read_NilFields tests Read keeps fields unset when optional response fields are nil
