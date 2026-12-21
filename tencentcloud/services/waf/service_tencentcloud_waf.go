@@ -22,6 +22,11 @@ type WafService struct {
 	client *connectivity.TencentCloudClient
 }
 
+// NewWafService returns a WafService bound to the given client.
+func NewWafService(client *connectivity.TencentCloudClient) WafService {
+	return WafService{client: client}
+}
+
 func (me *WafService) DescribeWafCustomRuleById(ctx context.Context, domain, ruleId string) (CustomRule *waf.DescribeCustomRulesRspRuleListItem, errRet error) {
 	logId := tccommon.GetLogId(ctx)
 
@@ -2478,6 +2483,64 @@ func (me *WafService) DescribeWafApiSecSensitiveRuleListByFilter(ctx context.Con
 	if err != nil {
 		errRet = err
 		return
+	}
+
+	return
+}
+
+// DescribeWafCustomPageRule queries the rules that reference a WAF custom page
+// via the DescribeCustomPageRule API. The method pages internally and returns
+// the full rule list; the response total count stays an implementation detail
+// of the paging loop.
+func (me *WafService) DescribeWafCustomPageRule(ctx context.Context, request *waf.DescribeCustomPageRuleRequest) (ruleList []*waf.CustomPageRuleItem, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		offset   uint64
+		limit    uint64 = 20
+		response *waf.DescribeCustomPageRuleResponse
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseWafV20180125Client().DescribeCustomPageRule(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("DescribeCustomPageRule failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+		if err != nil {
+			errRet = err
+			return
+		}
+
+		if len(response.Response.RuleList) < 1 {
+			break
+		}
+
+		ruleList = append(ruleList, response.Response.RuleList...)
+		if len(response.Response.RuleList) < int(limit) {
+			break
+		}
+
+		offset += limit
 	}
 
 	return

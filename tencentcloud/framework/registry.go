@@ -57,6 +57,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tione"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tke"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tokenhub"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/waf"
 )
 
 // resourcesMap maps every framework managed resource type name to its factory.
@@ -118,6 +119,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_cetcd_regions":                          cetcd.NewCetcdRegionsDataSource,
 	"tencentcloud_tione_images":                           tione.NewTioneImagesDataSource,
 	"tencentcloud_tione_training_tasks":                   tione.NewTioneTrainingTasksDataSource,
+	"tencentcloud_waf_custom_page_rule":                   waf.NewWafCustomPageRuleDataSource,
 }
 
 // functionsMap maps every framework function name to its factory. Function
