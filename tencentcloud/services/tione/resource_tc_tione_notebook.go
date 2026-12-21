@@ -1434,6 +1434,21 @@ func tioneNotebookPrevObjectOrTypedNull(prev types.Object, attrTypes map[string]
 
 // tioneNotebookAsModel decodes a nested object into its sub model; a null or
 // unknown object yields the zero sub model.
+// tioneNotebookNullIfAllNull records an all-null nested object as null so a
+// configuration that omits the object does not plan a `{}` diff.
+func tioneNotebookNullIfAllNull(value types.Object, attrTypes map[string]attr.Type) types.Object {
+	if value.IsNull() || value.IsUnknown() {
+		return value
+	}
+	for _, leaf := range value.Attributes() {
+		if !leaf.IsNull() {
+			return value
+		}
+	}
+
+	return types.ObjectNull(attrTypes)
+}
+
 func tioneNotebookAsModel[T any](ctx context.Context, object types.Object, diags *diag.Diagnostics) T {
 	var model T
 	if object.IsNull() || object.IsUnknown() {
@@ -1728,8 +1743,8 @@ func tioneNotebookFlattenResourceConfOrPrev(ctx context.Context, conf *tionev202
 		Cpu:          fwHelper.Int64ValueFromUintOrPrev(conf.Cpu, prevModel.Cpu),
 		Memory:       fwHelper.Int64ValueFromUintOrPrev(conf.Memory, prevModel.Memory),
 		Gpu:          fwHelper.Int64ValueFromUintOrPrev(conf.Gpu, prevModel.Gpu),
-		GpuType:      fwHelper.StringValueOrPrev(conf.GpuType, prevModel.GpuType),
-		InstanceType: fwHelper.StringValueOrPrev(conf.InstanceType, prevModel.InstanceType),
+		GpuType:      fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(conf.GpuType, prevModel.GpuType).ValueString()),
+		InstanceType: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(conf.InstanceType, prevModel.InstanceType).ValueString()),
 	}
 
 	value, valueDiags := types.ObjectValueFrom(ctx, tioneNotebookResourceConfAttrTypes, model)
@@ -1738,7 +1753,7 @@ func tioneNotebookFlattenResourceConfOrPrev(ctx context.Context, conf *tionev202
 		return types.ObjectNull(tioneNotebookResourceConfAttrTypes)
 	}
 
-	return value
+	return tioneNotebookNullIfAllNull(value, tioneNotebookResourceConfAttrTypes)
 }
 
 // tioneNotebookFlattenCFSConfigOrPrev flattens a CFS-shaped SDK struct into
@@ -1751,10 +1766,10 @@ func tioneNotebookFlattenCFSConfigOrPrev(ctx context.Context, conf *tionev202111
 	prevModel := tioneNotebookAsModel[tioneNotebookCFSConfigModel](ctx, prev, diags)
 
 	model := tioneNotebookCFSConfigModel{
-		Id:              fwHelper.StringValueOrPrev(conf.Id, prevModel.Id),
-		Path:            fwHelper.StringValueOrPrev(conf.Path, prevModel.Path),
-		MountType:       fwHelper.StringValueOrPrev(conf.MountType, prevModel.MountType),
-		Protocol:        fwHelper.StringValueOrPrev(conf.Protocol, prevModel.Protocol),
+		Id:              fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(conf.Id, prevModel.Id).ValueString()),
+		Path:            fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(conf.Path, prevModel.Path).ValueString()),
+		MountType:       fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(conf.MountType, prevModel.MountType).ValueString()),
+		Protocol:        fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(conf.Protocol, prevModel.Protocol).ValueString()),
 		IsPresetStorage: fwHelper.BoolValueOrPrev(conf.IsPresetStorage, prevModel.IsPresetStorage),
 	}
 
@@ -1764,7 +1779,7 @@ func tioneNotebookFlattenCFSConfigOrPrev(ctx context.Context, conf *tionev202111
 		return types.ObjectNull(tioneNotebookCFSConfigAttrTypes)
 	}
 
-	return value
+	return tioneNotebookNullIfAllNull(value, tioneNotebookCFSConfigAttrTypes)
 }
 
 // tioneNotebookFlattenLogConfigOrPrev flattens the SDK LogConfig into the
@@ -1777,8 +1792,8 @@ func tioneNotebookFlattenLogConfigOrPrev(ctx context.Context, conf *tionev202111
 	prevModel := tioneNotebookAsModel[tioneNotebookLogConfigModel](ctx, prev, diags)
 
 	model := tioneNotebookLogConfigModel{
-		LogsetId: fwHelper.StringValueOrPrev(conf.LogsetId, prevModel.LogsetId),
-		TopicId:  fwHelper.StringValueOrPrev(conf.TopicId, prevModel.TopicId),
+		LogsetId: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(conf.LogsetId, prevModel.LogsetId).ValueString()),
+		TopicId:  fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(conf.TopicId, prevModel.TopicId).ValueString()),
 	}
 
 	value, valueDiags := types.ObjectValueFrom(ctx, tioneNotebookLogConfigAttrTypes, model)
@@ -1787,7 +1802,7 @@ func tioneNotebookFlattenLogConfigOrPrev(ctx context.Context, conf *tionev202111
 		return types.ObjectNull(tioneNotebookLogConfigAttrTypes)
 	}
 
-	return value
+	return tioneNotebookNullIfAllNull(value, tioneNotebookLogConfigAttrTypes)
 }
 
 // tioneNotebookFlattenTagsOrPrev flattens the SDK tag list into the nested
@@ -1827,8 +1842,8 @@ func tioneNotebookFlattenTagsOrPrev(ctx context.Context, tags []*tionev20211111.
 		}
 
 		models = append(models, tioneNotebookTagModel{
-			TagKey:   fwHelper.StringValueOrPrev(tag.TagKey, prevModel.TagKey),
-			TagValue: fwHelper.StringValueOrPrev(tag.TagValue, prevModel.TagValue),
+			TagKey:   fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(tag.TagKey, prevModel.TagKey).ValueString()),
+			TagValue: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(tag.TagValue, prevModel.TagValue).ValueString()),
 		})
 	}
 
@@ -1851,12 +1866,12 @@ func tioneNotebookFlattenGooseFSOrPrev(ctx context.Context, conf *tionev20211111
 	prevModel := tioneNotebookAsModel[tioneNotebookGooseFSModel](ctx, prev, diags)
 
 	model := tioneNotebookGooseFSModel{
-		Id:           fwHelper.StringValueOrPrev(conf.Id, prevModel.Id),
-		Type:         fwHelper.StringValueOrPrev(conf.Type, prevModel.Type),
-		Path:         fwHelper.StringValueOrPrev(conf.Path, prevModel.Path),
-		NameSpace:    fwHelper.StringValueOrPrev(conf.NameSpace, prevModel.NameSpace),
-		MountOptions: fwHelper.StringValueOrPrev(conf.MountOptions, prevModel.MountOptions),
-		FuseOptions:  fwHelper.StringValueOrPrev(conf.FuseOptions, prevModel.FuseOptions),
+		Id:           fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(conf.Id, prevModel.Id).ValueString()),
+		Type:         fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(conf.Type, prevModel.Type).ValueString()),
+		Path:         fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(conf.Path, prevModel.Path).ValueString()),
+		NameSpace:    fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(conf.NameSpace, prevModel.NameSpace).ValueString()),
+		MountOptions: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(conf.MountOptions, prevModel.MountOptions).ValueString()),
+		FuseOptions:  fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(conf.FuseOptions, prevModel.FuseOptions).ValueString()),
 	}
 
 	value, valueDiags := types.ObjectValueFrom(ctx, tioneNotebookGooseFSAttrTypes, model)
@@ -1865,7 +1880,7 @@ func tioneNotebookFlattenGooseFSOrPrev(ctx context.Context, conf *tionev20211111
 		return types.ObjectNull(tioneNotebookGooseFSAttrTypes)
 	}
 
-	return value
+	return tioneNotebookNullIfAllNull(value, tioneNotebookGooseFSAttrTypes)
 }
 
 // tioneNotebookFlattenDataConfigsOrPrev flattens the SDK data config list
@@ -1904,9 +1919,9 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 		}
 
 		model := tioneNotebookDataConfigModel{
-			MappingPath:     fwHelper.StringValueOrPrev(dataConfig.MappingPath, prevModel.MappingPath),
-			DataSourceUsage: fwHelper.StringValueOrPrev(dataConfig.DataSourceUsage, prevModel.DataSourceUsage),
-			DataSourceType:  fwHelper.StringValueOrPrev(dataConfig.DataSourceType, prevModel.DataSourceType),
+			MappingPath:     fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.MappingPath, prevModel.MappingPath).ValueString()),
+			DataSourceUsage: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.DataSourceUsage, prevModel.DataSourceUsage).ValueString()),
+			DataSourceType:  fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.DataSourceType, prevModel.DataSourceType).ValueString()),
 			ReadOnly:        fwHelper.BoolValueOrPrev(dataConfig.ReadOnly, prevModel.ReadOnly),
 		}
 
@@ -1916,10 +1931,10 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 				prevSubModel = tioneNotebookAsModel[tioneNotebookDataSetConfigModel](ctx, prevModel.DataSetSource, diags)
 			}
 			subValue, subDiags := types.ObjectValueFrom(ctx, tioneNotebookDataSetConfigAttrTypes, tioneNotebookDataSetConfigModel{
-				Id: fwHelper.StringValueOrPrev(dataConfig.DataSetSource.Id, prevSubModel.Id),
+				Id: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.DataSetSource.Id, prevSubModel.Id).ValueString()),
 			})
 			diags.Append(subDiags...)
-			model.DataSetSource = subValue
+			model.DataSetSource = tioneNotebookNullIfAllNull(subValue, tioneNotebookDataSetConfigAttrTypes)
 		} else {
 			model.DataSetSource = tioneNotebookPrevObjectOrTypedNull(prevModel.DataSetSource, tioneNotebookDataSetConfigAttrTypes)
 		}
@@ -1930,13 +1945,13 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 				prevSubModel = tioneNotebookAsModel[tioneNotebookCosPathInfoModel](ctx, prevModel.COSSource, diags)
 			}
 			subValue, subDiags := types.ObjectValueFrom(ctx, tioneNotebookCosPathInfoAttrTypes, tioneNotebookCosPathInfoModel{
-				Bucket:      fwHelper.StringValueOrPrev(dataConfig.COSSource.Bucket, prevSubModel.Bucket),
-				Region:      fwHelper.StringValueOrPrev(dataConfig.COSSource.Region, prevSubModel.Region),
+				Bucket:      fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.COSSource.Bucket, prevSubModel.Bucket).ValueString()),
+				Region:      fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.COSSource.Region, prevSubModel.Region).ValueString()),
 				Paths:       fwHelper.SetFromPointersOrPrev(ctx, types.StringType, dataConfig.COSSource.Paths, prevSubModel.Paths, diags),
-				MountParams: fwHelper.StringValueOrPrev(dataConfig.COSSource.MountParams, prevSubModel.MountParams),
+				MountParams: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.COSSource.MountParams, prevSubModel.MountParams).ValueString()),
 			})
 			diags.Append(subDiags...)
-			model.COSSource = subValue
+			model.COSSource = tioneNotebookNullIfAllNull(subValue, tioneNotebookCosPathInfoAttrTypes)
 		} else {
 			model.COSSource = tioneNotebookPrevObjectOrTypedNull(prevModel.COSSource, tioneNotebookCosPathInfoAttrTypes)
 		}
@@ -1949,11 +1964,11 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 				prevSubModel = tioneNotebookAsModel[tioneNotebookHDFSConfigModel](ctx, prevModel.HDFSSource, diags)
 			}
 			subValue, subDiags := types.ObjectValueFrom(ctx, tioneNotebookHDFSConfigAttrTypes, tioneNotebookHDFSConfigModel{
-				Id:   fwHelper.StringValueOrPrev(dataConfig.HDFSSource.Id, prevSubModel.Id),
-				Path: fwHelper.StringValueOrPrev(dataConfig.HDFSSource.Path, prevSubModel.Path),
+				Id:   fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.HDFSSource.Id, prevSubModel.Id).ValueString()),
+				Path: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.HDFSSource.Path, prevSubModel.Path).ValueString()),
 			})
 			diags.Append(subDiags...)
-			model.HDFSSource = subValue
+			model.HDFSSource = tioneNotebookNullIfAllNull(subValue, tioneNotebookHDFSConfigAttrTypes)
 		} else {
 			model.HDFSSource = tioneNotebookPrevObjectOrTypedNull(prevModel.HDFSSource, tioneNotebookHDFSConfigAttrTypes)
 		}
@@ -1966,11 +1981,11 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 				prevSubModel = tioneNotebookAsModel[tioneNotebookCFSTurboModel](ctx, prevModel.CFSTurboSource, diags)
 			}
 			subValue, subDiags := types.ObjectValueFrom(ctx, tioneNotebookCFSTurboAttrTypes, tioneNotebookCFSTurboModel{
-				Id:   fwHelper.StringValueOrPrev(dataConfig.CFSTurboSource.Id, prevSubModel.Id),
-				Path: fwHelper.StringValueOrPrev(dataConfig.CFSTurboSource.Path, prevSubModel.Path),
+				Id:   fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.CFSTurboSource.Id, prevSubModel.Id).ValueString()),
+				Path: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.CFSTurboSource.Path, prevSubModel.Path).ValueString()),
 			})
 			diags.Append(subDiags...)
-			model.CFSTurboSource = subValue
+			model.CFSTurboSource = tioneNotebookNullIfAllNull(subValue, tioneNotebookCFSTurboAttrTypes)
 		} else {
 			model.CFSTurboSource = tioneNotebookPrevObjectOrTypedNull(prevModel.CFSTurboSource, tioneNotebookCFSTurboAttrTypes)
 		}
@@ -1981,11 +1996,11 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 				prevSubModel = tioneNotebookAsModel[tioneNotebookLocalDiskModel](ctx, prevModel.LocalDiskSource, diags)
 			}
 			subValue, subDiags := types.ObjectValueFrom(ctx, tioneNotebookLocalDiskAttrTypes, tioneNotebookLocalDiskModel{
-				InstanceId: fwHelper.StringValueOrPrev(dataConfig.LocalDiskSource.InstanceId, prevSubModel.InstanceId),
-				LocalPath:  fwHelper.StringValueOrPrev(dataConfig.LocalDiskSource.LocalPath, prevSubModel.LocalPath),
+				InstanceId: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.LocalDiskSource.InstanceId, prevSubModel.InstanceId).ValueString()),
+				LocalPath:  fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.LocalDiskSource.LocalPath, prevSubModel.LocalPath).ValueString()),
 			})
 			diags.Append(subDiags...)
-			model.LocalDiskSource = subValue
+			model.LocalDiskSource = tioneNotebookNullIfAllNull(subValue, tioneNotebookLocalDiskAttrTypes)
 		} else {
 			model.LocalDiskSource = tioneNotebookPrevObjectOrTypedNull(prevModel.LocalDiskSource, tioneNotebookLocalDiskAttrTypes)
 		}
@@ -1999,7 +2014,7 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 				VolumeSizeInGB: fwHelper.Int64ValueOrPrev(dataConfig.CBSSource.VolumeSizeInGB, prevSubModel.VolumeSizeInGB),
 			})
 			diags.Append(subDiags...)
-			model.CBSSource = subValue
+			model.CBSSource = tioneNotebookNullIfAllNull(subValue, tioneNotebookCBSConfigAttrTypes)
 		} else {
 			model.CBSSource = tioneNotebookPrevObjectOrTypedNull(prevModel.CBSSource, tioneNotebookCBSConfigAttrTypes)
 		}
@@ -2010,10 +2025,10 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 				prevSubModel = tioneNotebookAsModel[tioneNotebookHostPathModel](ctx, prevModel.HostPathSource, diags)
 			}
 			subValue, subDiags := types.ObjectValueFrom(ctx, tioneNotebookHostPathAttrTypes, tioneNotebookHostPathModel{
-				Path: fwHelper.StringValueOrPrev(dataConfig.HostPathSource.Path, prevSubModel.Path),
+				Path: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.HostPathSource.Path, prevSubModel.Path).ValueString()),
 			})
 			diags.Append(subDiags...)
-			model.HostPathSource = subValue
+			model.HostPathSource = tioneNotebookNullIfAllNull(subValue, tioneNotebookHostPathAttrTypes)
 		} else {
 			model.HostPathSource = tioneNotebookPrevObjectOrTypedNull(prevModel.HostPathSource, tioneNotebookHostPathAttrTypes)
 		}
@@ -2024,11 +2039,11 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 				prevSubModel = tioneNotebookAsModel[tioneNotebookPublicDataSourceModel](ctx, prevModel.PublicDataSource, diags)
 			}
 			subValue, subDiags := types.ObjectValueFrom(ctx, tioneNotebookPublicDataSourceAttrTypes, tioneNotebookPublicDataSourceModel{
-				DataSourceId: fwHelper.StringValueOrPrev(dataConfig.PublicDataSource.DataSourceId, prevSubModel.DataSourceId),
-				SubPath:      fwHelper.StringValueOrPrev(dataConfig.PublicDataSource.SubPath, prevSubModel.SubPath),
+				DataSourceId: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.PublicDataSource.DataSourceId, prevSubModel.DataSourceId).ValueString()),
+				SubPath:      fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(dataConfig.PublicDataSource.SubPath, prevSubModel.SubPath).ValueString()),
 			})
 			diags.Append(subDiags...)
-			model.PublicDataSource = subValue
+			model.PublicDataSource = tioneNotebookNullIfAllNull(subValue, tioneNotebookPublicDataSourceAttrTypes)
 		} else {
 			model.PublicDataSource = tioneNotebookPrevObjectOrTypedNull(prevModel.PublicDataSource, tioneNotebookPublicDataSourceAttrTypes)
 		}
@@ -2059,12 +2074,12 @@ func tioneNotebookFlattenImageInfoOrPrev(ctx context.Context, imageInfo *tionev2
 	prevModel := tioneNotebookAsModel[tioneNotebookImageInfoModel](ctx, prev, diags)
 
 	model := tioneNotebookImageInfoModel{
-		ImageType:           fwHelper.StringValueOrPrev(imageInfo.ImageType, prevModel.ImageType),
-		ImageUrl:            fwHelper.StringValueOrPrev(imageInfo.ImageUrl, prevModel.ImageUrl),
-		RegistryRegion:      fwHelper.StringValueOrPrev(imageInfo.RegistryRegion, prevModel.RegistryRegion),
-		RegistryId:          fwHelper.StringValueOrPrev(imageInfo.RegistryId, prevModel.RegistryId),
+		ImageType:           fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(imageInfo.ImageType, prevModel.ImageType).ValueString()),
+		ImageUrl:            fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(imageInfo.ImageUrl, prevModel.ImageUrl).ValueString()),
+		RegistryRegion:      fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(imageInfo.RegistryRegion, prevModel.RegistryRegion).ValueString()),
+		RegistryId:          fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(imageInfo.RegistryId, prevModel.RegistryId).ValueString()),
 		AllowSaveAllContent: fwHelper.BoolValueOrPrev(imageInfo.AllowSaveAllContent, prevModel.AllowSaveAllContent),
-		ImageName:           fwHelper.StringValueOrPrev(imageInfo.ImageName, prevModel.ImageName),
+		ImageName:           fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(imageInfo.ImageName, prevModel.ImageName).ValueString()),
 		SupportDataPipeline: fwHelper.BoolValueOrPrev(imageInfo.SupportDataPipeline, prevModel.SupportDataPipeline),
 	}
 
@@ -2074,13 +2089,13 @@ func tioneNotebookFlattenImageInfoOrPrev(ctx context.Context, imageInfo *tionev2
 			prevSubModel = tioneNotebookAsModel[tioneNotebookImageSecretModel](ctx, prevModel.ImageSecret, diags)
 		}
 		subValue, subDiags := types.ObjectValueFrom(ctx, tioneNotebookImageSecretAttrTypes, tioneNotebookImageSecretModel{
-			KeyId:    fwHelper.StringValueOrPrev(imageInfo.ImageSecret.KeyId, prevSubModel.KeyId),
-			Username: fwHelper.StringValueOrPrev(imageInfo.ImageSecret.Username, prevSubModel.Username),
-			Password: fwHelper.StringValueOrPrev(imageInfo.ImageSecret.Password, prevSubModel.Password),
-			SecretId: fwHelper.StringValueOrPrev(imageInfo.ImageSecret.SecretId, prevSubModel.SecretId),
+			KeyId:    fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(imageInfo.ImageSecret.KeyId, prevSubModel.KeyId).ValueString()),
+			Username: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(imageInfo.ImageSecret.Username, prevSubModel.Username).ValueString()),
+			Password: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(imageInfo.ImageSecret.Password, prevSubModel.Password).ValueString()),
+			SecretId: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(imageInfo.ImageSecret.SecretId, prevSubModel.SecretId).ValueString()),
 		})
 		diags.Append(subDiags...)
-		model.ImageSecret = subValue
+		model.ImageSecret = tioneNotebookNullIfAllNull(subValue, tioneNotebookImageSecretAttrTypes)
 	} else {
 		model.ImageSecret = tioneNotebookPrevObjectOrTypedNull(prevModel.ImageSecret, tioneNotebookImageSecretAttrTypes)
 	}
@@ -2091,7 +2106,7 @@ func tioneNotebookFlattenImageInfoOrPrev(ctx context.Context, imageInfo *tionev2
 		return types.ObjectNull(tioneNotebookImageInfoAttrTypes)
 	}
 
-	return value
+	return tioneNotebookNullIfAllNull(value, tioneNotebookImageInfoAttrTypes)
 }
 
 // tioneNotebookFlattenSSHConfigOrPrev flattens the SDK SSHConfig into the
@@ -2105,7 +2120,7 @@ func tioneNotebookFlattenSSHConfigOrPrev(ctx context.Context, sshConfig *tionev2
 
 	model := tioneNotebookSSHConfigModel{
 		Enable:    fwHelper.BoolValueOrPrev(sshConfig.Enable, prevModel.Enable),
-		PublicKey: fwHelper.StringValueOrPrev(sshConfig.PublicKey, prevModel.PublicKey),
+		PublicKey: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(sshConfig.PublicKey, prevModel.PublicKey).ValueString()),
 		Port:      fwHelper.Int64ValueOrPrev(sshConfig.Port, prevModel.Port),
 	}
 
@@ -2115,5 +2130,5 @@ func tioneNotebookFlattenSSHConfigOrPrev(ctx context.Context, sshConfig *tionev2
 		return types.ObjectNull(tioneNotebookSSHConfigAttrTypes)
 	}
 
-	return value
+	return tioneNotebookNullIfAllNull(value, tioneNotebookSSHConfigAttrTypes)
 }
