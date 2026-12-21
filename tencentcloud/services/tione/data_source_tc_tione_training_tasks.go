@@ -235,6 +235,7 @@ var tioneTrainingTasksImageSecretAttributes = map[string]schema.Attribute{
 	},
 	"password": schema.StringAttribute{
 		Computed:    true,
+		Sensitive:   true,
 		Description: "Password, base64 encoded; when keyId is not empty, the password is encrypted. Note: This field may return null, indicating that no valid values can be obtained.",
 	},
 	"secret_id": schema.StringAttribute{
