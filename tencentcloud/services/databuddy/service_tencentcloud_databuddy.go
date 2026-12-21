@@ -154,3 +154,129 @@ func (me *DatabuddyService) DeleteAnalysisSpace(ctx context.Context, request *da
 
 	return
 }
+
+// CreateCompute creates a compute resource and returns the new compute
+// resource id (the create API is synchronous).
+func (me *DatabuddyService) CreateCompute(ctx context.Context, request *databuddyv20260715.CreateComputeRequest) (computeResourceId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.CreateComputeResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().CreateCompute(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create databuddy compute failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create databuddy compute failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Data == nil || response.Response.Data.ComputeResourceId == nil {
+		err = fmt.Errorf("api %s returns empty compute resource id", request.GetAction())
+		return
+	}
+
+	computeResourceId = *response.Response.Data.ComputeResourceId
+	return
+}
+
+// GetCompute describes one compute resource by its id (exact lookup). A nil
+// data item is judged "not found" by the caller; error codes get no
+// second-guessing here.
+func (me *DatabuddyService) GetCompute(ctx context.Context, request *databuddyv20260715.GetComputeRequest) (data *databuddyv20260715.GetComputeRsp, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *databuddyv20260715.GetComputeResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().GetCompute(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("get databuddy compute failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s get databuddy compute failed, reason:%+v", logId, err)
+		return
+	}
+
+	data = response.Response.Data
+	return
+}
+
+// UpdateCompute updates a compute resource (the update API is synchronous).
+func (me *DatabuddyService) UpdateCompute(ctx context.Context, request *databuddyv20260715.UpdateComputeRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().UpdateCompute(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("update databuddy compute failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s update databuddy compute failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DeleteCompute deletes a compute resource (the delete API is synchronous).
+func (me *DatabuddyService) DeleteCompute(ctx context.Context, request *databuddyv20260715.DeleteComputeRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseDatabuddyV20260715Client().DeleteCompute(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete databuddy compute failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete databuddy compute failed, reason:%+v", logId, err)
+	}
+
+	return
+}

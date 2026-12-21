@@ -873,7 +873,6 @@ github.com/t-yuki/gocover-cobertura v0.0.0-20180217150009-aaee18c8195c h1:+aPplB
 github.com/t-yuki/gocover-cobertura v0.0.0-20180217150009-aaee18c8195c/go.mod h1:SbErYREK7xXdsRiigaQiQkI9McGRzYMvlKYaP3Nimdk=
 github.com/tdakkota/asciicheck v0.2.0 h1:o8jvnUANo0qXtnslk2d3nMKTFNlOnJjRrNcj0j9qkHM=
 github.com/tdakkota/asciicheck v0.2.0/go.mod h1:Qb7Y9EgjCLJGup51gDHFzbI08/gbGhL/UVhYIPWG2rg=
-github.com/tencentcloud/tencentcloud-sdk-go v1.3.233/go.mod h1:0PfYow01SHPMhKY31xa+EFz2RStxIqj6JFAJS+IkCi4=
 github.com/tencentcloud/tencentcloud-sdk-go-intl-en v3.0.1486+incompatible h1:mpPjT6CGYlUCzJVppmkvzeNL+/w1DLgdM+27JhEe9rk=
 github.com/tencentcloud/tencentcloud-sdk-go-intl-en v3.0.1486+incompatible/go.mod h1:72Wo6Gt6F8d8V+njrAmduVoT9QjPwCyXktpqCWr7PUc=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/advisor v1.3.37 h1:vywXw9k0AkKYKvsNSvcrhrsphh5zntrNXtIrjmxUosw=
@@ -1044,6 +1043,8 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dasb v1.0.970 h1:qVIRHg
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dasb v1.0.970/go.mod h1:NJuuQD4z6vcnsZnC7Tvz2U9hElNS1wroc34UQbZvP2U=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/databuddy v1.3.231 h1:u7KJfjergDRPlQgFV3lj0iP85e083LGVFcN0SBf6j3c=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/databuddy v1.3.231/go.mod h1:CMbPlOo9qE5qgjUejO17qn44h6rK5clIrWVrstHMR7M=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/databuddy v1.3.235 h1:dpfEWzbgra7olyWMTIJQGkB4GwPRk1lgoXPbbpvrk94=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/databuddy v1.3.235/go.mod h1:RZjmmYNyCfg5BbzBXnRAqKqG475ZNL4IgMEhhWHYDjo=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dayu v1.0.335 h1:D8qrelkK5udv8RzJJIABMzItGIyaZoYnxEVeIsYqiNw=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dayu v1.0.335/go.mod h1:pz4s3nOhoB9cY0+uWzifuwr7lfh/Gvi1rv0ADxpPzD4=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dbbrain v1.3.26 h1:UrEmrF2rVN7JxMZqamx0tU/fUx/6Ip++uX09NlNb/KM=
