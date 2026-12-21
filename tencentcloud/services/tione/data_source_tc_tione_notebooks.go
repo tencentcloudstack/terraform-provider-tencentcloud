@@ -119,12 +119,13 @@ type TioneNotebooksVolumeSourceCFSModel struct {
 
 // TioneNotebooksSSHConfigModel maps the ssh_config object.
 type TioneNotebooksSSHConfigModel struct {
-	Enable           types.Bool   `tfsdk:"enable"`
-	PublicKey        types.String `tfsdk:"public_key"`
-	Port             types.Int64  `tfsdk:"port"`
-	LoginCommand     types.String `tfsdk:"login_command"`
-	IsAddressChanged types.Bool   `tfsdk:"is_address_changed"`
-	PodSSHInfo       types.Object `tfsdk:"pod_ssh_info"`
+	Enable                    types.Bool   `tfsdk:"enable"`
+	PublicKey                 types.String `tfsdk:"public_key"`
+	Port                      types.Int64  `tfsdk:"port"`
+	LoginCommand              types.String `tfsdk:"login_command"`
+	IsAddressChanged          types.Bool   `tfsdk:"is_address_changed"`
+	DisableSharedPublicAccess types.Bool   `tfsdk:"disable_shared_public_access"`
+	PodSSHInfo                types.Object `tfsdk:"pod_ssh_info"`
 }
 
 // TioneNotebooksPodSSHInfoModel maps the pod_ssh_info object.
@@ -193,12 +194,13 @@ var TioneNotebooksPodSSHInfoAttrTypes = map[string]attr.Type{
 
 // TioneNotebooksSSHConfigAttrTypes is the object type of ssh_config.
 var TioneNotebooksSSHConfigAttrTypes = map[string]attr.Type{
-	"enable":             types.BoolType,
-	"public_key":         types.StringType,
-	"port":               types.Int64Type,
-	"login_command":      types.StringType,
-	"is_address_changed": types.BoolType,
-	"pod_ssh_info":       types.ObjectType{AttrTypes: TioneNotebooksPodSSHInfoAttrTypes},
+	"enable":                       types.BoolType,
+	"public_key":                   types.StringType,
+	"port":                         types.Int64Type,
+	"login_command":                types.StringType,
+	"is_address_changed":           types.BoolType,
+	"disable_shared_public_access": types.BoolType,
+	"pod_ssh_info":                 types.ObjectType{AttrTypes: TioneNotebooksPodSSHInfoAttrTypes},
 }
 
 // TioneNotebooksVolumeSourceGooseFSAttrTypes is the object type of volume_source_goose_fs.
@@ -521,6 +523,10 @@ func (d *TioneNotebooksDataSource) Schema(_ context.Context, _ datasource.Schema
 								"is_address_changed": schema.BoolAttribute{
 									Computed:    true,
 									Description: "Whether to change the login address. Note: This field may return null, indicating that no valid values can be obtained.",
+								},
+								"disable_shared_public_access": schema.BoolAttribute{
+									Computed:    true,
+									Description: "Whether to disable shared public network access for SSH. Takes effect only when SSHConfig.Enable is true. false or not specified means using the shared public network entry; true means enabling only task SSH without applying for a shared public network entry. Default: false.",
 								},
 								"pod_ssh_info": schema.SingleNestedAttribute{
 									Computed:    true,
@@ -884,12 +890,13 @@ func flattenTioneNotebookSSHConfig(ctx context.Context, cloud *tionev20211111.SS
 	}
 
 	model := TioneNotebooksSSHConfigModel{
-		Enable:           types.BoolPointerValue(cloud.Enable),
-		PublicKey:        types.StringPointerValue(cloud.PublicKey),
-		Port:             fwHelper.Int64ValueOrNull(cloud.Port),
-		LoginCommand:     types.StringPointerValue(cloud.LoginCommand),
-		IsAddressChanged: types.BoolPointerValue(cloud.IsAddressChanged),
-		PodSSHInfo:       flattenTioneNotebookPodSSHInfo(ctx, cloud.PodSSHInfo, diags),
+		Enable:                    types.BoolPointerValue(cloud.Enable),
+		PublicKey:                 types.StringPointerValue(cloud.PublicKey),
+		Port:                      fwHelper.Int64ValueOrNull(cloud.Port),
+		LoginCommand:              types.StringPointerValue(cloud.LoginCommand),
+		IsAddressChanged:          types.BoolPointerValue(cloud.IsAddressChanged),
+		DisableSharedPublicAccess: types.BoolPointerValue(cloud.DisableSharedPublicAccess),
+		PodSSHInfo:                flattenTioneNotebookPodSSHInfo(ctx, cloud.PodSSHInfo, diags),
 	}
 
 	object, d := types.ObjectValueFrom(ctx, TioneNotebooksSSHConfigAttrTypes, model)

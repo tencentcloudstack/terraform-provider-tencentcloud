@@ -116,12 +116,13 @@ func tioneNotebooksPodSSHInfoType() tftypes.Object {
 func tioneNotebooksSSHConfigType() tftypes.Object {
 	return tftypes.Object{
 		AttributeTypes: map[string]tftypes.Type{
-			"enable":             tftypes.Bool,
-			"public_key":         tftypes.String,
-			"port":               tftypes.Number,
-			"login_command":      tftypes.String,
-			"is_address_changed": tftypes.Bool,
-			"pod_ssh_info":       tioneNotebooksPodSSHInfoType(),
+			"enable":                       tftypes.Bool,
+			"public_key":                   tftypes.String,
+			"port":                         tftypes.Number,
+			"login_command":                tftypes.String,
+			"is_address_changed":           tftypes.Bool,
+			"disable_shared_public_access": tftypes.Bool,
+			"pod_ssh_info":                 tioneNotebooksPodSSHInfoType(),
 		},
 	}
 }
@@ -327,6 +328,8 @@ func TestTioneNotebooks_MetadataAndSchema(t *testing.T) {
 	assert.True(t, itemNested["resource_conf"].(schema.SingleNestedAttribute).Computed)
 	assert.True(t, itemNested["volume_source_cfs"].(schema.SingleNestedAttribute).Computed)
 	assert.True(t, itemNested["ssh_config"].(schema.SingleNestedAttribute).Computed)
+	sshConfigNested := itemNested["ssh_config"].(schema.SingleNestedAttribute).Attributes
+	assert.True(t, sshConfigNested["disable_shared_public_access"].(schema.BoolAttribute).Computed)
 	assert.True(t, itemNested["volume_source_goose_fs"].(schema.SingleNestedAttribute).Computed)
 	assert.True(t, itemNested["expose_port_config"].(schema.SingleNestedAttribute).Computed)
 	assert.True(t, itemNested["latest_operator_info"].(schema.SingleNestedAttribute).Computed)
@@ -430,11 +433,12 @@ func TestTioneNotebooks_ReadBasic(t *testing.T) {
 						IsPresetStorage: tioneNotebooksBool(false),
 					},
 					SSHConfig: &tionev20211111.SSHConfig{
-						Enable:           tioneNotebooksBool(true),
-						PublicKey:        tioneNotebooksStr("ssh-rsa AAAA"),
-						Port:             tioneNotebooksInt64(80),
-						LoginCommand:     tioneNotebooksStr("ssh root@127.0.0.1"),
-						IsAddressChanged: tioneNotebooksBool(false),
+						Enable:                    tioneNotebooksBool(true),
+						PublicKey:                 tioneNotebooksStr("ssh-rsa AAAA"),
+						Port:                      tioneNotebooksInt64(80),
+						LoginCommand:              tioneNotebooksStr("ssh root@127.0.0.1"),
+						IsAddressChanged:          tioneNotebooksBool(false),
+						DisableSharedPublicAccess: tioneNotebooksBool(true),
 						PodSSHInfo: &tionev20211111.PodSSHInfo{
 							Host:         tioneNotebooksStr("1.2.3.4"),
 							Port:         tioneNotebooksInt64(22),
@@ -563,6 +567,7 @@ func TestTioneNotebooks_ReadBasic(t *testing.T) {
 	assert.Equal(t, int64(80), sshConfig.Port.ValueInt64())
 	assert.Equal(t, "ssh root@127.0.0.1", sshConfig.LoginCommand.ValueString())
 	assert.False(t, sshConfig.IsAddressChanged.ValueBool())
+	assert.True(t, sshConfig.DisableSharedPublicAccess.ValueBool())
 
 	var podSSHInfo svtione.TioneNotebooksPodSSHInfoModel
 	resp.Diagnostics.Append(sshConfig.PodSSHInfo.As(context.Background(), &podSSHInfo, basetypes.ObjectAsOptions{})...)

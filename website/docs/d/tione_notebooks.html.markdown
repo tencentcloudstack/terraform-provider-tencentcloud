@@ -67,6 +67,7 @@ In addition to all arguments above, the following attributes are exported:
     * `clb_host` - CLB domain.
     * `clb_id` - CLB ID.
     * `cpu` - CPU processor resource, in units of 1/1000 core (for prepaid).
+    * `disable_shared_public_access` - Whether to disable shared public network access for SSH. Takes effect only when SSHConfig.Enable is true. false or not specified means using the shared public network entry; true means enabling only task SSH without applying for a shared public network entry. Default: false.
     * `enable` - Whether to enable SSH. Note: This field may return null, indicating that no valid values can be obtained.
     * `enable` - Whether to enable exposing container service ports.
     * `fuse_options` - GooseFS FUSE, supports user-defined configuration; the input format is parameter names separated by spaces.
