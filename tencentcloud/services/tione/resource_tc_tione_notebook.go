@@ -1418,6 +1418,20 @@ func tioneNotebookNormalizeComputedUnknowns(m *TioneNotebookResourceModel) {
 	}
 }
 
+// tioneNotebookPrevObjectOrTypedNull returns prev when it carries a usable
+// value and a typed null object otherwise. The zero types.Object leaked by
+// zero sub models (built when the previous object was null or unknown) is
+// null but carries NO attribute types (ObjectType[]), which fails the schema
+// type verification with a value conversion error, so it is replaced with a
+// properly typed null object.
+func tioneNotebookPrevObjectOrTypedNull(prev types.Object, attrTypes map[string]attr.Type) types.Object {
+	if prev.IsNull() || prev.IsUnknown() {
+		return types.ObjectNull(attrTypes)
+	}
+
+	return prev
+}
+
 // tioneNotebookAsModel decodes a nested object into its sub model; a null or
 // unknown object yields the zero sub model.
 func tioneNotebookAsModel[T any](ctx context.Context, object types.Object, diags *diag.Diagnostics) T {
@@ -1731,7 +1745,7 @@ func tioneNotebookFlattenResourceConfOrPrev(ctx context.Context, conf *tionev202
 // the nested object.
 func tioneNotebookFlattenCFSConfigOrPrev(ctx context.Context, conf *tionev20211111.CFSConfig, prev types.Object, diags *diag.Diagnostics) types.Object {
 	if conf == nil {
-		return prev
+		return tioneNotebookPrevObjectOrTypedNull(prev, tioneNotebookCFSConfigAttrTypes)
 	}
 
 	prevModel := tioneNotebookAsModel[tioneNotebookCFSConfigModel](ctx, prev, diags)
@@ -1831,7 +1845,7 @@ func tioneNotebookFlattenTagsOrPrev(ctx context.Context, tags []*tionev20211111.
 // into the nested object.
 func tioneNotebookFlattenGooseFSOrPrev(ctx context.Context, conf *tionev20211111.GooseFS, prev types.Object, diags *diag.Diagnostics) types.Object {
 	if conf == nil {
-		return prev
+		return tioneNotebookPrevObjectOrTypedNull(prev, tioneNotebookGooseFSAttrTypes)
 	}
 
 	prevModel := tioneNotebookAsModel[tioneNotebookGooseFSModel](ctx, prev, diags)
@@ -1907,7 +1921,7 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 			diags.Append(subDiags...)
 			model.DataSetSource = subValue
 		} else {
-			model.DataSetSource = prevModel.DataSetSource
+			model.DataSetSource = tioneNotebookPrevObjectOrTypedNull(prevModel.DataSetSource, tioneNotebookDataSetConfigAttrTypes)
 		}
 
 		if dataConfig.COSSource != nil {
@@ -1924,7 +1938,7 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 			diags.Append(subDiags...)
 			model.COSSource = subValue
 		} else {
-			model.COSSource = prevModel.COSSource
+			model.COSSource = tioneNotebookPrevObjectOrTypedNull(prevModel.COSSource, tioneNotebookCosPathInfoAttrTypes)
 		}
 
 		model.CFSSource = tioneNotebookFlattenCFSConfigOrPrev(ctx, dataConfig.CFSSource, prevModel.CFSSource, diags)
@@ -1941,7 +1955,7 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 			diags.Append(subDiags...)
 			model.HDFSSource = subValue
 		} else {
-			model.HDFSSource = prevModel.HDFSSource
+			model.HDFSSource = tioneNotebookPrevObjectOrTypedNull(prevModel.HDFSSource, tioneNotebookHDFSConfigAttrTypes)
 		}
 
 		model.GooseFSSource = tioneNotebookFlattenGooseFSOrPrev(ctx, dataConfig.GooseFSSource, prevModel.GooseFSSource, diags)
@@ -1958,7 +1972,7 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 			diags.Append(subDiags...)
 			model.CFSTurboSource = subValue
 		} else {
-			model.CFSTurboSource = prevModel.CFSTurboSource
+			model.CFSTurboSource = tioneNotebookPrevObjectOrTypedNull(prevModel.CFSTurboSource, tioneNotebookCFSTurboAttrTypes)
 		}
 
 		if dataConfig.LocalDiskSource != nil {
@@ -1973,7 +1987,7 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 			diags.Append(subDiags...)
 			model.LocalDiskSource = subValue
 		} else {
-			model.LocalDiskSource = prevModel.LocalDiskSource
+			model.LocalDiskSource = tioneNotebookPrevObjectOrTypedNull(prevModel.LocalDiskSource, tioneNotebookLocalDiskAttrTypes)
 		}
 
 		if dataConfig.CBSSource != nil {
@@ -1987,7 +2001,7 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 			diags.Append(subDiags...)
 			model.CBSSource = subValue
 		} else {
-			model.CBSSource = prevModel.CBSSource
+			model.CBSSource = tioneNotebookPrevObjectOrTypedNull(prevModel.CBSSource, tioneNotebookCBSConfigAttrTypes)
 		}
 
 		if dataConfig.HostPathSource != nil {
@@ -2001,7 +2015,7 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 			diags.Append(subDiags...)
 			model.HostPathSource = subValue
 		} else {
-			model.HostPathSource = prevModel.HostPathSource
+			model.HostPathSource = tioneNotebookPrevObjectOrTypedNull(prevModel.HostPathSource, tioneNotebookHostPathAttrTypes)
 		}
 
 		if dataConfig.PublicDataSource != nil {
@@ -2016,7 +2030,7 @@ func tioneNotebookFlattenDataConfigsOrPrev(ctx context.Context, dataConfigs []*t
 			diags.Append(subDiags...)
 			model.PublicDataSource = subValue
 		} else {
-			model.PublicDataSource = prevModel.PublicDataSource
+			model.PublicDataSource = tioneNotebookPrevObjectOrTypedNull(prevModel.PublicDataSource, tioneNotebookPublicDataSourceAttrTypes)
 		}
 
 		models = append(models, model)
@@ -2068,7 +2082,7 @@ func tioneNotebookFlattenImageInfoOrPrev(ctx context.Context, imageInfo *tionev2
 		diags.Append(subDiags...)
 		model.ImageSecret = subValue
 	} else {
-		model.ImageSecret = prevModel.ImageSecret
+		model.ImageSecret = tioneNotebookPrevObjectOrTypedNull(prevModel.ImageSecret, tioneNotebookImageSecretAttrTypes)
 	}
 
 	value, valueDiags := types.ObjectValueFrom(ctx, tioneNotebookImageInfoAttrTypes, model)

@@ -492,6 +492,38 @@ type svtione2TagModel struct {
 	TagValue types.String `tfsdk:"tag_value"`
 }
 
+// svtioneDataConfigModel mirrors the data config sub model for ElementsAs
+// decoding (the full field set is required by non-partial decoding).
+type svtioneDataConfigModel struct {
+	MappingPath      types.String `tfsdk:"mapping_path"`
+	DataSourceUsage  types.String `tfsdk:"data_source_usage"`
+	DataSourceType   types.String `tfsdk:"data_source_type"`
+	DataSetSource    types.Object `tfsdk:"data_set_source"`
+	COSSource        types.Object `tfsdk:"cos_source"`
+	CFSSource        types.Object `tfsdk:"cfs_source"`
+	HDFSSource       types.Object `tfsdk:"hdfs_source"`
+	GooseFSSource    types.Object `tfsdk:"goosefs_source"`
+	CFSTurboSource   types.Object `tfsdk:"cfs_turbo_source"`
+	LocalDiskSource  types.Object `tfsdk:"local_disk_source"`
+	CBSSource        types.Object `tfsdk:"cbs_source"`
+	HostPathSource   types.Object `tfsdk:"host_path_source"`
+	PublicDataSource types.Object `tfsdk:"public_data_source"`
+	ReadOnly         types.Bool   `tfsdk:"read_only"`
+}
+
+// svtioneImageInfoModel mirrors the image info sub model for As decoding
+// (the full field set is required by non-partial decoding).
+type svtioneImageInfoModel struct {
+	ImageType           types.String `tfsdk:"image_type"`
+	ImageUrl            types.String `tfsdk:"image_url"`
+	RegistryRegion      types.String `tfsdk:"registry_region"`
+	RegistryId          types.String `tfsdk:"registry_id"`
+	AllowSaveAllContent types.Bool   `tfsdk:"allow_save_all_content"`
+	ImageName           types.String `tfsdk:"image_name"`
+	SupportDataPipeline types.Bool   `tfsdk:"support_data_pipeline"`
+	ImageSecret         types.Object `tfsdk:"image_secret"`
+}
+
 // TestTioneNotebookCreateSuccess verifies that Create sends all request
 // fields, tracks the returned notebook id, waits for the running status and
 // refreshes the state.
@@ -609,6 +641,74 @@ func TestTioneNotebookCreateOmittedTagsAdoptsCloud(t *testing.T) {
 	}
 	if len(tags) != 1 || tags[0].TagKey.ValueString() != tioneNotebookTestTagKey || tags[0].TagValue.ValueString() != tioneNotebookTestTagValue {
 		t.Errorf("tags = %v, want the cloud value [%q=%q] (planned unknown)", tags, tioneNotebookTestTagKey, tioneNotebookTestTagValue)
+	}
+}
+
+// TestTioneNotebookCreateCloudOmittedSubSources verifies the create
+// read-back when the cloud returns a data config without cfs_turbo_source
+// and an image info without image_secret: the previous values are null
+// (planned unknown), so the read-back must not leak untyped null objects
+// into the state ("Value Conversion Error ... with 0 attributes").
+func TestTioneNotebookCreateCloudOmittedSubSources(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneNotebookTestContext(t)
+	tioneClient := patchTioneNotebookSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(tioneClient, "CreateNotebook", func(req *tionev20211111.CreateNotebookRequest) (*tionev20211111.CreateNotebookResponse, error) {
+		return &tionev20211111.CreateNotebookResponse{Response: &tionev20211111.CreateNotebookResponseParams{
+			Id:        tioneNotebookStr(tioneNotebookTestId),
+			RequestId: tioneNotebookStr("fake-request-id"),
+		}}, nil
+	})
+
+	detail := tioneNotebookTestDetail()
+	detail.DataConfigs = []*tionev20211111.DataConfig{
+		{
+			MappingPath:    tioneNotebookStr("/mnt/data"),
+			DataSourceType: tioneNotebookStr("CFS"),
+		},
+	}
+	detail.ImageInfo = &tionev20211111.ImageInfo{
+		ImageType: tioneNotebookStr("TCR"),
+		ImageUrl:  tioneNotebookStr("registry.example.com/tione/notebook:latest"),
+	}
+	stubTioneNotebookDescribe(patches, tioneClient, detail)
+
+	model := tioneNotebookTestUnknownComputed(tioneNotebookTestModel())
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	var got svtione.TioneNotebookResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	var dataConfigs []svtioneDataConfigModel
+	if diags := got.DataConfigs.ElementsAs(context.Background(), &dataConfigs, false); diags.HasError() {
+		t.Fatalf("data_configs: %v", diags.Errors())
+	}
+	if len(dataConfigs) != 1 {
+		t.Fatalf("data_configs = %v, want one element", got.DataConfigs)
+	}
+	if !dataConfigs[0].CFSTurboSource.IsNull() {
+		t.Errorf("data_configs[0].cfs_turbo_source = %v, want null (omitted by the cloud)", dataConfigs[0].CFSTurboSource)
+	}
+
+	var imageInfo svtioneImageInfoModel
+	if diags := got.ImageInfo.As(context.Background(), &imageInfo, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("image_info: %v", diags.Errors())
+	}
+	if imageInfo.ImageType.ValueString() != "TCR" {
+		t.Errorf("image_info.image_type = %q, want the cloud value %q", imageInfo.ImageType.ValueString(), "TCR")
+	}
+	if !imageInfo.ImageSecret.IsNull() {
+		t.Errorf("image_info.image_secret = %v, want null (omitted by the cloud)", imageInfo.ImageSecret)
 	}
 }
 
