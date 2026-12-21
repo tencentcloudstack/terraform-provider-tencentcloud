@@ -56,6 +56,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/teo"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tione"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tokenhub"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/waf"
 )
 
 // resourcesMap maps every framework managed resource type name to its factory.
@@ -94,6 +95,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_tdmysql_user_privilege_config":        tdmysql.NewTdmysqlUserPrivilegeConfigResource,
 	"tencentcloud_tione_model_service":                  tione.NewTioneModelServiceResource,
 	"tencentcloud_tokenhub_api_key":                     tokenhub.NewTokenhubApiKeyResource,
+	"tencentcloud_waf_response_page":                    waf.NewWafResponsePageResource,
 }
 
 // dataSourcesMap maps every framework data source type name to its factory.

@@ -22,6 +22,11 @@ type WafService struct {
 	client *connectivity.TencentCloudClient
 }
 
+// NewWafService returns a service wrapper around the versioned WAF SDK client.
+func NewWafService(client *connectivity.TencentCloudClient) *WafService {
+	return &WafService{client: client}
+}
+
 func (me *WafService) DescribeWafCustomRuleById(ctx context.Context, domain, ruleId string) (CustomRule *waf.DescribeCustomRulesRspRuleListItem, errRet error) {
 	logId := tccommon.GetLogId(ctx)
 
@@ -2472,6 +2477,145 @@ func (me *WafService) DescribeWafApiSecSensitiveRuleListByFilter(ctx context.Con
 		}
 
 		ret = result.Response
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	return
+}
+
+// AddResponsePage creates a custom response page through the AddResponsePage
+// API and returns the page id assigned by the cloud side.
+func (me *WafService) AddResponsePage(ctx context.Context, request *waf.AddResponsePageRequest) (pageId uint64, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *waf.AddResponsePageResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseWafV20180125Client().AddResponsePage(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("AddResponsePage failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response.Response.Id == nil {
+		errRet = fmt.Errorf("api %s returns empty page id", request.GetAction())
+		return
+	}
+
+	pageId = *response.Response.Id
+	return
+}
+
+// DescribeCustomPage queries the custom response pages through the
+// DescribeCustomPage API. It pages through the whole list with Offset/Limit
+// and returns every collected item.
+func (me *WafService) DescribeCustomPage(ctx context.Context, request *waf.DescribeCustomPageRequest) (pages []*waf.CustomPageItem, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	pages = make([]*waf.CustomPageItem, 0)
+
+	var (
+		offset uint64 = 0
+		limit  uint64 = 20
+	)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		var response *waf.DescribeCustomPageResponse
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseWafV20180125Client().DescribeCustomPage(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("DescribeCustomPage failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if err != nil {
+			errRet = err
+			return
+		}
+
+		if len(response.Response.Pages) < 1 {
+			break
+		}
+
+		pages = append(pages, response.Response.Pages...)
+		if len(response.Response.Pages) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// DeleteResponsePage deletes a custom response page through the
+// DeleteResponsePage API.
+func (me *WafService) DeleteResponsePage(ctx context.Context, request *waf.DeleteResponsePageRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseWafV20180125Client().DeleteResponsePage(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DeleteResponsePage failed, Response is nil."))
+		}
+
 		return nil
 	})
 
