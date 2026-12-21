@@ -1,3 +1,3 @@
 ```release-note:bug
-resource/tencentcloud_cls_alarm_notice: fix the issue that removing `web_callbacks` does not take effect on update
+resource/tencentcloud_cls_alarm_notice: fix the issue that removing `notice_receivers` / `web_callbacks` / `notice_rules` blocks (and the nested lists) does not take effect on update
 ```

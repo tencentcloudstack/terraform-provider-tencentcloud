@@ -1,6 +1,7 @@
 package cls
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log"
@@ -11,6 +12,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	cls "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cls/v20201016"
+	tchttp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/http"
+	sdkjson "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/json"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/helper"
 )
@@ -1224,16 +1227,6 @@ func resourceTencentCloudClsAlarmNoticeUpdate(d *schema.ResourceData, meta inter
 				}
 				request.WebCallbacks = append(request.WebCallbacks, &webCallback)
 			}
-		} else if d.HasChange("web_callbacks") {
-			// Send an explicit empty array to clear existing callbacks, because the server keeps the
-			// original value for any field that is not present in the request.
-			// WebCallbacks belongs to the same config group as Type/NoticeReceivers (simple mode),
-			// so it must be sent together with that group when clearing.
-			// When notice_rules (advanced mode) is configured, the server already clears the simple
-			// mode group, so there is no need to send the empty array.
-			if _, ok := d.GetOk("notice_rules"); !ok {
-				request.WebCallbacks = []*cls.WebCallback{}
-			}
 		}
 
 		if v, ok := d.GetOk("jump_domain"); ok {
@@ -1373,7 +1366,32 @@ func resourceTencentCloudClsAlarmNoticeUpdate(d *schema.ResourceData, meta inter
 			}
 		}
 
+		// The typed SDK request cannot carry an explicit empty array: every model field is
+		// tagged `omitnil,omitempty` and the provider switches the SDK encoder to OmitEmpty
+		// (see tencentcloud/provider.go), so a known-empty slice is dropped from the JSON
+		// body. The server keeps the previous value for any field absent from the request,
+		// which means removing a list block from the configuration would silently do nothing.
+		// Such removals are therefore sent through the common-request path, whose JSON body is
+		// built from an explicit map that can carry empty arrays.
+		body, bodyJson, explicitEmpty, e := buildModifyAlarmNoticeBody(request, d)
+		if e != nil {
+			return e
+		}
+
 		err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+			if explicitEmpty {
+				commonRequest := tchttp.NewCommonRequest("cls", cls.APIVersion, "ModifyAlarmNotice")
+				if e := commonRequest.SetActionParameters(body); e != nil {
+					return resource.NonRetryableError(e)
+				}
+				response := tchttp.NewCommonResponse()
+				if e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseOmitNilClient("cls").Send(commonRequest, response); e != nil {
+					return tccommon.RetryError(e)
+				}
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, "ModifyAlarmNotice", bodyJson, string(response.GetBody()))
+				return nil
+			}
+
 			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseClsClient().ModifyAlarmNotice(request)
 			if e != nil {
 				return tccommon.RetryError(e)
@@ -1418,6 +1436,141 @@ func resourceTencentCloudClsAlarmNoticeDelete(d *schema.ResourceData, meta inter
 	}
 
 	return nil
+}
+
+// buildModifyAlarmNoticeBody builds the ModifyAlarmNotice request body as an explicit map so that
+// lists removed from the configuration can be sent as explicit empty JSON arrays. It returns the
+// body map, its JSON representation, and whether the explicit common-request path is needed.
+func buildModifyAlarmNoticeBody(request *cls.ModifyAlarmNoticeRequest, d *schema.ResourceData) (map[string]interface{}, string, bool, error) {
+	raw, err := sdkjson.Marshal(request)
+	if err != nil {
+		return nil, "", false, fmt.Errorf("marshal ModifyAlarmNotice request failed: %v", err)
+	}
+
+	body := make(map[string]interface{})
+	dec := sdkjson.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&body); err != nil {
+		return nil, "", false, fmt.Errorf("decode ModifyAlarmNotice request failed: %v", err)
+	}
+
+	explicitEmpty := false
+	rulesConfigured := plannedListLen(d.Get("notice_rules")) > 0
+
+	// Simple mode group (Type / NoticeReceivers / WebCallbacks). The server keeps the previous
+	// value for any field absent from the request, so a removed block must be sent as an explicit
+	// empty array. The API further requires WebCallbacks: [] to be sent together with the same
+	// group (Type / NoticeReceivers); otherwise the clear does not take effect.
+	if !rulesConfigured {
+		simpleGroupCleared := false
+		if d.HasChange("notice_receivers") && plannedListLen(d.Get("notice_receivers")) == 0 {
+			body["NoticeReceivers"] = []interface{}{}
+			simpleGroupCleared = true
+		}
+		if d.HasChange("web_callbacks") && plannedListLen(d.Get("web_callbacks")) == 0 {
+			body["WebCallbacks"] = []interface{}{}
+			simpleGroupCleared = true
+		}
+		if simpleGroupCleared {
+			explicitEmpty = true
+			if v, ok := d.Get("type").(string); ok && v != "" {
+				body["Type"] = v
+			}
+			if _, ok := body["NoticeReceivers"]; !ok {
+				body["NoticeReceivers"] = []interface{}{}
+			}
+			if _, ok := body["WebCallbacks"]; !ok {
+				body["WebCallbacks"] = []interface{}{}
+			}
+		}
+	}
+
+	// Advanced mode group (NoticeRules). A removed block, as well as any list removed from a
+	// rule or from an escalation level, must be sent as an explicit empty array.
+	if d.HasChange("notice_rules") {
+		rules, _ := d.Get("notice_rules").([]interface{})
+		if len(rules) == 0 {
+			body["NoticeRules"] = []interface{}{}
+			explicitEmpty = true
+		} else if rawRules, ok := body["NoticeRules"].([]interface{}); ok {
+			for i, item := range rules {
+				if i >= len(rawRules) {
+					break
+				}
+				ruleMap, ok := item.(map[string]interface{})
+				if !ok {
+					continue
+				}
+				ruleBody, ok := rawRules[i].(map[string]interface{})
+				if !ok {
+					continue
+				}
+				if plannedListLen(ruleMap["notice_receivers"]) == 0 {
+					ruleBody["NoticeReceivers"] = []interface{}{}
+					explicitEmpty = true
+				}
+				if plannedListLen(ruleMap["web_callbacks"]) == 0 {
+					ruleBody["WebCallbacks"] = []interface{}{}
+					explicitEmpty = true
+				}
+				if escalateList, ok := ruleMap["escalate_notices"].([]interface{}); ok {
+					if patchEscalateNoticeEmptyLists(ruleBody["EscalateNotice"], escalateList) {
+						explicitEmpty = true
+					}
+				}
+			}
+		}
+	}
+
+	if !explicitEmpty {
+		return body, string(raw), false, nil
+	}
+
+	finalRaw, err := sdkjson.Marshal(body)
+	if err != nil {
+		return nil, "", false, fmt.Errorf("marshal ModifyAlarmNotice request body failed: %v", err)
+	}
+
+	return body, string(finalRaw), true, nil
+}
+
+// plannedListLen returns the length of a planned Terraform list value; missing or nil values count as 0.
+func plannedListLen(v interface{}) int {
+	list, ok := v.([]interface{})
+	if !ok {
+		return 0
+	}
+	return len(list)
+}
+
+// patchEscalateNoticeEmptyLists sets explicit empty arrays on the marshaled EscalateNotice chain
+// for lists removed from the planned escalation levels.
+func patchEscalateNoticeEmptyLists(node interface{}, plan []interface{}) bool {
+	patched := false
+	cur := node
+	for _, item := range plan {
+		if cur == nil {
+			break
+		}
+		body, ok := cur.(map[string]interface{})
+		if !ok {
+			break
+		}
+		planMap, ok := item.(map[string]interface{})
+		if !ok {
+			break
+		}
+		if plannedListLen(planMap["notice_receivers"]) == 0 {
+			body["NoticeReceivers"] = []interface{}{}
+			patched = true
+		}
+		if plannedListLen(planMap["web_callbacks"]) == 0 {
+			body["WebCallbacks"] = []interface{}{}
+			patched = true
+		}
+		cur = body["EscalateNotice"]
+	}
+	return patched
 }
 
 // buildEscalateNoticeChain converts an ordered list (plan D) into the SDK's recursive chain structure.
