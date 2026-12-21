@@ -107,6 +107,11 @@ The following arguments are supported:
 
 * `instance_id` - (Required, String) The ID of instance.
 * `ssl_config` - (Required, String) The SSL configuration status of the instance: `enabled`,`disabled`.
+* `address_type` - (Optional, Int) SSL address type. Enumeration values: 0: Unlimited.; 1: Private IPv4 address.; 2: Private IPv6 address.; 3: Public network.; -1: Unspecified. Default value: 0.
+* `cert_id` - (Optional, String) Certificate ID of the SSL certificate service. Required when CertSource=1.
+* `cert_source` - (Optional, Int) Key type. Enumeration values: 0: Tencent Cloud provides; 1: User-defined certificate Default value: 0.
+* `encryption_mode` - (Optional, String) Target encryption mode Enumeration values: required: Enforced encryption; flexible: Compatible mode Default value: flexible.
+* `ssl_min_version` - (Optional, String) Min TLS version Enumeration values: TLSv1.0: TLSv1.0; TLSv1.1: TLSv1.1; TLSv1.2: TLSv1.2.
 
 ## Attributes Reference
 

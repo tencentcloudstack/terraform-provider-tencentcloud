@@ -11,6 +11,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 	redis "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/redis/v20180412"
+
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/helper"
 )
 
 func ResourceTencentCloudRedisSsl() *schema.Resource {
@@ -34,6 +36,41 @@ func ResourceTencentCloudRedisSsl() *schema.Resource {
 				Type:         schema.TypeString,
 				ValidateFunc: tccommon.ValidateAllowedStringValue([]string{"enabled", "disabled"}),
 				Description:  "The SSL configuration status of the instance: `enabled`,`disabled`.",
+			},
+
+			"address_type": {
+				Optional:    true,
+				Computed:    true,
+				Type:        schema.TypeInt,
+				Description: "SSL address type. Enumeration values: 0: Unlimited.; 1: Private IPv4 address.; 2: Private IPv6 address.; 3: Public network.; -1: Unspecified. Default value: 0.",
+			},
+
+			"cert_source": {
+				Optional:    true,
+				Computed:    true,
+				Type:        schema.TypeInt,
+				Description: "Key type. Enumeration values: 0: Tencent Cloud provides; 1: User-defined certificate Default value: 0.",
+			},
+
+			"cert_id": {
+				Optional:    true,
+				Computed:    true,
+				Type:        schema.TypeString,
+				Description: "Certificate ID of the SSL certificate service. Required when CertSource=1.",
+			},
+
+			"ssl_min_version": {
+				Optional:    true,
+				Computed:    true,
+				Type:        schema.TypeString,
+				Description: "Min TLS version Enumeration values: TLSv1.0: TLSv1.0; TLSv1.1: TLSv1.1; TLSv1.2: TLSv1.2.",
+			},
+
+			"encryption_mode": {
+				Optional:    true,
+				Computed:    true,
+				Type:        schema.TypeString,
+				Description: "Target encryption mode Enumeration values: required: Enforced encryption; flexible: Compatible mode Default value: flexible.",
 			},
 		},
 	}
@@ -79,10 +116,32 @@ func resourceTencentCloudRedisSslRead(d *schema.ResourceData, meta interface{}) 
 
 	_ = d.Set("instance_id", instanceId)
 
-	if *ssl.SSLConfig {
-		_ = d.Set("ssl_config", "enabled")
-	} else {
-		_ = d.Set("ssl_config", "disabled")
+	if ssl.SSLConfig != nil {
+		if *ssl.SSLConfig {
+			_ = d.Set("ssl_config", "enabled")
+		} else {
+			_ = d.Set("ssl_config", "disabled")
+		}
+	}
+
+	if ssl.AddressType != nil {
+		_ = d.Set("address_type", int(*ssl.AddressType))
+	}
+
+	if ssl.CertSource != nil {
+		_ = d.Set("cert_source", int(*ssl.CertSource))
+	}
+
+	if ssl.CertId != nil {
+		_ = d.Set("cert_id", *ssl.CertId)
+	}
+
+	if ssl.SSLMinVersion != nil {
+		_ = d.Set("ssl_min_version", *ssl.SSLMinVersion)
+	}
+
+	if ssl.EncryptionMode != nil {
+		_ = d.Set("encryption_mode", *ssl.EncryptionMode)
 	}
 
 	return nil
@@ -102,6 +161,22 @@ func resourceTencentCloudRedisSslUpdate(d *schema.ResourceData, meta interface{}
 	)
 
 	instanceId := d.Id()
+	if v, ok := d.GetOkExists("address_type"); ok {
+		openSSLRequest.AddressType = helper.IntInt64(v.(int))
+		closeSSLRequest.AddressType = helper.IntInt64(v.(int))
+	}
+	if v, ok := d.GetOkExists("cert_source"); ok {
+		openSSLRequest.CertSource = helper.IntInt64(v.(int))
+	}
+	if v, ok := d.GetOk("cert_id"); ok {
+		openSSLRequest.CertId = helper.String(v.(string))
+	}
+	if v, ok := d.GetOk("ssl_min_version"); ok {
+		openSSLRequest.SSLMinVersion = helper.String(v.(string))
+	}
+	if v, ok := d.GetOk("encryption_mode"); ok {
+		openSSLRequest.EncryptionMode = helper.String(v.(string))
+	}
 	if v, ok := d.GetOkExists("ssl_config"); ok {
 		config := v.(string)
 		if config == "enabled" {
