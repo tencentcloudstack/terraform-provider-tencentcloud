@@ -1,3 +1,7 @@
 ```release-note:bug
 resource/tencentcloud_cls_alarm_notice: fix `web_callbacks` / `notice_receivers` / `notice_rules` can not be cleared on update
 ```
+
+```release-note:bug
+resource/tencentcloud_cls_alarm_notice: fix the permanent diff caused by the cloud-filled default of `notice_rules[].interval` / `notice_rules[].type` and `escalate_notices[].interval` / `escalate_notices[].type`
+```

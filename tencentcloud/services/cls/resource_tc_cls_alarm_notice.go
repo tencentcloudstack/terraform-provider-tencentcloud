@@ -365,11 +365,13 @@ func ResourceTencentCloudClsAlarmNotice() *schema.Resource {
 						"type": {
 							Type:        schema.TypeInt,
 							Optional:    true,
+							Computed:    true,
 							Description: "Alarm escalate condition. 1: unclaimed and unresolved (default); 2: unresolved.",
 						},
 						"interval": {
 							Type:        schema.TypeInt,
 							Optional:    true,
+							Computed:    true,
 							Description: "Alarm escalate interval in minutes. Range: [1, 14400].",
 						},
 						"escalate_notices": {
@@ -508,11 +510,13 @@ func ResourceTencentCloudClsAlarmNotice() *schema.Resource {
 									"type": {
 										Type:        schema.TypeInt,
 										Optional:    true,
+										Computed:    true,
 										Description: "Escalate condition. 1: unclaimed and unresolved (default); 2: unresolved.",
 									},
 									"interval": {
 										Type:        schema.TypeInt,
 										Optional:    true,
+										Computed:    true,
 										Description: "Escalate interval in minutes. Range: [1, 14400].",
 									},
 								},
