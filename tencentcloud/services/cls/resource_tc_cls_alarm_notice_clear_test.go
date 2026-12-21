@@ -17,19 +17,21 @@ import (
 	localcls "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cls"
 )
 
-type mockMetaAlarmNotice struct {
+type mockMetaForClsAlarmNotice struct {
 	client *connectivity.TencentCloudClient
 }
 
-func (m *mockMetaAlarmNotice) GetAPIV3Conn() *connectivity.TencentCloudClient {
+func (m *mockMetaForClsAlarmNotice) GetAPIV3Conn() *connectivity.TencentCloudClient {
 	return m.client
 }
 
-var _ tccommon.ProviderMeta = &mockMetaAlarmNotice{}
+var _ tccommon.ProviderMeta = &mockMetaForClsAlarmNotice{}
 
-func newMockMetaAlarmNotice() *mockMetaAlarmNotice {
-	return &mockMetaAlarmNotice{client: &connectivity.TencentCloudClient{}}
+func newMockMetaForClsAlarmNotice() *mockMetaForClsAlarmNotice {
+	return &mockMetaForClsAlarmNotice{client: &connectivity.TencentCloudClient{}}
 }
+
+func ptrStringAlarmNotice(s string) *string { return &s }
 
 // patchAlarmNoticeReadBack stubs the read-back performed at the end of Update:
 // DescribeAlarmNotices (through the cls client) and the resource tag read.
@@ -51,8 +53,6 @@ func patchAlarmNoticeReadBack(patches *gomonkey.Patches, client *connectivity.Te
 		}, nil
 	})
 }
-
-func ptrStringAlarmNotice(s string) *string { return &s }
 
 // captureExplicitBody patches UseOmitNilClient so the common-request path records the
 // JSON body that is actually sent, mirroring the real encoder behaviour (OmitEmpty).
@@ -80,7 +80,7 @@ func TestClsAlarmNoticeUpdateClearsWebCallbacks(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	meta := newMockMetaAlarmNotice()
+	meta := newMockMetaForClsAlarmNotice()
 	clsClient := &cls.Client{}
 	patches.ApplyMethodReturn(meta.client, "UseClsClient", clsClient)
 	patchAlarmNoticeReadBack(patches, meta.client, clsClient)
@@ -119,26 +119,18 @@ func TestClsAlarmNoticeUpdateClearsWebCallbacks(t *testing.T) {
 	err := res.Update(d, meta)
 	assert.NoError(t, err)
 
-	if typedCalls != 0 {
-		t.Errorf("typed ModifyAlarmNotice called %d time(s); clearing web_callbacks must use the common-request path", typedCalls)
-	}
+	assert.Equal(t, 0, typedCalls, "clearing web_callbacks must use the common-request path")
 
 	callbacks, ok := (*sent)["WebCallbacks"]
-	if !ok {
-		t.Fatalf("request body %v does not carry WebCallbacks", *sent)
-	}
+	assert.True(t, ok, "request body %v does not carry WebCallbacks", *sent)
 	list, isList := callbacks.([]interface{})
-	if !isList || len(list) != 0 {
-		t.Errorf("WebCallbacks = %v, want an explicit empty array", callbacks)
-	}
+	assert.True(t, isList, "WebCallbacks = %v, want an explicit empty array", callbacks)
+	assert.Len(t, list, 0, "WebCallbacks = %v, want an explicit empty array", callbacks)
 
 	// Same group fields must be sent together with the explicit empty WebCallbacks.
-	if v, ok := (*sent)["Type"]; !ok || v != "All" {
-		t.Errorf("Type = %v, want the planned value to be carried with the cleared callbacks", v)
-	}
-	if _, ok := (*sent)["NoticeReceivers"]; !ok {
-		t.Errorf("request body %v does not carry NoticeReceivers", *sent)
-	}
+	assert.Equal(t, "All", (*sent)["Type"], "Type must be carried with the cleared callbacks")
+	_, ok = (*sent)["NoticeReceivers"]
+	assert.True(t, ok, "request body %v does not carry NoticeReceivers", *sent)
 }
 
 // TestClsAlarmNoticeUpdateClearsNoticeReceivers verifies that removing notice_receivers
@@ -147,7 +139,7 @@ func TestClsAlarmNoticeUpdateClearsNoticeReceivers(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	meta := newMockMetaAlarmNotice()
+	meta := newMockMetaForClsAlarmNotice()
 	clsClient := &cls.Client{}
 	patches.ApplyMethodReturn(meta.client, "UseClsClient", clsClient)
 	patchAlarmNoticeReadBack(patches, meta.client, clsClient)
@@ -168,16 +160,11 @@ func TestClsAlarmNoticeUpdateClearsNoticeReceivers(t *testing.T) {
 	assert.NoError(t, err)
 
 	receivers, ok := (*sent)["NoticeReceivers"]
-	if !ok {
-		t.Fatalf("request body %v does not carry NoticeReceivers", *sent)
-	}
+	assert.True(t, ok, "request body %v does not carry NoticeReceivers", *sent)
 	list, isList := receivers.([]interface{})
-	if !isList || len(list) != 0 {
-		t.Errorf("NoticeReceivers = %v, want an explicit empty array", receivers)
-	}
-	if v, ok := (*sent)["Type"]; !ok || v != "All" {
-		t.Errorf("Type = %v, want the planned value to be carried with the cleared receivers", v)
-	}
+	assert.True(t, isList, "NoticeReceivers = %v, want an explicit empty array", receivers)
+	assert.Len(t, list, 0, "NoticeReceivers = %v, want an explicit empty array", receivers)
+	assert.Equal(t, "All", (*sent)["Type"], "Type must be carried with the cleared receivers")
 }
 
 // TestClsAlarmNoticeUpdateClearsNoticeRules verifies that removing the whole notice_rules
@@ -186,7 +173,7 @@ func TestClsAlarmNoticeUpdateClearsNoticeRules(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	meta := newMockMetaAlarmNotice()
+	meta := newMockMetaForClsAlarmNotice()
 	clsClient := &cls.Client{}
 	patches.ApplyMethodReturn(meta.client, "UseClsClient", clsClient)
 	patchAlarmNoticeReadBack(patches, meta.client, clsClient)
@@ -206,13 +193,10 @@ func TestClsAlarmNoticeUpdateClearsNoticeRules(t *testing.T) {
 	assert.NoError(t, err)
 
 	rules, ok := (*sent)["NoticeRules"]
-	if !ok {
-		t.Fatalf("request body %v does not carry NoticeRules", *sent)
-	}
+	assert.True(t, ok, "request body %v does not carry NoticeRules", *sent)
 	list, isList := rules.([]interface{})
-	if !isList || len(list) != 0 {
-		t.Errorf("NoticeRules = %v, want an explicit empty array", rules)
-	}
+	assert.True(t, isList, "NoticeRules = %v, want an explicit empty array", rules)
+	assert.Len(t, list, 0, "NoticeRules = %v, want an explicit empty array", rules)
 }
 
 // TestClsAlarmNoticeUpdateClearsRuleWebCallbacks verifies that removing web_callbacks from
@@ -221,7 +205,7 @@ func TestClsAlarmNoticeUpdateClearsRuleWebCallbacks(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	meta := newMockMetaAlarmNotice()
+	meta := newMockMetaForClsAlarmNotice()
 	clsClient := &cls.Client{}
 	patches.ApplyMethodReturn(meta.client, "UseClsClient", clsClient)
 	patchAlarmNoticeReadBack(patches, meta.client, clsClient)
@@ -254,19 +238,15 @@ func TestClsAlarmNoticeUpdateClearsRuleWebCallbacks(t *testing.T) {
 	assert.NoError(t, err)
 
 	rules, ok := (*sent)["NoticeRules"].([]interface{})
-	if !ok || len(rules) != 1 {
-		t.Fatalf("NoticeRules = %v, want one rule", (*sent)["NoticeRules"])
-	}
+	assert.True(t, ok, "NoticeRules = %v, want one rule", (*sent)["NoticeRules"])
+	assert.Len(t, rules, 1, "NoticeRules = %v, want one rule", (*sent)["NoticeRules"])
+
 	rule, ok := rules[0].(map[string]interface{})
-	if !ok {
-		t.Fatalf("NoticeRules[0] = %v, want an object", rules[0])
-	}
+	assert.True(t, ok, "NoticeRules[0] = %v, want an object", rules[0])
+
 	callbacks, ok := rule["WebCallbacks"]
-	if !ok {
-		t.Fatalf("rule body %v does not carry WebCallbacks", rule)
-	}
+	assert.True(t, ok, "rule body %v does not carry WebCallbacks", rule)
 	list, isList := callbacks.([]interface{})
-	if !isList || len(list) != 0 {
-		t.Errorf("rule WebCallbacks = %v, want an explicit empty array", callbacks)
-	}
+	assert.True(t, isList, "rule WebCallbacks = %v, want an explicit empty array", callbacks)
+	assert.Len(t, list, 0, "rule WebCallbacks = %v, want an explicit empty array", callbacks)
 }

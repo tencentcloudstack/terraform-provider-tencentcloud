@@ -1366,13 +1366,10 @@ func resourceTencentCloudClsAlarmNoticeUpdate(d *schema.ResourceData, meta inter
 			}
 		}
 
-		// The typed SDK request cannot carry an explicit empty array: every model field is
-		// tagged `omitnil,omitempty` and the provider switches the SDK encoder to OmitEmpty
-		// (see tencentcloud/provider.go), so a known-empty slice is dropped from the JSON
-		// body. The server keeps the previous value for any field absent from the request,
-		// which means removing a list block from the configuration would silently do nothing.
-		// Such removals are therefore sent through the common-request path, whose JSON body is
-		// built from an explicit map that can carry empty arrays.
+		// A removed list block would be dropped from the typed request: every model field is tagged
+		// `omitnil,omitempty` and the provider runs the SDK encoder in OmitEmpty mode, so an empty
+		// slice never reaches the server, which then keeps the previous value. Such removals go
+		// through the common-request path, whose body is an explicit map that can hold empty arrays.
 		body, bodyJson, explicitEmpty, e := buildModifyAlarmNoticeBody(request, d)
 		if e != nil {
 			return e
@@ -1380,7 +1377,8 @@ func resourceTencentCloudClsAlarmNoticeUpdate(d *schema.ResourceData, meta inter
 
 		err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
 			if explicitEmpty {
-				commonRequest := tchttp.NewCommonRequest("cls", cls.APIVersion, "ModifyAlarmNotice")
+				action := request.GetAction()
+				commonRequest := tchttp.NewCommonRequest("cls", cls.APIVersion, action)
 				if e := commonRequest.SetActionParameters(body); e != nil {
 					return resource.NonRetryableError(e)
 				}
@@ -1388,7 +1386,7 @@ func resourceTencentCloudClsAlarmNoticeUpdate(d *schema.ResourceData, meta inter
 				if e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseOmitNilClient("cls").Send(commonRequest, response); e != nil {
 					return tccommon.RetryError(e)
 				}
-				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, "ModifyAlarmNotice", bodyJson, string(response.GetBody()))
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, action, bodyJson, string(response.GetBody()))
 				return nil
 			}
 
