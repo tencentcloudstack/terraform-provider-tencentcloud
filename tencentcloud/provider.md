@@ -792,6 +792,7 @@ tencentcloud_kubernetes_cluster_scheduler_policy_config
 tencentcloud_kubernetes_cluster_extra_args_config
 tencentcloud_kubernetes_roll_out_sequence
 tencentcloud_kubernetes_cluster_roll_out_sequence_tag_config
+tencentcloud_kubernetes_image_cache
 
 TDMQ for Pulsar(tpulsar)
 Data Source
@@ -2110,6 +2111,10 @@ tencentcloud_tione_notebook
 
 Data Source
 tencentcloud_tione_images
+tencentcloud_tione_training_tasks
+
+Resource
+tencentcloud_tione_model_service
 
 TencentDB for DBbrain(dbbrain)
 Data Source
@@ -3008,3 +3013,4 @@ tencentcloud_makers_zone_custom_domain
 DataBuddy(databuddy)
 Resource
 tencentcloud_databuddy_analysis_space
+
