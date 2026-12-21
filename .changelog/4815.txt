@@ -1,0 +1,2 @@
+release-note:enhancement
+resource/tencentcloud_redis_ssl: add new params
