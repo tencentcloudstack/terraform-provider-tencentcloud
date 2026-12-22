@@ -2110,6 +2110,7 @@ Data Source
 tencentcloud_tione_images
 tencentcloud_tione_training_tasks
 tencentcloud_tione_notebooks
+tencentcloud_tione_logs
 
 Resource
 tencentcloud_tione_model_service
