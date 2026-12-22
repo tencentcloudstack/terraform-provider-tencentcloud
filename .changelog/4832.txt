@@ -1,0 +1,2 @@
+release-note:new-resource
+tencentcloud_alb_load_balancer_bandwidth_package_attachment
