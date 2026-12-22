@@ -576,3 +576,59 @@ func (me *TioneService) DescribeNotebooks(ctx context.Context, request *tionev20
 
 	return
 }
+
+// DescribeEvents returns the full event list. The request carries
+// Offset/Limit, so the pagination loop is built into this method: a
+// unique-filter query terminates after the first round, a data-source query
+// keeps paging until the full set is fetched. The API's TotalCount is an
+// internal paging detail and never part of the return value.
+func (me *TioneService) DescribeEvents(ctx context.Context, request *tionev20211111.DescribeEventsRequest) (events []*tionev20211111.Event, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tionev20211111.DescribeEventsResponse
+		offset   = uint64(0)
+		limit    = uint64(100)
+	)
+
+	events = make([]*tionev20211111.Event, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTioneV20211111Client().DescribeEvents(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe events failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe events failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Events) < 1 {
+			break
+		}
+
+		events = append(events, response.Response.Events...)
+
+		if uint64(len(response.Response.Events)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
