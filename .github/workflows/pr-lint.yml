@@ -1,11 +1,12 @@
 name: "PR Lint"
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - edited
       - synchronize
+      - reopened
 
 permissions:
   pull-requests: read
@@ -14,19 +15,28 @@ jobs:
   main:
     name: Validate PR title
     runs-on: ubuntu-latest
+
     steps:
-      - uses: amannn/action-semantic-pull-request@v5
+      - name: Validate PR title
+        uses: amannn/action-semantic-pull-request@v6.1.3
         env:
-          GITHUB_TOKEN: ${{ secrets.API_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          wip: true
-          # Configure additional validation for the subject based on a regex.
-          # This example ensures the subject doesn't start with an uppercase character.
-          subjectPattern: ^\[\d{9}\].*
-          # If `subjectPattern` is configured, you can use this property to override
-          # the default error message that is shown when the pattern doesn't match.
-          # The variables `subject` and `title` can be used within the message.
+          # Allowed PR types
+          types: |
+            fix
+            feat
+            docs
+
+          # Require a scope in the PR title
+          requireScope: true
+
+          # Allow an optional [WIP] prefix
+          headerPattern: '^(\w+)\(([\w$.\-*/ ]*)\): (.*)$'
+          headerPatternCorrespondence: type, scope, subject
+
+          # Require the subject to start with a 9-digit ticket ID
+          subjectPattern: '^\[\d{9}\] .+$'
           subjectPatternError: |
             The subject "{subject}" found in the pull request title "{title}"
-            didn't match the configured pattern. Please ensure that the subject
-            doesn't start with `[${ticket-id}]`.
+            must start with a 9-digit ticket ID in the format `[123456789] xxxx`.
