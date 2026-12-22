@@ -41,6 +41,8 @@ type TioneLogsDataSourceModel struct {
 	Order       types.String `tfsdk:"order"`
 	OrderField  types.String `tfsdk:"order_field"`
 	LogStream   types.String `tfsdk:"log_stream"`
+	Offset      types.Int64  `tfsdk:"offset"`
+	Limit       types.Int64  `tfsdk:"limit"`
 	Filters     types.List   `tfsdk:"filters"`
 	Content     types.List   `tfsdk:"content"`
 }
@@ -132,6 +134,14 @@ func (d *TioneLogsDataSource) Schema(_ context.Context, _ datasource.SchemaReque
 				Optional:    true,
 				Description: "Log category. Valid values: `stdout`: stdout; `stderr`: stderr. Default value: \"\".",
 			},
+			"offset": schema.Int64Attribute{
+				Optional:    true,
+				Description: "Data offset specified when using OFFSET paging query. Default value: 0.",
+			},
+			"limit": schema.Int64Attribute{
+				Optional:    true,
+				Description: "Number of logs to query. Default value: 100, maximum value: 1000.",
+			},
 			"filters": schema.ListNestedAttribute{
 				Optional:    true,
 				Description: "Filter conditions. Note: Filter.Name: currently only Key is supported (that is, filtering logs by keyword). Filter.Values: keywords for filtering logs; when Values has multiple entries, all of them must be matched. Filter.Negative and Filter.Fuzzy are not used.",
@@ -212,6 +222,8 @@ func (d *TioneLogsDataSource) Read(ctx context.Context, req datasource.ReadReque
 	describeLogsRequest.Order = fwHelper.StringPointerFromValue(config.Order)
 	describeLogsRequest.OrderField = fwHelper.StringPointerFromValue(config.OrderField)
 	describeLogsRequest.LogStream = fwHelper.StringPointerFromValue(config.LogStream)
+	describeLogsRequest.Offset = fwHelper.Uint64PointerFromValue(config.Offset)
+	describeLogsRequest.Limit = fwHelper.Uint64PointerFromValue(config.Limit)
 
 	if !config.Filters.IsNull() && !config.Filters.IsUnknown() {
 		var filterModels []TioneLogsFilterModel
@@ -237,7 +249,9 @@ func (d *TioneLogsDataSource) Read(ctx context.Context, req datasource.ReadReque
 
 	service := NewTioneService(d.Client())
 
-	// The service method pages internally and returns the full list.
+	// When limit is configured the service method sends a single request with
+	// the configured offset/limit; otherwise it pages internally and returns
+	// the full list.
 	content, err := service.DescribeLogs(ctx, describeLogsRequest)
 	if err != nil {
 		resp.Diagnostics.AddError(

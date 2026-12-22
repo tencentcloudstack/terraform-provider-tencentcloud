@@ -577,10 +577,11 @@ func (me *TioneService) DescribeNotebooks(ctx context.Context, request *tionev20
 	return
 }
 
-// DescribeLogs returns the full log list. The request carries Offset/Limit, so
-// the pagination loop is built into this method: a unique-filter query
-// terminates after the first round, a data-source query keeps paging until the
-// full set is fetched.
+// DescribeLogs returns the log list. When the caller sets a positive Limit the
+// query is user-driven paging: one request is sent with the caller's
+// Offset/Limit and only that page is returned. Otherwise the method pages
+// internally with the default page size 100, starting at the caller's Offset,
+// until the full set is fetched.
 func (me *TioneService) DescribeLogs(ctx context.Context, request *tionev20211111.DescribeLogsRequest) (content []*tionev20211111.LogIdentity, err error) {
 	var (
 		logId    = tccommon.GetLogId(ctx)
@@ -589,7 +590,16 @@ func (me *TioneService) DescribeLogs(ctx context.Context, request *tionev2021111
 		limit    = uint64(100)
 	)
 
+	if request.Offset != nil && *request.Offset > 0 {
+		offset = *request.Offset
+	}
+
 	content = make([]*tionev20211111.LogIdentity, 0)
+
+	singlePage := request.Limit != nil && *request.Limit > 0
+	if singlePage {
+		limit = *request.Limit
+	}
 
 	for {
 		request.Offset = &offset
@@ -622,7 +632,7 @@ func (me *TioneService) DescribeLogs(ctx context.Context, request *tionev2021111
 
 		content = append(content, response.Response.Content...)
 
-		if uint64(len(response.Response.Content)) < limit {
+		if singlePage || uint64(len(response.Response.Content)) < limit {
 			break
 		}
 

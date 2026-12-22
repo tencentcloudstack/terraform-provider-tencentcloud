@@ -74,6 +74,8 @@ func tioneLogsRootType() tftypes.Object {
 			"order":         tftypes.String,
 			"order_field":   tftypes.String,
 			"log_stream":    tftypes.String,
+			"offset":        tftypes.Number,
+			"limit":         tftypes.Number,
 			"filters":       tftypes.List{ElementType: tioneLogsFilterType()},
 			"content":       tftypes.List{ElementType: tioneLogsItemType()},
 		},
@@ -108,6 +110,8 @@ func buildTioneLogsRawValue(withFilters bool) tftypes.Value {
 		"order":         tftypes.NewValue(tftypes.String, "DESC"),
 		"order_field":   tftypes.NewValue(tftypes.String, "Timestamp"),
 		"log_stream":    tftypes.NewValue(tftypes.String, "stdout"),
+		"offset":        tftypes.NewValue(tftypes.Number, 10),
+		"limit":         tftypes.NewValue(tftypes.Number, 50),
 		"filters":       filtersVal,
 		"content":       tftypes.NewValue(tftypes.List{ElementType: tioneLogsItemType()}, nil),
 	}
@@ -160,6 +164,8 @@ func TestTioneLogs_MetadataAndSchema(t *testing.T) {
 	assert.True(t, attrs["order"].(schema.StringAttribute).Optional)
 	assert.True(t, attrs["order_field"].(schema.StringAttribute).Optional)
 	assert.True(t, attrs["log_stream"].(schema.StringAttribute).Optional)
+	assert.True(t, attrs["offset"].(schema.Int64Attribute).Optional)
+	assert.True(t, attrs["limit"].(schema.Int64Attribute).Optional)
 	assert.True(t, attrs["filters"].(schema.ListNestedAttribute).Optional)
 	assert.True(t, attrs["content"].(schema.ListNestedAttribute).Computed)
 
@@ -177,9 +183,7 @@ func TestTioneLogs_MetadataAndSchema(t *testing.T) {
 	assert.True(t, itemNested["pkg_id"].(schema.StringAttribute).Computed)
 	assert.True(t, itemNested["pkg_log_id"].(schema.StringAttribute).Computed)
 
-	// Paging knobs and total-count aggregates are NEVER exposed.
-	assert.NotContains(t, attrs, "limit")
-	assert.NotContains(t, attrs, "offset")
+	// Total-count aggregates are NEVER exposed.
 	assert.NotContains(t, attrs, "total_count")
 }
 
@@ -219,6 +223,12 @@ func TestTioneLogs_ReadBasic(t *testing.T) {
 		}
 		if request.LogStream == nil || *request.LogStream != "stdout" {
 			t.Errorf("expected log_stream stdout, got %v", request.LogStream)
+		}
+		if request.Offset == nil || *request.Offset != 10 {
+			t.Errorf("expected offset 10, got %v", request.Offset)
+		}
+		if request.Limit == nil || *request.Limit != 50 {
+			t.Errorf("expected limit 50, got %v", request.Limit)
 		}
 		if len(request.Filters) != 1 {
 			t.Fatalf("expected 1 filter, got %d", len(request.Filters))
@@ -345,6 +355,61 @@ func TestTioneLogs_ReadApiError(t *testing.T) {
 	ds.Read(context.Background(), req, resp)
 
 	assert.True(t, resp.Diagnostics.HasError(), "expected error diagnostics for API failure")
+}
+
+// TestTioneLogsService_ExplicitOffsetLimit verifies that a caller-provided
+// Limit switches the service to user-driven paging: one request is sent with
+// the provided Offset/Limit and only that page is returned.
+func TestTioneLogsService_ExplicitOffsetLimit(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	client := &connectivity.TencentCloudClient{}
+	tioneClient := &tionev20211111.Client{}
+	patches.ApplyMethodReturn(client, "UseTioneV20211111Client", tioneClient)
+
+	callCount := 0
+	patches.ApplyMethodFunc(tioneClient, "DescribeLogs", func(request *tionev20211111.DescribeLogsRequest) (*tionev20211111.DescribeLogsResponse, error) {
+		callCount++
+		if request.Offset == nil || *request.Offset != 200 {
+			t.Errorf("expected offset 200, got %v", request.Offset)
+		}
+		if request.Limit == nil || *request.Limit != 50 {
+			t.Errorf("expected limit 50, got %v", request.Limit)
+		}
+		if callCount > 1 {
+			t.Errorf("expected a single request with an explicit limit, got call %d", callCount)
+		}
+
+		return &tionev20211111.DescribeLogsResponse{Response: &tionev20211111.DescribeLogsResponseParams{
+			Content: []*tionev20211111.LogIdentity{
+				{Id: tioneLogsStr("log-explicit-0"), Message: tioneLogsStr("explicit page message")},
+			},
+			RequestId: tioneLogsStr("fake-request-id"),
+		}}, nil
+	})
+
+	service := svtione.NewTioneService(client)
+	describeLogsRequest := tionev20211111.NewDescribeLogsRequest()
+	describeLogsRequest.Service = tioneLogsStr("NOTEBOOK")
+	offset := uint64(200)
+	limit := uint64(50)
+	describeLogsRequest.Offset = &offset
+	describeLogsRequest.Limit = &limit
+
+	content, err := service.DescribeLogs(context.Background(), describeLogsRequest)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if callCount != 1 {
+		t.Errorf("expected 1 API call, got %d", callCount)
+	}
+	if len(content) != 1 {
+		t.Fatalf("expected 1 log, got %d", len(content))
+	}
+	if content[0].Id == nil || *content[0].Id != "log-explicit-0" {
+		t.Errorf("unexpected log id: %v", content[0].Id)
+	}
 }
 
 // TestTioneLogsService_ReadAllPages verifies that the service layer loops

@@ -24,6 +24,8 @@ data "tencentcloud_tione_logs" "example" {
   order         = "DESC"
   order_field   = "Timestamp"
   log_stream    = "stdout"
+  offset        = 0
+  limit         = 100
   filters = [
     {
       name     = "Key"
@@ -42,7 +44,9 @@ The following arguments are supported:
 * `service` - (Required, String) Service type. TRAIN: task-based modeling; NOTEBOOK: Notebook; INFER: online service; BATCH: batch prediction. Valid values: TRAIN, NOTEBOOK, INFER, BATCH.
 * `end_time` - (Optional, String) End time of the log query (time string in RFC3339 format). Default value: current time.
 * `filters` - (Optional, List) Filter conditions. Note: Filter.Name: currently only Key is supported (that is, filtering logs by keyword). Filter.Values: keywords for filtering logs; when Values has multiple entries, all of them must be matched. Filter.Negative and Filter.Fuzzy are not used.
+* `limit` - (Optional, Int) Number of logs to query. Default value: 100, maximum value: 1000.
 * `log_stream` - (Optional, String) Log category. Valid values: `stdout`: stdout; `stderr`: stderr. Default value: "".
+* `offset` - (Optional, Int) Data offset specified when using OFFSET paging query. Default value: 0.
 * `order_field` - (Optional, String) Field to sort by (optional value: Timestamp). Default value: Timestamp.
 * `order` - (Optional, String) Sort direction (optional values: ASC, DESC). Default value: DESC.
 * `pod_name` - (Optional, String) Pod name, that is, the Pod of the service to query; it corresponds to the Service parameter, and the way to obtain PodName differs by Service type, as follows: Service type TRAIN: call the [DescribeTrainingTaskPods](https://cloud.tencent.com/document/product/851/75088) API to query the training task pod list; PodName is Response.PodNames in the API return value. Service type NOTEBOOK: call the [DescribeNotebook](https://cloud.tencent.com/document/product/851/95662) API to query Notebook details; PodName is Response.NotebookDetail.PodName in the API return value. Service type INFER: call the [DescribeModelService](https://cloud.tencent.com/document/product/851/82287) API to query single service details; PodName is Response.Service.ServiceInfo.PodInfos in the API return value. Service type BATCH: call the [DescribeBatchTask](https://cloud.tencent.com/document/product/851/80180) API to query batch task details; PodName is Response.BatchTaskDetail. PodList in the API return value. Note: The ending wildcard * is supported.

@@ -13,6 +13,8 @@ data "tencentcloud_tione_logs" "example" {
   order         = "DESC"
   order_field   = "Timestamp"
   log_stream    = "stdout"
+  offset        = 0
+  limit         = 100
   filters = [
     {
       name     = "Key"
