@@ -85,6 +85,35 @@ func (r *ApplyPathLifecyclePolicyResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
+type AutoDeletePolicy struct {
+	// <p>策略 ID</p>
+	PolicyId *string `json:"PolicyId,omitnil,omitempty" name:"PolicyId"`
+
+	// <p>文件系统Id</p>
+	FileSystemId *string `json:"FileSystemId,omitnil,omitempty" name:"FileSystemId"`
+
+	// <p>自动清理策略名称</p>
+	PolicyName *string `json:"PolicyName,omitnil,omitempty" name:"PolicyName"`
+
+	// <p>待清理的路径</p>
+	Paths []*string `json:"Paths,omitnil,omitempty" name:"Paths"`
+
+	// <p>自动清理策略状态</p><p>枚举值：</p><ul><li>enabling： 启用中</li><li>enabled： 已启用</li><li>disabling： 禁用中</li><li>disabed： 已禁用</li><li>deleting： 删除中</li><li>failed： 失败</li><li>creating： 创建中</li><li>updating： 修改中</li></ul>
+	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>清理策略创建时间</p><p>参数格式：YYYY-MM-DD hh:mm:ss</p>
+	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
+
+	// <p>策略更新时间</p><p>参数格式：YYYY-MM-DD hh:mm:ss</p>
+	UpdateTime *string `json:"UpdateTime,omitnil,omitempty" name:"UpdateTime"`
+
+	// <p>策略所属地域</p>
+	Region *string `json:"Region,omitnil,omitempty" name:"Region"`
+
+	// <p>错误信息</p>
+	ErrMsg *string `json:"ErrMsg,omitnil,omitempty" name:"ErrMsg"`
+}
+
 type AutoScaleUpRule struct {
 	// 自动扩容策略开启，关闭
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
@@ -208,6 +237,67 @@ type AvailableZone struct {
 }
 
 // Predefined struct for user
+type BindAccessCertRequestParams struct {
+	// 访问凭证ID
+	CertId *string `json:"CertId,omitnil,omitempty" name:"CertId"`
+
+	// 文件系统 ID
+	FileSystemId *string `json:"FileSystemId,omitnil,omitempty" name:"FileSystemId"`
+}
+
+type BindAccessCertRequest struct {
+	*tchttp.BaseRequest
+	
+	// 访问凭证ID
+	CertId *string `json:"CertId,omitnil,omitempty" name:"CertId"`
+
+	// 文件系统 ID
+	FileSystemId *string `json:"FileSystemId,omitnil,omitempty" name:"FileSystemId"`
+}
+
+func (r *BindAccessCertRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *BindAccessCertRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "CertId")
+	delete(f, "FileSystemId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "BindAccessCertRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type BindAccessCertResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type BindAccessCertResponse struct {
+	*tchttp.BaseResponse
+	Response *BindAccessCertResponseParams `json:"Response"`
+}
+
+func (r *BindAccessCertResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *BindAccessCertResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type BindAutoSnapshotPolicyRequestParams struct {
 	// 需要解绑的文件系统ID列表，用"," 分割，文件系统ID，通过查询文件系统列表获取；[DescribeCfsFileSystems](https://cloud.tencent.com/document/product/582/38170)
 	AutoSnapshotPolicyId *string `json:"AutoSnapshotPolicyId,omitnil,omitempty" name:"AutoSnapshotPolicyId"`
@@ -280,6 +370,61 @@ type BucketInfo struct {
 	Region *string `json:"Region,omitnil,omitempty" name:"Region"`
 }
 
+type CFSCertBindFileSystems struct {
+	// <p>文件系统ID</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	FileSystemId *string `json:"FileSystemId,omitnil,omitempty" name:"FileSystemId"`
+
+	// <p>文件系统访问凭证状态</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>创建时间</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
+
+	// <p>更新时间</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	UpdateTime *string `json:"UpdateTime,omitnil,omitempty" name:"UpdateTime"`
+}
+
+type CFSCerts struct {
+	// <p>访问凭证ID</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	CertId *string `json:"CertId,omitnil,omitempty" name:"CertId"`
+
+	// <p>访问凭证描述</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	CertDesc *string `json:"CertDesc,omitnil,omitempty" name:"CertDesc"`
+
+	// <p>访问凭证状态:<br>Activating<br>Activated<br>Deactivating<br>Deactivated<br>Deleting<br>Deleted<br>Unknown</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>访问凭证创建人</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	OperatorUin *string `json:"OperatorUin,omitnil,omitempty" name:"OperatorUin"`
+
+	// <p>访问凭证Hash</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	CertHash *string `json:"CertHash,omitnil,omitempty" name:"CertHash"`
+
+	// <p>创建时间</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
+
+	// <p>更新时间</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	UpdateTime *string `json:"UpdateTime,omitnil,omitempty" name:"UpdateTime"`
+
+	// <p>访问凭证绑定的文件系统列表</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	BindFileSystems []*CFSCertBindFileSystems `json:"BindFileSystems,omitnil,omitempty" name:"BindFileSystems"`
+
+	// <p>访问凭证类型</p>
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+}
+
 type CheckResult struct {
 	// 生命周期管理策略ID
 	LifecyclePolicyID *string `json:"LifecyclePolicyID,omitnil,omitempty" name:"LifecyclePolicyID"`
@@ -299,15 +444,21 @@ type CheckResult struct {
 
 // Predefined struct for user
 type CreateAccessCertRequestParams struct {
-	// 证书描述，不超过64字符
+	// <p>证书描述，不超过64字符</p>
 	CertDesc *string `json:"CertDesc,omitnil,omitempty" name:"CertDesc"`
+
+	// <p>凭证类型</p><p>枚举值：</p><ul><li>ssh： 通用系列文件系统凭证</li><li>gss： Turbo系列文件系统凭证</li></ul><p>默认值：ssh</p>
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
 }
 
 type CreateAccessCertRequest struct {
 	*tchttp.BaseRequest
 	
-	// 证书描述，不超过64字符
+	// <p>证书描述，不超过64字符</p>
 	CertDesc *string `json:"CertDesc,omitnil,omitempty" name:"CertDesc"`
+
+	// <p>凭证类型</p><p>枚举值：</p><ul><li>ssh： 通用系列文件系统凭证</li><li>gss： Turbo系列文件系统凭证</li></ul><p>默认值：ssh</p>
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
 }
 
 func (r *CreateAccessCertRequest) ToJsonString() string {
@@ -323,6 +474,7 @@ func (r *CreateAccessCertRequest) FromJsonString(s string) error {
 		return err
 	}
 	delete(f, "CertDesc")
+	delete(f, "Type")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateAccessCertRequest has unknown keys!", "")
 	}
@@ -331,7 +483,7 @@ func (r *CreateAccessCertRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateAccessCertResponseParams struct {
-	// 凭证唯一标识
+	// <p>凭证唯一标识</p>
 	CertId *string `json:"CertId,omitnil,omitempty" name:"CertId"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -351,6 +503,77 @@ func (r *CreateAccessCertResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *CreateAccessCertResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateAutoDeletePolicyRequestParams struct {
+	// <p>文件系统 ID</p>
+	FileSystemId *string `json:"FileSystemId,omitnil,omitempty" name:"FileSystemId"`
+
+	// <p>自动清理策略名称</p>
+	PolicyName *string `json:"PolicyName,omitnil,omitempty" name:"PolicyName"`
+
+	// <p>自动清理策略路径列表</p>
+	Paths []*string `json:"Paths,omitnil,omitempty" name:"Paths"`
+}
+
+type CreateAutoDeletePolicyRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>文件系统 ID</p>
+	FileSystemId *string `json:"FileSystemId,omitnil,omitempty" name:"FileSystemId"`
+
+	// <p>自动清理策略名称</p>
+	PolicyName *string `json:"PolicyName,omitnil,omitempty" name:"PolicyName"`
+
+	// <p>自动清理策略路径列表</p>
+	Paths []*string `json:"Paths,omitnil,omitempty" name:"Paths"`
+}
+
+func (r *CreateAutoDeletePolicyRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateAutoDeletePolicyRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "FileSystemId")
+	delete(f, "PolicyName")
+	delete(f, "Paths")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateAutoDeletePolicyRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateAutoDeletePolicyResponseParams struct {
+	// <p>自动清理策略ID</p>
+	PolicyId *string `json:"PolicyId,omitnil,omitempty" name:"PolicyId"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type CreateAutoDeletePolicyResponse struct {
+	*tchttp.BaseResponse
+	Response *CreateAutoDeletePolicyResponseParams `json:"Response"`
+}
+
+func (r *CreateAutoDeletePolicyResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateAutoDeletePolicyResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -485,6 +708,9 @@ type CreateCfsFileSystemRequestParams struct {
 	// <p>文件系统是否加密，若留空则默认为不加密</p>
 	Encrypted *bool `json:"Encrypted,omitnil,omitempty" name:"Encrypted"`
 
+	// <p>加密密钥 ID</p><p>仅通用系列文件系统加密时必须指定。通用系列文件系统加密为白名单功能，且非所有地域均支持，如需使用请提交工单申请。</p>
+	KmsKeyId *string `json:"KmsKeyId,omitnil,omitempty" name:"KmsKeyId"`
+
 	// <p>文件系统标签</p>
 	ResourceTags []*TagInfo `json:"ResourceTags,omitnil,omitempty" name:"ResourceTags"`
 
@@ -552,6 +778,9 @@ type CreateCfsFileSystemRequest struct {
 	// <p>文件系统是否加密，若留空则默认为不加密</p>
 	Encrypted *bool `json:"Encrypted,omitnil,omitempty" name:"Encrypted"`
 
+	// <p>加密密钥 ID</p><p>仅通用系列文件系统加密时必须指定。通用系列文件系统加密为白名单功能，且非所有地域均支持，如需使用请提交工单申请。</p>
+	KmsKeyId *string `json:"KmsKeyId,omitnil,omitempty" name:"KmsKeyId"`
+
 	// <p>文件系统标签</p>
 	ResourceTags []*TagInfo `json:"ResourceTags,omitnil,omitempty" name:"ResourceTags"`
 
@@ -608,6 +837,7 @@ func (r *CreateCfsFileSystemRequest) FromJsonString(s string) error {
 	delete(f, "MountIP")
 	delete(f, "FsName")
 	delete(f, "Encrypted")
+	delete(f, "KmsKeyId")
 	delete(f, "ResourceTags")
 	delete(f, "ClientToken")
 	delete(f, "CcnId")
@@ -1673,6 +1903,124 @@ type DataRetrievalTaskInfo struct {
 }
 
 // Predefined struct for user
+type DeleteAccessCertRequestParams struct {
+	// 访问凭证ID
+	CertId *string `json:"CertId,omitnil,omitempty" name:"CertId"`
+}
+
+type DeleteAccessCertRequest struct {
+	*tchttp.BaseRequest
+	
+	// 访问凭证ID
+	CertId *string `json:"CertId,omitnil,omitempty" name:"CertId"`
+}
+
+func (r *DeleteAccessCertRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteAccessCertRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "CertId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DeleteAccessCertRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteAccessCertResponseParams struct {
+	// 凭证唯一标识
+	CertId *string `json:"CertId,omitnil,omitempty" name:"CertId"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DeleteAccessCertResponse struct {
+	*tchttp.BaseResponse
+	Response *DeleteAccessCertResponseParams `json:"Response"`
+}
+
+func (r *DeleteAccessCertResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteAccessCertResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteAutoDeletePolicyRequestParams struct {
+	// <p>文件系统 ID</p>
+	FileSystemId *string `json:"FileSystemId,omitnil,omitempty" name:"FileSystemId"`
+
+	// <p>自动清理策略ID</p>
+	PolicyId *string `json:"PolicyId,omitnil,omitempty" name:"PolicyId"`
+}
+
+type DeleteAutoDeletePolicyRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>文件系统 ID</p>
+	FileSystemId *string `json:"FileSystemId,omitnil,omitempty" name:"FileSystemId"`
+
+	// <p>自动清理策略ID</p>
+	PolicyId *string `json:"PolicyId,omitnil,omitempty" name:"PolicyId"`
+}
+
+func (r *DeleteAutoDeletePolicyRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteAutoDeletePolicyRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "FileSystemId")
+	delete(f, "PolicyId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DeleteAutoDeletePolicyRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteAutoDeletePolicyResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DeleteAutoDeletePolicyResponse struct {
+	*tchttp.BaseResponse
+	Response *DeleteAutoDeletePolicyResponseParams `json:"Response"`
+}
+
+func (r *DeleteAutoDeletePolicyResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteAutoDeletePolicyResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type DeleteAutoSnapshotPolicyRequestParams struct {
 	// 快照策略ID，查询快照策略接口获取,[DescribeAutoSnapshotPolicies](https://cloud.tencent.com/document/api/582/80208)
 	AutoSnapshotPolicyId *string `json:"AutoSnapshotPolicyId,omitnil,omitempty" name:"AutoSnapshotPolicyId"`
@@ -2271,6 +2619,161 @@ func (r *DeleteUserQuotaResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DeleteUserQuotaResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeAccessCertsRequestParams struct {
+	// <p>访问凭证描述</p>
+	CertDesc *string `json:"CertDesc,omitnil,omitempty" name:"CertDesc"`
+
+	// <p>访问凭证ID列表</p>
+	CertIds []*string `json:"CertIds,omitnil,omitempty" name:"CertIds"`
+
+	// <p>起始位置</p>
+	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// <p>长度</p>
+	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+type DescribeAccessCertsRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>访问凭证描述</p>
+	CertDesc *string `json:"CertDesc,omitnil,omitempty" name:"CertDesc"`
+
+	// <p>访问凭证ID列表</p>
+	CertIds []*string `json:"CertIds,omitnil,omitempty" name:"CertIds"`
+
+	// <p>起始位置</p>
+	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// <p>长度</p>
+	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+func (r *DescribeAccessCertsRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeAccessCertsRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "CertDesc")
+	delete(f, "CertIds")
+	delete(f, "Offset")
+	delete(f, "Limit")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeAccessCertsRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeAccessCertsResponseParams struct {
+	// <p>访问凭证列表</p>
+	Certs []*CFSCerts `json:"Certs,omitnil,omitempty" name:"Certs"`
+
+	// <p>访问凭证数量</p>
+	TotalCount *uint64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeAccessCertsResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeAccessCertsResponseParams `json:"Response"`
+}
+
+func (r *DescribeAccessCertsResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeAccessCertsResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeAutoDeletePoliciesRequestParams struct {
+	// <p>文件系统 ID</p>
+	FileSystemId *string `json:"FileSystemId,omitnil,omitempty" name:"FileSystemId"`
+
+	// <p>分页偏移量</p>
+	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// <p>分页大小</p>
+	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+type DescribeAutoDeletePoliciesRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>文件系统 ID</p>
+	FileSystemId *string `json:"FileSystemId,omitnil,omitempty" name:"FileSystemId"`
+
+	// <p>分页偏移量</p>
+	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// <p>分页大小</p>
+	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+func (r *DescribeAutoDeletePoliciesRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeAutoDeletePoliciesRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "FileSystemId")
+	delete(f, "Offset")
+	delete(f, "Limit")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeAutoDeletePoliciesRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeAutoDeletePoliciesResponseParams struct {
+	// <p>自动清理策略列表</p>
+	Policies []*AutoDeletePolicy `json:"Policies,omitnil,omitempty" name:"Policies"`
+
+	// <p>总数</p>
+	TotalCount *int64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeAutoDeletePoliciesResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeAutoDeletePoliciesResponseParams `json:"Response"`
+}
+
+func (r *DescribeAutoDeletePoliciesResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeAutoDeletePoliciesResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -3849,6 +4352,73 @@ func (r *DoDirectoryOperationResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
+// Predefined struct for user
+type DownloadAccessCertRequestParams struct {
+	// <p>访问凭证ID</p>
+	CertId *string `json:"CertId,omitnil,omitempty" name:"CertId"`
+
+	// <p>凭证读写类型。其中，通用凭证控制仅支持下载读写凭证，配置 RO 下载将不生效，文件后缀为.pem；Turbo凭证支持下载读写凭证、只读凭证，文件后缀.key。</p><p>枚举值：</p><ul><li>RO： 只读凭证，仅Turbo系列文件系统支持，通用系列文件凭证配置后不生效。</li><li>RW： 读写凭证。</li></ul><p>默认值：RW</p>
+	AccessMode *string `json:"AccessMode,omitnil,omitempty" name:"AccessMode"`
+}
+
+type DownloadAccessCertRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>访问凭证ID</p>
+	CertId *string `json:"CertId,omitnil,omitempty" name:"CertId"`
+
+	// <p>凭证读写类型。其中，通用凭证控制仅支持下载读写凭证，配置 RO 下载将不生效，文件后缀为.pem；Turbo凭证支持下载读写凭证、只读凭证，文件后缀.key。</p><p>枚举值：</p><ul><li>RO： 只读凭证，仅Turbo系列文件系统支持，通用系列文件凭证配置后不生效。</li><li>RW： 读写凭证。</li></ul><p>默认值：RW</p>
+	AccessMode *string `json:"AccessMode,omitnil,omitempty" name:"AccessMode"`
+}
+
+func (r *DownloadAccessCertRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DownloadAccessCertRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "CertId")
+	delete(f, "AccessMode")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DownloadAccessCertRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DownloadAccessCertResponseParams struct {
+	// <p>访问凭证</p>
+	CertData *string `json:"CertData,omitnil,omitempty" name:"CertData"`
+
+	// <p>访问凭证ID</p>
+	CertId *string `json:"CertId,omitnil,omitempty" name:"CertId"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DownloadAccessCertResponse struct {
+	*tchttp.BaseResponse
+	Response *DownloadAccessCertResponseParams `json:"Response"`
+}
+
+func (r *DownloadAccessCertResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DownloadAccessCertResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
 type ExstraPerformanceInfo struct {
 	// fixed: 最终值固定
 	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
@@ -4228,6 +4798,88 @@ type MigrationTaskInfo struct {
 
 	// <p>数据源服务商</p><p>枚举值：</p><ul><li>COS： 腾讯云COS</li><li>OSS： 阿里云OSS</li><li>OBS： 华为云OBS</li><li>BOS： 百度云BOS</li><li>TOS： 火山引擎TOS</li></ul>
 	SrcService *string `json:"SrcService,omitnil,omitempty" name:"SrcService"`
+}
+
+// Predefined struct for user
+type ModifyAutoDeletePolicyRequestParams struct {
+	// <p>文件系统 ID</p>
+	FileSystemId *string `json:"FileSystemId,omitnil,omitempty" name:"FileSystemId"`
+
+	// <p>自动清理策略 ID</p>
+	PolicyId *string `json:"PolicyId,omitnil,omitempty" name:"PolicyId"`
+
+	// <p>自动清理路径列表</p>
+	Paths []*string `json:"Paths,omitnil,omitempty" name:"Paths"`
+
+	// <p>自动清理策略名称</p>
+	PolicyName *string `json:"PolicyName,omitnil,omitempty" name:"PolicyName"`
+
+	// <p>策略状态</p><p>枚举值：</p><ul><li>enabled： 启用</li><li>disabled： 禁用</li></ul>
+	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
+}
+
+type ModifyAutoDeletePolicyRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>文件系统 ID</p>
+	FileSystemId *string `json:"FileSystemId,omitnil,omitempty" name:"FileSystemId"`
+
+	// <p>自动清理策略 ID</p>
+	PolicyId *string `json:"PolicyId,omitnil,omitempty" name:"PolicyId"`
+
+	// <p>自动清理路径列表</p>
+	Paths []*string `json:"Paths,omitnil,omitempty" name:"Paths"`
+
+	// <p>自动清理策略名称</p>
+	PolicyName *string `json:"PolicyName,omitnil,omitempty" name:"PolicyName"`
+
+	// <p>策略状态</p><p>枚举值：</p><ul><li>enabled： 启用</li><li>disabled： 禁用</li></ul>
+	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
+}
+
+func (r *ModifyAutoDeletePolicyRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyAutoDeletePolicyRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "FileSystemId")
+	delete(f, "PolicyId")
+	delete(f, "Paths")
+	delete(f, "PolicyName")
+	delete(f, "Status")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyAutoDeletePolicyRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyAutoDeletePolicyResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyAutoDeletePolicyResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyAutoDeletePolicyResponseParams `json:"Response"`
+}
+
+func (r *ModifyAutoDeletePolicyResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyAutoDeletePolicyResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
 }
 
 // Predefined struct for user
@@ -5085,6 +5737,9 @@ type SnapshotInfo struct {
 	// <p>实际快照时间，反映快照对应文件系统某个时刻的数据。</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	SnapshotTime *string `json:"SnapshotTime,omitnil,omitempty" name:"SnapshotTime"`
+
+	// <p>快照完成时间</p>
+	FinishTime *string `json:"FinishTime,omitnil,omitempty" name:"FinishTime"`
 }
 
 type SnapshotOperateLog struct {
@@ -5254,6 +5909,67 @@ type TieringDetailInfo struct {
 }
 
 // Predefined struct for user
+type UnbindAccessCertRequestParams struct {
+	// 访问凭证ID
+	CertId *string `json:"CertId,omitnil,omitempty" name:"CertId"`
+
+	// 文件系统 ID
+	FileSystemId *string `json:"FileSystemId,omitnil,omitempty" name:"FileSystemId"`
+}
+
+type UnbindAccessCertRequest struct {
+	*tchttp.BaseRequest
+	
+	// 访问凭证ID
+	CertId *string `json:"CertId,omitnil,omitempty" name:"CertId"`
+
+	// 文件系统 ID
+	FileSystemId *string `json:"FileSystemId,omitnil,omitempty" name:"FileSystemId"`
+}
+
+func (r *UnbindAccessCertRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *UnbindAccessCertRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "CertId")
+	delete(f, "FileSystemId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "UnbindAccessCertRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type UnbindAccessCertResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type UnbindAccessCertResponse struct {
+	*tchttp.BaseResponse
+	Response *UnbindAccessCertResponseParams `json:"Response"`
+}
+
+func (r *UnbindAccessCertResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *UnbindAccessCertResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type UnbindAutoSnapshotPolicyRequestParams struct {
 	// 需要解绑的文件系统ID列表，用"," 分割，文件系统ID，通过查询文件系统列表获取；[DescribeCfsFileSystems](https://cloud.tencent.com/document/product/582/38170)
 	FileSystemIds *string `json:"FileSystemIds,omitnil,omitempty" name:"FileSystemIds"`
@@ -5314,6 +6030,67 @@ func (r *UnbindAutoSnapshotPolicyResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *UnbindAutoSnapshotPolicyResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type UpdateAccessCertRequestParams struct {
+	// <p>访问凭证ID</p>
+	CertId *string `json:"CertId,omitnil,omitempty" name:"CertId"`
+
+	// <p>访问凭证描述</p>
+	CertDesc *string `json:"CertDesc,omitnil,omitempty" name:"CertDesc"`
+}
+
+type UpdateAccessCertRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>访问凭证ID</p>
+	CertId *string `json:"CertId,omitnil,omitempty" name:"CertId"`
+
+	// <p>访问凭证描述</p>
+	CertDesc *string `json:"CertDesc,omitnil,omitempty" name:"CertDesc"`
+}
+
+func (r *UpdateAccessCertRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *UpdateAccessCertRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "CertId")
+	delete(f, "CertDesc")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "UpdateAccessCertRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type UpdateAccessCertResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type UpdateAccessCertResponse struct {
+	*tchttp.BaseResponse
+	Response *UpdateAccessCertResponseParams `json:"Response"`
+}
+
+func (r *UpdateAccessCertResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *UpdateAccessCertResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 

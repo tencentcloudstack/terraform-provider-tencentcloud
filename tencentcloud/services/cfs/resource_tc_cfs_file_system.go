@@ -119,6 +119,39 @@ func ResourceTencentCloudCfsFileSystem() *schema.Resource {
 				Computed:    true,
 				Description: "Indicates whether the cfs_file_system is encrypted. true means encrypted, false means not encrypted. Modifying this parameter will trigger a rebuild.",
 			},
+			"kms_key_id": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Computed:    true,
+				Description: "ID of the KMS key used for encryption. Required only when a general-purpose file system is encrypted. The general-purpose file system encryption is a whitelist feature and is not supported in all regions. To use it, please submit a ticket for application.",
+			},
+			"cfs_version": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Computed:    true,
+				Description: "File system version. Valid values: v1.5: Creates a General Purpose Standard or General Purpose Performance file system.; v3.1: Creates a General Purpose Standard (Enhanced) or General Purpose Performance (Enhanced) file system. This parameter is required if you want to create an enhanced file system.; v4.0: Creates a Turbo Standard, Turbo Performance, or Throughput file system. This parameter is optional. To create a General Purpose Standard (Enhanced) or General Purpose Performance (Enhanced) file system, the root account must be added to the allowlist. Contact us if needed.",
+			},
+			"meta_type": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Computed:    true,
+				Description: "Metadata type of the Turbo file system. Valid values: basic: Creates standard metadata.; enhanced: Creates enhanced metadata. For details, see Turbo File System Metadata Types.",
+			},
+			"scenario": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Computed:    true,
+				Description: "Business scenario. Valid values: AgentSandbox: Required when creating AgentCFS.",
+			},
+			"tags": {
+				Type:        schema.TypeMap,
+				Optional:    true,
+				Description: "Instance tags.",
+			},
 			// computed
 			"create_time": {
 				Type:        schema.TypeString,
@@ -129,11 +162,6 @@ func ResourceTencentCloudCfsFileSystem() *schema.Resource {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "Mount root-directory.",
-			},
-			"tags": {
-				Type:        schema.TypeMap,
-				Optional:    true,
-				Description: "Instance tags.",
 			},
 		},
 	}
@@ -183,6 +211,22 @@ func resourceTencentCloudCfsFileSystemCreate(d *schema.ResourceData, meta interf
 
 	if v, ok := d.GetOkExists("encrypted"); ok {
 		request.Encrypted = helper.Bool(v.(bool))
+	}
+
+	if v, ok := d.GetOk("kms_key_id"); ok {
+		request.KmsKeyId = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOk("cfs_version"); ok {
+		request.CfsVersion = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOk("meta_type"); ok {
+		request.MetaType = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOk("scenario"); ok {
+		request.Scenario = helper.String(v.(string))
 	}
 
 	fsId := ""
@@ -278,6 +322,18 @@ func resourceTencentCloudCfsFileSystemRead(d *schema.ResourceData, meta interfac
 	if fileSystem.Encrypted != nil {
 		_ = d.Set("encrypted", *fileSystem.Encrypted)
 	}
+	if fileSystem.KmsKeyId != nil {
+		_ = d.Set("kms_key_id", fileSystem.KmsKeyId)
+	}
+	if fileSystem.Version != nil {
+		_ = d.Set("cfs_version", fileSystem.Version)
+	}
+	if fileSystem.MetaType != nil {
+		_ = d.Set("meta_type", fileSystem.MetaType)
+	}
+	if fileSystem.Scenario != nil {
+		_ = d.Set("scenario", fileSystem.Scenario)
+	}
 
 	var mountTarget *cfs.MountInfo
 	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
@@ -324,7 +380,7 @@ func resourceTencentCloudCfsFileSystemUpdate(d *schema.ResourceData, meta interf
 		client: meta.(tccommon.ProviderMeta).GetAPIV3Conn(),
 	}
 
-	immutableArgs := []string{"ccn_id", "cidr_block", "net_interface", "encrypted"}
+	immutableArgs := []string{"ccn_id", "cidr_block", "net_interface", "encrypted", "kms_key_id", "cfs_version", "meta_type", "scenario"}
 
 	for _, v := range immutableArgs {
 		if d.HasChange(v) {

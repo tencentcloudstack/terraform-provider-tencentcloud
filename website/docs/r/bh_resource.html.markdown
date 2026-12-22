@@ -76,6 +76,9 @@ The following arguments are supported:
 * `client_access` - (Optional, Int) 0 - Disable client access to the bastion host; 1 - Enable client access to the bastion host.
 * `external_access` - (Optional, Int) 0 - Disable public network access to the bastion host; 1 - Enable public network access to the bastion host.
 * `intranet_access` - (Optional, Int) 0 - Disable internal network access bastion host; 1 - Enable internal network access bastion host.
+* `ioa_resource` - (Optional, Int) Zero trust bastion host feature package. 0: not enabled; 1: paid edition (includes 20 users / 10Mbps bandwidth).
+* `package_ioa_bandwidth` - (Optional, Int) Zero trust bandwidth extension package, 1 package = 4Mbps bandwidth. Value range: [0, 509].
+* `package_ioa_user_count` - (Optional, Int) Zero trust user extension package, 1 package = 20 users. Value range: [0, 999].
 * `share_clb` - (Optional, Int, ForceNew) Whether to share CLB, 0: not shared, 1: shared.
 * `trial` - (Optional, Int, ForceNew) 0 for non-trial version, 1 for trial version.
 * `web_access` - (Optional, Int) 0 - Disable web access bastion host; 1 - Enable web access bastion host.

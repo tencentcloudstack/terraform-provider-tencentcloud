@@ -260,6 +260,135 @@ func TestBhResource_UpdateClientAccessEnable(t *testing.T) {
 	assert.True(t, enableCalled)
 }
 
+func mockDescribeResourcesForIOA(patches *gomonkey.Patches, bhClient *bhv20230418.Client, resourceItem *bhv20230418.Resource) {
+	patches.ApplyMethodFunc(bhClient, "DescribeResourcesWithContext", func(_ context.Context, request *bhv20230418.DescribeResourcesRequest) (*bhv20230418.DescribeResourcesResponse, error) {
+		resp := bhv20230418.NewDescribeResourcesResponse()
+		resp.Response = &bhv20230418.DescribeResourcesResponseParams{
+			ResourceSet: []*bhv20230418.Resource{resourceItem},
+			TotalCount:  ptrUint64BhRes(1),
+			RequestId:   ptrStringBhRes("fake-request-id"),
+		}
+		return resp, nil
+	})
+	patches.ApplyMethodFunc(bhClient, "DescribeResources", func(request *bhv20230418.DescribeResourcesRequest) (*bhv20230418.DescribeResourcesResponse, error) {
+		resp := bhv20230418.NewDescribeResourcesResponse()
+		resp.Response = &bhv20230418.DescribeResourcesResponseParams{
+			ResourceSet: []*bhv20230418.Resource{resourceItem},
+			TotalCount:  ptrUint64BhRes(1),
+			RequestId:   ptrStringBhRes("fake-request-id"),
+		}
+		return resp, nil
+	})
+}
+
+func TestBhResource_UpdateIOAFields(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	bhClient := &bhv20230418.Client{}
+	patches.ApplyMethodReturn(newMockMetaBhResource().client, "UseBhV20230418Client", bhClient)
+
+	modifyCalled := false
+	patches.ApplyMethodFunc(bhClient, "ModifyResourceWithContext", func(_ context.Context, request *bhv20230418.ModifyResourceRequest) (*bhv20230418.ModifyResourceResponse, error) {
+		assert.NotNil(t, request.ResourceId)
+		assert.Equal(t, "bh-saas-abc123", *request.ResourceId)
+		assert.NotNil(t, request.IOAResource)
+		assert.Equal(t, uint64(1), *request.IOAResource)
+		assert.NotNil(t, request.PackageIOAUserCount)
+		assert.Equal(t, uint64(40), *request.PackageIOAUserCount)
+		assert.NotNil(t, request.PackageIOABandwidth)
+		assert.Equal(t, uint64(2), *request.PackageIOABandwidth)
+		modifyCalled = true
+		resp := bhv20230418.NewModifyResourceResponse()
+		resp.Response = &bhv20230418.ModifyResourceResponseParams{
+			RequestId: ptrStringBhRes("fake-request-id-modify"),
+		}
+		return resp, nil
+	})
+
+	resourceItem := &bhv20230418.Resource{
+		ResourceId:          ptrStringBhRes("bh-saas-abc123"),
+		Status:              ptrUint64BhRes(1),
+		IOAResource:         ptrUint64BhRes(1),
+		PackageIOAUserCount: ptrUint64BhRes(40),
+		PackageIOABandwidth: ptrUint64BhRes(2),
+	}
+	mockDescribeResourcesForIOA(patches, bhClient, resourceItem)
+
+	oldState := map[string]string{
+		"id":                     "bh-saas-abc123",
+		"ioa_resource":           "0",
+		"package_ioa_user_count": "0",
+		"package_ioa_bandwidth":  "0",
+	}
+	newConfig := map[string]interface{}{
+		"ioa_resource":           1,
+		"package_ioa_user_count": 40,
+		"package_ioa_bandwidth":  2,
+	}
+	d := buildBhResourceData(t, oldState, newConfig)
+
+	meta := newMockMetaBhResource()
+	err := bh.ResourceTencentCloudBhResource().Update(d, meta)
+	assert.NoError(t, err)
+	assert.True(t, modifyCalled)
+	assert.Equal(t, 1, d.Get("ioa_resource").(int))
+	assert.Equal(t, 40, d.Get("package_ioa_user_count").(int))
+	assert.Equal(t, 2, d.Get("package_ioa_bandwidth").(int))
+}
+
+func TestBhResource_ReadIOAFieldsBackfill(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	bhClient := &bhv20230418.Client{}
+	patches.ApplyMethodReturn(newMockMetaBhResource().client, "UseBhV20230418Client", bhClient)
+
+	resourceItem := &bhv20230418.Resource{
+		ResourceId:          ptrStringBhRes("bh-saas-abc123"),
+		IOAResource:         ptrUint64BhRes(1),
+		PackageIOAUserCount: ptrUint64BhRes(40),
+		PackageIOABandwidth: ptrUint64BhRes(2),
+	}
+	mockDescribeResourcesForIOA(patches, bhClient, resourceItem)
+
+	d := bh.ResourceTencentCloudBhResource().Data(&terraform.InstanceState{ID: "bh-saas-abc123"})
+	d.SetId("bh-saas-abc123")
+
+	meta := newMockMetaBhResource()
+	err := bh.ResourceTencentCloudBhResource().Read(d, meta)
+	assert.NoError(t, err)
+	assert.Equal(t, 1, d.Get("ioa_resource").(int))
+	assert.Equal(t, 40, d.Get("package_ioa_user_count").(int))
+	assert.Equal(t, 2, d.Get("package_ioa_bandwidth").(int))
+}
+
+func TestBhResource_ReadIOAFieldsNilResponse(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	bhClient := &bhv20230418.Client{}
+	patches.ApplyMethodReturn(newMockMetaBhResource().client, "UseBhV20230418Client", bhClient)
+
+	// Resource without IOA fields in the response: read should skip them
+	// without error and keep default values.
+	resourceItem := &bhv20230418.Resource{
+		ResourceId: ptrStringBhRes("bh-saas-abc123"),
+	}
+	mockDescribeResourcesForIOA(patches, bhClient, resourceItem)
+
+	d := bh.ResourceTencentCloudBhResource().Data(&terraform.InstanceState{ID: "bh-saas-abc123"})
+	d.SetId("bh-saas-abc123")
+
+	meta := newMockMetaBhResource()
+	err := bh.ResourceTencentCloudBhResource().Read(d, meta)
+	assert.NoError(t, err)
+	assert.Equal(t, "bh-saas-abc123", d.Id())
+	assert.Equal(t, 0, d.Get("ioa_resource").(int))
+	assert.Equal(t, 0, d.Get("package_ioa_user_count").(int))
+	assert.Equal(t, 0, d.Get("package_ioa_bandwidth").(int))
+}
+
 func TestBhResource_UpdateClientAccessDisable(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()

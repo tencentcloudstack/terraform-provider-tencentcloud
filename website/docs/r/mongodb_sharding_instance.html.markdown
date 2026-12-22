@@ -157,6 +157,7 @@ The following arguments are supported:
 - MONGO_60_WT: version of the MongoDB 6.0 WiredTiger storage engine.
 - MONGO_70_WT: version of the MongoDB 7.0 WiredTiger storage engine.
 - MONGO_80_WT: version of the MongoDB 8.0 WiredTiger storage engine.
+- MONGO_83_WT: version of the MongoDB 8.3 WiredTiger storage engine.
 * `instance_name` - (Required, String) Name of the Mongodb instance.
 * `machine_type` - (Required, String, ForceNew) Type of Mongodb instance, and available values include `HIO`(or `GIO` which will be deprecated, represents high IO) and `HIO10G`(or `TGIO` which will be deprecated, represents 10-gigabit high IO).
 * `memory` - (Required, Int) Memory size. The minimum value is 2, and unit is GB. Memory and volume must be upgraded or degraded simultaneously.
@@ -189,9 +190,9 @@ Note: Adjusting the number of nodes and slices does not support changes within t
 * `project_id` - (Optional, Int) ID of the project which the instance belongs.
 * `remove_node_list` - (Optional, List) Remove node list. Node type, node name, and availability zone information. Note: Based on the consistency principle of each shard node in a sharding instance, when removing nodes, you only need to specify the node corresponding to shard 0, e.g., `cmgo-xxxx_0-node-readonly0` will remove the first readonly node of each shard.
 * `security_groups` - (Optional, Set: [`String`]) ID of the security group.
-* `subnet_id` - (Optional, String, ForceNew) ID of the subnet within this VPC. The value is required if `vpc_id` is set.
+* `subnet_id` - (Optional, String) ID of the subnet within this VPC. The value is required if `vpc_id` is set.
 * `tags` - (Optional, Map) The tags of the Mongodb. Key name `project` is system reserved and can't be used.
-* `vpc_id` - (Optional, String, ForceNew) ID of the VPC.
+* `vpc_id` - (Optional, String) ID of the VPC.
 
 The `add_node_list` object supports the following:
 
@@ -234,6 +235,7 @@ This resource interacts with the following TencentCloud APIs:
   - [DescribeAsyncRequestInfo](https://www.tencentcloud.com/document/api/240/37921)
   - [DescribeDBInstanceDeal](https://www.tencentcloud.com/document/api/240/37330)
   - [DescribeDBInstances](https://www.tencentcloud.com/document/api/240/34702)
+  - [ModifyDBInstanceNetworkAddress](https://www.tencentcloud.com/document/api/240/46544)
   - [ModifyDBInstanceSecurityGroup](https://www.tencentcloud.com/document/api/240/45894)
   - [ModifyDBInstanceSpec](https://www.tencentcloud.com/document/api/240/34699)
   - [ModifyInstanceAz](https://www.tencentcloud.com/document/api/240/79881)

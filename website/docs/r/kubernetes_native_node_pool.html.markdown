@@ -170,6 +170,12 @@ The `management` object of `native` supports the following:
 * `kernel_args` - (Optional, List) Kernel parameter configuration.
 * `nameservers` - (Optional, List) Dns configuration.
 
+The `mirrors` object of `registry` supports the following:
+
+* `endpoints` - (Required, List) List of image mirror endpoints, written to hosts.toml in order.
+* `registry` - (Required, String) Source registry, such as `docker.io` or `registry.k8s.io`.
+* `override_path` - (Optional, Bool) Whether to write override_path in hosts.toml. When it is true, the mirror endpoints path no longer appends the namespace suffix.
+
 The `native` object supports the following:
 
 * `instance_charge_type` - (Required, String, ForceNew) Node billing type. `PREPAID` is a yearly and monthly subscription, `POSTPAID_BY_HOUR` is a pay-as-you-go plan. The default is `POSTPAID_BY_HOUR`.
@@ -190,9 +196,15 @@ The `native` object supports the following:
 * `lifecycle` - (Optional, List) Predefined scripts.
 * `machine_type` - (Optional, String, ForceNew) Node pool type. Example value: `NativeCVM` or `Native`. Default is `Native`.
 * `management` - (Optional, List) Node pool management parameter settings.
+* `registry` - (Optional, List) Customize the containerd image registry of the native node pool (only effective for containerd). It will be ignored if the node pool is not using containerd.
 * `replicas` - (Optional, Int) Desired number of nodes.
 * `runtime_root_dir` - (Optional, String, ForceNew) Runtime root directory.
 * `scaling` - (Optional, List) Node pool scaling configuration.
+
+The `registry` object of `native` supports the following:
+
+* `insecure_registries` - (Optional, List) Insecure image registries (skip certificate verification).
+* `mirrors` - (Optional, List) List of image mirror sites, rendering an independent hosts.toml for each registry.
 
 The `scaling` object of `native` supports the following:
 

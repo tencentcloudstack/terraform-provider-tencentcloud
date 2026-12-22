@@ -8,6 +8,8 @@ import (
 	"github.com/agiledragon/gomonkey/v2"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	tftypes "github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/stretchr/testify/assert"
 
 	sdkerr "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
@@ -166,16 +168,25 @@ func TestConfigAggregateConfigRuleResource_ConfigureNilProviderData(t *testing.T
 // through the ImportState path (good id passes, broken ids fail).
 func TestConfigAggregateConfigRule_ImportState(t *testing.T) {
 	r := svcconfig.NewConfigAggregateConfigRuleResource().(*svcconfig.ConfigAggregateConfigRuleResource)
+	sch := configAggregateConfigRuleSchema(t)
+	newImportResp := func() *resource.ImportStateResponse {
+		resp := &resource.ImportStateResponse{}
+		resp.State = tfsdk.State{
+			Schema: sch,
+			Raw:    tftypes.NewValue(sch.Type().TerraformType(context.Background()), nil),
+		}
+		return resp
+	}
 
 	goodReq := resource.ImportStateRequest{ID: "ca-group-1#cr-rule-1"}
-	goodResp := &resource.ImportStateResponse{}
+	goodResp := newImportResp()
 	r.ImportState(context.Background(), goodReq, goodResp)
 	assert.False(t, goodResp.Diagnostics.HasError(), "expected valid import id to pass")
 
 	badCases := []string{"", "only-one", "#cr-rule-1", "ca-group-1#", "a#b#c"}
 	for _, in := range badCases {
 		badReq := resource.ImportStateRequest{ID: in}
-		badResp := &resource.ImportStateResponse{}
+		badResp := newImportResp()
 		r.ImportState(context.Background(), badReq, badResp)
 		assert.True(t, badResp.Diagnostics.HasError(), "expected import id %q to fail", in)
 	}

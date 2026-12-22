@@ -176,14 +176,6 @@ func triggerTypeAttrTypes() map[string]attr.Type {
 	}
 }
 
-func inputParameterAttrTypes() map[string]attr.Type {
-	return map[string]attr.Type{
-		"parameter_key": types.StringType,
-		"type":          types.StringType,
-		"value":         types.StringType,
-	}
-}
-
 func tagsScopeAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
 		"tag_key":   types.StringType,
@@ -672,7 +664,7 @@ func (r *ConfigAggregateConfigRuleResource) refreshModel(ctx context.Context, m 
 	m.Identifier = types.StringPointerValue(item.Identifier)
 	m.IdentifierType = types.StringPointerValue(item.IdentifierType)
 	m.RuleName = types.StringPointerValue(item.RuleName)
-	m.Description = types.StringPointerValue(item.Description)
+	m.Description = stringValueOrNull(item.Description)
 	m.RuleId = types.StringPointerValue(item.ConfigRuleId)
 
 	if item.RiskLevel != nil {
@@ -683,12 +675,58 @@ func (r *ConfigAggregateConfigRuleResource) refreshModel(ctx context.Context, m 
 
 	m.ResourceType = stringSetFromSDK(item.ResourceType)
 	m.TriggerType = triggerTypeListFromSDK(ctx, item.TriggerType)
-	m.InputParameter = inputParameterListFromSDK(ctx, item.InputParameter)
-	m.RegionScope = stringSetFromSDK(item.RegionsScope)
-	m.TagsScope = tagsScopeListFromSDK(ctx, item.TagsScope)
-	m.ExcludeResourceIdsScope = stringSetFromSDK(item.ExcludeResourceIdsScope)
+
+	if len(item.InputParameter) == 0 {
+		m.InputParameter = emptyListOrNull(types.ObjectType{AttrTypes: inputParameterAttrTypes()}, m.InputParameter.IsNull())
+	} else {
+		m.InputParameter = inputParameterListFromSDK(ctx, item.InputParameter)
+	}
+
+	if len(item.RegionsScope) == 0 {
+		m.RegionScope = emptySetOrNull(types.StringType, m.RegionScope.IsNull())
+	} else {
+		m.RegionScope = stringSetFromSDK(item.RegionsScope)
+	}
+
+	if len(item.TagsScope) == 0 {
+		m.TagsScope = emptyListOrNull(types.ObjectType{AttrTypes: tagsScopeAttrTypes()}, m.TagsScope.IsNull())
+	} else {
+		m.TagsScope = tagsScopeListFromSDK(ctx, item.TagsScope)
+	}
+
+	if len(item.ExcludeResourceIdsScope) == 0 {
+		m.ExcludeResourceIdsScope = emptySetOrNull(types.StringType, m.ExcludeResourceIdsScope.IsNull())
+	} else {
+		m.ExcludeResourceIdsScope = stringSetFromSDK(item.ExcludeResourceIdsScope)
+	}
 
 	m.ConfigRule = buildConfigRuleObject(ctx, item)
+}
+
+// stringValueOrNull converts an optional SDK string pointer to a framework
+// string, normalizing nil and empty strings to null. The cloud API returns
+// empty strings for optional fields that were not configured, and exposing
+// them as "" causes Terraform "inconsistent result after apply" errors when
+// the planned value is null.
+func stringValueOrNull(pointer *string) types.String {
+	if pointer == nil || *pointer == "" {
+		return types.StringNull()
+	}
+	return types.StringValue(*pointer)
+}
+
+func emptyListOrNull(elemType attr.Type, keepNull bool) types.List {
+	if keepNull {
+		return types.ListNull(elemType)
+	}
+	return types.ListValueMust(elemType, []attr.Value{})
+}
+
+func emptySetOrNull(elemType attr.Type, keepNull bool) types.Set {
+	if keepNull {
+		return types.SetNull(elemType)
+	}
+	return types.SetValueMust(elemType, []attr.Value{})
 }
 
 // stringSetValueToSlice extracts []*string from a types.Set of StringType.
@@ -779,9 +817,9 @@ func triggerTypeListFromSDK(ctx context.Context, in []*configv20220802.TriggerTy
 	}
 	elems := make([]TriggerTypeModel, 0, len(in))
 	for _, tt := range in {
-		model := TriggerTypeModel{MessageType: types.StringPointerValue(tt.MessageType)}
-		if tt.MaximumExecutionFrequency != nil {
-			model.MaximumExecutionFrequency = types.StringPointerValue(tt.MaximumExecutionFrequency)
+		model := TriggerTypeModel{
+			MessageType:               types.StringPointerValue(tt.MessageType),
+			MaximumExecutionFrequency: stringValueOrNull(tt.MaximumExecutionFrequency),
 		}
 		elems = append(elems, model)
 	}
@@ -798,8 +836,8 @@ func inputParameterListFromSDK(ctx context.Context, in []*configv20220802.InputP
 	for _, p := range in {
 		elems = append(elems, InputParameterModel{
 			ParameterKey: types.StringPointerValue(p.ParameterKey),
-			Type:         types.StringPointerValue(p.Type),
-			Value:        types.StringPointerValue(p.Value),
+			Type:         stringValueOrNull(p.Type),
+			Value:        stringValueOrNull(p.Value),
 		})
 	}
 	listVal, _ := types.ListValueFrom(ctx, types.ObjectType{AttrTypes: inputParameterAttrTypes()}, elems)
@@ -814,8 +852,8 @@ func tagsScopeListFromSDK(ctx context.Context, in []*configv20220802.Tag) types.
 	elems := make([]TagsScopeModel, 0, len(in))
 	for _, t := range in {
 		elems = append(elems, TagsScopeModel{
-			TagKey:   types.StringPointerValue(t.TagKey),
-			TagValue: types.StringPointerValue(t.TagValue),
+			TagKey:   stringValueOrNull(t.TagKey),
+			TagValue: stringValueOrNull(t.TagValue),
 		})
 	}
 	listVal, _ := types.ListValueFrom(ctx, types.ObjectType{AttrTypes: tagsScopeAttrTypes()}, elems)

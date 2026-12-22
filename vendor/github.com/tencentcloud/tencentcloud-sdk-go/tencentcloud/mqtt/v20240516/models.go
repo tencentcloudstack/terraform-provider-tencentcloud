@@ -144,32 +144,32 @@ func (r *ActivateDeviceCertificateResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type AddClientSubscriptionRequestParams struct {
-	// 实例ID
+	// <p>实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 客户端id
+	// <p>客户端id</p>
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
 
-	// 订阅
+	// <p>订阅</p>
 	TopicFilter *string `json:"TopicFilter,omitnil,omitempty" name:"TopicFilter"`
 
-	// 服务质量:0,1,2
+	// <p>服务质量:0,1,2</p>
 	Qos *string `json:"Qos,omitnil,omitempty" name:"Qos"`
 }
 
 type AddClientSubscriptionRequest struct {
 	*tchttp.BaseRequest
 	
-	// 实例ID
+	// <p>实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 客户端id
+	// <p>客户端id</p>
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
 
-	// 订阅
+	// <p>订阅</p>
 	TopicFilter *string `json:"TopicFilter,omitnil,omitempty" name:"TopicFilter"`
 
-	// 服务质量:0,1,2
+	// <p>服务质量:0,1,2</p>
 	Qos *string `json:"Qos,omitnil,omitempty" name:"Qos"`
 }
 
@@ -278,62 +278,55 @@ func (r *ApplyRegistrationCodeResponse) FromJsonString(s string) error {
 }
 
 type AuthorizationPolicyItem struct {
-	// 策略规则ID
+	// <p>策略规则ID</p>
 	Id *int64 `json:"Id,omitnil,omitempty" name:"Id"`
 
-	// MQTT集群ID
+	// <p>MQTT集群ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 策略规则名
+	// <p>策略规则名</p>
 	PolicyName *string `json:"PolicyName,omitnil,omitempty" name:"PolicyName"`
 
-	// 规则语法版本，当前仅支持1，默认为1
+	// <p>规则语法版本，当前仅支持1，默认为1</p>
 	Version *int64 `json:"Version,omitnil,omitempty" name:"Version"`
 
-	// 策略优先级，优先级ID越小表示策略越优先检查生效。可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>策略优先级，优先级ID越小表示策略越优先检查生效。可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Priority *int64 `json:"Priority,omitnil,omitempty" name:"Priority"`
 
-	// 决策
-	// allow：允许符合该策略的设备的访问请求。
-	// deny：拒绝覆盖该策略的设备的访问请求。
-	// 可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>决策<br>allow：允许符合该策略的设备的访问请求。<br>deny：拒绝覆盖该策略的设备的访问请求。<br>可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Effect *string `json:"Effect,omitnil,omitempty" name:"Effect"`
 
-	// 操作
-	// connect：连接
-	// pub：发布mqtt消息
-	// sub：订阅mqtt消息
-	// 可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>操作<br>connect：连接<br>pub：发布mqtt消息<br>sub：订阅mqtt消息<br>可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Actions *string `json:"Actions,omitnil,omitempty" name:"Actions"`
 
-	// 资源，可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>资源，可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Resources *string `json:"Resources,omitnil,omitempty" name:"Resources"`
 
-	// 条件-连接设备ID，可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>条件-连接设备ID，可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
 
-	// 条件-用户名，可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>授权资源，支持函数表达式</p>
+	ResourceItems []*string `json:"ResourceItems,omitnil,omitempty" name:"ResourceItems"`
+
+	// <p>条件-用户名，可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Username *string `json:"Username,omitnil,omitempty" name:"Username"`
 
-	// 条件-客户端IP地址，可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>条件-客户端IP地址，可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
 
-	// 条件-服务质量，可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>条件-服务质量，可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Qos *string `json:"Qos,omitnil,omitempty" name:"Qos"`
 
-	// 条件-保留消息，可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
-	// 1：表示匹配retain消息
-	// 2：表示匹配非retain消息
-	// 3：表示匹配retain和非retain消息
+	// <p>条件-保留消息，可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。<br>1：表示匹配retain消息<br>2：表示匹配非retain消息<br>3：表示匹配retain和非retain消息</p>
 	Retain *int64 `json:"Retain,omitnil,omitempty" name:"Retain"`
 
-	// 备注，长度不超过128个字符。
+	// <p>备注，长度不超过128个字符。</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 
-	// 创建时间。毫秒级时间戳 。
+	// <p>创建时间。毫秒级时间戳 。</p>
 	CreatedTime *int64 `json:"CreatedTime,omitnil,omitempty" name:"CreatedTime"`
 
-	// 更新时间。毫秒级时间戳 。
+	// <p>更新时间。毫秒级时间戳 。</p>
 	UpdateTime *int64 `json:"UpdateTime,omitnil,omitempty" name:"UpdateTime"`
 }
 
@@ -343,6 +336,32 @@ type AuthorizationPolicyPriority struct {
 
 	// 优先级
 	Priority *int64 `json:"Priority,omitnil,omitempty" name:"Priority"`
+}
+
+type BlockRuleItem struct {
+	// <p>封禁策略名</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>封禁策略类型</p>
+	Type *int64 `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// <p>备注信息</p>
+	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
+
+	// <p>包含规则</p>
+	Include *string `json:"Include,omitnil,omitempty" name:"Include"`
+
+	// <p>排除规则</p>
+	Excludes []*string `json:"Excludes,omitnil,omitempty" name:"Excludes"`
+
+	// <p>过期时间，毫秒级时间戳 。</p>
+	ExpireTime *int64 `json:"ExpireTime,omitnil,omitempty" name:"ExpireTime"`
+
+	// <p>修改时间，毫秒级时间戳 。</p>
+	UpdateTime *int64 `json:"UpdateTime,omitnil,omitempty" name:"UpdateTime"`
+
+	// <p>创建时间，毫秒级时间戳 。</p>
+	CreateTime *int64 `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
 }
 
 type BodyItem struct {
@@ -400,113 +419,93 @@ type CaCertificateItem struct {
 
 // Predefined struct for user
 type CreateAuthorizationPolicyRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 策略名称，不能为空，3-64个字符，支持中文、字母、数字、“-”及“_”。
+	// <p>策略名称，不能为空，3-64个字符，支持中文、字母、数字、“-”及“_”。</p>
 	PolicyName *string `json:"PolicyName,omitnil,omitempty" name:"PolicyName"`
 
-	// 策略版本,默认为1，当前仅支持1
+	// <p>策略版本,默认为1，当前仅支持1</p>
 	PolicyVersion *int64 `json:"PolicyVersion,omitnil,omitempty" name:"PolicyVersion"`
 
-	// 策略优先级，越小越优先，不能重复，优先级ID越小表示策略越优先检查生效。可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>策略优先级，越小越优先，不能重复，优先级ID越小表示策略越优先检查生效。可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Priority *int64 `json:"Priority,omitnil,omitempty" name:"Priority"`
 
-	// 决策：
-	// allow：允许符合该策略的设备的访问请求。
-	// deny：拒绝覆盖该策略的设备的访问请求。
-	// 可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>决策：<br>allow：允许符合该策略的设备的访问请求。<br>deny：拒绝覆盖该策略的设备的访问请求。<br>可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Effect *string `json:"Effect,omitnil,omitempty" name:"Effect"`
 
-	// 操作,支持多选，多个操作用英文逗号隔开。可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
-	// connect：连接
-	// pub：发布
-	// sub：订阅
+	// <p>操作,支持多选，多个操作用英文逗号隔开。可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。<br>connect：连接<br>pub：发布<br>sub：订阅</p>
 	Actions *string `json:"Actions,omitnil,omitempty" name:"Actions"`
 
-	// 条件-保留消息，可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
-	// 1,匹配保留消息；
-	// 2,匹配非保留消息，
-	// 3.匹配保留和非保留消息
+	// <p>条件-保留消息，可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。<br>1,匹配保留消息；<br>2,匹配非保留消息，<br>3.匹配保留和非保留消息</p>
 	Retain *int64 `json:"Retain,omitnil,omitempty" name:"Retain"`
 
-	// 条件：服务质量
-	// 0：最多一次
-	// 1：最少一次
-	// 2：精确一次
-	// 可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>条件：服务质量<br>0：最多一次<br>1：最少一次<br>2：精确一次<br>可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Qos *string `json:"Qos,omitnil,omitempty" name:"Qos"`
 
-	// 资源，需要匹配的订阅，支持配置多条匹配规则，多个用英文逗号隔开。可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>资源，需要匹配的订阅，支持配置多条匹配规则，多个用英文逗号隔开。可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Resources *string `json:"Resources,omitnil,omitempty" name:"Resources"`
 
-	// 条件-用户名
+	// <p>条件-用户名</p>
 	Username *string `json:"Username,omitnil,omitempty" name:"Username"`
 
-	// 条件：客户端ID，支持正则
+	// <p>条件：客户端ID，支持正则</p>
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
 
-	// 条件：客户端IP地址，支持IP或者CIDR，可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>条件：客户端IP地址，支持IP或者CIDR，可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
 
-	// 备注信息，最长 128 字符
+	// <p>备注信息，最长 128 字符</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
+
+	// <p>授权资源，支持函数表达式</p>
+	ResourceItems []*string `json:"ResourceItems,omitnil,omitempty" name:"ResourceItems"`
 }
 
 type CreateAuthorizationPolicyRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 策略名称，不能为空，3-64个字符，支持中文、字母、数字、“-”及“_”。
+	// <p>策略名称，不能为空，3-64个字符，支持中文、字母、数字、“-”及“_”。</p>
 	PolicyName *string `json:"PolicyName,omitnil,omitempty" name:"PolicyName"`
 
-	// 策略版本,默认为1，当前仅支持1
+	// <p>策略版本,默认为1，当前仅支持1</p>
 	PolicyVersion *int64 `json:"PolicyVersion,omitnil,omitempty" name:"PolicyVersion"`
 
-	// 策略优先级，越小越优先，不能重复，优先级ID越小表示策略越优先检查生效。可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>策略优先级，越小越优先，不能重复，优先级ID越小表示策略越优先检查生效。可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Priority *int64 `json:"Priority,omitnil,omitempty" name:"Priority"`
 
-	// 决策：
-	// allow：允许符合该策略的设备的访问请求。
-	// deny：拒绝覆盖该策略的设备的访问请求。
-	// 可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>决策：<br>allow：允许符合该策略的设备的访问请求。<br>deny：拒绝覆盖该策略的设备的访问请求。<br>可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Effect *string `json:"Effect,omitnil,omitempty" name:"Effect"`
 
-	// 操作,支持多选，多个操作用英文逗号隔开。可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
-	// connect：连接
-	// pub：发布
-	// sub：订阅
+	// <p>操作,支持多选，多个操作用英文逗号隔开。可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。<br>connect：连接<br>pub：发布<br>sub：订阅</p>
 	Actions *string `json:"Actions,omitnil,omitempty" name:"Actions"`
 
-	// 条件-保留消息，可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
-	// 1,匹配保留消息；
-	// 2,匹配非保留消息，
-	// 3.匹配保留和非保留消息
+	// <p>条件-保留消息，可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。<br>1,匹配保留消息；<br>2,匹配非保留消息，<br>3.匹配保留和非保留消息</p>
 	Retain *int64 `json:"Retain,omitnil,omitempty" name:"Retain"`
 
-	// 条件：服务质量
-	// 0：最多一次
-	// 1：最少一次
-	// 2：精确一次
-	// 可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>条件：服务质量<br>0：最多一次<br>1：最少一次<br>2：精确一次<br>可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Qos *string `json:"Qos,omitnil,omitempty" name:"Qos"`
 
-	// 资源，需要匹配的订阅，支持配置多条匹配规则，多个用英文逗号隔开。可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>资源，需要匹配的订阅，支持配置多条匹配规则，多个用英文逗号隔开。可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Resources *string `json:"Resources,omitnil,omitempty" name:"Resources"`
 
-	// 条件-用户名
+	// <p>条件-用户名</p>
 	Username *string `json:"Username,omitnil,omitempty" name:"Username"`
 
-	// 条件：客户端ID，支持正则
+	// <p>条件：客户端ID，支持正则</p>
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
 
-	// 条件：客户端IP地址，支持IP或者CIDR，可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>条件：客户端IP地址，支持IP或者CIDR，可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
 
-	// 备注信息，最长 128 字符
+	// <p>备注信息，最长 128 字符</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
+
+	// <p>授权资源，支持函数表达式</p>
+	ResourceItems []*string `json:"ResourceItems,omitnil,omitempty" name:"ResourceItems"`
 }
 
 func (r *CreateAuthorizationPolicyRequest) ToJsonString() string {
@@ -534,6 +533,7 @@ func (r *CreateAuthorizationPolicyRequest) FromJsonString(s string) error {
 	delete(f, "ClientId")
 	delete(f, "Ip")
 	delete(f, "Remark")
+	delete(f, "ResourceItems")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateAuthorizationPolicyRequest has unknown keys!", "")
 	}
@@ -542,10 +542,10 @@ func (r *CreateAuthorizationPolicyRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateAuthorizationPolicyResponseParams struct {
-	// 集群Id
+	// <p>集群Id</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 策略id
+	// <p>策略id</p>
 	Id *int64 `json:"Id,omitnil,omitempty" name:"Id"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -565,6 +565,114 @@ func (r *CreateAuthorizationPolicyResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *CreateAuthorizationPolicyResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateBlockRuleRequestParams struct {
+	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 封禁规则名，不可重复，只支持数字字母中划线
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 封禁规则类型
+	//     CLIENT_ID(1), 默认值
+	//     USERNAME(2),
+	//     IP_ADDRESS(3);
+	Type *int64 `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// 包含表达式支持*（多个字符）和？（一个字符）
+	Include *string `json:"Include,omitnil,omitempty" name:"Include"`
+
+	// 排除表达式支持*（多个字符）和？（一个字符），最多三条。
+	Excludes []*string `json:"Excludes,omitnil,omitempty" name:"Excludes"`
+
+	// 过期时间，毫秒级时间戳
+	ExpireTime *int64 `json:"ExpireTime,omitnil,omitempty" name:"ExpireTime"`
+
+	// 备注，最长 128 字符
+	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
+}
+
+type CreateBlockRuleRequest struct {
+	*tchttp.BaseRequest
+	
+	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 封禁规则名，不可重复，只支持数字字母中划线
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 封禁规则类型
+	//     CLIENT_ID(1), 默认值
+	//     USERNAME(2),
+	//     IP_ADDRESS(3);
+	Type *int64 `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// 包含表达式支持*（多个字符）和？（一个字符）
+	Include *string `json:"Include,omitnil,omitempty" name:"Include"`
+
+	// 排除表达式支持*（多个字符）和？（一个字符），最多三条。
+	Excludes []*string `json:"Excludes,omitnil,omitempty" name:"Excludes"`
+
+	// 过期时间，毫秒级时间戳
+	ExpireTime *int64 `json:"ExpireTime,omitnil,omitempty" name:"ExpireTime"`
+
+	// 备注，最长 128 字符
+	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
+}
+
+func (r *CreateBlockRuleRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateBlockRuleRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "InstanceId")
+	delete(f, "Name")
+	delete(f, "Type")
+	delete(f, "Include")
+	delete(f, "Excludes")
+	delete(f, "ExpireTime")
+	delete(f, "Remark")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateBlockRuleRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateBlockRuleResponseParams struct {
+	// 实例ID
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 封禁规则名
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type CreateBlockRuleResponse struct {
+	*tchttp.BaseResponse
+	Response *CreateBlockRuleResponseParams `json:"Response"`
+}
+
+func (r *CreateBlockRuleResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateBlockRuleResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -690,6 +798,19 @@ type CreateHttpAuthenticatorRequestParams struct {
 
 	// 转发请求body
 	Body []*BodyItem `json:"Body,omitnil,omitempty" name:"Body"`
+
+	// 连接UserProperty作为Header转发，默认false
+	IncludingUserProperties *bool `json:"IncludingUserProperties,omitnil,omitempty" name:"IncludingUserProperties"`
+
+	// vpcsvcId
+	// HTTP认证需要通过vpc网络访问时需要配置
+	VpcSvcId *string `json:"VpcSvcId,omitnil,omitempty" name:"VpcSvcId"`
+
+	// 网络连接类型
+	// vpc：vpc网络
+	// public：公网
+	// 通过vpc网络连接需要设置VpcSvcId参数
+	NetworkType *string `json:"NetworkType,omitnil,omitempty" name:"NetworkType"`
 }
 
 type CreateHttpAuthenticatorRequest struct {
@@ -724,6 +845,19 @@ type CreateHttpAuthenticatorRequest struct {
 
 	// 转发请求body
 	Body []*BodyItem `json:"Body,omitnil,omitempty" name:"Body"`
+
+	// 连接UserProperty作为Header转发，默认false
+	IncludingUserProperties *bool `json:"IncludingUserProperties,omitnil,omitempty" name:"IncludingUserProperties"`
+
+	// vpcsvcId
+	// HTTP认证需要通过vpc网络访问时需要配置
+	VpcSvcId *string `json:"VpcSvcId,omitnil,omitempty" name:"VpcSvcId"`
+
+	// 网络连接类型
+	// vpc：vpc网络
+	// public：公网
+	// 通过vpc网络连接需要设置VpcSvcId参数
+	NetworkType *string `json:"NetworkType,omitnil,omitempty" name:"NetworkType"`
 }
 
 func (r *CreateHttpAuthenticatorRequest) ToJsonString() string {
@@ -748,6 +882,9 @@ func (r *CreateHttpAuthenticatorRequest) FromJsonString(s string) error {
 	delete(f, "ReadTimeout")
 	delete(f, "Header")
 	delete(f, "Body")
+	delete(f, "IncludingUserProperties")
+	delete(f, "VpcSvcId")
+	delete(f, "NetworkType")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateHttpAuthenticatorRequest has unknown keys!", "")
 	}
@@ -778,26 +915,26 @@ func (r *CreateHttpAuthenticatorResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateInsPublicEndpointRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 带宽,单位Mbps
+	// <p>带宽,单位Mbps</p>
 	Bandwidth *int64 `json:"Bandwidth,omitnil,omitempty" name:"Bandwidth"`
 
-	// 公网访问规则
+	// <p>公网访问规则</p>
 	Rules []*PublicAccessRule `json:"Rules,omitnil,omitempty" name:"Rules"`
 }
 
 type CreateInsPublicEndpointRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 带宽,单位Mbps
+	// <p>带宽,单位Mbps</p>
 	Bandwidth *int64 `json:"Bandwidth,omitnil,omitempty" name:"Bandwidth"`
 
-	// 公网访问规则
+	// <p>公网访问规则</p>
 	Rules []*PublicAccessRule `json:"Rules,omitnil,omitempty" name:"Rules"`
 }
 
@@ -846,86 +983,80 @@ func (r *CreateInsPublicEndpointResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateInstanceRequestParams struct {
-	// 实例类型，需要和SkuCode保持对应关系，可参考 [获取MQTT产品售卖规格](https://cloud.tencent.com/document/api/1778/116232) 接口获取。
-	// BASIC 基础版
-	// PRO  专业版
-	// PLATINUM 铂金版
+	// <p>实例类型，需要和SkuCode保持对应关系，可参考 <a href="https://cloud.tencent.com/document/api/1778/116232">获取MQTT产品售卖规格</a> 接口获取。<br>BASIC 基础版<br>PRO  专业版<br>PLATINUM 铂金版</p>
 	InstanceType *string `json:"InstanceType,omitnil,omitempty" name:"InstanceType"`
 
-	// 集群名称不能为空, 3-64个字符，只能包含数字、字母、“-”和“_”。
+	// <p>集群名称不能为空, 3-64个字符，只能包含数字、字母、“-”和“_”。</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 商品规格，需要和InstanceType保持对应关系，可参考 [获取MQTT产品售卖规格](https://cloud.tencent.com/document/api/1778/116232) 接口获取。
+	// <p>商品规格，需要和InstanceType保持对应关系，可参考 <a href="https://cloud.tencent.com/document/api/1778/116232">获取MQTT产品售卖规格</a> 接口获取。</p>
 	SkuCode *string `json:"SkuCode,omitnil,omitempty" name:"SkuCode"`
 
-	// 备注信息，最长 128 字符
+	// <p>备注信息，最长 128 字符</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 
-	// 标签列表
+	// <p>标签列表</p>
 	TagList []*Tag `json:"TagList,omitnil,omitempty" name:"TagList"`
 
-	// 实例绑定的VPC信息，需要传当前用户下可用的VPC和SUBNET
+	// <p>实例绑定的VPC信息，需要传当前用户下可用的VPC和SUBNET</p>
 	VpcList []*VpcInfo `json:"VpcList,omitnil,omitempty" name:"VpcList"`
 
-	// 是否开启公网，默认false（关闭）
+	// <p>是否开启公网，默认false（关闭）</p>
 	EnablePublic *bool `json:"EnablePublic,omitnil,omitempty" name:"EnablePublic"`
 
-	// 公网带宽（单位：Mbps），EnablePublic 为True时，该字段必须填写且大于0.
+	// <p>公网带宽（单位：Mbps），EnablePublic 为True时，该字段必须填写且大于0.</p>
 	Bandwidth *int64 `json:"Bandwidth,omitnil,omitempty" name:"Bandwidth"`
 
-	// 公网访问白名单，不传表示拒绝所有IP网络访问。
+	// <p>公网访问白名单，不传表示拒绝所有IP网络访问。</p>
 	IpRules []*IpRule `json:"IpRules,omitnil,omitempty" name:"IpRules"`
 
-	// 是否自动续费（0: 不自动续费；1: 自动续费），仅购买预付费集群时生效。默认1:自动续费
+	// <p>是否自动续费（0: 不自动续费；1: 自动续费），仅购买预付费集群时生效。默认1:自动续费</p>
 	RenewFlag *int64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 
-	// 购买时长（单位：月），购买预付费集群时生效，默认1m（月）。可选范围：1~12、24、36、48、60；
+	// <p>购买时长（单位：月），购买预付费集群时生效，默认1m（月）。可选范围：1~12、24、36、48、60；</p>
 	TimeSpan *int64 `json:"TimeSpan,omitnil,omitempty" name:"TimeSpan"`
 
-	// 付费模式（0: 后付费；1: 预付费），默认0（后付费）。
+	// <p>付费模式（0: 后付费；1: 预付费），默认0（后付费）。</p>
 	PayMode *int64 `json:"PayMode,omitnil,omitempty" name:"PayMode"`
 }
 
 type CreateInstanceRequest struct {
 	*tchttp.BaseRequest
 	
-	// 实例类型，需要和SkuCode保持对应关系，可参考 [获取MQTT产品售卖规格](https://cloud.tencent.com/document/api/1778/116232) 接口获取。
-	// BASIC 基础版
-	// PRO  专业版
-	// PLATINUM 铂金版
+	// <p>实例类型，需要和SkuCode保持对应关系，可参考 <a href="https://cloud.tencent.com/document/api/1778/116232">获取MQTT产品售卖规格</a> 接口获取。<br>BASIC 基础版<br>PRO  专业版<br>PLATINUM 铂金版</p>
 	InstanceType *string `json:"InstanceType,omitnil,omitempty" name:"InstanceType"`
 
-	// 集群名称不能为空, 3-64个字符，只能包含数字、字母、“-”和“_”。
+	// <p>集群名称不能为空, 3-64个字符，只能包含数字、字母、“-”和“_”。</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 商品规格，需要和InstanceType保持对应关系，可参考 [获取MQTT产品售卖规格](https://cloud.tencent.com/document/api/1778/116232) 接口获取。
+	// <p>商品规格，需要和InstanceType保持对应关系，可参考 <a href="https://cloud.tencent.com/document/api/1778/116232">获取MQTT产品售卖规格</a> 接口获取。</p>
 	SkuCode *string `json:"SkuCode,omitnil,omitempty" name:"SkuCode"`
 
-	// 备注信息，最长 128 字符
+	// <p>备注信息，最长 128 字符</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 
-	// 标签列表
+	// <p>标签列表</p>
 	TagList []*Tag `json:"TagList,omitnil,omitempty" name:"TagList"`
 
-	// 实例绑定的VPC信息，需要传当前用户下可用的VPC和SUBNET
+	// <p>实例绑定的VPC信息，需要传当前用户下可用的VPC和SUBNET</p>
 	VpcList []*VpcInfo `json:"VpcList,omitnil,omitempty" name:"VpcList"`
 
-	// 是否开启公网，默认false（关闭）
+	// <p>是否开启公网，默认false（关闭）</p>
 	EnablePublic *bool `json:"EnablePublic,omitnil,omitempty" name:"EnablePublic"`
 
-	// 公网带宽（单位：Mbps），EnablePublic 为True时，该字段必须填写且大于0.
+	// <p>公网带宽（单位：Mbps），EnablePublic 为True时，该字段必须填写且大于0.</p>
 	Bandwidth *int64 `json:"Bandwidth,omitnil,omitempty" name:"Bandwidth"`
 
-	// 公网访问白名单，不传表示拒绝所有IP网络访问。
+	// <p>公网访问白名单，不传表示拒绝所有IP网络访问。</p>
 	IpRules []*IpRule `json:"IpRules,omitnil,omitempty" name:"IpRules"`
 
-	// 是否自动续费（0: 不自动续费；1: 自动续费），仅购买预付费集群时生效。默认1:自动续费
+	// <p>是否自动续费（0: 不自动续费；1: 自动续费），仅购买预付费集群时生效。默认1:自动续费</p>
 	RenewFlag *int64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 
-	// 购买时长（单位：月），购买预付费集群时生效，默认1m（月）。可选范围：1~12、24、36、48、60；
+	// <p>购买时长（单位：月），购买预付费集群时生效，默认1m（月）。可选范围：1~12、24、36、48、60；</p>
 	TimeSpan *int64 `json:"TimeSpan,omitnil,omitempty" name:"TimeSpan"`
 
-	// 付费模式（0: 后付费；1: 预付费），默认0（后付费）。
+	// <p>付费模式（0: 后付费；1: 预付费），默认0（后付费）。</p>
 	PayMode *int64 `json:"PayMode,omitnil,omitempty" name:"PayMode"`
 }
 
@@ -961,7 +1092,7 @@ func (r *CreateInstanceRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateInstanceResponseParams struct {
-	// 实例ID
+	// <p>实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -986,58 +1117,50 @@ func (r *CreateInstanceResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateJWKSAuthenticatorRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// JWKS服务地址，（Text字段和Endpoint字段必须选择一个填写）
+	// <p>JWKS服务地址，（Text字段和Endpoint字段必须选择一个填写）</p>
 	Endpoint *string `json:"Endpoint,omitnil,omitempty" name:"Endpoint"`
 
-	// 认证文本刷新间隔时间，单位：秒，最小值60，默认值60，最大值1000。填写认证服务器地址（Endpoint）时生效。
+	// <p>认证文本刷新间隔时间，单位：秒，最小值60，默认值60，最大值1000。填写认证服务器地址（Endpoint）时生效。</p>
 	RefreshInterval *int64 `json:"RefreshInterval,omitnil,omitempty" name:"RefreshInterval"`
 
-	// jwks文本，（Text字段和Endpoint字段必须选择一个填写）
+	// <p>jwks文本，（Text字段和Endpoint字段必须选择一个填写）</p>
 	Text *string `json:"Text,omitnil,omitempty" name:"Text"`
 
-	// 认证器是否开启：open-启用；close-关闭，默认open-启用
+	// <p>认证器是否开启：open-启用；close-关闭，默认open-启用</p>
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
 
-	// 说明，不能超过 128 个字符
+	// <p>说明，不能超过 128 个字符</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 
-	// 认证字段；
-	// username-对应 MQTT CONNECT Packet 中 username 字段，
-	// password-对应 MQTT CONNECT Packet 中 password 字段。
-	// 
-	// 默认username
+	// <p>认证字段；<br>username-对应 MQTT CONNECT Packet 中 username 字段，<br>password-对应 MQTT CONNECT Packet 中 password 字段。</p><p>默认username</p>
 	From *string `json:"From,omitnil,omitempty" name:"From"`
 }
 
 type CreateJWKSAuthenticatorRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// JWKS服务地址，（Text字段和Endpoint字段必须选择一个填写）
+	// <p>JWKS服务地址，（Text字段和Endpoint字段必须选择一个填写）</p>
 	Endpoint *string `json:"Endpoint,omitnil,omitempty" name:"Endpoint"`
 
-	// 认证文本刷新间隔时间，单位：秒，最小值60，默认值60，最大值1000。填写认证服务器地址（Endpoint）时生效。
+	// <p>认证文本刷新间隔时间，单位：秒，最小值60，默认值60，最大值1000。填写认证服务器地址（Endpoint）时生效。</p>
 	RefreshInterval *int64 `json:"RefreshInterval,omitnil,omitempty" name:"RefreshInterval"`
 
-	// jwks文本，（Text字段和Endpoint字段必须选择一个填写）
+	// <p>jwks文本，（Text字段和Endpoint字段必须选择一个填写）</p>
 	Text *string `json:"Text,omitnil,omitempty" name:"Text"`
 
-	// 认证器是否开启：open-启用；close-关闭，默认open-启用
+	// <p>认证器是否开启：open-启用；close-关闭，默认open-启用</p>
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
 
-	// 说明，不能超过 128 个字符
+	// <p>说明，不能超过 128 个字符</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 
-	// 认证字段；
-	// username-对应 MQTT CONNECT Packet 中 username 字段，
-	// password-对应 MQTT CONNECT Packet 中 password 字段。
-	// 
-	// 默认username
+	// <p>认证字段；<br>username-对应 MQTT CONNECT Packet 中 username 字段，<br>password-对应 MQTT CONNECT Packet 中 password 字段。</p><p>默认username</p>
 	From *string `json:"From,omitnil,omitempty" name:"From"`
 }
 
@@ -1310,26 +1433,26 @@ func (r *CreateMessageEnrichmentRuleResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateTopicRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 主题，不能为空，只能包含字母、数字、“-”及“_”，3-100 字符。
+	// <p>主题，不能为空，只能包含字母、数字、“-”及“_”，3-100 字符。</p>
 	Topic *string `json:"Topic,omitnil,omitempty" name:"Topic"`
 
-	// 备注，最长 128 字符
+	// <p>备注，最长 128 字符</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 }
 
 type CreateTopicRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 主题，不能为空，只能包含字母、数字、“-”及“_”，3-100 字符。
+	// <p>主题，不能为空，只能包含字母、数字、“-”及“_”，3-100 字符。</p>
 	Topic *string `json:"Topic,omitnil,omitempty" name:"Topic"`
 
-	// 备注，最长 128 字符
+	// <p>备注，最长 128 字符</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 }
 
@@ -1356,10 +1479,10 @@ func (r *CreateTopicRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateTopicResponseParams struct {
-	// 实例ID
+	// <p>实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 主题
+	// <p>主题</p>
 	Topic *string `json:"Topic,omitnil,omitempty" name:"Topic"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -1581,26 +1704,20 @@ func (r *DeactivateDeviceCertificateResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteAuthenticatorRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 认证器类型:
-	// JWT：JWT认证器
-	// JWKS：JWKS认证器
-	// HTTP：HTTP认证器
+	// <p>认证器类型:<br>JWT：JWT认证器<br>JWKS：JWKS认证器<br>HTTP：HTTP认证器</p>
 	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
 }
 
 type DeleteAuthenticatorRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 认证器类型:
-	// JWT：JWT认证器
-	// JWKS：JWKS认证器
-	// HTTP：HTTP认证器
+	// <p>认证器类型:<br>JWT：JWT认证器<br>JWKS：JWKS认证器<br>HTTP：HTTP认证器</p>
 	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
 }
 
@@ -1708,6 +1825,67 @@ func (r *DeleteAuthorizationPolicyResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type DeleteBlockRuleRequestParams struct {
+	// 实例ID
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 封禁规则名
+	BlockRuleName *string `json:"BlockRuleName,omitnil,omitempty" name:"BlockRuleName"`
+}
+
+type DeleteBlockRuleRequest struct {
+	*tchttp.BaseRequest
+	
+	// 实例ID
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 封禁规则名
+	BlockRuleName *string `json:"BlockRuleName,omitnil,omitempty" name:"BlockRuleName"`
+}
+
+func (r *DeleteBlockRuleRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteBlockRuleRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "InstanceId")
+	delete(f, "BlockRuleName")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DeleteBlockRuleRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteBlockRuleResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DeleteBlockRuleResponse struct {
+	*tchttp.BaseResponse
+	Response *DeleteBlockRuleResponseParams `json:"Response"`
+}
+
+func (r *DeleteBlockRuleResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteBlockRuleResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type DeleteCaCertificateRequestParams struct {
 	// 实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
@@ -1770,26 +1948,26 @@ func (r *DeleteCaCertificateResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteClientSubscriptionRequestParams struct {
-	// 实例ID
+	// <p>实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 客户端id
+	// <p>客户端id</p>
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
 
-	// 订阅
+	// <p>订阅</p>
 	TopicFilter *string `json:"TopicFilter,omitnil,omitempty" name:"TopicFilter"`
 }
 
 type DeleteClientSubscriptionRequest struct {
 	*tchttp.BaseRequest
 	
-	// 实例ID
+	// <p>实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 客户端id
+	// <p>客户端id</p>
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
 
-	// 订阅
+	// <p>订阅</p>
 	TopicFilter *string `json:"TopicFilter,omitnil,omitempty" name:"TopicFilter"`
 }
 
@@ -1960,14 +2138,14 @@ func (r *DeleteDeviceIdentityResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteInsPublicEndpointRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 }
 
 type DeleteInsPublicEndpointRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 }
 
@@ -2014,14 +2192,14 @@ func (r *DeleteInsPublicEndpointResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteInstanceRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 }
 
 type DeleteInstanceRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 }
 
@@ -2129,20 +2307,20 @@ func (r *DeleteMessageEnrichmentRuleResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteTopicRequestParams struct {
-	// 实例ID
+	// <p>实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 主题
+	// <p>主题</p>
 	Topic *string `json:"Topic,omitnil,omitempty" name:"Topic"`
 }
 
 type DeleteTopicRequest struct {
 	*tchttp.BaseRequest
 	
-	// 实例ID
+	// <p>实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 主题
+	// <p>主题</p>
 	Topic *string `json:"Topic,omitnil,omitempty" name:"Topic"`
 }
 
@@ -2190,20 +2368,20 @@ func (r *DeleteTopicResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteUserRequestParams struct {
-	// 实例ID
+	// <p>实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 用户名
+	// <p>用户名</p>
 	Username *string `json:"Username,omitnil,omitempty" name:"Username"`
 }
 
 type DeleteUserRequest struct {
 	*tchttp.BaseRequest
 	
-	// 实例ID
+	// <p>实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 用户名
+	// <p>用户名</p>
 	Username *string `json:"Username,omitnil,omitempty" name:"Username"`
 }
 
@@ -2321,14 +2499,14 @@ func (r *DescribeAuthenticatorResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeAuthorizationPoliciesRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 }
 
 type DescribeAuthorizationPoliciesRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 }
 
@@ -2353,7 +2531,7 @@ func (r *DescribeAuthorizationPoliciesRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeAuthorizationPoliciesResponseParams struct {
-	// 规则
+	// <p>规则</p>
 	Data []*AuthorizationPolicyItem `json:"Data,omitnil,omitempty" name:"Data"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -2373,6 +2551,66 @@ func (r *DescribeAuthorizationPoliciesResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DescribeAuthorizationPoliciesResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeBlockRuleListRequestParams struct {
+	// 实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+}
+
+type DescribeBlockRuleListRequest struct {
+	*tchttp.BaseRequest
+	
+	// 实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+}
+
+func (r *DescribeBlockRuleListRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeBlockRuleListRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "InstanceId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeBlockRuleListRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeBlockRuleListResponseParams struct {
+	// 总数
+	TotalCount *int64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
+
+	// 封禁规则列表
+	Data []*BlockRuleItem `json:"Data,omitnil,omitempty" name:"Data"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeBlockRuleListResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeBlockRuleListResponseParams `json:"Response"`
+}
+
+func (r *DescribeBlockRuleListResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeBlockRuleListResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -2533,28 +2771,118 @@ func (r *DescribeCaCertificatesResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
-type DescribeClientListRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+type DescribeClientEventsRequestParams struct {
+	// 集群id
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 客户端ID
+	// 开始时间
+	StartTime *int64 `json:"StartTime,omitnil,omitempty" name:"StartTime"`
+
+	// 结束时间
+	EndTime *int64 `json:"EndTime,omitnil,omitempty" name:"EndTime"`
+
+	// 客户端id
+	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
+}
+
+type DescribeClientEventsRequest struct {
+	*tchttp.BaseRequest
+	
+	// 集群id
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 开始时间
+	StartTime *int64 `json:"StartTime,omitnil,omitempty" name:"StartTime"`
+
+	// 结束时间
+	EndTime *int64 `json:"EndTime,omitnil,omitempty" name:"EndTime"`
+
+	// 客户端id
+	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
+}
+
+func (r *DescribeClientEventsRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeClientEventsRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "InstanceId")
+	delete(f, "StartTime")
+	delete(f, "EndTime")
+	delete(f, "ClientId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeClientEventsRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeClientEventsResponseParams struct {
+	// 轨迹
+	Events []*EventItem `json:"Events,omitnil,omitempty" name:"Events"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeClientEventsResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeClientEventsResponseParams `json:"Response"`
+}
+
+func (r *DescribeClientEventsResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeClientEventsResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeClientListRequestParams struct {
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>客户端ID</p>
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
 
-	// 客户端数量限制,最大1024，默认1024
+	// <p>客户端数量限制,最大1024，默认1024</p>
 	Number *string `json:"Number,omitnil,omitempty" name:"Number"`
+
+	// <p>0:查询在线和离线客户端（默认值）<br>1:查询在线客户端<br>2:查询离线客户端</p>
+	OnlineStatus *int64 `json:"OnlineStatus,omitnil,omitempty" name:"OnlineStatus"`
+
+	// <p>在线连接：表示最后的连接时间<br>离线连接：表示最后的断开连接时间</p>
+	MaxTimestamp *int64 `json:"MaxTimestamp,omitnil,omitempty" name:"MaxTimestamp"`
 }
 
 type DescribeClientListRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 客户端ID
+	// <p>客户端ID</p>
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
 
-	// 客户端数量限制,最大1024，默认1024
+	// <p>客户端数量限制,最大1024，默认1024</p>
 	Number *string `json:"Number,omitnil,omitempty" name:"Number"`
+
+	// <p>0:查询在线和离线客户端（默认值）<br>1:查询在线客户端<br>2:查询离线客户端</p>
+	OnlineStatus *int64 `json:"OnlineStatus,omitnil,omitempty" name:"OnlineStatus"`
+
+	// <p>在线连接：表示最后的连接时间<br>离线连接：表示最后的断开连接时间</p>
+	MaxTimestamp *int64 `json:"MaxTimestamp,omitnil,omitempty" name:"MaxTimestamp"`
 }
 
 func (r *DescribeClientListRequest) ToJsonString() string {
@@ -2572,6 +2900,8 @@ func (r *DescribeClientListRequest) FromJsonString(s string) error {
 	delete(f, "InstanceId")
 	delete(f, "ClientId")
 	delete(f, "Number")
+	delete(f, "OnlineStatus")
+	delete(f, "MaxTimestamp")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeClientListRequest has unknown keys!", "")
 	}
@@ -2580,7 +2910,7 @@ func (r *DescribeClientListRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeClientListResponseParams struct {
-	// 客户端列表
+	// <p>客户端列表</p>
 	Clients []*MQTTClientInfo `json:"Clients,omitnil,omitempty" name:"Clients"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -2600,6 +2930,105 @@ func (r *DescribeClientListResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DescribeClientListResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeDeviceCertificateBackupHistoryRequestParams struct {
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>目标集群的集群ID</p>
+	Destination *string `json:"Destination,omitnil,omitempty" name:"Destination"`
+
+	// <p>CA证书的SN</p>
+	CaSn *string `json:"CaSn,omitnil,omitempty" name:"CaSn"`
+
+	// <p>设备证书的SN</p>
+	DeviceCertificateSn *string `json:"DeviceCertificateSn,omitnil,omitempty" name:"DeviceCertificateSn"`
+
+	// <p>同步发生开始时间（毫秒级时间戳）</p>
+	ModificationTimeStart *int64 `json:"ModificationTimeStart,omitnil,omitempty" name:"ModificationTimeStart"`
+
+	// <p>同步结束时间（毫秒级时间戳）</p>
+	ModificationTimeEnd *int64 `json:"ModificationTimeEnd,omitnil,omitempty" name:"ModificationTimeEnd"`
+
+	// <p>查询条数，默认20，最大1024</p>
+	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+type DescribeDeviceCertificateBackupHistoryRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>目标集群的集群ID</p>
+	Destination *string `json:"Destination,omitnil,omitempty" name:"Destination"`
+
+	// <p>CA证书的SN</p>
+	CaSn *string `json:"CaSn,omitnil,omitempty" name:"CaSn"`
+
+	// <p>设备证书的SN</p>
+	DeviceCertificateSn *string `json:"DeviceCertificateSn,omitnil,omitempty" name:"DeviceCertificateSn"`
+
+	// <p>同步发生开始时间（毫秒级时间戳）</p>
+	ModificationTimeStart *int64 `json:"ModificationTimeStart,omitnil,omitempty" name:"ModificationTimeStart"`
+
+	// <p>同步结束时间（毫秒级时间戳）</p>
+	ModificationTimeEnd *int64 `json:"ModificationTimeEnd,omitnil,omitempty" name:"ModificationTimeEnd"`
+
+	// <p>查询条数，默认20，最大1024</p>
+	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+func (r *DescribeDeviceCertificateBackupHistoryRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeDeviceCertificateBackupHistoryRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "InstanceId")
+	delete(f, "Destination")
+	delete(f, "CaSn")
+	delete(f, "DeviceCertificateSn")
+	delete(f, "ModificationTimeStart")
+	delete(f, "ModificationTimeEnd")
+	delete(f, "Limit")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeDeviceCertificateBackupHistoryRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeDeviceCertificateBackupHistoryResponseParams struct {
+	// <p>设备证书列表</p>
+	Data []*DeviceCertificateBackupHistoryItem `json:"Data,omitnil,omitempty" name:"Data"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeDeviceCertificateBackupHistoryResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeDeviceCertificateBackupHistoryResponseParams `json:"Response"`
+}
+
+func (r *DescribeDeviceCertificateBackupHistoryResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeDeviceCertificateBackupHistoryResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -2899,6 +3328,98 @@ func (r *DescribeDeviceIdentitiesResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type DescribeDeviceIdentityBackupHistoryRequestParams struct {
+	// <p>集群id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>灾备集群的集群ID</p>
+	Destination *string `json:"Destination,omitnil,omitempty" name:"Destination"`
+
+	// <p>设备ID</p>
+	DeviceId *string `json:"DeviceId,omitnil,omitempty" name:"DeviceId"`
+
+	// <p>同步发生的开始时间</p>
+	ModificationTimeStart *int64 `json:"ModificationTimeStart,omitnil,omitempty" name:"ModificationTimeStart"`
+
+	// <p>同步发生的结束时间</p>
+	ModificationTimeEnd *int64 `json:"ModificationTimeEnd,omitnil,omitempty" name:"ModificationTimeEnd"`
+
+	// <p>查询条数</p>
+	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+type DescribeDeviceIdentityBackupHistoryRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>集群id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>灾备集群的集群ID</p>
+	Destination *string `json:"Destination,omitnil,omitempty" name:"Destination"`
+
+	// <p>设备ID</p>
+	DeviceId *string `json:"DeviceId,omitnil,omitempty" name:"DeviceId"`
+
+	// <p>同步发生的开始时间</p>
+	ModificationTimeStart *int64 `json:"ModificationTimeStart,omitnil,omitempty" name:"ModificationTimeStart"`
+
+	// <p>同步发生的结束时间</p>
+	ModificationTimeEnd *int64 `json:"ModificationTimeEnd,omitnil,omitempty" name:"ModificationTimeEnd"`
+
+	// <p>查询条数</p>
+	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+func (r *DescribeDeviceIdentityBackupHistoryRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeDeviceIdentityBackupHistoryRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "InstanceId")
+	delete(f, "Destination")
+	delete(f, "DeviceId")
+	delete(f, "ModificationTimeStart")
+	delete(f, "ModificationTimeEnd")
+	delete(f, "Limit")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeDeviceIdentityBackupHistoryRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeDeviceIdentityBackupHistoryResponseParams struct {
+	// <p>返回的设备标识列表</p>
+	Data []*DeviceIdentityBackupHistoryItem `json:"Data,omitnil,omitempty" name:"Data"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeDeviceIdentityBackupHistoryResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeDeviceIdentityBackupHistoryResponseParams `json:"Response"`
+}
+
+func (r *DescribeDeviceIdentityBackupHistoryResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeDeviceIdentityBackupHistoryResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type DescribeDeviceIdentityRequestParams struct {
 	// 集群id
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
@@ -2983,14 +3504,14 @@ func (r *DescribeDeviceIdentityResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeInsPublicEndpointsRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 }
 
 type DescribeInsPublicEndpointsRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 }
 
@@ -3015,24 +3536,19 @@ func (r *DescribeInsPublicEndpointsRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeInsPublicEndpointsResponseParams struct {
-	// 接入点
+	// <p>接入点</p>
 	Endpoints []*MQTTEndpointItem `json:"Endpoints,omitnil,omitempty" name:"Endpoints"`
 
-	// 实例id
+	// <p>实例id</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 带宽，单位Mbps
+	// <p>带宽，单位Mbps</p>
 	Bandwidth *int64 `json:"Bandwidth,omitnil,omitempty" name:"Bandwidth"`
 
-	// 公网访问规则
+	// <p>公网访问规则</p>
 	Rules []*PublicAccessRule `json:"Rules,omitnil,omitempty" name:"Rules"`
 
-	// 公网状态：
-	//     NORMAL-正常
-	//     CLOSING-关闭中
-	//     MODIFYING-修改中
-	//     CREATING-开启中
-	//     CLOSE-关闭
+	// <p>公网状态：<br>    NORMAL-正常<br>    CLOSING-关闭中<br>    MODIFYING-修改中<br>    CREATING-开启中<br>    CLOSE-关闭</p>
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -3057,14 +3573,14 @@ func (r *DescribeInsPublicEndpointsResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeInsVPCEndpointsRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 }
 
 type DescribeInsVPCEndpointsRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 }
 
@@ -3089,7 +3605,7 @@ func (r *DescribeInsVPCEndpointsRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeInsVPCEndpointsResponseParams struct {
-	// 接入点
+	// <p>接入点</p>
 	Endpoints []*MQTTEndpointItem `json:"Endpoints,omitnil,omitempty" name:"Endpoints"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -3114,40 +3630,32 @@ func (r *DescribeInsVPCEndpointsResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeInstanceListRequestParams struct {
-	// 查询条件列表,支持以下字段
-	// InstanceName：集群名模糊搜索
-	// InstanceId：集群id精确搜索
-	// InstanceStatus：集群状态搜索（RUNNING-运行中，CREATING-创建中，MODIFYING-变配中，DELETING-删除中）
-	// 注意：配置TagFilters时该查询条件不生效。
+	// <p>查询条件列表,支持以下字段<br>InstanceName：集群名模糊搜索<br>InstanceId：集群id精确搜索<br>InstanceStatus：集群状态搜索（RUNNING-运行中，CREATING-创建中，MODIFYING-变配中，DELETING-删除中）<br>PayMode：付费模式搜索（PREPAID-包年包月，POSTPAID-按小时计费）<br>ExpiredBefore：按过期时间过滤：仅筛选包年包月（PREPAID）集群<br>注意：配置TagFilters时该查询条件不生效。</p>
 	Filters []*Filter `json:"Filters,omitnil,omitempty" name:"Filters"`
 
-	// 查询起始位置，默认0
+	// <p>查询起始位置，默认0</p>
 	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 
-	// 查询结果限制数量，默认20，最大100
+	// <p>查询结果限制数量，默认20，最大100</p>
 	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 标签过滤器
+	// <p>标签过滤器</p>
 	TagFilters []*TagFilter `json:"TagFilters,omitnil,omitempty" name:"TagFilters"`
 }
 
 type DescribeInstanceListRequest struct {
 	*tchttp.BaseRequest
 	
-	// 查询条件列表,支持以下字段
-	// InstanceName：集群名模糊搜索
-	// InstanceId：集群id精确搜索
-	// InstanceStatus：集群状态搜索（RUNNING-运行中，CREATING-创建中，MODIFYING-变配中，DELETING-删除中）
-	// 注意：配置TagFilters时该查询条件不生效。
+	// <p>查询条件列表,支持以下字段<br>InstanceName：集群名模糊搜索<br>InstanceId：集群id精确搜索<br>InstanceStatus：集群状态搜索（RUNNING-运行中，CREATING-创建中，MODIFYING-变配中，DELETING-删除中）<br>PayMode：付费模式搜索（PREPAID-包年包月，POSTPAID-按小时计费）<br>ExpiredBefore：按过期时间过滤：仅筛选包年包月（PREPAID）集群<br>注意：配置TagFilters时该查询条件不生效。</p>
 	Filters []*Filter `json:"Filters,omitnil,omitempty" name:"Filters"`
 
-	// 查询起始位置，默认0
+	// <p>查询起始位置，默认0</p>
 	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 
-	// 查询结果限制数量，默认20，最大100
+	// <p>查询结果限制数量，默认20，最大100</p>
 	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 标签过滤器
+	// <p>标签过滤器</p>
 	TagFilters []*TagFilter `json:"TagFilters,omitnil,omitempty" name:"TagFilters"`
 }
 
@@ -3175,10 +3683,10 @@ func (r *DescribeInstanceListRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeInstanceListResponseParams struct {
-	// 查询总数
+	// <p>查询总数</p>
 	TotalCount *int64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
 
-	// 实例列表
+	// <p>实例列表</p>
 	Data []*MQTTInstanceItem `json:"Data,omitnil,omitempty" name:"Data"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -3345,6 +3853,15 @@ type DescribeInstanceResponseParams struct {
 	// <p>封禁规则最大数量</p>
 	BlockRuleLimit *int64 `json:"BlockRuleLimit,omitnil,omitempty" name:"BlockRuleLimit"`
 
+	// <p>删除保护开关</p>
+	DeleteProtect *bool `json:"DeleteProtect,omitnil,omitempty" name:"DeleteProtect"`
+
+	// <p>集群客户端事件格式</p><p>枚举值：</p><ul><li>V1： 详见官网文档</li><li>V2： 详见官网文档</li><li>V3： 详见官网文档</li></ul><p>默认值：V3</p>
+	EventDialect *string `json:"EventDialect,omitnil,omitempty" name:"EventDialect"`
+
+	// <p>消息HASH策略</p><p>枚举值：</p><ul><li>TOPIC_NAME： 按主题名</li><li>CLIENT_ID： 按客户端ID</li></ul><p>默认值：TOPIC_NAME</p>
+	HashMessagePolicy *string `json:"HashMessagePolicy,omitnil,omitempty" name:"HashMessagePolicy"`
+
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
 	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
 }
@@ -3367,33 +3884,39 @@ func (r *DescribeInstanceResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeMessageByTopicRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// home/room
+	// <p>home/room</p>
 	Topic *string `json:"Topic,omitnil,omitempty" name:"Topic"`
 
-	// 开始时间，毫秒级时间戳 。
+	// <p>开始时间，毫秒级时间戳 。</p>
 	StartTime *int64 `json:"StartTime,omitnil,omitempty" name:"StartTime"`
 
-	// 查询消息条数，最大1024，默认100.
+	// <p>查询消息条数，最大1024，默认100.</p>
 	MaxNumber *int64 `json:"MaxNumber,omitnil,omitempty" name:"MaxNumber"`
+
+	// <p>消息 body 过滤表达式（Base64 编码），jq 1.6 语法</p><p>枚举值：</p><ul><li>LmxldmVsID09ICJFUlJPUiI=： .level == &quot;ERROR&quot; Base64编码后的字符串</li></ul>
+	FilterExpression *string `json:"FilterExpression,omitnil,omitempty" name:"FilterExpression"`
 }
 
 type DescribeMessageByTopicRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// home/room
+	// <p>home/room</p>
 	Topic *string `json:"Topic,omitnil,omitempty" name:"Topic"`
 
-	// 开始时间，毫秒级时间戳 。
+	// <p>开始时间，毫秒级时间戳 。</p>
 	StartTime *int64 `json:"StartTime,omitnil,omitempty" name:"StartTime"`
 
-	// 查询消息条数，最大1024，默认100.
+	// <p>查询消息条数，最大1024，默认100.</p>
 	MaxNumber *int64 `json:"MaxNumber,omitnil,omitempty" name:"MaxNumber"`
+
+	// <p>消息 body 过滤表达式（Base64 编码），jq 1.6 语法</p><p>枚举值：</p><ul><li>LmxldmVsID09ICJFUlJPUiI=： .level == &quot;ERROR&quot; Base64编码后的字符串</li></ul>
+	FilterExpression *string `json:"FilterExpression,omitnil,omitempty" name:"FilterExpression"`
 }
 
 func (r *DescribeMessageByTopicRequest) ToJsonString() string {
@@ -3412,6 +3935,7 @@ func (r *DescribeMessageByTopicRequest) FromJsonString(s string) error {
 	delete(f, "Topic")
 	delete(f, "StartTime")
 	delete(f, "MaxNumber")
+	delete(f, "FilterExpression")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeMessageByTopicRequest has unknown keys!", "")
 	}
@@ -3420,7 +3944,7 @@ func (r *DescribeMessageByTopicRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeMessageByTopicResponseParams struct {
-	// 消息列表
+	// <p>消息列表</p>
 	Data []*MQTTMessage `json:"Data,omitnil,omitempty" name:"Data"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -3445,26 +3969,26 @@ func (r *DescribeMessageByTopicResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeMessageDetailsRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 消息ID
+	// <p>消息ID</p>
 	MessageId *string `json:"MessageId,omitnil,omitempty" name:"MessageId"`
 
-	// 订阅表达式
+	// <p>订阅表达式</p>
 	Subscription *string `json:"Subscription,omitnil,omitempty" name:"Subscription"`
 }
 
 type DescribeMessageDetailsRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 消息ID
+	// <p>消息ID</p>
 	MessageId *string `json:"MessageId,omitnil,omitempty" name:"MessageId"`
 
-	// 订阅表达式
+	// <p>订阅表达式</p>
 	Subscription *string `json:"Subscription,omitnil,omitempty" name:"Subscription"`
 }
 
@@ -3491,69 +4015,47 @@ func (r *DescribeMessageDetailsRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeMessageDetailsResponseParams struct {
-	// 消息体
+	// <p>消息体</p>
 	Body *string `json:"Body,omitnil,omitempty" name:"Body"`
 
-	// 用户自定义属性
+	// <p>用户自定义属性</p>
 	UserProperties []*UserProperty `json:"UserProperties,omitnil,omitempty" name:"UserProperties"`
 
-	// 消息存储时间，毫秒级时间戳。
+	// <p>消息存储时间，毫秒级时间戳。</p>
 	StoreTimestamp *int64 `json:"StoreTimestamp,omitnil,omitempty" name:"StoreTimestamp"`
 
-	// 消息ID
+	// <p>消息ID</p>
 	MessageId *string `json:"MessageId,omitnil,omitempty" name:"MessageId"`
 
-	// 生产者地址
+	// <p>生产者地址</p>
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
 
-	// Topic
+	// <p>Topic</p>
 	Qos *string `json:"Qos,omitnil,omitempty" name:"Qos"`
 
-	// 源topic
+	// <p>源topic</p>
 	OriginTopic *string `json:"OriginTopic,omitnil,omitempty" name:"OriginTopic"`
 
-	// 内容类型（MQTT5）
-	// 含义：指示消息载荷的内容类型，使用标准的 MIME 类型格式。这帮助接收方正确解析和处理消息内容。
-	// 示例：
-	// application/json：表示载荷是 JSON 格式的数据。
-	// text/plain：表示载荷是纯文本。
-	// application/octet-stream：表示载荷是二进制数据。
+	// <p>内容类型（MQTT5）<br>含义：指示消息载荷的内容类型，使用标准的 MIME 类型格式。这帮助接收方正确解析和处理消息内容。<br>示例：<br>application/json：表示载荷是 JSON 格式的数据。<br>text/plain：表示载荷是纯文本。<br>application/octet-stream：表示载荷是二进制数据。</p>
 	ContentType *string `json:"ContentType,omitnil,omitempty" name:"ContentType"`
 
-	// 载荷格式指示符（MQTT5）
-	// 含义：指示载荷的格式，是一个布尔值。0表示未指定格式（二进制），1表示 UTF-8 编码的字符串。
-	// 示例：
-	// 值为0：当载荷是二进制数据，如图片、音频等。
-	// 值为1：当载荷是 UTF-8 编码的文本，如 JSON 字符串、XML 等。
+	// <p>载荷格式指示符（MQTT5）<br>含义：指示载荷的格式，是一个布尔值。0表示未指定格式（二进制），1表示 UTF-8 编码的字符串。<br>示例：<br>值为0：当载荷是二进制数据，如图片、音频等。<br>值为1：当载荷是 UTF-8 编码的文本，如 JSON 字符串、XML 等。</p>
 	PayloadFormatIndicator *int64 `json:"PayloadFormatIndicator,omitnil,omitempty" name:"PayloadFormatIndicator"`
 
-	// 消息过期间隔（MQTT5）
-	// 含义：指定消息在被丢弃前的有效时间（秒）。如果消息在过期前未能送达，则会被 MQTT 服务器丢弃。
-	// 示例：
-	// 值为60：表示消息在发布后的 60 秒内有效，过期后未送达则被丢弃。
-	// 值为0：表示消息不过期，永久有效（直到被接收或会话结束）。
+	// <p>消息过期间隔（MQTT5）<br>含义：指定消息在被丢弃前的有效时间（秒）。如果消息在过期前未能送达，则会被 MQTT 服务器丢弃。<br>示例：<br>值为60：表示消息在发布后的 60 秒内有效，过期后未送达则被丢弃。<br>值为0：表示消息不过期，永久有效（直到被接收或会话结束）。</p>
 	MessageExpiryInterval *int64 `json:"MessageExpiryInterval,omitnil,omitempty" name:"MessageExpiryInterval"`
 
-	// 响应主题（MQTT5）
-	// 含义：指定一个主题，用于请求 - 响应模式中的响应消息。发送方可以指定接收方应该将响应发送到哪个主题。
-	// 示例：
-	// 发送方发布请求到主题devices/device1/commands，并设置ResponseTopic为devices/device1/responses。
-	// 接收方处理请求后，将响应发布到devices/device1/responses主题。
+	// <p>响应主题（MQTT5）<br>含义：指定一个主题，用于请求 - 响应模式中的响应消息。发送方可以指定接收方应该将响应发送到哪个主题。<br>示例：<br>发送方发布请求到主题devices/device1/commands，并设置ResponseTopic为devices/device1/responses。<br>接收方处理请求后，将响应发布到devices/device1/responses主题。</p>
 	ResponseTopic *string `json:"ResponseTopic,omitnil,omitempty" name:"ResponseTopic"`
 
-	// 关联数据（MQTT5）
-	// 含义：用于关联请求和响应的标识符，通常是一个字节数组。在请求 - 响应模式中，发送方设置此值，接收方在响应中包含相同的值，以便发送方识别响应对应的请求。
-	// 示例：
-	// 发送方生成一个唯一 ID（如 UUID 的字节数组）作为CorrelationData，附加到请求消息中。
-	// 接收方在响应消息中包含相同的CorrelationData，发送方通过比较此值来匹配响应和请求。
+	// <p>关联数据（MQTT5）<br>含义：用于关联请求和响应的标识符，通常是一个字节数组。在请求 - 响应模式中，发送方设置此值，接收方在响应中包含相同的值，以便发送方识别响应对应的请求。<br>示例：<br>发送方生成一个唯一 ID（如 UUID 的字节数组）作为CorrelationData，附加到请求消息中。<br>接收方在响应消息中包含相同的CorrelationData，发送方通过比较此值来匹配响应和请求。</p>
 	CorrelationData *string `json:"CorrelationData,omitnil,omitempty" name:"CorrelationData"`
 
-	// 订阅标识符（MQTT5）
-	// 含义：为订阅分配的唯一标识符，用于标识客户端的特定订阅。当服务器向客户端发送消息时，可以包含此标识符，帮助客户端识别消息对应的订阅。
-	// 示例：
-	// 客户端订阅主题devices/+/temperature，并设置SubscriptionIdentifier为123。
-	// 当服务器向客户端发送此主题的消息时，会在消息中包含SubscriptionIdentifier: 123，客户端可以根据此值知道消息是通过哪个订阅接收的。
+	// <p>订阅标识符（MQTT5）<br>含义：为订阅分配的唯一标识符，用于标识客户端的特定订阅。当服务器向客户端发送消息时，可以包含此标识符，帮助客户端识别消息对应的订阅。<br>示例：<br>客户端订阅主题devices/+/temperature，并设置SubscriptionIdentifier为123。<br>当服务器向客户端发送此主题的消息时，会在消息中包含SubscriptionIdentifier: 123，客户端可以根据此值知道消息是通过哪个订阅接收的。</p>
 	SubscriptionIdentifier *string `json:"SubscriptionIdentifier,omitnil,omitempty" name:"SubscriptionIdentifier"`
+
+	// <p>是否保留消息</p>
+	Retain *bool `json:"Retain,omitnil,omitempty" name:"Retain"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
 	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
@@ -4124,34 +4626,32 @@ func (r *DescribeSharedSubscriptionsResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeTopicListRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 查询条件列表:
-	// 支持TopicName模糊查询
+	// <p>查询条件列表:<br>支持TopicName模糊查询</p>
 	Filters []*Filter `json:"Filters,omitnil,omitempty" name:"Filters"`
 
-	// 查询起始位置，默认0。
+	// <p>查询起始位置，默认0。</p>
 	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 
-	// 查询结果限制数量，默认20，最大20
+	// <p>查询结果限制数量，默认20，最大20</p>
 	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 }
 
 type DescribeTopicListRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 查询条件列表:
-	// 支持TopicName模糊查询
+	// <p>查询条件列表:<br>支持TopicName模糊查询</p>
 	Filters []*Filter `json:"Filters,omitnil,omitempty" name:"Filters"`
 
-	// 查询起始位置，默认0。
+	// <p>查询起始位置，默认0。</p>
 	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 
-	// 查询结果限制数量，默认20，最大20
+	// <p>查询结果限制数量，默认20，最大20</p>
 	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 }
 
@@ -4179,10 +4679,10 @@ func (r *DescribeTopicListRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeTopicListResponseParams struct {
-	// 查询总数
+	// <p>查询总数</p>
 	TotalCount *int64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
 
-	// 主题列表
+	// <p>主题列表</p>
 	Data []*MQTTTopicItem `json:"Data,omitnil,omitempty" name:"Data"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -4207,20 +4707,20 @@ func (r *DescribeTopicListResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeTopicRequestParams struct {
-	// 实例ID
+	// <p>实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 主题
+	// <p>主题</p>
 	Topic *string `json:"Topic,omitnil,omitempty" name:"Topic"`
 }
 
 type DescribeTopicRequest struct {
 	*tchttp.BaseRequest
 	
-	// 实例ID
+	// <p>实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 主题
+	// <p>主题</p>
 	Topic *string `json:"Topic,omitnil,omitempty" name:"Topic"`
 }
 
@@ -4246,16 +4746,16 @@ func (r *DescribeTopicRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeTopicResponseParams struct {
-	// 实例ID
+	// <p>实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 主题名称
+	// <p>主题名称</p>
 	Topic *string `json:"Topic,omitnil,omitempty" name:"Topic"`
 
-	// 备注
+	// <p>备注</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 
-	// 创建时间，秒为单位
+	// <p>创建时间，秒为单位</p>
 	CreatedTime *int64 `json:"CreatedTime,omitnil,omitempty" name:"CreatedTime"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -4361,6 +4861,156 @@ func (r *DescribeUserListResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
+// Predefined struct for user
+type DescribeWillMessageRequestParams struct {
+	// <p>实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>客户端id</p>
+	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
+}
+
+type DescribeWillMessageRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>客户端id</p>
+	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
+}
+
+func (r *DescribeWillMessageRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeWillMessageRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "InstanceId")
+	delete(f, "ClientId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeWillMessageRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeWillMessageResponseParams struct {
+	// <p>保留消息Topic</p>
+	Topic *string `json:"Topic,omitnil,omitempty" name:"Topic"`
+
+	// <p>消息服务质量</p>
+	Qos *int64 `json:"Qos,omitnil,omitempty" name:"Qos"`
+
+	// <p>是否保留消息</p>
+	Retained *bool `json:"Retained,omitnil,omitempty" name:"Retained"`
+
+	// <p>消息负载(Base64编码)</p>
+	Payload *string `json:"Payload,omitnil,omitempty" name:"Payload"`
+
+	// <p>创建时间，毫秒级时间戳 。</p>
+	CreateTime *int64 `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
+
+	// <p>更新时间，毫秒级时间戳 。</p>
+	UpdateTime *int64 `json:"UpdateTime,omitnil,omitempty" name:"UpdateTime"`
+
+	// <p>遗嘱消息延迟时间，单位秒</p>
+	WillDelayInterval *int64 `json:"WillDelayInterval,omitnil,omitempty" name:"WillDelayInterval"`
+
+	// <p>响应内容类型</p>
+	ContentType *string `json:"ContentType,omitnil,omitempty" name:"ContentType"`
+
+	// <p>响应主题</p>
+	ResponseTopic *string `json:"ResponseTopic,omitnil,omitempty" name:"ResponseTopic"`
+
+	// <p>关联数据（Base64编码）</p>
+	CorrelationData *string `json:"CorrelationData,omitnil,omitempty" name:"CorrelationData"`
+
+	// <p>消息过期时间，单位秒</p>
+	MessageExpiryInterval *int64 `json:"MessageExpiryInterval,omitnil,omitempty" name:"MessageExpiryInterval"`
+
+	// <p>负载格式指示器 1:UTF-8文本</p>
+	PayloadFormatIndicator *int64 `json:"PayloadFormatIndicator,omitnil,omitempty" name:"PayloadFormatIndicator"`
+
+	// <p>用户属性</p>
+	UserProperties []*UserProperty `json:"UserProperties,omitnil,omitempty" name:"UserProperties"`
+
+	// <p>遗嘱消息发布时间</p>
+	PublishAfter *int64 `json:"PublishAfter,omitnil,omitempty" name:"PublishAfter"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeWillMessageResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeWillMessageResponseParams `json:"Response"`
+}
+
+func (r *DescribeWillMessageResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeWillMessageResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+type DeviceCertificateBackupHistoryItem struct {
+	// <p>客户端id</p>
+	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
+
+	// <p>设备证书</p>
+	DeviceCertificate *string `json:"DeviceCertificate,omitnil,omitempty" name:"DeviceCertificate"`
+
+	// <p>设备证书SN序列号，用于唯一标识一个设备证书</p>
+	DeviceCertificateSn *string `json:"DeviceCertificateSn,omitnil,omitempty" name:"DeviceCertificateSn"`
+
+	// <p>设备证书Cn</p>
+	DeviceCertificateCn *string `json:"DeviceCertificateCn,omitnil,omitempty" name:"DeviceCertificateCn"`
+
+	// <p>签发该证书的CA证书的序列号</p>
+	CaSn *string `json:"CaSn,omitnil,omitempty" name:"CaSn"`
+
+	// <p>证书格式，当前仅支持PEM</p>
+	Format *string `json:"Format,omitnil,omitempty" name:"Format"`
+
+	// <p>设备证书状态<br>    ACTIVE：激活<br>    INACTIVE：未激活<br>    REVOKED：吊销<br>    PENDING_ACTIVATION：注册待激活</p>
+	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>组织单位</p>
+	OrganizationalUnit *string `json:"OrganizationalUnit,omitnil,omitempty" name:"OrganizationalUnit"`
+
+	// <p>上次激活时间，毫秒级时间戳 。</p>
+	LastActivationTime *int64 `json:"LastActivationTime,omitnil,omitempty" name:"LastActivationTime"`
+
+	// <p>上次取消激活时间，毫秒级时间戳 。</p>
+	LastInactivationTime *int64 `json:"LastInactivationTime,omitnil,omitempty" name:"LastInactivationTime"`
+
+	// <p>证书来源：<br>API, 手动注册<br>JITP 自动注册</p>
+	CertificateSource *string `json:"CertificateSource,omitnil,omitempty" name:"CertificateSource"`
+
+	// <p>证书失效日期，毫秒级时间戳 。</p>
+	NotAfterTime *int64 `json:"NotAfterTime,omitnil,omitempty" name:"NotAfterTime"`
+
+	// <p>证书生效开始日期，毫秒级时间戳 。</p>
+	NotBeforeTime *int64 `json:"NotBeforeTime,omitnil,omitempty" name:"NotBeforeTime"`
+
+	// <p>数据来源</p>
+	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
+
+	// <p>修改时间</p><p>单位：毫秒级时间戳</p>
+	ModificationTime *int64 `json:"ModificationTime,omitnil,omitempty" name:"ModificationTime"`
+}
+
 type DeviceCertificateItem struct {
 	// 客户端id
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
@@ -4414,6 +5064,29 @@ type DeviceCertificateItem struct {
 	NotBeforeTime *int64 `json:"NotBeforeTime,omitnil,omitempty" name:"NotBeforeTime"`
 }
 
+type DeviceIdentityBackupHistoryItem struct {
+	// <p>设备id</p>
+	DeviceId *string `json:"DeviceId,omitnil,omitempty" name:"DeviceId"`
+
+	// <p>1:ENABLED-可用2:DISABLE-不可用</p>
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>主要签名key（Base64编码）</p>
+	PrimaryKey *string `json:"PrimaryKey,omitnil,omitempty" name:"PrimaryKey"`
+
+	// <p>次要签名key（Base64编码）</p>
+	SecondaryKey *string `json:"SecondaryKey,omitnil,omitempty" name:"SecondaryKey"`
+
+	// <p>传播属性列表</p>
+	PropagatingProperties []*PropagatingProperty `json:"PropagatingProperties,omitnil,omitempty" name:"PropagatingProperties"`
+
+	// <p>数据来源</p>
+	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
+
+	// <p>修改时间</p><p>单位：毫秒级时间戳</p>
+	ModificationTime *int64 `json:"ModificationTime,omitnil,omitempty" name:"ModificationTime"`
+}
+
 type DeviceIdentityItem struct {
 	// 集群id
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
@@ -4435,6 +5108,34 @@ type DeviceIdentityItem struct {
 
 	// 传播属性列表
 	PropagatingProperties []*PropagatingProperty `json:"PropagatingProperties,omitnil,omitempty" name:"PropagatingProperties"`
+}
+
+type EventInfo struct {
+	// 事件信息key
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Key *string `json:"Key,omitnil,omitempty" name:"Key"`
+
+	// 事件信息值
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Value *string `json:"Value,omitnil,omitempty" name:"Value"`
+}
+
+type EventItem struct {
+	// <p>创建时间</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Timestamp *int64 `json:"Timestamp,omitnil,omitempty" name:"Timestamp"`
+
+	// <p>事件</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Event *string `json:"Event,omitnil,omitempty" name:"Event"`
+
+	// <p>发消息或者收消息的clientid</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
+
+	// <p>事件的相关信息</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Info []*EventInfo `json:"Info,omitnil,omitempty" name:"Info"`
 }
 
 type Filter struct {
@@ -4471,6 +5172,9 @@ type KickOutClientRequestParams struct {
 
 	// 客户端id
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
+
+	// 是否清理session，默认false
+	DeleteSession *bool `json:"DeleteSession,omitnil,omitempty" name:"DeleteSession"`
 }
 
 type KickOutClientRequest struct {
@@ -4481,6 +5185,9 @@ type KickOutClientRequest struct {
 
 	// 客户端id
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
+
+	// 是否清理session，默认false
+	DeleteSession *bool `json:"DeleteSession,omitnil,omitempty" name:"DeleteSession"`
 }
 
 func (r *KickOutClientRequest) ToJsonString() string {
@@ -4497,6 +5204,7 @@ func (r *KickOutClientRequest) FromJsonString(s string) error {
 	}
 	delete(f, "InstanceId")
 	delete(f, "ClientId")
+	delete(f, "DeleteSession")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "KickOutClientRequest has unknown keys!", "")
 	}
@@ -4606,6 +5314,12 @@ type MQTTClientInfo struct {
 
 	// 客户端的订阅列表
 	MQTTClientSubscriptions []*MQTTClientSubscription `json:"MQTTClientSubscriptions,omitnil,omitempty" name:"MQTTClientSubscriptions"`
+
+	// clean-session标志，在客户端使用mqtt5协议时，该字段即clean-start
+	CleanSession *bool `json:"CleanSession,omitnil,omitempty" name:"CleanSession"`
+
+	// MQTT5协议：expireIntervalInSeconds
+	ExpireIntervalInSeconds *int64 `json:"ExpireIntervalInSeconds,omitnil,omitempty" name:"ExpireIntervalInSeconds"`
 }
 
 type MQTTClientSubscription struct {
@@ -4629,26 +5343,32 @@ type MQTTClientSubscription struct {
 }
 
 type MQTTEndpointItem struct {
-	// 类型
+	// <p>类型</p>
 	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
 
-	// 接入点
+	// <p>接入点</p>
 	Url *string `json:"Url,omitnil,omitempty" name:"Url"`
 
-	// vpc信息
+	// <p>vpc信息</p>
 	VpcId *string `json:"VpcId,omitnil,omitempty" name:"VpcId"`
 
-	// 子网信息
+	// <p>子网信息</p>
 	SubnetId *string `json:"SubnetId,omitnil,omitempty" name:"SubnetId"`
 
-	// 主机
+	// <p>主机</p>
 	Host *string `json:"Host,omitnil,omitempty" name:"Host"`
 
-	// 端口
+	// <p>端口</p>
 	Port *int64 `json:"Port,omitnil,omitempty" name:"Port"`
 
-	// 接入点ip
+	// <p>接入点ip</p>
 	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
+
+	// <p>端口是否打开</p>
+	PortEnable *bool `json:"PortEnable,omitnil,omitempty" name:"PortEnable"`
+
+	// <p>vpce唯一id</p>
+	VpcEndpointId *string `json:"VpcEndpointId,omitnil,omitempty" name:"VpcEndpointId"`
 }
 
 type MQTTInstanceItem struct {
@@ -4730,6 +5450,8 @@ type MQTTInstanceItem struct {
 	SharedSubscriptionGroupLimit *int64 `json:"SharedSubscriptionGroupLimit,omitnil,omitempty" name:"SharedSubscriptionGroupLimit"`
 
 	// 单个共享订阅组TopicFilter数限制
+	//
+	// Deprecated: MaxTopicFilterPerSharedSubscriptionGroup is deprecated.
 	MaxTopicFilterPerSharedSubscriptionGroup *int64 `json:"MaxTopicFilterPerSharedSubscriptionGroup,omitnil,omitempty" name:"MaxTopicFilterPerSharedSubscriptionGroup"`
 
 	// 自动订阅规则条数限制
@@ -4737,6 +5459,9 @@ type MQTTInstanceItem struct {
 
 	// 单条自动订阅规则TopicFilter数限制
 	MaxTopicFilterPerAutoSubscriptionPolicy *int64 `json:"MaxTopicFilterPerAutoSubscriptionPolicy,omitnil,omitempty" name:"MaxTopicFilterPerAutoSubscriptionPolicy"`
+
+	// 集群删除保护开关
+	DeleteProtect *bool `json:"DeleteProtect,omitnil,omitempty" name:"DeleteProtect"`
 }
 
 type MQTTMessage struct {
@@ -4869,115 +5594,99 @@ type MessageEnrichmentRulePriority struct {
 
 // Predefined struct for user
 type ModifyAuthorizationPolicyRequestParams struct {
-	// 授权策略ID，从 [查询授权策略](https://cloud.tencent.com/document/product/1778/111074) 接口获取
+	// <p>授权策略ID，从 <a href="https://cloud.tencent.com/document/product/1778/111074">查询授权策略</a> 接口获取</p>
 	Id *int64 `json:"Id,omitnil,omitempty" name:"Id"`
 
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 策略名称，不能为空，3-64个字符，支持中文、字母、数字、“-”及“_”。
+	// <p>策略名称，不能为空，3-64个字符，支持中文、字母、数字、“-”及“_”。</p>
 	PolicyName *string `json:"PolicyName,omitnil,omitempty" name:"PolicyName"`
 
-	// 策略版本,默认为1，当前仅支持1
+	// <p>策略版本,默认为1，当前仅支持1</p>
 	PolicyVersion *int64 `json:"PolicyVersion,omitnil,omitempty" name:"PolicyVersion"`
 
-	// 策略优先级，越小越优先，不能重复
+	// <p>策略优先级，越小越优先，不能重复</p>
 	Priority *int64 `json:"Priority,omitnil,omitempty" name:"Priority"`
 
-	// 决策：
-	// allow 允许
-	// deny 拒绝
+	// <p>决策：<br>allow 允许<br>deny 拒绝</p>
 	Effect *string `json:"Effect,omitnil,omitempty" name:"Effect"`
 
-	// 操作,支持多选，多个操作用英文逗号隔开。可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
-	// connect：连接
-	// pub：发布
-	// sub：订阅
+	// <p>操作,支持多选，多个操作用英文逗号隔开。可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。<br>connect：连接<br>pub：发布<br>sub：订阅</p>
 	Actions *string `json:"Actions,omitnil,omitempty" name:"Actions"`
 
-	// 资源，需要匹配的订阅，支持配置多条匹配规则，多个用英文逗号隔开。可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>资源，需要匹配的订阅，支持配置多条匹配规则，多个用英文逗号隔开。可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Resources *string `json:"Resources,omitnil,omitempty" name:"Resources"`
 
-	// 条件-用户名
+	// <p>条件-用户名</p>
 	Username *string `json:"Username,omitnil,omitempty" name:"Username"`
 
-	// 条件-保留消息
-	// 1,匹配保留消息；
-	// 2,匹配非保留消息，
-	// 3.匹配保留和非保留消息
+	// <p>条件-保留消息<br>1,匹配保留消息；<br>2,匹配非保留消息，<br>3.匹配保留和非保留消息</p>
 	Retain *int64 `json:"Retain,omitnil,omitempty" name:"Retain"`
 
-	// 条件：客户端ID，支持正则
+	// <p>条件：客户端ID，支持正则</p>
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
 
-	// 条件：客户端IP地址，支持IP或者CIDR
+	// <p>条件：客户端IP地址，支持IP或者CIDR</p>
 	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
 
-	// 条件：服务质量
-	// 0：最多一次
-	// 1：最少一次
-	// 2：精确一次
+	// <p>条件：服务质量<br>0：最多一次<br>1：最少一次<br>2：精确一次</p>
 	Qos *string `json:"Qos,omitnil,omitempty" name:"Qos"`
 
-	// 备注信息，最长 128 字符
+	// <p>备注信息，最长 128 字符</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
+
+	// <p>授权资源列表，支持函数表达式</p>
+	ResourceItems []*string `json:"ResourceItems,omitnil,omitempty" name:"ResourceItems"`
 }
 
 type ModifyAuthorizationPolicyRequest struct {
 	*tchttp.BaseRequest
 	
-	// 授权策略ID，从 [查询授权策略](https://cloud.tencent.com/document/product/1778/111074) 接口获取
+	// <p>授权策略ID，从 <a href="https://cloud.tencent.com/document/product/1778/111074">查询授权策略</a> 接口获取</p>
 	Id *int64 `json:"Id,omitnil,omitempty" name:"Id"`
 
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 策略名称，不能为空，3-64个字符，支持中文、字母、数字、“-”及“_”。
+	// <p>策略名称，不能为空，3-64个字符，支持中文、字母、数字、“-”及“_”。</p>
 	PolicyName *string `json:"PolicyName,omitnil,omitempty" name:"PolicyName"`
 
-	// 策略版本,默认为1，当前仅支持1
+	// <p>策略版本,默认为1，当前仅支持1</p>
 	PolicyVersion *int64 `json:"PolicyVersion,omitnil,omitempty" name:"PolicyVersion"`
 
-	// 策略优先级，越小越优先，不能重复
+	// <p>策略优先级，越小越优先，不能重复</p>
 	Priority *int64 `json:"Priority,omitnil,omitempty" name:"Priority"`
 
-	// 决策：
-	// allow 允许
-	// deny 拒绝
+	// <p>决策：<br>allow 允许<br>deny 拒绝</p>
 	Effect *string `json:"Effect,omitnil,omitempty" name:"Effect"`
 
-	// 操作,支持多选，多个操作用英文逗号隔开。可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
-	// connect：连接
-	// pub：发布
-	// sub：订阅
+	// <p>操作,支持多选，多个操作用英文逗号隔开。可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。<br>connect：连接<br>pub：发布<br>sub：订阅</p>
 	Actions *string `json:"Actions,omitnil,omitempty" name:"Actions"`
 
-	// 资源，需要匹配的订阅，支持配置多条匹配规则，多个用英文逗号隔开。可参考 [数据面授权策略说明](https://cloud.tencent.com/document/product/1778/109715)。
+	// <p>资源，需要匹配的订阅，支持配置多条匹配规则，多个用英文逗号隔开。可参考 <a href="https://cloud.tencent.com/document/product/1778/109715">数据面授权策略说明</a>。</p>
 	Resources *string `json:"Resources,omitnil,omitempty" name:"Resources"`
 
-	// 条件-用户名
+	// <p>条件-用户名</p>
 	Username *string `json:"Username,omitnil,omitempty" name:"Username"`
 
-	// 条件-保留消息
-	// 1,匹配保留消息；
-	// 2,匹配非保留消息，
-	// 3.匹配保留和非保留消息
+	// <p>条件-保留消息<br>1,匹配保留消息；<br>2,匹配非保留消息，<br>3.匹配保留和非保留消息</p>
 	Retain *int64 `json:"Retain,omitnil,omitempty" name:"Retain"`
 
-	// 条件：客户端ID，支持正则
+	// <p>条件：客户端ID，支持正则</p>
 	ClientId *string `json:"ClientId,omitnil,omitempty" name:"ClientId"`
 
-	// 条件：客户端IP地址，支持IP或者CIDR
+	// <p>条件：客户端IP地址，支持IP或者CIDR</p>
 	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
 
-	// 条件：服务质量
-	// 0：最多一次
-	// 1：最少一次
-	// 2：精确一次
+	// <p>条件：服务质量<br>0：最多一次<br>1：最少一次<br>2：精确一次</p>
 	Qos *string `json:"Qos,omitnil,omitempty" name:"Qos"`
 
-	// 备注信息，最长 128 字符
+	// <p>备注信息，最长 128 字符</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
+
+	// <p>授权资源列表，支持函数表达式</p>
+	ResourceItems []*string `json:"ResourceItems,omitnil,omitempty" name:"ResourceItems"`
 }
 
 func (r *ModifyAuthorizationPolicyRequest) ToJsonString() string {
@@ -5006,6 +5715,7 @@ func (r *ModifyAuthorizationPolicyRequest) FromJsonString(s string) error {
 	delete(f, "Ip")
 	delete(f, "Qos")
 	delete(f, "Remark")
+	delete(f, "ResourceItems")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyAuthorizationPolicyRequest has unknown keys!", "")
 	}
@@ -5031,6 +5741,95 @@ func (r *ModifyAuthorizationPolicyResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *ModifyAuthorizationPolicyResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBlockRuleRequestParams struct {
+	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 待修改的封禁规则名
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 包含表达式支持*（多个字符）和？（一个字符）
+	Include *string `json:"Include,omitnil,omitempty" name:"Include"`
+
+	// 排除表达式支持*（多个字符）和？（一个字符），最多三条。
+	Excludes []*string `json:"Excludes,omitnil,omitempty" name:"Excludes"`
+
+	// 过期时间，毫秒级时间戳
+	ExpireTime *int64 `json:"ExpireTime,omitnil,omitempty" name:"ExpireTime"`
+
+	// 备注，最长 128 字符
+	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
+}
+
+type ModifyBlockRuleRequest struct {
+	*tchttp.BaseRequest
+	
+	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 待修改的封禁规则名
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 包含表达式支持*（多个字符）和？（一个字符）
+	Include *string `json:"Include,omitnil,omitempty" name:"Include"`
+
+	// 排除表达式支持*（多个字符）和？（一个字符），最多三条。
+	Excludes []*string `json:"Excludes,omitnil,omitempty" name:"Excludes"`
+
+	// 过期时间，毫秒级时间戳
+	ExpireTime *int64 `json:"ExpireTime,omitnil,omitempty" name:"ExpireTime"`
+
+	// 备注，最长 128 字符
+	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
+}
+
+func (r *ModifyBlockRuleRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBlockRuleRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "InstanceId")
+	delete(f, "Name")
+	delete(f, "Include")
+	delete(f, "Excludes")
+	delete(f, "ExpireTime")
+	delete(f, "Remark")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyBlockRuleRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBlockRuleResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyBlockRuleResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyBlockRuleResponseParams `json:"Response"`
+}
+
+func (r *ModifyBlockRuleResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBlockRuleResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -5156,6 +5955,9 @@ type ModifyHttpAuthenticatorRequestParams struct {
 
 	// 请求body
 	Body []*BodyItem `json:"Body,omitnil,omitempty" name:"Body"`
+
+	// 连接UserProperty作为Header转发，默认false
+	IncludingUserProperties *bool `json:"IncludingUserProperties,omitnil,omitempty" name:"IncludingUserProperties"`
 }
 
 type ModifyHttpAuthenticatorRequest struct {
@@ -5190,6 +5992,9 @@ type ModifyHttpAuthenticatorRequest struct {
 
 	// 请求body
 	Body []*BodyItem `json:"Body,omitnil,omitempty" name:"Body"`
+
+	// 连接UserProperty作为Header转发，默认false
+	IncludingUserProperties *bool `json:"IncludingUserProperties,omitnil,omitempty" name:"IncludingUserProperties"`
 }
 
 func (r *ModifyHttpAuthenticatorRequest) ToJsonString() string {
@@ -5214,6 +6019,7 @@ func (r *ModifyHttpAuthenticatorRequest) FromJsonString(s string) error {
 	delete(f, "Method")
 	delete(f, "Header")
 	delete(f, "Body")
+	delete(f, "IncludingUserProperties")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyHttpAuthenticatorRequest has unknown keys!", "")
 	}
@@ -5244,26 +6050,26 @@ func (r *ModifyHttpAuthenticatorResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type ModifyInsPublicEndpointRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 带宽，单位：Mbps
+	// <p>带宽，单位：Mbps</p>
 	Bandwidth *int64 `json:"Bandwidth,omitnil,omitempty" name:"Bandwidth"`
 
-	// 公网访问规则
+	// <p>公网访问规则</p>
 	Rules []*PublicAccessRule `json:"Rules,omitnil,omitempty" name:"Rules"`
 }
 
 type ModifyInsPublicEndpointRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 带宽，单位：Mbps
+	// <p>带宽，单位：Mbps</p>
 	Bandwidth *int64 `json:"Bandwidth,omitnil,omitempty" name:"Bandwidth"`
 
-	// 公网访问规则
+	// <p>公网访问规则</p>
 	Rules []*PublicAccessRule `json:"Rules,omitnil,omitempty" name:"Rules"`
 }
 
@@ -5413,78 +6219,68 @@ func (r *ModifyInstanceCertBindingResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type ModifyInstanceRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 要修改实例名称，不能为空, 3-64个字符，只能包含数字、字母、“-”和“_”。
+	// <p>要修改实例名称，不能为空, 3-64个字符，只能包含数字、字母、“-”和“_”。</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 要修改的备注信息，最多128个字符。
+	// <p>要修改的备注信息，最多128个字符。</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 
-	// 需要变更的配置规格
-	// 基础版和专业版集群不能升配到铂金版规格，铂金版集群不能降配至基础版和增强版规格。
+	// <p>需要变更的配置规格<br>基础版和专业版集群不能升配到铂金版规格，铂金版集群不能降配至基础版和增强版规格。</p>
 	SkuCode *string `json:"SkuCode,omitnil,omitempty" name:"SkuCode"`
 
-	// 客户端证书注册方式：
-	// JITP：自动注册
-	// API：手动通过API注册
+	// <p>客户端证书注册方式：<br>JITP：自动注册<br>API：手动通过API注册</p>
 	DeviceCertificateProvisionType *string `json:"DeviceCertificateProvisionType,omitnil,omitempty" name:"DeviceCertificateProvisionType"`
 
-	// 自动注册证书是否自动激活
+	// <p>自动注册证书是否自动激活</p>
 	AutomaticActivation *bool `json:"AutomaticActivation,omitnil,omitempty" name:"AutomaticActivation"`
 
-	// 授权策略开关
+	// <p>授权策略开关</p>
 	AuthorizationPolicy *bool `json:"AuthorizationPolicy,omitnil,omitempty" name:"AuthorizationPolicy"`
 
-	// 是否使用默认的服务端证书
+	// <p>是否使用默认的服务端证书</p>
 	UseDefaultServerCert *bool `json:"UseDefaultServerCert,omitnil,omitempty" name:"UseDefaultServerCert"`
 
-	// TLS：单向认证
-	// mTLS；双向认证
-	// BYOC：一机一证
+	// <p>TLS：单向认证<br>mTLS；双向认证<br>BYOC：一机一证</p>
 	X509Mode *string `json:"X509Mode,omitnil,omitempty" name:"X509Mode"`
 
-	// 单客户端消息收发限速单位 条/秒
+	// <p>单客户端消息收发限速单位 条/秒</p>
 	MessageRate *int64 `json:"MessageRate,omitnil,omitempty" name:"MessageRate"`
 }
 
 type ModifyInstanceRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 要修改实例名称，不能为空, 3-64个字符，只能包含数字、字母、“-”和“_”。
+	// <p>要修改实例名称，不能为空, 3-64个字符，只能包含数字、字母、“-”和“_”。</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 要修改的备注信息，最多128个字符。
+	// <p>要修改的备注信息，最多128个字符。</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 
-	// 需要变更的配置规格
-	// 基础版和专业版集群不能升配到铂金版规格，铂金版集群不能降配至基础版和增强版规格。
+	// <p>需要变更的配置规格<br>基础版和专业版集群不能升配到铂金版规格，铂金版集群不能降配至基础版和增强版规格。</p>
 	SkuCode *string `json:"SkuCode,omitnil,omitempty" name:"SkuCode"`
 
-	// 客户端证书注册方式：
-	// JITP：自动注册
-	// API：手动通过API注册
+	// <p>客户端证书注册方式：<br>JITP：自动注册<br>API：手动通过API注册</p>
 	DeviceCertificateProvisionType *string `json:"DeviceCertificateProvisionType,omitnil,omitempty" name:"DeviceCertificateProvisionType"`
 
-	// 自动注册证书是否自动激活
+	// <p>自动注册证书是否自动激活</p>
 	AutomaticActivation *bool `json:"AutomaticActivation,omitnil,omitempty" name:"AutomaticActivation"`
 
-	// 授权策略开关
+	// <p>授权策略开关</p>
 	AuthorizationPolicy *bool `json:"AuthorizationPolicy,omitnil,omitempty" name:"AuthorizationPolicy"`
 
-	// 是否使用默认的服务端证书
+	// <p>是否使用默认的服务端证书</p>
 	UseDefaultServerCert *bool `json:"UseDefaultServerCert,omitnil,omitempty" name:"UseDefaultServerCert"`
 
-	// TLS：单向认证
-	// mTLS；双向认证
-	// BYOC：一机一证
+	// <p>TLS：单向认证<br>mTLS；双向认证<br>BYOC：一机一证</p>
 	X509Mode *string `json:"X509Mode,omitnil,omitempty" name:"X509Mode"`
 
-	// 单客户端消息收发限速单位 条/秒
+	// <p>单客户端消息收发限速单位 条/秒</p>
 	MessageRate *int64 `json:"MessageRate,omitnil,omitempty" name:"MessageRate"`
 }
 
@@ -5540,54 +6336,50 @@ func (r *ModifyInstanceResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type ModifyJWKSAuthenticatorRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// JWKS服务器地址，（Text字段和Endpoint字段必须选择一个填写）
+	// <p>JWKS服务器地址，（Text字段和Endpoint字段必须选择一个填写）</p>
 	Endpoint *string `json:"Endpoint,omitnil,omitempty" name:"Endpoint"`
 
-	// 认证器状态：open-启用（默认）；close-关闭
+	// <p>认证器状态：open-启用（默认）；close-关闭</p>
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
 
-	// 认证文本刷新间隔时间，单位：秒，最小值60，默认值60，最大值1000。填写认证服务器地址时生效。
+	// <p>认证文本刷新间隔时间，单位：秒，最小值60，默认值60，最大值1000。填写认证服务器地址时生效。</p>
 	RefreshInterval *int64 `json:"RefreshInterval,omitnil,omitempty" name:"RefreshInterval"`
 
-	// JWKS文本，认证服务器地址为空时生效。（Text字段和Endpoint字段必须选择一个填写）
+	// <p>JWKS文本，认证服务器地址为空时生效。（Text字段和Endpoint字段必须选择一个填写）</p>
 	Text *string `json:"Text,omitnil,omitempty" name:"Text"`
 
-	// 认证字段；
-	// username-对应 MQTT CONNECT Packet 中 username 字段， 
-	// password-对应 MQTT CONNECT Packet 中 password 字段。默认username
+	// <p>认证字段；<br>username-对应 MQTT CONNECT Packet 中 username 字段，<br>password-对应 MQTT CONNECT Packet 中 password 字段。默认username</p>
 	From *string `json:"From,omitnil,omitempty" name:"From"`
 
-	// 说明，不能超过 128 个字符
+	// <p>说明，不能超过 128 个字符</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 }
 
 type ModifyJWKSAuthenticatorRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// JWKS服务器地址，（Text字段和Endpoint字段必须选择一个填写）
+	// <p>JWKS服务器地址，（Text字段和Endpoint字段必须选择一个填写）</p>
 	Endpoint *string `json:"Endpoint,omitnil,omitempty" name:"Endpoint"`
 
-	// 认证器状态：open-启用（默认）；close-关闭
+	// <p>认证器状态：open-启用（默认）；close-关闭</p>
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
 
-	// 认证文本刷新间隔时间，单位：秒，最小值60，默认值60，最大值1000。填写认证服务器地址时生效。
+	// <p>认证文本刷新间隔时间，单位：秒，最小值60，默认值60，最大值1000。填写认证服务器地址时生效。</p>
 	RefreshInterval *int64 `json:"RefreshInterval,omitnil,omitempty" name:"RefreshInterval"`
 
-	// JWKS文本，认证服务器地址为空时生效。（Text字段和Endpoint字段必须选择一个填写）
+	// <p>JWKS文本，认证服务器地址为空时生效。（Text字段和Endpoint字段必须选择一个填写）</p>
 	Text *string `json:"Text,omitnil,omitempty" name:"Text"`
 
-	// 认证字段；
-	// username-对应 MQTT CONNECT Packet 中 username 字段， 
-	// password-对应 MQTT CONNECT Packet 中 password 字段。默认username
+	// <p>认证字段；<br>username-对应 MQTT CONNECT Packet 中 username 字段，<br>password-对应 MQTT CONNECT Packet 中 password 字段。默认username</p>
 	From *string `json:"From,omitnil,omitempty" name:"From"`
 
-	// 说明，不能超过 128 个字符
+	// <p>说明，不能超过 128 个字符</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 }
 
@@ -5866,26 +6658,26 @@ func (r *ModifyMessageEnrichmentRuleResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type ModifyTopicRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 主题，不能为空，只能包含字母、数字、“-”及“_”，3-100 字符。
+	// <p>主题，不能为空，只能包含字母、数字、“-”及“_”，3-100 字符。</p>
 	Topic *string `json:"Topic,omitnil,omitempty" name:"Topic"`
 
-	// 备注信息，最长 128 字符
+	// <p>备注信息，最长 128 字符</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 }
 
 type ModifyTopicRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 主题，不能为空，只能包含字母、数字、“-”及“_”，3-100 字符。
+	// <p>主题，不能为空，只能包含字母、数字、“-”及“_”，3-100 字符。</p>
 	Topic *string `json:"Topic,omitnil,omitempty" name:"Topic"`
 
-	// 备注信息，最长 128 字符
+	// <p>备注信息，最长 128 字符</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 }
 
@@ -5934,26 +6726,26 @@ func (r *ModifyTopicResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type ModifyUserRequestParams struct {
-	// 实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 用户名
+	// <p>用户名</p>
 	Username *string `json:"Username,omitnil,omitempty" name:"Username"`
 
-	// 备注，长度不超过128个字符。
+	// <p>备注，长度不超过128个字符。</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 }
 
 type ModifyUserRequest struct {
 	*tchttp.BaseRequest
 	
-	// 实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 用户名
+	// <p>用户名</p>
 	Username *string `json:"Username,omitnil,omitempty" name:"Username"`
 
-	// 备注，长度不超过128个字符。
+	// <p>备注，长度不超过128个字符。</p>
 	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
 }
 
@@ -6145,56 +6937,50 @@ type PublicAccessRule struct {
 
 // Predefined struct for user
 type PublishMessageRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 消息负载 Payload，是消息的实际内容，需要按 encoding 指定的编码方式进行编码
+	// <p>消息负载 Payload，是消息的实际内容，需要按 encoding 指定的编码方式进行编码</p>
 	Payload *string `json:"Payload,omitnil,omitempty" name:"Payload"`
 
-	// 消息目的主题，该参数与 TargetClientId 二选一
+	// <p>消息目的主题，该参数与 TargetClientId 二选一</p>
 	TargetTopic *string `json:"TargetTopic,omitnil,omitempty" name:"TargetTopic"`
 
-	// 消息目的客户端 ID，该参数与 TargetTopic 二选一
+	// <p>消息目的客户端 ID，该参数与 TargetTopic 二选一</p>
 	TargetClientId *string `json:"TargetClientId,omitnil,omitempty" name:"TargetClientId"`
 
-	// 消息 payload 编码，可选 plain 或 base64，默认为 plain（即不编码）
+	// <p>消息 payload 编码，可选 plain 或 base64，默认为 plain（即不编码）</p>
 	Encoding *string `json:"Encoding,omitnil,omitempty" name:"Encoding"`
 
-	// 消息的服务质量等级，默认为 1
-	// QoS 0（至多一次）消息发送后，不保证接收方一定收到，也不要求接收方确认。
-	// QoS 1（至少一次）消息至少被接收方成功接收一次，但可能重复。
-	// QoS 2（恰好一次）消息确保被接收方接收且仅接收一次，无重复。
+	// <p>消息的服务质量等级，默认为 1<br>QoS 0（至多一次）消息发送后，不保证接收方一定收到，也不要求接收方确认。<br>QoS 1（至少一次）消息至少被接收方成功接收一次，但可能重复。<br>QoS 2（恰好一次）消息确保被接收方接收且仅接收一次，无重复。</p>
 	Qos *int64 `json:"Qos,omitnil,omitempty" name:"Qos"`
 
-	// 是否为保留消息，默认为 false，且仅支持发布到主题的消息设置为 true
+	// <p>是否为保留消息，默认为 false，且仅支持发布到主题的消息设置为 true</p>
 	Retain *bool `json:"Retain,omitnil,omitempty" name:"Retain"`
 }
 
 type PublishMessageRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 消息负载 Payload，是消息的实际内容，需要按 encoding 指定的编码方式进行编码
+	// <p>消息负载 Payload，是消息的实际内容，需要按 encoding 指定的编码方式进行编码</p>
 	Payload *string `json:"Payload,omitnil,omitempty" name:"Payload"`
 
-	// 消息目的主题，该参数与 TargetClientId 二选一
+	// <p>消息目的主题，该参数与 TargetClientId 二选一</p>
 	TargetTopic *string `json:"TargetTopic,omitnil,omitempty" name:"TargetTopic"`
 
-	// 消息目的客户端 ID，该参数与 TargetTopic 二选一
+	// <p>消息目的客户端 ID，该参数与 TargetTopic 二选一</p>
 	TargetClientId *string `json:"TargetClientId,omitnil,omitempty" name:"TargetClientId"`
 
-	// 消息 payload 编码，可选 plain 或 base64，默认为 plain（即不编码）
+	// <p>消息 payload 编码，可选 plain 或 base64，默认为 plain（即不编码）</p>
 	Encoding *string `json:"Encoding,omitnil,omitempty" name:"Encoding"`
 
-	// 消息的服务质量等级，默认为 1
-	// QoS 0（至多一次）消息发送后，不保证接收方一定收到，也不要求接收方确认。
-	// QoS 1（至少一次）消息至少被接收方成功接收一次，但可能重复。
-	// QoS 2（恰好一次）消息确保被接收方接收且仅接收一次，无重复。
+	// <p>消息的服务质量等级，默认为 1<br>QoS 0（至多一次）消息发送后，不保证接收方一定收到，也不要求接收方确认。<br>QoS 1（至少一次）消息至少被接收方成功接收一次，但可能重复。<br>QoS 2（恰好一次）消息确保被接收方接收且仅接收一次，无重复。</p>
 	Qos *int64 `json:"Qos,omitnil,omitempty" name:"Qos"`
 
-	// 是否为保留消息，默认为 false，且仅支持发布到主题的消息设置为 true
+	// <p>是否为保留消息，默认为 false，且仅支持发布到主题的消息设置为 true</p>
 	Retain *bool `json:"Retain,omitnil,omitempty" name:"Retain"`
 }
 
@@ -6247,42 +7033,38 @@ func (r *PublishMessageResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type RegisterCaCertificateRequestParams struct {
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// CA证书内容，自签CA可参考 [自定义 X.509 证书实现 “一机一证”](https://cloud.tencent.com/document/product/1778/114817) 签发自签CA
+	// <p>CA证书内容</p>
 	CaCertificate *string `json:"CaCertificate,omitnil,omitempty" name:"CaCertificate"`
 
-	// 验证证书内容，可参考 [自定义 X.509 证书实现 “一机一证”](https://cloud.tencent.com/document/product/1778/114817) 手动注册CA证书章节
+	// <p>验证证书内容</p>
 	VerificationCertificate *string `json:"VerificationCertificate,omitnil,omitempty" name:"VerificationCertificate"`
 
-	// 证书格式，不传默认PEM格式，当前仅支持PEM格式
+	// <p>证书格式，不传默认PEM格式，当前仅支持PEM格式</p>
 	Format *string `json:"Format,omitnil,omitempty" name:"Format"`
 
-	// 证书状态，不传默认ACTIVE状态
-	//     ACTIVE：激活
-	//     INACTIVE：未激活
+	// <p>证书状态，不传默认ACTIVE状态<br>    ACTIVE：激活<br>    INACTIVE：未激活</p>
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
 }
 
 type RegisterCaCertificateRequest struct {
 	*tchttp.BaseRequest
 	
-	// 腾讯云MQTT实例ID，从 [DescribeInstanceList](https://cloud.tencent.com/document/api/1778/111029)接口或控制台获得。
+	// <p>腾讯云MQTT实例ID，从 <a href="https://cloud.tencent.com/document/api/1778/111029">DescribeInstanceList</a>接口或控制台获得。</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// CA证书内容，自签CA可参考 [自定义 X.509 证书实现 “一机一证”](https://cloud.tencent.com/document/product/1778/114817) 签发自签CA
+	// <p>CA证书内容</p>
 	CaCertificate *string `json:"CaCertificate,omitnil,omitempty" name:"CaCertificate"`
 
-	// 验证证书内容，可参考 [自定义 X.509 证书实现 “一机一证”](https://cloud.tencent.com/document/product/1778/114817) 手动注册CA证书章节
+	// <p>验证证书内容</p>
 	VerificationCertificate *string `json:"VerificationCertificate,omitnil,omitempty" name:"VerificationCertificate"`
 
-	// 证书格式，不传默认PEM格式，当前仅支持PEM格式
+	// <p>证书格式，不传默认PEM格式，当前仅支持PEM格式</p>
 	Format *string `json:"Format,omitnil,omitempty" name:"Format"`
 
-	// 证书状态，不传默认ACTIVE状态
-	//     ACTIVE：激活
-	//     INACTIVE：未激活
+	// <p>证书状态，不传默认ACTIVE状态<br>    ACTIVE：激活<br>    INACTIVE：未激活</p>
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
 }
 
@@ -6311,10 +7093,10 @@ func (r *RegisterCaCertificateRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type RegisterCaCertificateResponseParams struct {
-	// mqtt实例ID
+	// <p>mqtt实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// ca 证书的序列号
+	// <p>ca 证书的序列号</p>
 	CaSn *string `json:"CaSn,omitnil,omitempty" name:"CaSn"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。

@@ -112,7 +112,7 @@ resource "tencentcloud_waf_custom_rule" "example" {
 
 Import
 
-waf custom rule can be imported using the id, e.g.
+waf custom rule can be imported using the domain#ruleId, e.g.
 
 ```
 terraform import tencentcloud_waf_custom_rule.example test.com#1100310609

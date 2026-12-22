@@ -1,0 +1,1412 @@
+package alb
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	albv20251030 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
+
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/fw"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
+)
+
+var (
+	_ resource.ResourceWithConfigure   = &AlbLoadBalancerResource{}
+	_ resource.ResourceWithImportState = &AlbLoadBalancerResource{}
+)
+
+// defaultAlbLoadBalancerAsyncTimeout is the built-in maximum duration to wait
+// for an asynchronous load balancer task when the user does not override it
+// through the `timeouts` block, e.g. `timeouts { create = "20m" }`.
+const defaultAlbLoadBalancerAsyncTimeout = 15 * time.Minute
+
+// NewAlbLoadBalancerResource is the factory referenced by
+// tencentcloud/framework/registry.go to register this resource.
+func NewAlbLoadBalancerResource() resource.Resource {
+	return &AlbLoadBalancerResource{}
+}
+
+// AlbLoadBalancerResource implements resource.Resource for
+// tencentcloud_alb_load_balancer.
+//
+// Every application load balancer write API (create / attributes / address
+// type / modification protection / security groups / delete) is asynchronous
+// and returns no task id, so each write is followed by an instance status poll
+// through DescribeLoadBalancerDetail.
+type AlbLoadBalancerResource struct {
+	fw.ResourceWithConfigure
+	fw.WithImportByID
+}
+
+// AlbLoadBalancerZoneMappingModel maps one element of the zone_mappings set.
+type AlbLoadBalancerZoneMappingModel struct {
+	SubnetId types.String `tfsdk:"subnet_id"`
+	ZoneId   types.String `tfsdk:"zone_id"`
+}
+
+// AlbLoadBalancerTagModel maps one element of the tags set.
+type AlbLoadBalancerTagModel struct {
+	TagKey   types.String `tfsdk:"tag_key"`
+	TagValue types.String `tfsdk:"tag_value"`
+}
+
+// AlbLoadBalancerBillingConfigModel maps the load_balancer_billing_config
+// object.
+type AlbLoadBalancerBillingConfigModel struct {
+	ChargeType         types.String `tfsdk:"charge_type"`
+	BandwidthPackageId types.String `tfsdk:"bandwidth_package_id"`
+}
+
+// AlbLoadBalancerDeletionProtectionModel maps the deletion_protection object.
+type AlbLoadBalancerDeletionProtectionModel struct {
+	DeletionProtectionEnabled types.Bool   `tfsdk:"deletion_protection_enabled"`
+	Reason                    types.String `tfsdk:"reason"`
+}
+
+// AlbLoadBalancerModificationProtectionModel maps the modification_protection
+// object.
+type AlbLoadBalancerModificationProtectionModel struct {
+	ModificationProtectionEnabled types.Bool   `tfsdk:"modification_protection_enabled"`
+	OperatorUin                   types.String `tfsdk:"operator_uin"`
+	Reason                        types.String `tfsdk:"reason"`
+}
+
+// AlbLoadBalancerResourceModel maps the schema attributes; each attribute
+// appears exactly once.
+type AlbLoadBalancerResourceModel struct {
+	Id                        types.String           `tfsdk:"id"`
+	Timeouts                  resourcetimeouts.Value `tfsdk:"timeouts"`
+	AddressType               types.String           `tfsdk:"address_type"`
+	LoadBalancerBillingConfig types.Object           `tfsdk:"load_balancer_billing_config"`
+	VpcId                     types.String           `tfsdk:"vpc_id"`
+	ZoneMappings              types.Set              `tfsdk:"zone_mappings"`
+	AddressIpVersion          types.String           `tfsdk:"address_ip_version"`
+	DeletionProtection        types.Object           `tfsdk:"deletion_protection"`
+	InternetAddressType       types.String           `tfsdk:"internet_address_type"`
+	LoadBalancerName          types.String           `tfsdk:"load_balancer_name"`
+	Tags                      types.Set              `tfsdk:"tags"`
+	ModificationProtection    types.Object           `tfsdk:"modification_protection"`
+	SecurityGroupIds          types.List             `tfsdk:"security_group_ids"`
+}
+
+func (r *AlbLoadBalancerResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = "tencentcloud_alb_load_balancer"
+}
+
+func (r *AlbLoadBalancerResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	resp.Schema = schema.Schema{
+		Description: "Provides a resource to manage an application load balancer instance.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:    true,
+				Description: "ID of the load balancer instance, in the format of alb- followed by 8 alphanumeric characters.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"address_type": schema.StringAttribute{
+				Required:    true,
+				Description: "Address type of the application load balancer. Valid values: `Internet` (the load balancer has a public IP address and the DNS domain name resolves to the public IP, so it can be accessed from the public network) and `Intranet` (the load balancer only has a private IP address and the DNS domain name resolves to the private IP, so it can only be accessed from the internal network of the VPC where the load balancer resides). Changed in place through ModifyLoadBalancerAddressType.",
+			},
+			"load_balancer_billing_config": schema.SingleNestedAttribute{
+				Required:    true,
+				Description: "Billing configuration of the application load balancer instance.",
+				Attributes: map[string]schema.Attribute{
+					"charge_type": schema.StringAttribute{
+						Required:    true,
+						Description: "Billing type of the instance. Valid value: `POSTPAID_BY_HOUR` (pay as you go). Note: this field may return null, indicating that no valid value can be obtained.",
+					},
+					"bandwidth_package_id": schema.StringAttribute{
+						Optional:    true,
+						Description: "ID of the bandwidth package.",
+					},
+				},
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.RequiresReplace(),
+				},
+			},
+			"vpc_id": schema.StringAttribute{
+				Required:    true,
+				Description: "ID of the private network. Changing it forces recreation.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
+			},
+			"zone_mappings": schema.SetNestedAttribute{
+				Required:    true,
+				Description: "List of availability zone and private network subnet mappings. Up to 10 availability zones are supported. If the current region supports 2 or more availability zones, at least 2 availability zones must be added. No API can change the availability zones of an existing instance, so changing this attribute forces recreation.",
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"subnet_id": schema.StringAttribute{
+							Required:    true,
+							Description: "ID of the subnet. Note: this field may return null, indicating that no valid value can be obtained.",
+						},
+						"zone_id": schema.StringAttribute{
+							Required:    true,
+							Description: "ID of the availability zone. Up to 10 availability zones are supported. If the current region supports 2 or more availability zones, at least 2 availability zones must be added. The information of an availability zone ID can be obtained through the DescribeZones API. Note: this field may return null, indicating that no valid value can be obtained.",
+						},
+					},
+				},
+				PlanModifiers: []planmodifier.Set{
+					setplanmodifier.RequiresReplace(),
+				},
+			},
+			"address_ip_version": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "IP address version. Valid values: `IPv4` and `IPv6`. Changing it forces recreation.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"deletion_protection": schema.SingleNestedAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Deletion protection configuration.",
+				Attributes: map[string]schema.Attribute{
+					"deletion_protection_enabled": schema.BoolAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Whether to enable deletion protection. Once enabled, the instance is protected from accidental deletion. `true`: enable deletion protection; `false`: disable deletion protection.",
+					},
+					"reason": schema.StringAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Reason description for enabling deletion protection. Length: 1~255 characters. It must be composed of Chinese and harmless strings, and may contain Chinese characters, letters, digits, hyphens (-), slashes (/), periods (.) and underscores (_).",
+						Validators: []validator.String{
+							albLoadBalancerNonEmptyReasonValidator{},
+						},
+					},
+				},
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"internet_address_type": schema.StringAttribute{
+				Optional:    true,
+				Description: "EIP address type. Valid values: `EIP` (regular elastic public IP), `AntiDDoSEIP` (Anti-DDoS EIP), `AnycastEIP` (accelerated EIP), `HighQualityEIP` (premium IP, only supported in Singapore and Chinese Hong Kong) and `ResidentialEIP` (native IP). It defaults to `EIP` when not passed. Changing it forces recreation.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
+			},
+			"load_balancer_name": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Name of the application load balancer instance. Length: 1~80 characters. It may contain Chinese characters, letters, digits, hyphens (-), slashes (/), periods (.) and underscores (_). Changed in place through ModifyLoadBalancerAttributes.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"tags": schema.SetNestedAttribute{
+				Optional:    true,
+				Description: "Tags. Changing them forces recreation.",
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"tag_key": schema.StringAttribute{
+							Required:    true,
+							Description: "Key of the tag.",
+						},
+						"tag_value": schema.StringAttribute{
+							Required:    true,
+							Description: "Value of the tag.",
+						},
+					},
+				},
+				PlanModifiers: []planmodifier.Set{
+					setplanmodifier.RequiresReplace(),
+				},
+			},
+			"modification_protection": schema.SingleNestedAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Modification protection settings. Changed in place through ModifyLoadBalancerModificationProtection.",
+				Attributes: map[string]schema.Attribute{
+					"modification_protection_enabled": schema.BoolAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Whether to enable modification protection. Once enabled, the instance is protected from accidental modification or deletion. `true`: enable modification protection; `false`: disable modification protection.",
+					},
+					"operator_uin": schema.StringAttribute{
+						Computed:    true,
+						Description: "UIN of the operator that enabled the modification protection.",
+					},
+					"reason": schema.StringAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Reason description for enabling modification protection. Length: 1~255 characters. It must be composed of Chinese and harmless strings, and may contain Chinese characters, letters, digits, hyphens (-), slashes (/), periods (.) and underscores (_).",
+						Validators: []validator.String{
+							albLoadBalancerNonEmptyReasonValidator{},
+						},
+					},
+				},
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"security_group_ids": schema.ListAttribute{
+				Optional:    true,
+				Computed:    true,
+				ElementType: types.StringType,
+				Description: "IDs of the security groups bound to the application load balancer instance. The order is significant: security groups are matched from top to bottom by priority, so this is an ordered list. Changed in place through SetLoadBalancerSecurityGroups.",
+				PlanModifiers: []planmodifier.List{
+					listplanmodifier.UseStateForUnknown(),
+				},
+			},
+		},
+		Blocks: map[string]schema.Block{
+			"timeouts": albLoadBalancerTimeoutsBlock(ctx),
+		},
+	}
+}
+
+// albLoadBalancerTimeoutsBlock builds the `timeouts` block from the official
+// terraform-plugin-framework-timeouts module. Every load balancer write API is
+// asynchronous, so the create, update and delete stages are all configurable.
+func albLoadBalancerTimeoutsBlock(ctx context.Context) schema.Block {
+	block := resourcetimeouts.Block(ctx, resourcetimeouts.Opts{
+		Create:            true,
+		Update:            true,
+		Delete:            true,
+		CreateDescription: "A string that can be parsed as a duration (https://pkg.go.dev/time#ParseDuration), e.g. `20m`. It limits how long to wait for the asynchronous creation task. Default is `15m`.",
+		UpdateDescription: "A string that can be parsed as a duration (https://pkg.go.dev/time#ParseDuration), e.g. `20m`. It limits how long to wait for the asynchronous update task. Default is `15m`.",
+		DeleteDescription: "A string that can be parsed as a duration (https://pkg.go.dev/time#ParseDuration), e.g. `20m`. It limits how long to wait for the asynchronous deletion task. Default is `15m`.",
+	})
+
+	if nested, ok := block.(schema.SingleNestedBlock); ok {
+		nested.Description = "The timeouts block allows you to specify the timeout for the create/update/delete operations."
+		return nested
+	}
+
+	return block
+}
+
+// Create handles `terraform apply` for new resources.
+func (r *AlbLoadBalancerResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan AlbLoadBalancerResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	timeout, timeoutDiags := plan.Timeouts.Create(ctx, defaultAlbLoadBalancerAsyncTimeout)
+	resp.Diagnostics.Append(timeoutDiags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	createLoadBalancerRequest := albv20251030.NewCreateLoadBalancerRequest()
+	createLoadBalancerRequest.AddressType = plan.AddressType.ValueStringPointer()
+	createLoadBalancerRequest.LoadBalancerBillingConfig = expandAlbLoadBalancerBillingConfig(ctx, plan.LoadBalancerBillingConfig, &resp.Diagnostics)
+	createLoadBalancerRequest.VpcId = plan.VpcId.ValueStringPointer()
+	createLoadBalancerRequest.ZoneMappings = expandAlbLoadBalancerZoneMappings(ctx, plan.ZoneMappings, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if !plan.AddressIpVersion.IsNull() && !plan.AddressIpVersion.IsUnknown() {
+		createLoadBalancerRequest.AddressIpVersion = plan.AddressIpVersion.ValueStringPointer()
+	}
+
+	if !plan.InternetAddressType.IsNull() && !plan.InternetAddressType.IsUnknown() {
+		createLoadBalancerRequest.InternetAddressType = plan.InternetAddressType.ValueStringPointer()
+	}
+
+	if !plan.LoadBalancerName.IsNull() && !plan.LoadBalancerName.IsUnknown() {
+		createLoadBalancerRequest.LoadBalancerName = plan.LoadBalancerName.ValueStringPointer()
+	}
+
+	if !plan.DeletionProtection.IsNull() && !plan.DeletionProtection.IsUnknown() {
+		createLoadBalancerRequest.DeleteProtection = expandAlbLoadBalancerDeletionProtection(ctx, plan.DeletionProtection, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+	}
+
+	createLoadBalancerRequest.Tags = expandAlbLoadBalancerTags(ctx, plan.Tags, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// The idempotency token is generated internally: it is fixed once per
+	// apply, so a retried CreateLoadBalancer call inside the retry loop cannot
+	// create the same load balancer twice.
+	createLoadBalancerRequest.ClientToken = fwHelper.String(fwHelper.BuildUUID())
+
+	service := NewAlbService(r.Client())
+
+	loadBalancerId, err := service.CreateLoadBalancer(ctx, createLoadBalancerRequest)
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Error creating ALB load balancer",
+			fmt.Sprintf("CreateLoadBalancer failed: %v", err),
+		)
+
+		return
+	}
+
+	if loadBalancerId == "" {
+		resp.Diagnostics.AddError(
+			"Error creating ALB load balancer",
+			"CreateLoadBalancer returned an empty load balancer id.",
+		)
+
+		return
+	}
+
+	plan.Id = types.StringValue(loadBalancerId)
+
+	// Persist the identity before waiting so a failed or timed-out wait still
+	// leaves a destroyable load balancer in state. The persisted copy has its
+	// unknown computed values normalized to null (state can never hold an
+	// unknown); the plan itself keeps them unknown so the read-back below can
+	// adopt the cloud answer for exactly those attributes.
+	persisted := plan
+	normalizeAlbLoadBalancerComputedUnknowns(&persisted)
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &persisted)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
+		resp.Diagnostics.AddError(
+			"Error waiting for ALB load balancer creation",
+			fmt.Sprintf("load balancer %s creation wait failed: %v", loadBalancerId, err),
+		)
+
+		return
+	}
+
+	// CreateLoadBalancer carries neither the modification protection nor the
+	// security groups, so both are applied right after the instance became
+	// active, each through its own dedicated API.
+	if !plan.ModificationProtection.IsNull() && !plan.ModificationProtection.IsUnknown() {
+		modifyLoadBalancerModificationProtectionRequest := albv20251030.NewModifyLoadBalancerModificationProtectionRequest()
+		modifyLoadBalancerModificationProtectionRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+
+		var protection AlbLoadBalancerModificationProtectionModel
+		resp.Diagnostics.Append(plan.ModificationProtection.As(ctx, &protection, basetypes.ObjectAsOptions{})...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		modifyLoadBalancerModificationProtectionRequest.ModificationProtectionEnabled = fwHelper.BoolPointerFromValue(protection.ModificationProtectionEnabled)
+		// The API requires 1~255 characters: an empty reason is not sent so the
+		// cloud keeps the current one instead of rejecting the request.
+		modifyLoadBalancerModificationProtectionRequest.Reason = albLoadBalancerReasonPointer(protection.Reason)
+
+		if err := service.ModifyLoadBalancerModificationProtection(ctx, modifyLoadBalancerModificationProtectionRequest); err != nil {
+			resp.Diagnostics.AddError(
+				"Error enabling ALB load balancer modification protection",
+				fmt.Sprintf("ModifyLoadBalancerModificationProtection failed: %v", err),
+			)
+
+			return
+		}
+
+		if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
+			resp.Diagnostics.AddError(
+				"Error waiting for ALB load balancer modification protection",
+				fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
+			)
+
+			return
+		}
+	}
+
+	if !plan.SecurityGroupIds.IsNull() && !plan.SecurityGroupIds.IsUnknown() {
+		securityGroups := fwHelper.PointersFromList[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		// An explicitly empty set means "bind nothing": the create API already
+		// starts without security groups, and SetLoadBalancerSecurityGroups
+		// requires a non-empty list, so the call is skipped instead of sending
+		// an invalid request.
+		if len(securityGroups) > 0 {
+			setLoadBalancerSecurityGroupsRequest := albv20251030.NewSetLoadBalancerSecurityGroupsRequest()
+			setLoadBalancerSecurityGroupsRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+			setLoadBalancerSecurityGroupsRequest.SecurityGroups = securityGroups
+
+			if err := service.SetLoadBalancerSecurityGroups(ctx, setLoadBalancerSecurityGroupsRequest); err != nil {
+				resp.Diagnostics.AddError(
+					"Error setting ALB load balancer security groups",
+					fmt.Sprintf("SetLoadBalancerSecurityGroups failed: %v", err),
+				)
+
+				return
+			}
+
+			if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
+				resp.Diagnostics.AddError(
+					"Error waiting for ALB load balancer security groups",
+					fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
+				)
+				return
+			}
+		}
+	}
+
+	detail, err := service.DescribeLoadBalancerDetail(ctx, newAlbLoadBalancerDetailRequest(loadBalancerId))
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading ALB load balancer after create", err.Error())
+		return
+	}
+
+	// The apply read-back keeps every value the plan already knows and only
+	// adopts the cloud answer for the attributes that were unknown at plan
+	// time, so the persisted state always matches the plan.
+	resp.Diagnostics.Append(applyAlbLoadBalancerCloudValues(ctx, &plan, detail)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// Read handles `terraform refresh` and post-apply state refresh.
+func (r *AlbLoadBalancerResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state AlbLoadBalancerResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	loadBalancerId := state.Id.ValueString()
+
+	service := NewAlbService(r.Client())
+
+	detail, err := service.DescribeLoadBalancerDetail(ctx, newAlbLoadBalancerDetailRequest(loadBalancerId))
+	if err != nil {
+		// A confirmed absent load balancer is dropped from state so that
+		// Terraform plans a recreation.
+		if errors.Is(err, fwHelper.ErrNotFound) {
+			resp.Diagnostics.AddWarning(
+				"Resource not found",
+				fmt.Sprintf("ALB load balancer %s not found, removing from state.", loadBalancerId),
+			)
+
+			resp.State.RemoveResource(ctx)
+			return
+		}
+
+		resp.Diagnostics.AddError("Error reading ALB load balancer", err.Error())
+		return
+	}
+
+	resp.Diagnostics.Append(refreshAlbLoadBalancerModel(ctx, &state, detail)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+}
+
+// Update handles in-place modifications. Each update API is called only when
+// an attribute it is responsible for changed; the read-back always runs.
+func (r *AlbLoadBalancerResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan AlbLoadBalancerResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var state AlbLoadBalancerResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	loadBalancerId := state.Id.ValueString()
+
+	service := NewAlbService(r.Client())
+
+	attributesChanged := !plan.LoadBalancerName.Equal(state.LoadBalancerName) ||
+		!plan.DeletionProtection.Equal(state.DeletionProtection)
+	if attributesChanged {
+		timeout, timeoutDiags := plan.Timeouts.Update(ctx, defaultAlbLoadBalancerAsyncTimeout)
+		resp.Diagnostics.Append(timeoutDiags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		modifyLoadBalancerAttributesRequest := albv20251030.NewModifyLoadBalancerAttributesRequest()
+		modifyLoadBalancerAttributesRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+		modifyLoadBalancerAttributesRequest.LoadBalancerName = fwHelper.StringPointerFromValue(plan.LoadBalancerName)
+		modifyLoadBalancerAttributesRequest.ClientToken = fwHelper.String(fwHelper.BuildUUID())
+
+		if !plan.DeletionProtection.IsNull() && !plan.DeletionProtection.IsUnknown() {
+			modifyLoadBalancerAttributesRequest.DeletionProtection = expandAlbLoadBalancerDeletionProtection(ctx, plan.DeletionProtection, &resp.Diagnostics)
+			if resp.Diagnostics.HasError() {
+				return
+			}
+		}
+
+		if err := service.ModifyLoadBalancerAttributes(ctx, modifyLoadBalancerAttributesRequest); err != nil {
+			resp.Diagnostics.AddError(
+				"Error updating ALB load balancer attributes",
+				fmt.Sprintf("ModifyLoadBalancerAttributes failed: %v", err),
+			)
+
+			return
+		}
+
+		if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
+			resp.Diagnostics.AddError(
+				"Error waiting for ALB load balancer attributes",
+				fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
+			)
+
+			return
+		}
+	}
+
+	// Only the network address type is updatable here. ModifyLoadBalancerAddressType
+	// takes the zone mappings as an accompanying parameter of that switch, and no
+	// ALB API can change the availability zones of an existing instance, so
+	// zone_mappings carries RequiresReplace and is not part of this guard.
+	addressTypeChanged := !plan.AddressType.Equal(state.AddressType)
+	if addressTypeChanged {
+		timeout, timeoutDiags := plan.Timeouts.Update(ctx, defaultAlbLoadBalancerAsyncTimeout)
+		resp.Diagnostics.Append(timeoutDiags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		modifyLoadBalancerAddressTypeRequest := albv20251030.NewModifyLoadBalancerAddressTypeRequest()
+		modifyLoadBalancerAddressTypeRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+		modifyLoadBalancerAddressTypeRequest.AddressType = plan.AddressType.ValueStringPointer()
+		// zone_mappings is only sent when it changed through the (replace-only)
+		// attribute; a pure address type switch reuses the current state value so
+		// the request keeps addressing the same subnets.
+		modifyLoadBalancerAddressTypeRequest.ZoneMappings = expandAlbLoadBalancerZoneMappings(ctx, state.ZoneMappings, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		modifyLoadBalancerAddressTypeRequest.BandwidthPackageId = albLoadBalancerBandwidthPackageId(ctx, plan.LoadBalancerBillingConfig, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		if err := service.ModifyLoadBalancerAddressType(ctx, modifyLoadBalancerAddressTypeRequest); err != nil {
+			resp.Diagnostics.AddError(
+				"Error updating ALB load balancer address type",
+				fmt.Sprintf("ModifyLoadBalancerAddressType failed: %v", err),
+			)
+
+			return
+		}
+
+		if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
+			resp.Diagnostics.AddError(
+				"Error waiting for ALB load balancer address type",
+				fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
+			)
+
+			return
+		}
+	}
+
+	protectionChanged := !plan.ModificationProtection.Equal(state.ModificationProtection)
+	if protectionChanged {
+		timeout, timeoutDiags := plan.Timeouts.Update(ctx, defaultAlbLoadBalancerAsyncTimeout)
+		resp.Diagnostics.Append(timeoutDiags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		modifyLoadBalancerModificationProtectionRequest := albv20251030.NewModifyLoadBalancerModificationProtectionRequest()
+		modifyLoadBalancerModificationProtectionRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+
+		if !plan.ModificationProtection.IsNull() && !plan.ModificationProtection.IsUnknown() {
+			var protection AlbLoadBalancerModificationProtectionModel
+			resp.Diagnostics.Append(plan.ModificationProtection.As(ctx, &protection, basetypes.ObjectAsOptions{})...)
+			if resp.Diagnostics.HasError() {
+				return
+			}
+
+			modifyLoadBalancerModificationProtectionRequest.ModificationProtectionEnabled = fwHelper.BoolPointerFromValue(protection.ModificationProtectionEnabled)
+			// The API requires 1~255 characters: an empty reason is not sent so
+			// the cloud keeps the current one instead of rejecting the request.
+			modifyLoadBalancerModificationProtectionRequest.Reason = albLoadBalancerReasonPointer(protection.Reason)
+		}
+
+		if err := service.ModifyLoadBalancerModificationProtection(ctx, modifyLoadBalancerModificationProtectionRequest); err != nil {
+			resp.Diagnostics.AddError(
+				"Error updating ALB load balancer modification protection",
+				fmt.Sprintf("ModifyLoadBalancerModificationProtection failed: %v", err),
+			)
+
+			return
+		}
+
+		if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
+			resp.Diagnostics.AddError(
+				"Error waiting for ALB load balancer modification protection",
+				fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
+			)
+
+			return
+		}
+	}
+
+	securityGroupsChanged := !plan.SecurityGroupIds.Equal(state.SecurityGroupIds)
+	if securityGroupsChanged {
+		timeout, timeoutDiags := plan.Timeouts.Update(ctx, defaultAlbLoadBalancerAsyncTimeout)
+		resp.Diagnostics.Append(timeoutDiags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		securityGroups := fwHelper.PointersFromList[string](ctx, plan.SecurityGroupIds, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		// SetLoadBalancerSecurityGroups requires a non-empty SecurityGroups
+		// list and the provider omits empty slices from the request body, so
+		// "unbind every security group" cannot be expressed through this API.
+		// Sending the request anyway would drop `SecurityGroups` entirely and
+		// fail (or silently do nothing), so it is reported instead.
+		if len(securityGroups) == 0 {
+			resp.Diagnostics.AddError(
+				"Error updating ALB load balancer security groups",
+				"SetLoadBalancerSecurityGroups requires at least one security group id, so `security_group_ids = []` cannot be applied. "+
+					"Remove the attribute from the configuration to keep the current groups, or provide a non-empty list.",
+			)
+
+			return
+		}
+
+		setLoadBalancerSecurityGroupsRequest := albv20251030.NewSetLoadBalancerSecurityGroupsRequest()
+		setLoadBalancerSecurityGroupsRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+		setLoadBalancerSecurityGroupsRequest.SecurityGroups = securityGroups
+
+		if err := service.SetLoadBalancerSecurityGroups(ctx, setLoadBalancerSecurityGroupsRequest); err != nil {
+			resp.Diagnostics.AddError(
+				"Error updating ALB load balancer security groups",
+				fmt.Sprintf("SetLoadBalancerSecurityGroups failed: %v", err),
+			)
+
+			return
+		}
+
+		if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
+			resp.Diagnostics.AddError(
+				"Error waiting for ALB load balancer security groups",
+				fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
+			)
+
+			return
+		}
+	}
+
+	detail, err := service.DescribeLoadBalancerDetail(ctx, newAlbLoadBalancerDetailRequest(loadBalancerId))
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading ALB load balancer after update", err.Error())
+		return
+	}
+
+	plan.Id = state.Id
+	resp.Diagnostics.Append(applyAlbLoadBalancerCloudValues(ctx, &plan, detail)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// Delete handles resource deletion.
+func (r *AlbLoadBalancerResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state AlbLoadBalancerResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	loadBalancerId := state.Id.ValueString()
+
+	timeout, timeoutDiags := state.Timeouts.Delete(ctx, defaultAlbLoadBalancerAsyncTimeout)
+	resp.Diagnostics.Append(timeoutDiags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	deleteLoadBalancersRequest := albv20251030.NewDeleteLoadBalancersRequest()
+	deleteLoadBalancersRequest.LoadBalancerIds = []*string{fwHelper.String(loadBalancerId)}
+	deleteLoadBalancersRequest.ClientToken = fwHelper.String(fwHelper.BuildUUID())
+
+	service := NewAlbService(r.Client())
+
+	if err := service.DeleteLoadBalancers(ctx, deleteLoadBalancersRequest); err != nil {
+		resp.Diagnostics.AddError(
+			"Error deleting ALB load balancer",
+			fmt.Sprintf("DeleteLoadBalancers failed: %v", err),
+		)
+
+		return
+	}
+
+	if err := service.WaitLoadBalancerDeleted(ctx, loadBalancerId, timeout); err != nil {
+		resp.Diagnostics.AddError(
+			"Error waiting for ALB load balancer deletion",
+			fmt.Sprintf("load balancer %s deletion wait failed: %v", loadBalancerId, err),
+		)
+
+		return
+	}
+}
+
+// newAlbLoadBalancerDetailRequest builds the exact-lookup describe request.
+func newAlbLoadBalancerDetailRequest(loadBalancerId string) *albv20251030.DescribeLoadBalancerDetailRequest {
+	request := albv20251030.NewDescribeLoadBalancerDetailRequest()
+	request.LoadBalancerId = fwHelper.String(loadBalancerId)
+
+	return request
+}
+
+// normalizeAlbLoadBalancerAddressType maps the address type reported by
+// DescribeLoadBalancerDetail onto the value the write APIs accept.
+// DescribeLoadBalancerDetail documents the read-back forms `Internet/Public`
+// and `Intranet/Internal` while CreateLoadBalancer and
+// ModifyLoadBalancerAddressType only accept `Internet` and `Intranet`, so the
+// "/Public" and "/Internal" suffix is stripped before the value is written to
+// state. Real drift (public vs private) stays visible.
+func normalizeAlbLoadBalancerAddressType(addressType *string) *string {
+	if addressType == nil {
+		return nil
+	}
+
+	value := *addressType
+	if index := strings.Index(value, "/"); index >= 0 {
+		value = value[:index]
+	}
+
+	return &value
+}
+
+// applyAlbLoadBalancerCloudValues merges the cloud answer into a model that is
+// about to be persisted after an apply. Attributes whose plan value is already
+// known keep that value verbatim (the plan-equality invariant of the apply
+// read-back); only attributes that were unknown at plan time adopt the cloud
+// answer, so no unknown value can leak into the state. Drift is reported by
+// Read instead.
+func applyAlbLoadBalancerCloudValues(ctx context.Context, m *AlbLoadBalancerResourceModel, detail *albv20251030.LoadBalancerDetail) diag.Diagnostics {
+	var diags diag.Diagnostics
+
+	if detail == nil {
+		return diags
+	}
+
+	if detail.LoadBalancerId != nil && *detail.LoadBalancerId != "" {
+		m.Id = types.StringValue(*detail.LoadBalancerId)
+	}
+
+	if m.AddressType.IsUnknown() {
+		m.AddressType = fwHelper.StringPointerValueOrNull(normalizeAlbLoadBalancerAddressType(detail.AddressType))
+	}
+
+	if m.AddressIpVersion.IsUnknown() {
+		m.AddressIpVersion = fwHelper.StringPointerValueOrNull(detail.AddressIpVersion)
+	}
+
+	if m.LoadBalancerName.IsUnknown() {
+		m.LoadBalancerName = fwHelper.StringPointerValueOrNull(detail.LoadBalancerName)
+	}
+
+	if m.VpcId.IsUnknown() {
+		m.VpcId = fwHelper.StringPointerValueOrNull(detail.VpcId)
+	}
+
+	if m.SecurityGroupIds.IsUnknown() {
+		m.SecurityGroupIds = fwHelper.ListFromPointers(ctx, types.StringType, detail.SecurityGroupIds, &diags)
+	}
+
+	m.DeletionProtection = applyAlbLoadBalancerDeletionProtection(ctx, m.DeletionProtection, detail.DeletionProtection, &diags)
+	m.ModificationProtection = applyAlbLoadBalancerModificationProtection(ctx, m.ModificationProtection, detail.ModificationProtection, &diags)
+
+	return diags
+}
+
+// refreshAlbLoadBalancerModel copies the cloud-side values into the model
+// during a Read refresh. User-configurable attributes keep the previous value
+// when the cloud omits them, while the purely computed ones record the
+// truthful cloud value.
+func refreshAlbLoadBalancerModel(ctx context.Context, m *AlbLoadBalancerResourceModel, detail *albv20251030.LoadBalancerDetail) diag.Diagnostics {
+	var diags diag.Diagnostics
+
+	if detail == nil {
+		return diags
+	}
+
+	if detail.LoadBalancerId != nil && *detail.LoadBalancerId != "" {
+		m.Id = types.StringValue(*detail.LoadBalancerId)
+	}
+
+	m.AddressType = fwHelper.StringValueOrPrev(normalizeAlbLoadBalancerAddressType(detail.AddressType), m.AddressType)
+	m.AddressIpVersion = fwHelper.StringValueOrPrev(detail.AddressIpVersion, m.AddressIpVersion)
+	m.LoadBalancerName = fwHelper.StringValueOrPrev(detail.LoadBalancerName, m.LoadBalancerName)
+	m.VpcId = fwHelper.StringValueOrPrev(detail.VpcId, m.VpcId)
+
+	m.LoadBalancerBillingConfig = flattenAlbLoadBalancerBillingConfig(detail.LoadBalancerBillingConfig, m.LoadBalancerBillingConfig, &diags)
+	m.ZoneMappings = flattenAlbLoadBalancerZoneMappings(ctx, detail.ZoneMappings, m.ZoneMappings, &diags)
+	m.Tags = flattenAlbLoadBalancerTags(ctx, detail.Tags, m.Tags, &diags)
+	m.SecurityGroupIds = fwHelper.ListFromPointersOrPrev(ctx, types.StringType, detail.SecurityGroupIds, m.SecurityGroupIds, &diags)
+	m.DeletionProtection = flattenAlbLoadBalancerDeletionProtection(detail.DeletionProtection, m.DeletionProtection, &diags)
+	m.ModificationProtection = flattenAlbLoadBalancerModificationProtection(detail.ModificationProtection, m.ModificationProtection, &diags)
+
+	return diags
+}
+
+// normalizeAlbLoadBalancerComputedUnknowns rewrites unknown computed
+// attributes to null so the model can be persisted into state before the
+// read-back fills them with the cloud-side values.
+func normalizeAlbLoadBalancerComputedUnknowns(m *AlbLoadBalancerResourceModel) {
+	if m.DeletionProtection.IsUnknown() {
+		m.DeletionProtection = types.ObjectNull(albLoadBalancerDeletionProtectionAttrTypes())
+	}
+
+	if m.ModificationProtection.IsUnknown() {
+		m.ModificationProtection = types.ObjectNull(albLoadBalancerModificationProtectionAttrTypes())
+	}
+
+	if m.SecurityGroupIds.IsUnknown() {
+		m.SecurityGroupIds = types.ListNull(types.StringType)
+	}
+}
+
+// albLoadBalancerZoneMappingAttrTypes mirrors the element type of
+// zone_mappings.
+func albLoadBalancerZoneMappingAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"subnet_id": types.StringType,
+		"zone_id":   types.StringType,
+	}
+}
+
+// albLoadBalancerTagAttrTypes mirrors the element type of tags.
+func albLoadBalancerTagAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"tag_key":   types.StringType,
+		"tag_value": types.StringType,
+	}
+}
+
+// albLoadBalancerBillingConfigAttrTypes mirrors the load_balancer_billing_config
+// object type.
+func albLoadBalancerBillingConfigAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"charge_type":          types.StringType,
+		"bandwidth_package_id": types.StringType,
+	}
+}
+
+// albLoadBalancerDeletionProtectionAttrTypes mirrors the deletion_protection
+// object type.
+func albLoadBalancerDeletionProtectionAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"deletion_protection_enabled": types.BoolType,
+		"reason":                      types.StringType,
+	}
+}
+
+// albLoadBalancerModificationProtectionAttrTypes mirrors the
+// modification_protection object type.
+func albLoadBalancerModificationProtectionAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"modification_protection_enabled": types.BoolType,
+		"operator_uin":                    types.StringType,
+		"reason":                          types.StringType,
+	}
+}
+
+// expandAlbLoadBalancerBillingConfig converts the billing configuration model
+// into the SDK request object.
+func expandAlbLoadBalancerBillingConfig(ctx context.Context, v types.Object, diags *diag.Diagnostics) *albv20251030.LoadBalancerBillingConfig {
+	if v.IsNull() || v.IsUnknown() {
+		return nil
+	}
+
+	var model AlbLoadBalancerBillingConfigModel
+	diags.Append(v.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return nil
+	}
+
+	billingConfig := &albv20251030.LoadBalancerBillingConfig{}
+	if !model.ChargeType.IsNull() && !model.ChargeType.IsUnknown() {
+		billingConfig.ChargeType = model.ChargeType.ValueStringPointer()
+	}
+
+	if !model.BandwidthPackageId.IsNull() && !model.BandwidthPackageId.IsUnknown() {
+		billingConfig.BandwidthPackageId = model.BandwidthPackageId.ValueStringPointer()
+	}
+
+	return billingConfig
+}
+
+// albLoadBalancerBandwidthPackageId extracts the bandwidth package id from the
+// billing configuration model (it addresses the shared bandwidth package the
+// address type modification must reuse).
+func albLoadBalancerBandwidthPackageId(ctx context.Context, v types.Object, diags *diag.Diagnostics) *string {
+	if v.IsNull() || v.IsUnknown() {
+		return nil
+	}
+
+	var model AlbLoadBalancerBillingConfigModel
+	diags.Append(v.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return nil
+	}
+
+	return fwHelper.StringPointerFromValue(model.BandwidthPackageId)
+}
+
+// expandAlbLoadBalancerZoneMappings converts the zone mapping set into the SDK
+// request list.
+func expandAlbLoadBalancerZoneMappings(ctx context.Context, v types.Set, diags *diag.Diagnostics) []*albv20251030.ZoneMappingsItem {
+	if v.IsNull() || v.IsUnknown() {
+		return nil
+	}
+
+	var models []AlbLoadBalancerZoneMappingModel
+	diags.Append(v.ElementsAs(ctx, &models, false)...)
+	if diags.HasError() {
+		return nil
+	}
+
+	items := make([]*albv20251030.ZoneMappingsItem, 0, len(models))
+	for _, model := range models {
+		item := &albv20251030.ZoneMappingsItem{}
+		if !model.SubnetId.IsNull() && !model.SubnetId.IsUnknown() {
+			item.SubnetId = model.SubnetId.ValueStringPointer()
+		}
+
+		if !model.ZoneId.IsNull() && !model.ZoneId.IsUnknown() {
+			item.ZoneId = model.ZoneId.ValueStringPointer()
+		}
+
+		items = append(items, item)
+	}
+
+	return items
+}
+
+// expandAlbLoadBalancerTags converts the tag set into the SDK request list.
+func expandAlbLoadBalancerTags(ctx context.Context, v types.Set, diags *diag.Diagnostics) []*albv20251030.TagInfo {
+	if v.IsNull() || v.IsUnknown() {
+		return nil
+	}
+
+	var models []AlbLoadBalancerTagModel
+	diags.Append(v.ElementsAs(ctx, &models, false)...)
+	if diags.HasError() {
+		return nil
+	}
+
+	items := make([]*albv20251030.TagInfo, 0, len(models))
+	for _, model := range models {
+		item := &albv20251030.TagInfo{}
+		if !model.TagKey.IsNull() && !model.TagKey.IsUnknown() {
+			item.TagKey = model.TagKey.ValueStringPointer()
+		}
+
+		if !model.TagValue.IsNull() && !model.TagValue.IsUnknown() {
+			item.TagValue = model.TagValue.ValueStringPointer()
+		}
+
+		items = append(items, item)
+	}
+
+	return items
+}
+
+// expandAlbLoadBalancerDeletionProtection converts the deletion protection
+// model into the SDK request object.
+func expandAlbLoadBalancerDeletionProtection(ctx context.Context, v types.Object, diags *diag.Diagnostics) *albv20251030.DeletionProtectionConfig {
+	if v.IsNull() || v.IsUnknown() {
+		return nil
+	}
+
+	var model AlbLoadBalancerDeletionProtectionModel
+	diags.Append(v.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return nil
+	}
+
+	deletionProtection := &albv20251030.DeletionProtectionConfig{}
+	if !model.DeletionProtectionEnabled.IsNull() && !model.DeletionProtectionEnabled.IsUnknown() {
+		deletionProtection.DeletionProtectionEnabled = model.DeletionProtectionEnabled.ValueBoolPointer()
+	}
+
+	// The API requires 1~255 characters, so an empty string (what a cleared
+	// Optional+Computed attribute resolves to) must not be sent: it would be
+	// rejected by the cloud. Leaving the field unset keeps the current reason.
+	if !model.Reason.IsNull() && !model.Reason.IsUnknown() && model.Reason.ValueString() != "" {
+		deletionProtection.Reason = model.Reason.ValueStringPointer()
+	}
+
+	return deletionProtection
+}
+
+// flattenAlbLoadBalancerBillingConfig converts the cloud answer into the model
+// object, keeping the previous value when the cloud omits the object.
+//
+// The API answers the unused `BandwidthPackageId` with an empty string (its
+// pointer is non-nil), which is not a business value: it is normalized to null
+// so a configuration that leaves the field unset is not reported as drift.
+// Keeping the empty string would differ from the null configuration on every
+// plan, and since the whole object is protected by
+// objectplanmodifier.RequiresReplace that difference would force an endless
+// replacement.
+func flattenAlbLoadBalancerBillingConfig(cloud *albv20251030.LoadBalancerBillingConfig, prev types.Object, diags *diag.Diagnostics) types.Object {
+	if cloud == nil {
+		return prev
+	}
+
+	bandwidthPackageId := types.StringNull()
+	if cloud.BandwidthPackageId != nil && *cloud.BandwidthPackageId != "" {
+		bandwidthPackageId = types.StringValue(*cloud.BandwidthPackageId)
+	}
+
+	value, d := types.ObjectValue(albLoadBalancerBillingConfigAttrTypes(), map[string]attr.Value{
+		"charge_type":          fwHelper.StringPointerValueOrNull(cloud.ChargeType),
+		"bandwidth_package_id": bandwidthPackageId,
+	})
+	diags.Append(d...)
+
+	return value
+}
+
+// flattenAlbLoadBalancerZoneMappings converts the cloud answer into the
+// zone_mappings set, keeping the previous value when the cloud omits the list.
+func flattenAlbLoadBalancerZoneMappings(ctx context.Context, cloud []*albv20251030.ZoneMappingInfo, prev types.Set, diags *diag.Diagnostics) types.Set {
+	if cloud == nil {
+		return prev
+	}
+
+	models := make([]AlbLoadBalancerZoneMappingModel, 0, len(cloud))
+	for _, item := range cloud {
+		if item == nil {
+			continue
+		}
+
+		models = append(models, AlbLoadBalancerZoneMappingModel{
+			SubnetId: fwHelper.StringPointerValueOrNull(item.SubnetId),
+			ZoneId:   fwHelper.StringPointerValueOrNull(item.ZoneId),
+		})
+	}
+
+	elemType := types.ObjectType{AttrTypes: albLoadBalancerZoneMappingAttrTypes()}
+	value, d := types.SetValueFrom(ctx, elemType, models)
+	diags.Append(d...)
+	if d.HasError() {
+		return prev
+	}
+
+	return value
+}
+
+// flattenAlbLoadBalancerTags converts the cloud answer into the tags set,
+// keeping the previous value when the cloud omits the list.
+func flattenAlbLoadBalancerTags(ctx context.Context, cloud []*albv20251030.TagInfo, prev types.Set, diags *diag.Diagnostics) types.Set {
+	if cloud == nil {
+		return prev
+	}
+
+	models := make([]AlbLoadBalancerTagModel, 0, len(cloud))
+	for _, item := range cloud {
+		if item == nil {
+			continue
+		}
+
+		models = append(models, AlbLoadBalancerTagModel{
+			TagKey:   fwHelper.StringPointerValueOrNull(item.TagKey),
+			TagValue: fwHelper.StringPointerValueOrNull(item.TagValue),
+		})
+	}
+
+	elemType := types.ObjectType{AttrTypes: albLoadBalancerTagAttrTypes()}
+	if len(models) == 0 && (prev.IsNull() || prev.IsUnknown()) {
+		return types.SetNull(elemType)
+	}
+
+	value, d := types.SetValueFrom(ctx, elemType, models)
+	diags.Append(d...)
+	if d.HasError() {
+		return prev
+	}
+
+	return value
+}
+
+// flattenAlbLoadBalancerDeletionProtection converts the cloud answer into the
+// deletion_protection object, keeping the previous value when the cloud omits
+// the object.
+//
+// `reason` is user-configurable, so it is refreshed through the *OrPrev form and
+// its empty-string answer is normalized to null: keeping "" would differ from a
+// configuration that omits the attribute (or clears it) on every plan.
+func flattenAlbLoadBalancerDeletionProtection(cloud *albv20251030.DeletionProtectionConfig, prev types.Object, diags *diag.Diagnostics) types.Object {
+	if cloud == nil {
+		return prev
+	}
+
+	prevReason := types.StringNull()
+	if !prev.IsNull() && !prev.IsUnknown() {
+		var model AlbLoadBalancerDeletionProtectionModel
+		diags.Append(prev.As(context.Background(), &model, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return prev
+		}
+
+		prevReason = model.Reason
+	}
+
+	value, d := types.ObjectValue(albLoadBalancerDeletionProtectionAttrTypes(), map[string]attr.Value{
+		"deletion_protection_enabled": fwHelper.BoolValueOrNull(cloud.DeletionProtectionEnabled),
+		"reason":                      albLoadBalancerStringValueOrPrev(cloud.Reason, prevReason),
+	})
+	diags.Append(d...)
+
+	return value
+}
+
+// flattenAlbLoadBalancerModificationProtection converts the cloud answer into
+// the modification_protection object, keeping the previous value when the
+// cloud omits the object.
+//
+// `reason` is user-configurable, so it is refreshed through the *OrPrev form and
+// its empty-string answer is normalized to null: keeping "" would differ from a
+// configuration that omits the attribute (or clears it) on every plan.
+func flattenAlbLoadBalancerModificationProtection(cloud *albv20251030.ModificationProtectionInfo, prev types.Object, diags *diag.Diagnostics) types.Object {
+	if cloud == nil {
+		return prev
+	}
+
+	prevReason := types.StringNull()
+	if !prev.IsNull() && !prev.IsUnknown() {
+		var model AlbLoadBalancerModificationProtectionModel
+		diags.Append(prev.As(context.Background(), &model, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return prev
+		}
+
+		prevReason = model.Reason
+	}
+
+	value, d := types.ObjectValue(albLoadBalancerModificationProtectionAttrTypes(), map[string]attr.Value{
+		"modification_protection_enabled": fwHelper.BoolValueOrNull(cloud.ModificationProtectionEnabled),
+		"operator_uin":                    fwHelper.StringPointerValueOrNull(cloud.OperatorUin),
+		"reason":                          albLoadBalancerStringValueOrPrev(cloud.Reason, prevReason),
+	})
+	diags.Append(d...)
+
+	return value
+}
+
+// albLoadBalancerNonEmptyReasonValidator rejects an explicitly empty protection
+// reason at plan time. Both protection APIs document a 1~255 character length,
+// and the provider omits the field when it is empty, so `reason = ""` would
+// otherwise be silently ignored (and never converge).
+type albLoadBalancerNonEmptyReasonValidator struct{}
+
+func (v albLoadBalancerNonEmptyReasonValidator) Description(_ context.Context) string {
+	return "must be at least 1 character long when set"
+}
+
+func (v albLoadBalancerNonEmptyReasonValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v albLoadBalancerNonEmptyReasonValidator) ValidateString(_ context.Context, request validator.StringRequest, response *validator.StringResponse) {
+	if request.ConfigValue.IsNull() || request.ConfigValue.IsUnknown() {
+		return
+	}
+
+	if request.ConfigValue.ValueString() == "" {
+		response.Diagnostics.AddAttributeError(
+			request.Path,
+			"Invalid protection reason",
+			"The reason must be 1~255 characters long. Remove the attribute to keep the current value instead of setting it to an empty string.",
+		)
+	}
+}
+
+// albLoadBalancerReasonPointer converts a user-configurable protection reason
+// into the request pointer. Null/unknown/empty all mean "not provided": the
+// documented length is 1~255 characters, so an empty string would be rejected by
+// the cloud.
+func albLoadBalancerReasonPointer(v types.String) *string {
+	if v.IsNull() || v.IsUnknown() || v.ValueString() == "" {
+		return nil
+	}
+
+	return v.ValueStringPointer()
+}
+
+// albLoadBalancerStringValueOrPrev is StringValueOrPrev with the empty string
+// treated as "the cloud did not report a value": an empty reason is not a
+// business value (the API documents 1~255 characters), so it must not replace
+// the previous state value with "" and create a permanent diff.
+func albLoadBalancerStringValueOrPrev(cloud *string, prev types.String) types.String {
+	if cloud == nil || *cloud == "" {
+		if prev.IsNull() || prev.IsUnknown() {
+			return types.StringNull()
+		}
+
+		return prev
+	}
+
+	return types.StringValue(*cloud)
+}
+
+// applyAlbLoadBalancerDeletionProtection merges the cloud deletion protection
+// into a known plan object: sub-fields the plan already knows are kept
+// verbatim, unknown sub-fields adopt the cloud answer.
+func applyAlbLoadBalancerDeletionProtection(ctx context.Context, plan types.Object, cloud *albv20251030.DeletionProtectionConfig, diags *diag.Diagnostics) types.Object {
+	attrTypes := albLoadBalancerDeletionProtectionAttrTypes()
+
+	if plan.IsNull() && !plan.IsUnknown() {
+		return plan
+	}
+
+	enabled := types.BoolNull()
+	reason := types.StringNull()
+
+	if plan.IsUnknown() {
+		enabled = types.BoolUnknown()
+		reason = types.StringUnknown()
+	} else {
+		var model AlbLoadBalancerDeletionProtectionModel
+		diags.Append(plan.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return plan
+		}
+
+		enabled = model.DeletionProtectionEnabled
+		reason = model.Reason
+	}
+
+	if enabled.IsUnknown() {
+		if cloud != nil {
+			enabled = fwHelper.BoolValueOrNull(cloud.DeletionProtectionEnabled)
+		} else {
+			enabled = types.BoolNull()
+		}
+	}
+
+	if reason.IsUnknown() {
+		// An empty cloud reason is normalized to null, exactly like the Read
+		// refresh does, so the state never holds "" for this 1~255 character
+		// field.
+		if cloud != nil {
+			reason = albLoadBalancerStringValueOrPrev(cloud.Reason, types.StringNull())
+		} else {
+			reason = types.StringNull()
+		}
+	}
+
+	if enabled.IsNull() && reason.IsNull() {
+		return types.ObjectNull(attrTypes)
+	}
+
+	value, d := types.ObjectValue(attrTypes, map[string]attr.Value{
+		"deletion_protection_enabled": enabled,
+		"reason":                      reason,
+	})
+	diags.Append(d...)
+	if d.HasError() {
+		return plan
+	}
+
+	return value
+}
+
+// applyAlbLoadBalancerModificationProtection merges the cloud modification
+// protection into a known plan object: sub-fields the plan already knows are
+// kept verbatim, unknown sub-fields adopt the cloud answer, and the
+// computed-only operator_uin always takes the cloud value.
+func applyAlbLoadBalancerModificationProtection(ctx context.Context, plan types.Object, cloud *albv20251030.ModificationProtectionInfo, diags *diag.Diagnostics) types.Object {
+	attrTypes := albLoadBalancerModificationProtectionAttrTypes()
+
+	if plan.IsNull() && !plan.IsUnknown() && cloud == nil {
+		return plan
+	}
+
+	enabled := types.BoolNull()
+	reason := types.StringNull()
+
+	if plan.IsUnknown() {
+		enabled = types.BoolUnknown()
+		reason = types.StringUnknown()
+	} else if !plan.IsNull() {
+		var model AlbLoadBalancerModificationProtectionModel
+		diags.Append(plan.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return plan
+		}
+
+		enabled = model.ModificationProtectionEnabled
+		reason = model.Reason
+	}
+
+	if enabled.IsUnknown() {
+		if cloud != nil {
+			enabled = fwHelper.BoolValueOrNull(cloud.ModificationProtectionEnabled)
+		} else {
+			enabled = types.BoolNull()
+		}
+	}
+
+	if reason.IsUnknown() {
+		// An empty cloud reason is normalized to null, exactly like the Read
+		// refresh does, so the state never holds "" for this 1~255 character
+		// field.
+		if cloud != nil {
+			reason = albLoadBalancerStringValueOrPrev(cloud.Reason, types.StringNull())
+		} else {
+			reason = types.StringNull()
+		}
+	}
+
+	operatorUin := types.StringNull()
+	if cloud != nil {
+		operatorUin = fwHelper.StringPointerValueOrNull(cloud.OperatorUin)
+	}
+
+	if enabled.IsNull() && reason.IsNull() && operatorUin.IsNull() {
+		return types.ObjectNull(attrTypes)
+	}
+
+	value, d := types.ObjectValue(attrTypes, map[string]attr.Value{
+		"modification_protection_enabled": enabled,
+		"operator_uin":                    operatorUin,
+		"reason":                          reason,
+	})
+	diags.Append(d...)
+	if d.HasError() {
+		return plan
+	}
+
+	return value
+}

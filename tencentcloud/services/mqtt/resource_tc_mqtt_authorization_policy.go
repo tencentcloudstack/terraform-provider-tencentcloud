@@ -104,6 +104,14 @@ func ResourceTencentCloudMqttAuthorizationPolicy() *schema.Resource {
 				Description: "Remarks, up to 128 characters.",
 			},
 
+			"resource_items": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				Computed:    true,
+				Description: "Authorization resources, supports function expressions.",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+
 			// computed
 			"policy_id": {
 				Type:        schema.TypeInt,
@@ -178,6 +186,10 @@ func resourceTencentCloudMqttAuthorizationPolicyCreate(d *schema.ResourceData, m
 
 	if v, ok := d.GetOk("remark"); ok {
 		request.Remark = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOk("resource_items"); ok {
+		request.ResourceItems = helper.InterfacesStringsPoint(v.([]interface{}))
 	}
 
 	reqErr := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
@@ -296,6 +308,10 @@ func resourceTencentCloudMqttAuthorizationPolicyRead(d *schema.ResourceData, met
 					_ = d.Set("remark", item.Remark)
 				}
 
+				if item.ResourceItems != nil {
+					_ = d.Set("resource_items", helper.StringsInterfaces(item.ResourceItems))
+				}
+
 				if item.Id != nil {
 					_ = d.Set("policy_id", item.Id)
 				}
@@ -393,6 +409,12 @@ func resourceTencentCloudMqttAuthorizationPolicyUpdate(d *schema.ResourceData, m
 	if d.HasChange("remark") {
 		if v, ok := d.GetOk("remark"); ok {
 			request.Remark = helper.String(v.(string))
+		}
+	}
+
+	if d.HasChange("resource_items") {
+		if v, ok := d.GetOk("resource_items"); ok {
+			request.ResourceItems = helper.InterfacesStringsPoint(v.([]interface{}))
 		}
 	}
 

@@ -2,54 +2,76 @@ Provides a resource to create a TencentCloud Config aggregate config rule under 
 
 Example Usage
 
-System preset rule with scheduled trigger
+If identifier_type is SYSTEM
 
 ```hcl
 resource "tencentcloud_config_aggregate_config_rule" "example" {
-  identifier        = "cam-user-group-bound"
-  identifier_type   = "SYSTEM"
-  rule_name         = "tf-example-aggregate-rule"
-  resource_type     = ["QCS::CAM::User"]
-  risk_level        = 3
-  account_group_id = "ca-xxxxxxxx"
-  description       = "tf example aggregate rule"
+  account_group_id = "ca-Zp9EiU7Pa4Vy0lFFm8XM"
+  identifier       = "cam-user-administrator-access-attached-check"
+  identifier_type  = "SYSTEM"
+  rule_name        = "tf-example"
+  risk_level       = 1
+  description      = "remark."
+  region_scope     = ["ap-guangzhou"]
+  resource_type = [
+    "QCS::CAM::User"
+  ]
 
-  trigger_type {
-    message_type                = "ScheduledNotification"
-    maximum_execution_frequency = "TwentyFour_Hours"
-  }
+  trigger_type = [
+    {
+      message_type = "ConfigurationItemChangeNotification"
+    },
+    {
+      message_type                = "ScheduledNotification"
+      maximum_execution_frequency = "Twelve_Hours"
+    },
+  ]
 }
 ```
 
-Rule with input parameters and scope filters
+If identifier_type is CUSTOMIZE
 
 ```hcl
-resource "tencentcloud_config_aggregate_config_rule" "example_with_scope" {
-  identifier        = "cam-user-mfa-check"
-  identifier_type   = "SYSTEM"
-  rule_name         = "tf-example-rule-with-scope"
-  resource_type     = ["QCS::CAM::User"]
-  risk_level        = 2
-  account_group_id = "ca-xxxxxxxx"
+resource "tencentcloud_config_aggregate_config_rule" "example" {
+  account_group_id = "ca-Zp9EiU7Pa4Vy0lFFm8XM"
+  identifier       = "ap-guangzhou:wecom-smartsheet-mcp"
+  identifier_type  = "CUSTOMIZE"
+  rule_name        = "tf-example"
+  risk_level       = 1
+  description      = "remark."
+  region_scope     = ["ap-guangzhou", "ap-shanghai"]
+  resource_type = [
+    "QCS::VPC::Havip",
+    "QCS::VPC::Eipv6",
+    "QCS::CVM::Host",
+    "QCS::CVM::Image",
+    "QCS::CBS::Snapshot",
+  ]
 
-  trigger_type {
-    message_type                = "ScheduledNotification"
-    maximum_execution_frequency = "TwentyFour_Hours"
-  }
+  trigger_type = [
+    {
+      message_type = "ConfigurationItemChangeNotification"
+    },
+    {
+      message_type                = "ScheduledNotification"
+      maximum_execution_frequency = "TwentyFour_Hours"
+    },
+  ]
 
-  input_parameter {
-    parameter_key = "maxMemorySize"
-    type            = "Require"
-    value           = "512"
-  }
-
-  region_scope               = ["ap-guangzhou"]
-  exclude_resource_ids_scope = ["ins-keep"]
-
-  tags_scope {
-    tag_key   = "env"
-    tag_value = "prod"
-  }
+  input_parameter = [
+    {
+      parameter_key = "rule1"
+      value         = "10"
+    },
+    {
+      parameter_key = "rule2"
+      value         = "true"
+    },
+    {
+      parameter_key = "rule3"
+      value         = "disable"
+    },
+  ]
 }
 ```
 
@@ -58,5 +80,5 @@ Import
 Config aggregate config rule can be imported using the composite id `<account_group_id>#<rule_id>`, e.g.
 
 ```
-terraform import tencentcloud_config_aggregate_config_rule.example ca-xxxxxxxx#cr-yyyyyyyy
+terraform import tencentcloud_config_aggregate_config_rule.example ca-Zp9EiU7Pa4Vy0lFFm8XM#cr-dOxJjGuI8kllKBl0ZOdM
 ```
