@@ -59,6 +59,9 @@ type TioneExportResourceModel struct {
 	InstanceType types.String           `tfsdk:"instance_type"`
 	InstanceId   types.String           `tfsdk:"instance_id"`
 	Type         types.String           `tfsdk:"type"`
+	FileName     types.String           `tfsdk:"file_name"`
+	CosPath      types.String           `tfsdk:"cos_path"`
+	CreateTime   types.String           `tfsdk:"create_time"`
 }
 
 func (r *TioneExportResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -153,6 +156,18 @@ func (r *TioneExportResource) Schema(ctx context.Context, _ resource.SchemaReque
 					stringplanmodifier.RequiresReplace(),
 				},
 			},
+			"file_name": schema.StringAttribute{
+				Computed:    true,
+				Description: "Name of the log download file.",
+			},
+			"cos_path": schema.StringAttribute{
+				Computed:    true,
+				Description: "Log export path. It is valid for one hour, so download as soon as possible.",
+			},
+			"create_time": schema.StringAttribute{
+				Computed:    true,
+				Description: "Creation time of the download task.",
+			},
 		},
 		Blocks: map[string]schema.Block{
 			"timeouts": tioneExportTimeoutsBlock(ctx),
@@ -239,6 +254,7 @@ func (r *TioneExportResource) Create(ctx context.Context, req resource.CreateReq
 
 	plan.Id = types.StringValue(exportId)
 	planned := plan
+	normalizeTioneExportComputedUnknowns(&plan)
 
 	// Persist the identity before waiting so a partial failure still leaves a
 	// destroyable resource in state.
@@ -319,12 +335,14 @@ func (r *TioneExportResource) Read(ctx context.Context, req resource.ReadRequest
 		return
 	}
 
+	refreshTioneExportModel(&state, item)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-// Update is a no-op: the resource has no update API, so every configurable
-// attribute carries a replace plan modifier and only a `timeouts` change can
-// reach this method.
+// Update persists the plan and resolves the unknown Computed values from the
+// cloud. The resource has no update API, so every configurable attribute
+// carries a replace plan modifier and only a `timeouts` change can reach this
+// method.
 func (r *TioneExportResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan TioneExportResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -338,7 +356,20 @@ func (r *TioneExportResource) Update(ctx context.Context, req resource.UpdateReq
 		return
 	}
 
+	exportId := state.Id.ValueString()
+	service := NewTioneService(r.Client())
+	describeExportRequest := tionev20211111.NewDescribeExportRequest()
+	describeExportRequest.ExportId = fwHelper.String(exportId)
+	describeExportRequest.TiProjectId = fwHelper.StringPointerFromValue(plan.TiProjectId)
+
+	item, err := service.DescribeExport(ctx, describeExportRequest)
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading TI-ONE export after update", err.Error())
+		return
+	}
+
 	plan.Id = state.Id
+	applyTioneExportReadBack(&plan, item)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -382,10 +413,22 @@ func (r *TioneExportResource) Delete(ctx context.Context, req resource.DeleteReq
 	}
 }
 
+// refreshTioneExportModel records the cloud values of the Computed attributes
+// for READ (refresh / import). Read-only Computed attributes take the truthful
+// refreshed value, including null.
+func refreshTioneExportModel(m *TioneExportResourceModel, item *tionev20211111.DescribeExportResponseParams) {
+	if item == nil {
+		return
+	}
+
+	m.FileName = fwHelper.StringPointerValueOrNull(item.FileName)
+	m.CosPath = fwHelper.StringPointerValueOrNull(item.CosPath)
+	m.CreateTime = fwHelper.StringPointerValueOrNull(item.CreateTime)
+}
+
 // applyTioneExportReadBack merges the post-write read-back into the PLANNED
-// model. Only the Computed attributes are resolved from the cloud; every
-// KNOWN planned value stays verbatim. This resource exposes no Computed
-// attribute besides `id`, which is already set from the create response.
+// model for Create and Update. KNOWN planned values stay verbatim; UNKNOWN
+// planned Computed values adopt the cloud value.
 func applyTioneExportReadBack(m *TioneExportResourceModel, item *tionev20211111.DescribeExportResponseParams) {
 	if item == nil {
 		return
@@ -393,5 +436,38 @@ func applyTioneExportReadBack(m *TioneExportResourceModel, item *tionev20211111.
 
 	if m.Id.IsUnknown() {
 		m.Id = fwHelper.StringPointerValueOrNull(item.ExportId)
+	}
+
+	if m.FileName.IsUnknown() {
+		m.FileName = fwHelper.StringPointerValueOrNull(item.FileName)
+	}
+
+	if m.CosPath.IsUnknown() {
+		m.CosPath = fwHelper.StringPointerValueOrNull(item.CosPath)
+	}
+
+	if m.CreateTime.IsUnknown() {
+		m.CreateTime = fwHelper.StringPointerValueOrNull(item.CreateTime)
+	}
+}
+
+// normalizeTioneExportComputedUnknowns rewrites unknown Computed attributes to
+// null so the model can be persisted into state before the read-back fills
+// them with the cloud-side values.
+func normalizeTioneExportComputedUnknowns(m *TioneExportResourceModel) {
+	if m.Id.IsUnknown() {
+		m.Id = types.StringNull()
+	}
+
+	if m.FileName.IsUnknown() {
+		m.FileName = types.StringNull()
+	}
+
+	if m.CosPath.IsUnknown() {
+		m.CosPath = types.StringNull()
+	}
+
+	if m.CreateTime.IsUnknown() {
+		m.CreateTime = types.StringNull()
 	}
 }

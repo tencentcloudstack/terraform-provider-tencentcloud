@@ -52,6 +52,9 @@ The following arguments are supported:
 
 In addition to all arguments above, the following attributes are exported:
 
+* `cos_path` - Log export path. It is valid for one hour, so download as soon as possible.
+* `create_time` - Creation time of the download task.
+* `file_name` - Name of the log download file.
 * `id` - ID of the log export task.
 
 ## API Reference
@@ -62,6 +65,7 @@ This resource interacts with the following TencentCloud APIs:
   - [CreateExport](https://www.tencentcloud.com/search/?wd=CreateExport&type=document&lang=en)
   - [DescribeExport](https://www.tencentcloud.com/search/?wd=DescribeExport&type=document&lang=en)
 * Read: [DescribeExport](https://www.tencentcloud.com/search/?wd=DescribeExport&type=document&lang=en)
+* Update: [DescribeExport](https://www.tencentcloud.com/search/?wd=DescribeExport&type=document&lang=en)
 * Delete:
   - [DeleteExport](https://www.tencentcloud.com/search/?wd=DeleteExport&type=document&lang=en)
   - [DescribeExport](https://www.tencentcloud.com/search/?wd=DescribeExport&type=document&lang=en)

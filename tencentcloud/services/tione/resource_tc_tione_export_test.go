@@ -37,6 +37,9 @@ const (
 	tioneExportTestInstanceType = "INFER"
 	tioneExportTestInstanceId   = "ms-abc123-1"
 	tioneExportTestLogType      = "USER"
+	tioneExportTestFileName     = "export-12345.csv"
+	tioneExportTestCosPath      = "https://example.cos.ap-guangzhou.myqcloud.com/export-12345.csv"
+	tioneExportTestCreateTime   = "2024-01-01T02:00:00+08:00"
 )
 
 func tioneExportStr(v string) *string { return &v }
@@ -69,14 +72,20 @@ func tioneExportTestModel() svtione.TioneExportResourceModel {
 		InstanceType: types.StringValue(tioneExportTestInstanceType),
 		InstanceId:   types.StringValue(tioneExportTestInstanceId),
 		Type:         types.StringValue(tioneExportTestLogType),
+		FileName:     types.StringNull(),
+		CosPath:      types.StringNull(),
+		CreateTime:   types.StringNull(),
 	}
 }
 
 func tioneExportTestDescribeResponse(status string) *tionev20211111.DescribeExportResponse {
 	return &tionev20211111.DescribeExportResponse{Response: &tionev20211111.DescribeExportResponseParams{
-		ExportId:  tioneExportStr(tioneExportTestId),
-		Status:    tioneExportStr(status),
-		RequestId: tioneExportStr("fake-request-id"),
+		ExportId:   tioneExportStr(tioneExportTestId),
+		Status:     tioneExportStr(status),
+		FileName:   tioneExportStr(tioneExportTestFileName),
+		CosPath:    tioneExportStr(tioneExportTestCosPath),
+		CreateTime: tioneExportStr(tioneExportTestCreateTime),
+		RequestId:  tioneExportStr("fake-request-id"),
 	}}
 }
 
@@ -169,6 +178,9 @@ func TestTioneExportCreateSuccess(t *testing.T) {
 
 	model := tioneExportTestModel()
 	model.Id = types.StringUnknown()
+	model.FileName = types.StringUnknown()
+	model.CosPath = types.StringUnknown()
+	model.CreateTime = types.StringUnknown()
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, tioneExportTestModel())
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
@@ -219,6 +231,15 @@ func TestTioneExportCreateSuccess(t *testing.T) {
 	}
 	if got.Id.ValueString() != tioneExportTestId {
 		t.Errorf("id = %q, want %q", got.Id.ValueString(), tioneExportTestId)
+	}
+	if got.FileName.ValueString() != tioneExportTestFileName {
+		t.Errorf("file_name = %q, want the read-back value %q", got.FileName.ValueString(), tioneExportTestFileName)
+	}
+	if got.CosPath.ValueString() != tioneExportTestCosPath {
+		t.Errorf("cos_path = %q, want the read-back value %q", got.CosPath.ValueString(), tioneExportTestCosPath)
+	}
+	if got.CreateTime.ValueString() != tioneExportTestCreateTime {
+		t.Errorf("create_time = %q, want the read-back value %q", got.CreateTime.ValueString(), tioneExportTestCreateTime)
 	}
 }
 
@@ -325,6 +346,15 @@ func TestTioneExportReadSuccess(t *testing.T) {
 	if got.Id.ValueString() != tioneExportTestId {
 		t.Errorf("id = %q, want %q", got.Id.ValueString(), tioneExportTestId)
 	}
+	if got.FileName.ValueString() != tioneExportTestFileName {
+		t.Errorf("file_name = %q, want the cloud value %q", got.FileName.ValueString(), tioneExportTestFileName)
+	}
+	if got.CosPath.ValueString() != tioneExportTestCosPath {
+		t.Errorf("cos_path = %q, want the cloud value %q", got.CosPath.ValueString(), tioneExportTestCosPath)
+	}
+	if got.CreateTime.ValueString() != tioneExportTestCreateTime {
+		t.Errorf("create_time = %q, want the cloud value %q", got.CreateTime.ValueString(), tioneExportTestCreateTime)
+	}
 }
 
 // TestTioneExportReadNotFound verifies a describe answer without an export id
@@ -375,15 +405,23 @@ func TestTioneExportReadApiError(t *testing.T) {
 	}
 }
 
-// TestTioneExportUpdateTimeoutsOnly verifies Update is a no-op: only the
-// tracked id and the updated timeouts are persisted.
+// TestTioneExportUpdateTimeoutsOnly verifies Update is a no-op for the cloud
+// side: the updated timeouts are persisted and the Computed values are
+// resolved from the read-back.
 func TestTioneExportUpdateTimeoutsOnly(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
 	ctx := newTioneExportTestContext(t)
+	tioneClient := patchTioneExportSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tioneClient, "DescribeExport", func(req *tionev20211111.DescribeExportRequest) (*tionev20211111.DescribeExportResponse, error) {
+		return tioneExportTestDescribeResponse("Completed"), nil
+	})
 
 	plannedModel := tioneExportTestModel()
+	plannedModel.FileName = types.StringUnknown()
+	plannedModel.CosPath = types.StringUnknown()
+	plannedModel.CreateTime = types.StringUnknown()
 	plannedModel.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(
 		tioneExportTestTimeoutsAttrTypes(),
 		map[string]attr.Value{
@@ -409,6 +447,15 @@ func TestTioneExportUpdateTimeoutsOnly(t *testing.T) {
 	}
 	if got.Id.ValueString() != tioneExportTestId {
 		t.Errorf("id = %q, want the unchanged %q", got.Id.ValueString(), tioneExportTestId)
+	}
+	if got.FileName.ValueString() != tioneExportTestFileName {
+		t.Errorf("file_name = %q, want the read-back value %q", got.FileName.ValueString(), tioneExportTestFileName)
+	}
+	if got.CosPath.ValueString() != tioneExportTestCosPath {
+		t.Errorf("cos_path = %q, want the read-back value %q", got.CosPath.ValueString(), tioneExportTestCosPath)
+	}
+	if got.CreateTime.ValueString() != tioneExportTestCreateTime {
+		t.Errorf("create_time = %q, want the read-back value %q", got.CreateTime.ValueString(), tioneExportTestCreateTime)
 	}
 }
 
