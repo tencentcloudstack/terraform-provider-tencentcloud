@@ -119,6 +119,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_cetcd_regions":                          cetcd.NewCetcdRegionsDataSource,
 	"tencentcloud_tione_images":                           tione.NewTioneImagesDataSource,
 	"tencentcloud_tione_training_tasks":                   tione.NewTioneTrainingTasksDataSource,
+	"tencentcloud_tione_notebooks":                        tione.NewTioneNotebooksDataSource,
 	"tencentcloud_waf_custom_page_rule":                   waf.NewWafCustomPageRuleDataSource,
 }
 
