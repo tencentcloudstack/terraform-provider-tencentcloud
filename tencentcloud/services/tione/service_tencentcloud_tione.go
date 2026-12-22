@@ -179,12 +179,84 @@ func (me *TioneService) WaitTrainingTaskStarted(ctx context.Context, trainingTas
 
 		status := *response.Response.TrainingTaskDetail.Status
 		switch status {
-		case "RUNNING":
+		case "RUNNING", "SUCCEED":
+			// SUCCEED means the task ran to completion on its way through
+			// RUNNING: the start is fulfilled.
 			return nil
-		case "FAILED", "SUBMIT_FAILED", "STOPPED", "SUCCEED":
+		case "FAILED", "SUBMIT_FAILED", "STOPPED":
 			return resource.NonRetryableError(fmt.Errorf("training task %s reached terminal status %s while waiting for RUNNING", trainingTaskId, status))
 		default:
 			return resource.RetryableError(fmt.Errorf("training task %s status is %s, waiting for RUNNING", trainingTaskId, status))
+		}
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, task[%s], reason[%s]\n", logId, request.GetAction(), trainingTaskId, err.Error())
+	}
+
+	return
+}
+
+// StopTrainingTask stops a running training task. The API is asynchronous and
+// its response carries no task id (only RequestId), so the caller follows up
+// with WaitTrainingTaskStopped, which polls the task status until STOPPED.
+func (me *TioneService) StopTrainingTask(ctx context.Context, request *tionev20211111.StopTrainingTaskRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().StopTrainingTask(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("stop training task failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s stop training task failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// WaitTrainingTaskStopped is the INSTANCE-STATUS wait shape of the stop
+// direction: the polling API (DescribeTrainingTask) addresses the training
+// task by its resource id and the write response carries no task id. It polls
+// until the task reaches a not-running status (STOPPED, or one it reached on
+// its own such as SUCCEED / FAILED / SUBMIT_FAILED).
+func (me *TioneService) WaitTrainingTaskStopped(ctx context.Context, trainingTaskId string, tiProjectId string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tionev20211111.NewDescribeTrainingTaskRequest()
+	)
+
+	request.Id = fwHelper.String(trainingTaskId)
+	if tiProjectId != "" {
+		request.TiProjectId = fwHelper.String(tiProjectId)
+	}
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTioneV20211111Client().DescribeTrainingTask(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil || response.Response.TrainingTaskDetail == nil || response.Response.TrainingTaskDetail.Status == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeTrainingTask task %s returns empty status", trainingTaskId))
+		}
+
+		status := *response.Response.TrainingTaskDetail.Status
+		switch status {
+		case "STOPPED", "SUCCEED", "FAILED", "SUBMIT_FAILED":
+			return nil
+		default:
+			return resource.RetryableError(fmt.Errorf("training task %s status is %s, waiting for STOPPED", trainingTaskId, status))
 		}
 	})
 

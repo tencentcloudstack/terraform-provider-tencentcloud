@@ -53,6 +53,7 @@ func tioneTrainingTaskTimeoutsAttrTypes() map[string]attr.Type {
 func tioneTrainingTaskTestModel() svtione.TioneTrainingTaskResourceModel {
 	return svtione.TioneTrainingTaskResourceModel{
 		Id:          types.StringValue(tioneTrainingTaskTestId),
+		Running:     types.BoolValue(true),
 		TiProjectId: types.StringValue(tioneTrainingTaskTestTiProjectId),
 		Timeouts:    resourcetimeouts.Value{Object: types.ObjectNull(tioneTrainingTaskTimeoutsAttrTypes())},
 	}
@@ -141,6 +142,18 @@ func stubTioneTrainingTaskStart(patches *gomonkey.Patches, tioneClient *tionev20
 		*captured = request
 
 		return &tionev20211111.StartTrainingTaskResponse{Response: &tionev20211111.StartTrainingTaskResponseParams{
+			RequestId: tioneTrainingTaskStr("fake-request-id"),
+		}}, nil
+	})
+}
+
+// stubTioneTrainingTaskStop stubs the stop API, capturing the request into
+// *captured (pointer-to-pointer, see stubTioneTrainingTaskStart).
+func stubTioneTrainingTaskStop(patches *gomonkey.Patches, tioneClient *tionev20211111.Client, captured **tionev20211111.StopTrainingTaskRequest) {
+	patches.ApplyMethodFunc(tioneClient, "StopTrainingTask", func(request *tionev20211111.StopTrainingTaskRequest) (*tionev20211111.StopTrainingTaskResponse, error) {
+		*captured = request
+
+		return &tionev20211111.StopTrainingTaskResponse{Response: &tionev20211111.StopTrainingTaskResponseParams{
 			RequestId: tioneTrainingTaskStr("fake-request-id"),
 		}}, nil
 	})
@@ -420,6 +433,114 @@ func TestTioneTrainingTaskCreateWaitTimeout(t *testing.T) {
 	}
 }
 
+// TestTioneTrainingTaskCreateStop verifies Create with `running = false`
+// sends the locator (and the optional workspace context) through the
+// StopTrainingTask request and waits until the task stops.
+func TestTioneTrainingTaskCreateStop(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneTrainingTaskTestContext(t)
+	tioneClient := patchTioneTrainingTaskSdkClient(patches, ctx.client)
+
+	var captured *tionev20211111.StopTrainingTaskRequest
+	stubTioneTrainingTaskStop(patches, tioneClient, &captured)
+	// The pre-check sees a running task, the wait then observes STOPPED.
+	stubTioneTrainingTaskDescribe(patches, tioneClient, "RUNNING", "STOPPED")
+
+	model := tioneTrainingTaskTestWaitModel()
+	model.Running = types.BoolValue(false)
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("StopTrainingTask request is nil")
+	}
+	if captured.Id == nil || *captured.Id != tioneTrainingTaskTestId {
+		t.Errorf("request Id = %v, want %q: the locator must be sent", captured.Id, tioneTrainingTaskTestId)
+	}
+	if captured.TiProjectId == nil || *captured.TiProjectId != tioneTrainingTaskTestTiProjectId {
+		t.Errorf("request TiProjectId = %v, want %q", captured.TiProjectId, tioneTrainingTaskTestTiProjectId)
+	}
+
+	var got svtione.TioneTrainingTaskResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Running.ValueBool() {
+		t.Error("running = true, want the planned value false")
+	}
+}
+
+// TestTioneTrainingTaskCreateAlreadyStopped verifies the Stop write is
+// SKIPPED when the task is already stopped (the Stop API rejects a task that
+// is not running).
+func TestTioneTrainingTaskCreateAlreadyStopped(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneTrainingTaskTestContext(t)
+	tioneClient := patchTioneTrainingTaskSdkClient(patches, ctx.client)
+
+	stopCalls := 0
+	patches.ApplyMethodFunc(tioneClient, "StopTrainingTask", func(request *tionev20211111.StopTrainingTaskRequest) (*tionev20211111.StopTrainingTaskResponse, error) {
+		stopCalls++
+
+		return nil, fmt.Errorf("the stop API must not be called for an already-stopped task")
+	})
+	stubTioneTrainingTaskDescribe(patches, tioneClient, "STOPPED")
+
+	model := tioneTrainingTaskTestWaitModel()
+	model.Running = types.BoolValue(false)
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if stopCalls != 0 {
+		t.Errorf("StopTrainingTask was called %d time(s) for an already-stopped task", stopCalls)
+	}
+}
+
+// TestTioneTrainingTaskCreateStopWhenStopping verifies a task that is already
+// STOPPING waits for the stop to finish WITHOUT calling StopTrainingTask
+// again (the duplicate call would be rejected).
+func TestTioneTrainingTaskCreateStopWhenStopping(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneTrainingTaskTestContext(t)
+	tioneClient := patchTioneTrainingTaskSdkClient(patches, ctx.client)
+
+	stopCalls := 0
+	patches.ApplyMethodFunc(tioneClient, "StopTrainingTask", func(request *tionev20211111.StopTrainingTaskRequest) (*tionev20211111.StopTrainingTaskResponse, error) {
+		stopCalls++
+
+		return nil, fmt.Errorf("the stop API must not be called for a task that is already stopping")
+	})
+	// The pre-check sees STOPPING, the wait then observes STOPPED.
+	stubTioneTrainingTaskDescribe(patches, tioneClient, "STOPPING", "STOPPED")
+
+	model := tioneTrainingTaskTestWaitModel()
+	model.Running = types.BoolValue(false)
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if stopCalls != 0 {
+		t.Errorf("StopTrainingTask was called %d time(s) for a task already stopping", stopCalls)
+	}
+}
+
 // TestTioneTrainingTaskReadSuccess verifies Read addresses the task by the
 // state id and keeps the state when the task exists (the schema exposes no
 // cloud-computed attribute, so nothing else is refreshed).
@@ -468,6 +589,9 @@ func TestTioneTrainingTaskReadSuccess(t *testing.T) {
 	}
 	if got.Id.ValueString() != tioneTrainingTaskTestId {
 		t.Errorf("id = %q, want %q", got.Id.ValueString(), tioneTrainingTaskTestId)
+	}
+	if !got.Running.ValueBool() {
+		t.Error("running = false, want the desired-state value true kept in state")
 	}
 }
 
@@ -550,6 +674,53 @@ func TestTioneTrainingTaskUpdateSuccess(t *testing.T) {
 	}
 	if got.Id.ValueString() != tioneTrainingTaskTestId {
 		t.Errorf("id = %q, want %q (the locator never changes)", got.Id.ValueString(), tioneTrainingTaskTestId)
+	}
+}
+
+// TestTioneTrainingTaskUpdateStop verifies Update switches the desired state
+// from running to stopped through the shared write path and keeps the id of
+// the existing state.
+func TestTioneTrainingTaskUpdateStop(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneTrainingTaskTestContext(t)
+	tioneClient := patchTioneTrainingTaskSdkClient(patches, ctx.client)
+
+	var captured *tionev20211111.StopTrainingTaskRequest
+	stubTioneTrainingTaskStop(patches, tioneClient, &captured)
+	// The pre-check sees a running task, the wait then observes STOPPED.
+	stubTioneTrainingTaskDescribe(patches, tioneClient, "RUNNING", "STOPPED")
+
+	planned := tioneTrainingTaskTestWaitModel()
+	planned.Running = types.BoolValue(false)
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, tioneTrainingTaskTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, planned),
+			State: ctx.state(t, tioneTrainingTaskTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("StopTrainingTask request is nil")
+	}
+	if captured.Id == nil || *captured.Id != tioneTrainingTaskTestId {
+		t.Errorf("request Id = %v, want %q", captured.Id, tioneTrainingTaskTestId)
+	}
+
+	var got svtione.TioneTrainingTaskResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Id.ValueString() != tioneTrainingTaskTestId {
+		t.Errorf("id = %q, want %q (the locator never changes)", got.Id.ValueString(), tioneTrainingTaskTestId)
+	}
+	if got.Running.ValueBool() {
+		t.Error("running = true, want the planned value false")
 	}
 }
 
