@@ -1370,10 +1370,10 @@ func resourceTencentCloudClsAlarmNoticeUpdate(d *schema.ResourceData, meta inter
 			}
 		}
 
-		// A removed list block would be dropped from the typed request: every model field is tagged
-		// `omitnil,omitempty` and the provider runs the SDK encoder in OmitEmpty mode, so an empty
-		// slice never reaches the server, which then keeps the previous value. Such removals go
-		// through the common-request path, whose body is an explicit map that can hold empty arrays.
+		// A removed list block is dropped from the typed request: model fields are tagged
+		// `omitnil,omitempty` and the SDK encoder runs in OmitEmpty mode, so an empty slice never
+		// reaches the server, which then keeps the previous value. Send such removals through the
+		// common-request path instead, whose map body is not affected by the omit rules.
 		body, bodyJson, explicitEmpty, e := buildModifyAlarmNoticeBody(request, d)
 		if e != nil {
 			return e
@@ -1440,9 +1440,16 @@ func resourceTencentCloudClsAlarmNoticeDelete(d *schema.ResourceData, meta inter
 	return nil
 }
 
-// buildModifyAlarmNoticeBody builds the ModifyAlarmNotice request body as an explicit map so that
-// lists removed from the configuration can be sent as explicit empty JSON arrays. It returns the
-// body map, its JSON representation, and whether the explicit common-request path is needed.
+// buildModifyAlarmNoticeBody rebuilds the ModifyAlarmNotice request as an explicit map so removed
+// lists can be sent as empty JSON arrays.
+//
+// The typed request cannot express that: SDK model fields are tagged `omitnil,omitempty` and the
+// provider pins the SDK encoder to OmitEmpty (a package-level switch, not per-request), so a known
+// empty slice is omitted from the body. The API only clears a list when it receives `[]`, and keeps
+// the previous value when the field is absent. A map body goes through the plain map encoder, which
+// has no omit rules, hence the common-request path above.
+//
+// It returns the body map, its JSON string, and whether the explicit common-request path is needed.
 func buildModifyAlarmNoticeBody(request *cls.ModifyAlarmNoticeRequest, d *schema.ResourceData) (map[string]interface{}, string, bool, error) {
 	raw, err := sdkjson.Marshal(request)
 	if err != nil {
