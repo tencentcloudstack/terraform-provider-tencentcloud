@@ -70,6 +70,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_antiddos_protection_resource":         antiddos.NewAntiddosProtectionResourceResource,
 	"tencentcloud_cam_update_password_rule_config":      cam.NewCamUpdatePasswordRuleConfigResource,
 	"tencentcloud_cam_user_wo":                          cam.NewCamUserWoResource,
+	"tencentcloud_config_aggregate_config_rule":         config.NewConfigAggregateConfigRuleResource,
 	"tencentcloud_config_aggregate_compliance_pack":     config.NewConfigAggregateCompliancePackResource,
 	"tencentcloud_cos_vector_bucket":                    cos.NewCosVectorBucketResource,
 	"tencentcloud_cos_vector_bucket_policy":             cos.NewCosVectorBucketPolicyResource,
