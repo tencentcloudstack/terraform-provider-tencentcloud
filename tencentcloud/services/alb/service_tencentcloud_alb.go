@@ -245,6 +245,47 @@ func (me *AlbService) doLoadBalancerWriteAction(ctx context.Context, request alb
 	return
 }
 
+// DescribeSecurityPolicyCapabilities queries the TLS versions and cipher
+// suites supported by ALB security policies in the current region. The API
+// takes no request parameter and returns the full capability list in one
+// answer, so no paging loop is needed.
+func (me *AlbService) DescribeSecurityPolicyCapabilities(ctx context.Context, request *albv20251030.DescribeSecurityPolicyCapabilitiesRequest) (capabilities []*albv20251030.SecurityPolicyCapability, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.DescribeSecurityPolicyCapabilitiesResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().DescribeSecurityPolicyCapabilitiesWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeSecurityPolicyCapabilities returned an empty response"))
+		}
+
+		response = result
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	capabilities = response.Response.SecurityPolicyCapabilities
+	return
+}
+
 // WaitLoadBalancerActive polls DescribeLoadBalancerDetail until the instance
 // reports the Active status. A confirmed missing instance is an error here:
 // the instance must exist right after a create or update write.
