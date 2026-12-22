@@ -2547,7 +2547,7 @@ func (me *WafService) DescribeCustomPage(ctx context.Context, request *waf.Descr
 
 	var (
 		offset uint64 = 0
-		limit  uint64 = 20
+		limit  uint64 = 100
 	)
 
 	for {
