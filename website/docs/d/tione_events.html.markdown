@@ -15,13 +15,12 @@ Use this data source to query the list of TI-ONE events.
 
 ```hcl
 data "tencentcloud_tione_events" "example" {
-  service       = "NOTEBOOK"
-  ti_project_id = "0"
-  service_id    = "nb-pod-12345"
-  start_time    = "2024-11-14T00:00:00+08:00"
-  end_time      = "2024-11-15T00:00:00+08:00"
-  order         = "DESC"
-  order_field   = "LastTimestamp"
+  service     = "NOTEBOOK"
+  start_time  = "2026-12-15T18:28:28+08:00"
+  end_time    = "2026-12-16T06:34:48+08:00"
+  service_id  = "nb-1740019622838159360-d7wxh8fv67sw"
+  order       = "DESC"
+  order_field = "LastTimestamp"
   filters = [
     {
       name     = "Type"
