@@ -641,3 +641,35 @@ func (me *TioneService) DescribeLogs(ctx context.Context, request *tionev2021111
 
 	return
 }
+
+// DescribeBillingResourceGroupAttachedWorkspaces queries the workspaces
+// attached to a billing resource group.
+// TODO(human): the API response currently exposes no business field (only
+// RequestId, consistent across IACP metadata, the vendored SDK and the
+// official docs), so this method only performs the retried call and returns
+// no list; revisit the signature and the data source outputs once the API
+// adds response fields.
+func (me *TioneService) DescribeBillingResourceGroupAttachedWorkspaces(ctx context.Context, request *tionev20211111.DescribeBillingResourceGroupAttachedWorkspacesRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().DescribeBillingResourceGroupAttachedWorkspaces(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe billing resource group attached workspaces failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s describe billing resource group attached workspaces failed, reason:%+v", logId, err)
+	}
+
+	return
+}
