@@ -273,7 +273,6 @@ This resource interacts with the following TencentCloud APIs:
 * Update:
   - [ModifyAlarmNotice](https://www.tencentcloud.com/document/api/614/42822)
   - [ModifyResourceTags](https://www.tencentcloud.com/document/api/651/33012)
-  - [Send](https://www.tencentcloud.com/search/?wd=Send&type=document&lang=en)
 * Delete: [DeleteAlarmNotice](https://www.tencentcloud.com/document/api/614/42827)
 
 ## Import
