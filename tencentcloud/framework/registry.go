@@ -97,6 +97,8 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_kubernetes_image_cache":               tke.NewKubernetesImageCacheResource,
 	"tencentcloud_tione_model_service":                  tione.NewTioneModelServiceResource,
 	"tencentcloud_tokenhub_api_key":                     tokenhub.NewTokenhubApiKeyResource,
+	"tencentcloud_waf_block_page":                       waf.NewWafBlockPageResource,
+	"tencentcloud_waf_response_page":                    waf.NewWafResponsePageResource,
 }
 
 // dataSourcesMap maps every framework data source type name to its factory.
@@ -120,6 +122,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_tione_images":                           tione.NewTioneImagesDataSource,
 	"tencentcloud_tione_training_tasks":                   tione.NewTioneTrainingTasksDataSource,
 	"tencentcloud_tione_notebooks":                        tione.NewTioneNotebooksDataSource,
+	"tencentcloud_tione_logs":                             tione.NewTioneLogsDataSource,
 	"tencentcloud_waf_custom_page_rule":                   waf.NewWafCustomPageRuleDataSource,
 }
 

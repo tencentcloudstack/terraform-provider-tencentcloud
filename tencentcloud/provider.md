@@ -2110,6 +2110,7 @@ Data Source
 tencentcloud_tione_images
 tencentcloud_tione_training_tasks
 tencentcloud_tione_notebooks
+tencentcloud_tione_logs
 
 Resource
 tencentcloud_tione_model_service
@@ -2568,6 +2569,8 @@ tencentcloud_waf_api_sec_sensitive_scene_rule
 tencentcloud_waf_api_sec_sensitive_custom_event_rule
 tencentcloud_waf_api_sec_sensitive_custom_api_exclude_rule
 tencentcloud_waf_api_sec_sensitive_white_rule
+tencentcloud_waf_block_page
+tencentcloud_waf_response_page
 
 Wedata
 Data Source
