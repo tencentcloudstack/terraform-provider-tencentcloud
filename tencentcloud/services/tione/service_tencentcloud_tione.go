@@ -464,3 +464,180 @@ func (me *TioneService) DescribePresetImageList(ctx context.Context, request *ti
 
 	return
 }
+
+// DescribeTrainingTasks returns the full training task list. The request
+// carries Offset/Limit, so the pagination loop is built into this method: a
+// unique-filter query terminates after the first round, a data-source query
+// keeps paging until the full set is fetched. The API's TotalCount is an
+// internal paging detail and never part of the return value.
+func (me *TioneService) DescribeTrainingTasks(ctx context.Context, request *tionev20211111.DescribeTrainingTasksRequest) (trainingTaskSet []*tionev20211111.TrainingTaskSetItem, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tionev20211111.DescribeTrainingTasksResponse
+		offset   = uint64(0)
+		limit    = uint64(50)
+	)
+
+	trainingTaskSet = make([]*tionev20211111.TrainingTaskSetItem, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTioneV20211111Client().DescribeTrainingTasks(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe training tasks failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe training tasks failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.TrainingTaskSet) < 1 {
+			break
+		}
+
+		trainingTaskSet = append(trainingTaskSet, response.Response.TrainingTaskSet...)
+
+		if uint64(len(response.Response.TrainingTaskSet)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// DescribeNotebooks returns the full notebook list. The request carries
+// Offset/Limit, so the pagination loop is built into this method: a
+// unique-filter query terminates after the first round, a data-source query
+// keeps paging until the full set is fetched. The API's TotalCount is an
+// internal paging detail and never part of the return value.
+func (me *TioneService) DescribeNotebooks(ctx context.Context, request *tionev20211111.DescribeNotebooksRequest) (notebookSet []*tionev20211111.NotebookSetItem, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tionev20211111.DescribeNotebooksResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	notebookSet = make([]*tionev20211111.NotebookSetItem, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTioneV20211111Client().DescribeNotebooks(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe notebooks failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe notebooks failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.NotebookSet) < 1 {
+			break
+		}
+
+		notebookSet = append(notebookSet, response.Response.NotebookSet...)
+
+		if int64(len(response.Response.NotebookSet)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// DescribeLogs returns the log list. When the caller sets a positive Limit the
+// query is user-driven paging: one request is sent with the caller's
+// Offset/Limit and only that page is returned. Otherwise the method pages
+// internally with the default page size 100, starting at the caller's Offset,
+// until the full set is fetched.
+func (me *TioneService) DescribeLogs(ctx context.Context, request *tionev20211111.DescribeLogsRequest) (content []*tionev20211111.LogIdentity, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tionev20211111.DescribeLogsResponse
+		offset   = uint64(0)
+		limit    = uint64(100)
+	)
+
+	if request.Offset != nil && *request.Offset > 0 {
+		offset = *request.Offset
+	}
+
+	content = make([]*tionev20211111.LogIdentity, 0)
+
+	singlePage := request.Limit != nil && *request.Limit > 0
+	if singlePage {
+		limit = *request.Limit
+	}
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTioneV20211111Client().DescribeLogs(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe logs failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe logs failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Content) < 1 {
+			break
+		}
+
+		content = append(content, response.Response.Content...)
+
+		if singlePage || uint64(len(response.Response.Content)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}

@@ -792,6 +792,7 @@ tencentcloud_kubernetes_cluster_scheduler_policy_config
 tencentcloud_kubernetes_cluster_extra_args_config
 tencentcloud_kubernetes_roll_out_sequence
 tencentcloud_kubernetes_cluster_roll_out_sequence_tag_config
+tencentcloud_kubernetes_image_cache
 
 TDMQ for Pulsar(tpulsar)
 Data Source
@@ -2107,6 +2108,9 @@ tencentcloud_tdmysql_user_privilege_config
 TencentCloud TI-ONE(tione)
 Data Source
 tencentcloud_tione_images
+tencentcloud_tione_training_tasks
+tencentcloud_tione_notebooks
+tencentcloud_tione_logs
 
 Resource
 tencentcloud_tione_model_service
@@ -2564,6 +2568,7 @@ tencentcloud_waf_api_sec_sensitive_scene_rule
 tencentcloud_waf_api_sec_sensitive_custom_event_rule
 tencentcloud_waf_api_sec_sensitive_custom_api_exclude_rule
 tencentcloud_waf_api_sec_sensitive_white_rule
+tencentcloud_waf_block_page
 tencentcloud_waf_response_page
 
 Wedata

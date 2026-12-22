@@ -131,10 +131,6 @@ func (r *WafResponsePageResource) Schema(_ context.Context, _ resource.SchemaReq
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			"page_id": schema.Int64Attribute{
-				Computed:    true,
-				Description: "ID of the response page assigned by the cloud on creation.",
-			},
 			// The create API has no companion modify API in scope, so every
 			// configurable attribute carries a replace modifier: a change
 			// replaces the page (delete then create).
@@ -198,6 +194,10 @@ func (r *WafResponsePageResource) Schema(_ context.Context, _ resource.SchemaReq
 					setplanmodifier.RequiresReplaceIfConfigured(),
 					setplanmodifier.UseStateForUnknown(),
 				},
+			},
+			"page_id": schema.Int64Attribute{
+				Computed:    true,
+				Description: "ID of the response page assigned by the cloud on creation.",
 			},
 		},
 	}
