@@ -102,9 +102,9 @@ The following arguments are supported:
 The `code_package_path` object supports the following:
 
 * `bucket` - (Required, String) Bucket.Note: This field may return null, indicating that no valid values can be obtained.
-* `paths` - (Required, List) Path list. Only one path is supported.Note: This field may return null, indicating that no valid values can be obtained.
 * `region` - (Required, String) Region.Note: This field may return null, indicating that no valid values can be obtained.
 * `mount_params` - (Optional, String) Custom COSFS mount parameters, used to override the default cosfs2 configuration.
+* `paths` - (Optional, List) Path list. Only one path is supported.Note: This field may return null, indicating that no valid values can be obtained.
 
 The `code_repos` object supports the following:
 
@@ -148,9 +148,9 @@ The `cfsturbo_source` object of `data_configs` supports the following:
 The `cos_source` object of `data_configs` supports the following:
 
 * `bucket` - (Required, String) Bucket.Note: This field may return null, indicating that no valid values can be obtained.
-* `paths` - (Required, List) Path list. Only one path is supported.Note: This field may return null, indicating that no valid values can be obtained.
 * `region` - (Required, String) Region.Note: This field may return null, indicating that no valid values can be obtained.
 * `mount_params` - (Optional, String) Custom COSFS mount parameters, used to override the default cosfs2 configuration.
+* `paths` - (Optional, List) Path list. Only one path is supported.Note: This field may return null, indicating that no valid values can be obtained.
 
 The `data_set_source` object of `data_configs` supports the following:
 
@@ -247,9 +247,9 @@ The `log_config` object supports the following:
 The `output` object supports the following:
 
 * `bucket` - (Required, String) Bucket.Note: This field may return null, indicating that no valid values can be obtained.
-* `paths` - (Required, List) Path list. Only one path is supported.Note: This field may return null, indicating that no valid values can be obtained.
 * `region` - (Required, String) Region.Note: This field may return null, indicating that no valid values can be obtained.
 * `mount_params` - (Optional, String) Custom COSFS mount parameters, used to override the default cosfs2 configuration.
+* `paths` - (Optional, List) Path list. Only one path is supported.Note: This field may return null, indicating that no valid values can be obtained.
 
 The `resource_config_infos` object supports the following:
 
@@ -317,6 +317,7 @@ This resource interacts with the following TencentCloud APIs:
   - [CreateTrainingTask](https://www.tencentcloud.com/document/api/1141/83379)
   - [DescribeTrainingTask](https://www.tencentcloud.com/search/?wd=DescribeTrainingTask&type=document&lang=en)
 * Read: [DescribeTrainingTask](https://www.tencentcloud.com/search/?wd=DescribeTrainingTask&type=document&lang=en)
+* Update: [DescribeTrainingTask](https://www.tencentcloud.com/search/?wd=DescribeTrainingTask&type=document&lang=en)
 * Delete: [DeleteTrainingTask](https://www.tencentcloud.com/search/?wd=DeleteTrainingTask&type=document&lang=en)
 
 ## Import

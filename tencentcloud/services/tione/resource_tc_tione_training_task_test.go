@@ -470,6 +470,102 @@ func TestTioneTrainingTaskReadSuccess(t *testing.T) {
 	assertTioneTrainingTaskModel(t, got)
 }
 
+// TestTioneTrainingTaskReadRefreshesCloudFields verifies that Read (and the
+// import path) backfills cloud-reported fields into state through
+// refreshTioneTrainingTaskModel (the same refresh pattern as
+// tencentcloud_antiddos_protection).
+func TestTioneTrainingTaskReadRefreshesCloudFields(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneTrainingTaskTestContext(t)
+	tioneClient := patchTioneTrainingTaskSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(tioneClient, "DescribeTrainingTask", func(req *tionev20211111.DescribeTrainingTaskRequest) (*tionev20211111.DescribeTrainingTaskResponse, error) {
+		detail := tioneTrainingTaskTestDetail()
+		detail.Name = tioneTrainingTaskStr(tioneTrainingTaskTestName)
+		detail.ChargeType = tioneTrainingTaskStr(tioneTrainingTaskTestChargeType)
+		detail.FrameworkName = tioneTrainingTaskStr(tioneTrainingTaskTestFramework)
+		cpu, memory, instanceNum := uint64(tioneTrainingTaskTestCpu), uint64(tioneTrainingTaskTestMemory), uint64(tioneTrainingTaskTestInstanceNum)
+		detail.ResourceConfigInfos = []*tionev20211111.ResourceConfigInfo{
+			{
+				Role:         tioneTrainingTaskStr(tioneTrainingTaskTestRole),
+				Cpu:          &cpu,
+				Memory:       &memory,
+				InstanceType: tioneTrainingTaskStr(tioneTrainingTaskTestInstanceTyp),
+				InstanceNum:  &instanceNum,
+			},
+		}
+		detail.Tags = []*tionev20211111.Tag{
+			{TagKey: tioneTrainingTaskStr(tioneTrainingTaskTestTagKey), TagValue: tioneTrainingTaskStr(tioneTrainingTaskTestTagValue)},
+		}
+		detail.ImageInfo = &tionev20211111.ImageInfo{
+			ImageType: tioneTrainingTaskStr("CUSTOM"),
+			ImageUrl:  tioneTrainingTaskStr("tione.tencentcloudcr.com/test/image:v1"),
+		}
+		detail.CallbackUrl = tioneTrainingTaskStr("")
+		detail.CodePackagePath = &tionev20211111.CosPathInfo{
+			Bucket: tioneTrainingTaskStr(""),
+			Region: tioneTrainingTaskStr(""),
+		}
+
+		return &tionev20211111.DescribeTrainingTaskResponse{Response: &tionev20211111.DescribeTrainingTaskResponseParams{
+			TrainingTaskDetail: detail,
+			RequestId:          tioneTrainingTaskStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := tioneTrainingTaskTestModel()
+	model.Name = types.StringNull()
+	model.ChargeType = types.StringNull()
+	model.FrameworkName = types.StringNull()
+	model.ResourceConfigInfos = types.SetNull(types.ObjectType{AttrTypes: svtione.TioneTrainingTaskResourceConfigInfoAttrTypes()})
+	model.Tags = types.SetNull(types.ObjectType{AttrTypes: svtione.TioneTrainingTaskTagAttrTypes()})
+	model.ImageInfo = types.ObjectNull(svtione.TioneTrainingTaskImageInfoAttrTypes())
+	model.CallbackUrl = types.StringNull()
+	model.CodePackagePath = types.ObjectNull(svtione.TioneTrainingTaskCosPathInfoAttrTypes())
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtione.TioneTrainingTaskResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Name.ValueString() != tioneTrainingTaskTestName {
+		t.Errorf("name = %q, want %q", got.Name.ValueString(), tioneTrainingTaskTestName)
+	}
+	if got.ChargeType.ValueString() != tioneTrainingTaskTestChargeType {
+		t.Errorf("charge_type = %q, want %q", got.ChargeType.ValueString(), tioneTrainingTaskTestChargeType)
+	}
+	if got.ResourceConfigInfos.IsNull() || len(got.ResourceConfigInfos.Elements()) != 1 {
+		t.Fatalf("resource_config_infos = %v, want one entry", got.ResourceConfigInfos)
+	}
+	entry := got.ResourceConfigInfos.Elements()[0].(types.Object).Attributes()
+	if v := entry["role"].(types.String); v.ValueString() != tioneTrainingTaskTestRole {
+		t.Errorf("resource_config_infos[0].role = %v, want %q", v, tioneTrainingTaskTestRole)
+	}
+	if got.Tags.IsNull() || len(got.Tags.Elements()) != 1 {
+		t.Fatalf("tags = %v, want one entry", got.Tags)
+	}
+	if got.ImageInfo.IsNull() {
+		t.Fatal("image_info = null, want the cloud object")
+	}
+	if v := got.ImageInfo.Attributes()["image_type"].(types.String); v.ValueString() != "CUSTOM" {
+		t.Errorf("image_info.image_type = %v, want CUSTOM", v)
+	}
+	if !got.CallbackUrl.IsNull() {
+		t.Errorf("callback_url = %v, want null for an empty cloud string", got.CallbackUrl)
+	}
+	if !got.CodePackagePath.IsNull() {
+		t.Errorf("code_package_path = %v, want null for an all-empty cloud object", got.CodePackagePath)
+	}
+}
+
 // TestTioneTrainingTaskReadNotFound verifies that a describe answer without
 // the task detail drops the resource from state (confirmed not-found).
 func TestTioneTrainingTaskReadNotFound(t *testing.T) {
@@ -540,6 +636,12 @@ func TestTioneTrainingTaskUpdateTimeoutsOnly(t *testing.T) {
 		deleteCalls++
 
 		return nil, fmt.Errorf("the delete API must not be called")
+	})
+	patches.ApplyMethodFunc(tioneClient, "DescribeTrainingTask", func(req *tionev20211111.DescribeTrainingTaskRequest) (*tionev20211111.DescribeTrainingTaskResponse, error) {
+		return &tionev20211111.DescribeTrainingTaskResponse{Response: &tionev20211111.DescribeTrainingTaskResponseParams{
+			TrainingTaskDetail: tioneTrainingTaskTestDetail(),
+			RequestId:          tioneTrainingTaskStr("fake-request-id"),
+		}}, nil
 	})
 
 	plannedModel := tioneTrainingTaskTestModel()

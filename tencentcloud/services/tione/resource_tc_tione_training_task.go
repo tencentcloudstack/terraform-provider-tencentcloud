@@ -850,7 +850,7 @@ func (r *TioneTrainingTaskResource) Schema(ctx context.Context, _ resource.Schem
 						Description: "Region.Note: This field may return null, indicating that no valid values can be obtained.",
 					},
 					"paths": schema.ListAttribute{
-						Required:    true,
+						Optional:    true,
 						ElementType: types.StringType,
 						Description: "Path list. Only one path is supported.Note: This field may return null, indicating that no valid values can be obtained.",
 					},
@@ -931,7 +931,7 @@ func (r *TioneTrainingTaskResource) Schema(ctx context.Context, _ resource.Schem
 									Description: "Region.Note: This field may return null, indicating that no valid values can be obtained.",
 								},
 								"paths": schema.ListAttribute{
-									Required:    true,
+									Optional:    true,
 									ElementType: types.StringType,
 									Description: "Path list. Only one path is supported.Note: This field may return null, indicating that no valid values can be obtained.",
 								},
@@ -1110,7 +1110,7 @@ func (r *TioneTrainingTaskResource) Schema(ctx context.Context, _ resource.Schem
 						Description: "Region.Note: This field may return null, indicating that no valid values can be obtained.",
 					},
 					"paths": schema.ListAttribute{
-						Required:    true,
+						Optional:    true,
 						ElementType: types.StringType,
 						Description: "Path list. Only one path is supported.Note: This field may return null, indicating that no valid values can be obtained.",
 					},
@@ -1548,6 +1548,10 @@ func (r *TioneTrainingTaskResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
+	resp.Diagnostics.Append(refreshTioneTrainingTaskModel(ctx, &plan, trainingTaskDetail, &resp.Diagnostics)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -1569,10 +1573,8 @@ func (r *TioneTrainingTaskResource) Read(ctx context.Context, req resource.ReadR
 
 	// DescribeTrainingTask is an EXACT lookup: it returns the single
 	// TrainingTaskDetail of the id, so no list-picking helper exists. A nil
-	// detail means the task is gone. The configurable attributes are plain
-	// Optional/Required with RequiresReplace, so Read never refreshes them
-	// (conventions section 2 rule 6) — the state keeps the user-configured
-	// values and only the existence is re-checked here.
+	// detail means the task is gone; otherwise the cloud-reported fields are
+	// refreshed into state (the same pattern as tencentcloud_antiddos_protection).
 	trainingTaskDetail, err := service.DescribeTrainingTask(ctx, describeTrainingTaskRequest)
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading TI-ONE training task", err.Error())
@@ -1592,6 +1594,10 @@ func (r *TioneTrainingTaskResource) Read(ctx context.Context, req resource.ReadR
 		return
 	}
 
+	resp.Diagnostics.Append(refreshTioneTrainingTaskModel(ctx, &state, trainingTaskDetail, &resp.Diagnostics)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -1617,6 +1623,28 @@ func (r *TioneTrainingTaskResource) Update(ctx context.Context, req resource.Upd
 	// The id cannot change here: every attribute RequiresReplace.
 	plan.Id = state.Id
 
+	describeTrainingTaskRequest := tionev20211111.NewDescribeTrainingTaskRequest()
+	describeTrainingTaskRequest.Id = fwHelper.String(state.Id.ValueString())
+	describeTrainingTaskRequest.TiProjectId = fwHelper.StringPointerFromValue(state.TiProjectId)
+
+	service := NewTioneService(r.Client())
+	trainingTaskDetail, err := service.DescribeTrainingTask(ctx, describeTrainingTaskRequest)
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading TI-ONE training task after update", err.Error())
+		return
+	}
+	if trainingTaskDetail == nil {
+		resp.Diagnostics.AddError(
+			"TI-ONE training task not readable after update",
+			fmt.Sprintf("training task %s was updated but cannot be read back", state.Id.ValueString()),
+		)
+		return
+	}
+
+	resp.Diagnostics.Append(refreshTioneTrainingTaskModel(ctx, &plan, trainingTaskDetail, &resp.Diagnostics)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -1645,6 +1673,512 @@ func (r *TioneTrainingTaskResource) Delete(ctx context.Context, req resource.Del
 
 		return
 	}
+}
+
+// tioneTrainingTaskAsModel decodes a previous nested object into its typed
+// model; null/unknown objects yield the zero model so callers can keep
+// previous values via the *OrPrev helpers.
+func tioneTrainingTaskAsModel[T any](ctx context.Context, object types.Object, diags *diag.Diagnostics) T {
+	var model T
+	if object.IsNull() || object.IsUnknown() {
+		return model
+	}
+
+	if asDiags := object.As(ctx, &model, basetypes.ObjectAsOptions{}); asDiags.HasError() {
+		diags.Append(asDiags...)
+	}
+
+	return model
+}
+
+// tioneTrainingTaskPrevObject returns the previous typed object or a typed
+// null when the previous value was missing, so zero-value models never leak
+// untyped object values into a types.Object attribute.
+func tioneTrainingTaskPrevObject(value types.Object, attrTypes map[string]attr.Type) types.Object {
+	if value.IsNull() || value.IsUnknown() {
+		return types.ObjectNull(attrTypes)
+	}
+
+	return value
+}
+
+// tioneTrainingTaskObjectOrNull builds the object value and records an
+// all-null object as null so a configuration that omits it does not plan a
+// `{}` diff.
+func tioneTrainingTaskObjectOrNull(ctx context.Context, attrTypes map[string]attr.Type, model interface{}, diags *diag.Diagnostics) types.Object {
+	value, valueDiags := types.ObjectValueFrom(ctx, attrTypes, model)
+	diags.Append(valueDiags...)
+	if diags.HasError() || value.IsNull() || value.IsUnknown() {
+		return types.ObjectNull(attrTypes)
+	}
+	for _, leaf := range value.Attributes() {
+		if !leaf.IsNull() {
+			return value
+		}
+	}
+
+	return types.ObjectNull(attrTypes)
+}
+
+// tioneTrainingTaskPrevObjects decodes the elements of a previous set into
+// models so flattens can keep omitted cloud leaves.
+func tioneTrainingTaskPrevSetModels[T any](ctx context.Context, set types.Set, diags *diag.Diagnostics) []T {
+	if set.IsNull() || set.IsUnknown() {
+		return nil
+	}
+	var models []T
+	diags.Append(set.ElementsAs(ctx, &models, false)...)
+
+	return models
+}
+
+// refreshTioneTrainingTaskModel copies the cloud-owned fields from the
+// DescribeTrainingTask detail into the model, keeping previous values for
+// fields the cloud omits (OrPrev semantics). Fields that the describe
+// response does not carry (ti_project_id, schedule_policy,
+// encoded_start_cmd_info, envs, train_tool_config,
+// resource_supply_attribute, queues) stay exactly as recorded in state.
+func refreshTioneTrainingTaskModel(ctx context.Context, m *TioneTrainingTaskResourceModel, detail *tionev20211111.TrainingTaskDetail, diags *diag.Diagnostics) diag.Diagnostics {
+	if detail == nil {
+		return nil
+	}
+	var localDiags diag.Diagnostics
+
+	m.Name = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.Name, m.Name).ValueString())
+	m.ChargeType = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.ChargeType, m.ChargeType).ValueString())
+	m.ResourceConfigInfos = flattenTioneTrainingTaskResourceConfigInfos(ctx, detail.ResourceConfigInfos, m.ResourceConfigInfos, &localDiags)
+	m.FrameworkName = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.FrameworkName, m.FrameworkName).ValueString())
+	m.FrameworkVersion = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.FrameworkVersion, m.FrameworkVersion).ValueString())
+	m.FrameworkEnvironment = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.FrameworkEnvironment, m.FrameworkEnvironment).ValueString())
+	m.ResourceGroupId = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.ResourceGroupId, m.ResourceGroupId).ValueString())
+	m.Tags = flattenTioneTrainingTaskTags(ctx, detail.Tags, m.Tags, &localDiags)
+	m.ImageInfo = flattenTioneTrainingTaskImageInfo(ctx, detail.ImageInfo, m.ImageInfo, &localDiags)
+	m.CodePackagePath = flattenTioneTrainingTaskCosPathInfo(ctx, detail.CodePackagePath, m.CodePackagePath, &localDiags)
+	m.StartCmdInfo = flattenTioneTrainingTaskStartCmdInfo(ctx, detail.StartCmdInfo, m.StartCmdInfo, &localDiags)
+	m.TrainingMode = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.TrainingMode, m.TrainingMode).ValueString())
+	m.DataConfigs = flattenTioneTrainingTaskDataConfigs(ctx, detail.DataConfigs, m.DataConfigs, &localDiags)
+	m.VpcId = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.VpcId, m.VpcId).ValueString())
+	m.SubnetId = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.SubnetId, m.SubnetId).ValueString())
+	m.Output = flattenTioneTrainingTaskCosPathInfo(ctx, detail.Output, m.Output, &localDiags)
+	m.LogConfig = flattenTioneTrainingTaskLogConfig(ctx, detail.LogConfig, m.LogConfig, &localDiags)
+	m.TuningParameters = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.TuningParameters, m.TuningParameters).ValueString())
+	m.LogEnable = fwHelper.BoolValueOrPrev(detail.LogEnable, m.LogEnable)
+	m.Remark = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.Remark, m.Remark).ValueString())
+	m.DataSource = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.DataSource, m.DataSource).ValueString())
+	m.CallbackUrl = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.CallbackUrl, m.CallbackUrl).ValueString())
+	m.CodeRepos = flattenTioneTrainingTaskCodeRepos(ctx, detail.CodeRepos, m.CodeRepos, &localDiags)
+	m.ExposeNetworkConfig = flattenTioneTrainingTaskExposeNetworkConfig(ctx, detail.ExposeNetworkConfig, m.ExposeNetworkConfig, &localDiags)
+
+	return localDiags
+}
+
+// flattenTioneTrainingTaskResourceConfigInfos converts the cloud resource
+// configuration entries into the resource_config_infos set.
+func flattenTioneTrainingTaskResourceConfigInfos(ctx context.Context, cloud []*tionev20211111.ResourceConfigInfo, prev types.Set, diags *diag.Diagnostics) types.Set {
+	elemType := types.ObjectType{AttrTypes: TioneTrainingTaskResourceConfigInfoAttrTypes()}
+	if cloud == nil {
+		return prev
+	}
+	if len(cloud) == 0 && !prev.IsNull() && !prev.IsUnknown() {
+		return prev
+	}
+
+	prevModels := tioneTrainingTaskPrevSetModels[TioneTrainingTaskResourceConfigInfoModel](ctx, prev, diags)
+	values := make([]attr.Value, 0, len(cloud))
+	for i, item := range cloud {
+		if item == nil {
+			continue
+		}
+		var prevModel TioneTrainingTaskResourceConfigInfoModel
+		if i < len(prevModels) {
+			prevModel = prevModels[i]
+		}
+		rdmaConfig := tioneTrainingTaskPrevObject(prevModel.RdmaConfig, TioneTrainingTaskRdmaConfigAttrTypes())
+		if item.RDMAConfig != nil {
+			prevRdma := tioneTrainingTaskAsModel[TioneTrainingTaskRdmaConfigModel](ctx, prevModel.RdmaConfig, diags)
+			rdmaConfig = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskRdmaConfigAttrTypes(), TioneTrainingTaskRdmaConfigModel{
+				Enable: fwHelper.BoolValueOrPrev(item.RDMAConfig.Enable, prevRdma.Enable),
+			}, diags)
+		}
+		values = append(values, tioneTrainingTaskObjectOrNull(ctx, elemType.AttrTypes, TioneTrainingTaskResourceConfigInfoModel{
+			Role:              fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(item.Role, prevModel.Role).ValueString()),
+			Cpu:               fwHelper.Int64ValueFromUintOrPrev(item.Cpu, prevModel.Cpu),
+			Memory:            fwHelper.Int64ValueFromUintOrPrev(item.Memory, prevModel.Memory),
+			GpuType:           fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(item.GpuType, prevModel.GpuType).ValueString()),
+			Gpu:               fwHelper.Int64ValueFromUintOrPrev(item.Gpu, prevModel.Gpu),
+			InstanceType:      fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(item.InstanceType, prevModel.InstanceType).ValueString()),
+			InstanceNum:       fwHelper.Int64ValueFromUintOrPrev(item.InstanceNum, prevModel.InstanceNum),
+			InstanceTypeAlias: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(item.InstanceTypeAlias, prevModel.InstanceTypeAlias).ValueString()),
+			RdmaConfig:        rdmaConfig,
+		}, diags))
+	}
+	if len(values) == 0 {
+		if !prev.IsNull() && !prev.IsUnknown() {
+			return prev
+		}
+
+		return types.SetNull(elemType)
+	}
+
+	setValue, setDiags := types.SetValue(elemType, values)
+	diags.Append(setDiags...)
+
+	return setValue
+}
+
+// flattenTioneTrainingTaskTags converts the cloud tag list into the `tags` set.
+func flattenTioneTrainingTaskTags(ctx context.Context, cloud []*tionev20211111.Tag, prev types.Set, diags *diag.Diagnostics) types.Set {
+	elemType := types.ObjectType{AttrTypes: TioneTrainingTaskTagAttrTypes()}
+	if cloud == nil {
+		return prev
+	}
+	if len(cloud) == 0 && !prev.IsNull() && !prev.IsUnknown() {
+		return prev
+	}
+
+	prevModels := tioneTrainingTaskPrevSetModels[TioneTrainingTaskTagModel](ctx, prev, diags)
+	values := make([]attr.Value, 0, len(cloud))
+	for i, tag := range cloud {
+		if tag == nil {
+			continue
+		}
+		var prevModel TioneTrainingTaskTagModel
+		if i < len(prevModels) {
+			prevModel = prevModels[i]
+		}
+		values = append(values, tioneTrainingTaskObjectOrNull(ctx, elemType.AttrTypes, TioneTrainingTaskTagModel{
+			TagKey:   fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(tag.TagKey, prevModel.TagKey).ValueString()),
+			TagValue: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(tag.TagValue, prevModel.TagValue).ValueString()),
+		}, diags))
+	}
+	if len(values) == 0 {
+		if !prev.IsNull() && !prev.IsUnknown() {
+			return prev
+		}
+
+		return types.SetNull(elemType)
+	}
+
+	setValue, setDiags := types.SetValue(elemType, values)
+	diags.Append(setDiags...)
+
+	return setValue
+}
+
+// flattenTioneTrainingTaskImageInfo converts the SDK ImageInfo into the nested
+// object, keeping previous leaves where the cloud omits them.
+func flattenTioneTrainingTaskImageInfo(ctx context.Context, cloud *tionev20211111.ImageInfo, prev types.Object, diags *diag.Diagnostics) types.Object {
+	attrTypes := TioneTrainingTaskImageInfoAttrTypes()
+	if cloud == nil {
+		return prev
+	}
+	prevModel := tioneTrainingTaskAsModel[TioneTrainingTaskImageInfoModel](ctx, prev, diags)
+
+	imageSecret := tioneTrainingTaskPrevObject(prevModel.ImageSecret, TioneTrainingTaskImageSecretAttrTypes())
+	if cloud.ImageSecret != nil {
+		prevSecret := tioneTrainingTaskAsModel[TioneTrainingTaskImageSecretModel](ctx, prevModel.ImageSecret, diags)
+		imageSecret = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskImageSecretAttrTypes(), TioneTrainingTaskImageSecretModel{
+			KeyId:    fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ImageSecret.KeyId, prevSecret.KeyId).ValueString()),
+			Username: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ImageSecret.Username, prevSecret.Username).ValueString()),
+			Password: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ImageSecret.Password, prevSecret.Password).ValueString()),
+			SecretId: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ImageSecret.SecretId, prevSecret.SecretId).ValueString()),
+		}, diags)
+	}
+
+	return tioneTrainingTaskObjectOrNull(ctx, attrTypes, TioneTrainingTaskImageInfoModel{
+		ImageType:           fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ImageType, prevModel.ImageType).ValueString()),
+		ImageUrl:            fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ImageUrl, prevModel.ImageUrl).ValueString()),
+		RegistryRegion:      fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.RegistryRegion, prevModel.RegistryRegion).ValueString()),
+		RegistryId:          fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.RegistryId, prevModel.RegistryId).ValueString()),
+		AllowSaveAllContent: fwHelper.BoolValueOrPrev(cloud.AllowSaveAllContent, prevModel.AllowSaveAllContent),
+		ImageName:           fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ImageName, prevModel.ImageName).ValueString()),
+		SupportDataPipeline: fwHelper.BoolValueOrPrev(cloud.SupportDataPipeline, prevModel.SupportDataPipeline),
+		ImageSecret:         imageSecret,
+	}, diags)
+}
+
+// flattenTioneTrainingTaskCosPathInfo converts the SDK CosPathInfo into the
+// nested object.
+func flattenTioneTrainingTaskCosPathInfo(ctx context.Context, cloud *tionev20211111.CosPathInfo, prev types.Object, diags *diag.Diagnostics) types.Object {
+	attrTypes := TioneTrainingTaskCosPathInfoAttrTypes()
+	if cloud == nil {
+		return prev
+	}
+	prevModel := tioneTrainingTaskAsModel[TioneTrainingTaskCosPathInfoModel](ctx, prev, diags)
+
+	prevPaths := prevModel.Paths
+	if prevPaths.IsNull() || prevPaths.IsUnknown() {
+		prevPaths = types.ListNull(types.StringType)
+	}
+
+	return tioneTrainingTaskObjectOrNull(ctx, attrTypes, TioneTrainingTaskCosPathInfoModel{
+		Bucket:      fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.Bucket, prevModel.Bucket).ValueString()),
+		Region:      fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.Region, prevModel.Region).ValueString()),
+		Paths:       fwHelper.ListFromPointersOrPrev[string](ctx, types.StringType, cloud.Paths, prevPaths, diags),
+		MountParams: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.MountParams, prevModel.MountParams).ValueString()),
+	}, diags)
+}
+
+// flattenTioneTrainingTaskStartCmdInfo converts the SDK StartCmdInfo into the
+// nested object.
+func flattenTioneTrainingTaskStartCmdInfo(ctx context.Context, cloud *tionev20211111.StartCmdInfo, prev types.Object, diags *diag.Diagnostics) types.Object {
+	attrTypes := TioneTrainingTaskStartCmdInfoAttrTypes()
+	if cloud == nil {
+		return prev
+	}
+	prevModel := tioneTrainingTaskAsModel[TioneTrainingTaskStartCmdInfoModel](ctx, prev, diags)
+
+	return tioneTrainingTaskObjectOrNull(ctx, attrTypes, TioneTrainingTaskStartCmdInfoModel{
+		StartCmd:       fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.StartCmd, prevModel.StartCmd).ValueString()),
+		PsStartCmd:     fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.PsStartCmd, prevModel.PsStartCmd).ValueString()),
+		WorkerStartCmd: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.WorkerStartCmd, prevModel.WorkerStartCmd).ValueString()),
+	}, diags)
+}
+
+// flattenTioneTrainingTaskDataConfigs converts the cloud data configs into the
+// data_configs set, flattening every supported storage source.
+func flattenTioneTrainingTaskDataConfigs(ctx context.Context, cloud []*tionev20211111.DataConfig, prev types.Set, diags *diag.Diagnostics) types.Set {
+	elemType := types.ObjectType{AttrTypes: TioneTrainingTaskDataConfigAttrTypes()}
+	if cloud == nil {
+		return prev
+	}
+	if len(cloud) == 0 && !prev.IsNull() && !prev.IsUnknown() {
+		return prev
+	}
+
+	prevModels := tioneTrainingTaskPrevSetModels[TioneTrainingTaskDataConfigModel](ctx, prev, diags)
+	values := make([]attr.Value, 0, len(cloud))
+	for i, cfg := range cloud {
+		if cfg == nil {
+			continue
+		}
+		var prevModel TioneTrainingTaskDataConfigModel
+		if i < len(prevModels) {
+			prevModel = prevModels[i]
+		}
+
+		dataSetSource := tioneTrainingTaskPrevObject(prevModel.DataSetSource, TioneTrainingTaskDataSetSourceAttrTypes())
+		if cfg.DataSetSource != nil {
+			prevSub := tioneTrainingTaskAsModel[TioneTrainingTaskDataSetSourceModel](ctx, prevModel.DataSetSource, diags)
+			dataSetSource = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskDataSetSourceAttrTypes(), TioneTrainingTaskDataSetSourceModel{
+				Id: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.DataSetSource.Id, prevSub.Id).ValueString()),
+			}, diags)
+		}
+
+		cosSource := tioneTrainingTaskPrevObject(prevModel.CosSource, TioneTrainingTaskCosPathInfoAttrTypes())
+		if cfg.COSSource != nil {
+			cosSource = flattenTioneTrainingTaskCosPathInfo(ctx, cfg.COSSource, prevModel.CosSource, diags)
+		}
+
+		cfsSource := tioneTrainingTaskPrevObject(prevModel.CfsSource, TioneTrainingTaskCFSSourceAttrTypes())
+		if cfg.CFSSource != nil {
+			prevSub := tioneTrainingTaskAsModel[TioneTrainingTaskCFSSourceModel](ctx, prevModel.CfsSource, diags)
+			cfsSource = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskCFSSourceAttrTypes(), TioneTrainingTaskCFSSourceModel{
+				Id:              fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.CFSSource.Id, prevSub.Id).ValueString()),
+				Path:            fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.CFSSource.Path, prevSub.Path).ValueString()),
+				MountType:       fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.CFSSource.MountType, prevSub.MountType).ValueString()),
+				Protocol:        fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.CFSSource.Protocol, prevSub.Protocol).ValueString()),
+				IsPresetStorage: fwHelper.BoolValueOrPrev(cfg.CFSSource.IsPresetStorage, prevSub.IsPresetStorage),
+			}, diags)
+		}
+
+		hdfsSource := tioneTrainingTaskPrevObject(prevModel.HdfsSource, TioneTrainingTaskHDFSSourceAttrTypes())
+		if cfg.HDFSSource != nil {
+			prevSub := tioneTrainingTaskAsModel[TioneTrainingTaskHDFSSourceModel](ctx, prevModel.HdfsSource, diags)
+			hdfsSource = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskHDFSSourceAttrTypes(), TioneTrainingTaskHDFSSourceModel{
+				Id:   fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.HDFSSource.Id, prevSub.Id).ValueString()),
+				Path: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.HDFSSource.Path, prevSub.Path).ValueString()),
+			}, diags)
+		}
+
+		gooseFsSource := tioneTrainingTaskPrevObject(prevModel.GooseFsSource, TioneTrainingTaskGooseFSSourceAttrTypes())
+		if cfg.GooseFSSource != nil {
+			prevSub := tioneTrainingTaskAsModel[TioneTrainingTaskGooseFSSourceModel](ctx, prevModel.GooseFsSource, diags)
+			gooseFsSource = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskGooseFSSourceAttrTypes(), TioneTrainingTaskGooseFSSourceModel{
+				Id:           fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.GooseFSSource.Id, prevSub.Id).ValueString()),
+				Type:         fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.GooseFSSource.Type, prevSub.Type).ValueString()),
+				Path:         fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.GooseFSSource.Path, prevSub.Path).ValueString()),
+				NameSpace:    fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.GooseFSSource.NameSpace, prevSub.NameSpace).ValueString()),
+				MountOptions: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.GooseFSSource.MountOptions, prevSub.MountOptions).ValueString()),
+				FuseOptions:  fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.GooseFSSource.FuseOptions, prevSub.FuseOptions).ValueString()),
+			}, diags)
+		}
+
+		cfsTurboSource := tioneTrainingTaskPrevObject(prevModel.CfsTurboSource, TioneTrainingTaskCFSTurboSourceAttrTypes())
+		if cfg.CFSTurboSource != nil {
+			prevSub := tioneTrainingTaskAsModel[TioneTrainingTaskCFSTurboSourceModel](ctx, prevModel.CfsTurboSource, diags)
+			cfsTurboSource = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskCFSTurboSourceAttrTypes(), TioneTrainingTaskCFSTurboSourceModel{
+				Id:   fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.CFSTurboSource.Id, prevSub.Id).ValueString()),
+				Path: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.CFSTurboSource.Path, prevSub.Path).ValueString()),
+			}, diags)
+		}
+
+		localDiskSource := tioneTrainingTaskPrevObject(prevModel.LocalDiskSource, TioneTrainingTaskLocalDiskSourceAttrTypes())
+		if cfg.LocalDiskSource != nil {
+			prevSub := tioneTrainingTaskAsModel[TioneTrainingTaskLocalDiskSourceModel](ctx, prevModel.LocalDiskSource, diags)
+			localDiskSource = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskLocalDiskSourceAttrTypes(), TioneTrainingTaskLocalDiskSourceModel{
+				InstanceId: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.LocalDiskSource.InstanceId, prevSub.InstanceId).ValueString()),
+				LocalPath:  fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.LocalDiskSource.LocalPath, prevSub.LocalPath).ValueString()),
+			}, diags)
+		}
+
+		cbsSource := tioneTrainingTaskPrevObject(prevModel.CbsSource, TioneTrainingTaskCBSSourceAttrTypes())
+		if cfg.CBSSource != nil {
+			prevSub := tioneTrainingTaskAsModel[TioneTrainingTaskCBSSourceModel](ctx, prevModel.CbsSource, diags)
+			cbsSource = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskCBSSourceAttrTypes(), TioneTrainingTaskCBSSourceModel{
+				VolumeSizeInGB: fwHelper.Int64ValueOrPrev(cfg.CBSSource.VolumeSizeInGB, prevSub.VolumeSizeInGB),
+			}, diags)
+		}
+
+		hostPathSource := tioneTrainingTaskPrevObject(prevModel.HostPathSource, TioneTrainingTaskHostPathSourceAttrTypes())
+		if cfg.HostPathSource != nil {
+			prevSub := tioneTrainingTaskAsModel[TioneTrainingTaskHostPathSourceModel](ctx, prevModel.HostPathSource, diags)
+			hostPathSource = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskHostPathSourceAttrTypes(), TioneTrainingTaskHostPathSourceModel{
+				Path: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.HostPathSource.Path, prevSub.Path).ValueString()),
+			}, diags)
+		}
+
+		publicDataSource := tioneTrainingTaskPrevObject(prevModel.PublicDataSource, TioneTrainingTaskPublicDataSourceAttrTypes())
+		if cfg.PublicDataSource != nil {
+			prevSub := tioneTrainingTaskAsModel[TioneTrainingTaskPublicDataSourceModel](ctx, prevModel.PublicDataSource, diags)
+			publicDataSource = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskPublicDataSourceAttrTypes(), TioneTrainingTaskPublicDataSourceModel{
+				DataSourceId: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.PublicDataSource.DataSourceId, prevSub.DataSourceId).ValueString()),
+				SubPath:      fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.PublicDataSource.SubPath, prevSub.SubPath).ValueString()),
+			}, diags)
+		}
+
+		values = append(values, tioneTrainingTaskObjectOrNull(ctx, elemType.AttrTypes, TioneTrainingTaskDataConfigModel{
+			MappingPath:      fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.MappingPath, prevModel.MappingPath).ValueString()),
+			DataSourceUsage:  fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.DataSourceUsage, prevModel.DataSourceUsage).ValueString()),
+			DataSourceType:   fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.DataSourceType, prevModel.DataSourceType).ValueString()),
+			DataSetSource:    dataSetSource,
+			CosSource:        cosSource,
+			CfsSource:        cfsSource,
+			HdfsSource:       hdfsSource,
+			GooseFsSource:    gooseFsSource,
+			CfsTurboSource:   cfsTurboSource,
+			LocalDiskSource:  localDiskSource,
+			CbsSource:        cbsSource,
+			HostPathSource:   hostPathSource,
+			PublicDataSource: publicDataSource,
+			ReadOnly:         fwHelper.BoolValueOrPrev(cfg.ReadOnly, prevModel.ReadOnly),
+		}, diags))
+	}
+	if len(values) == 0 {
+		if !prev.IsNull() && !prev.IsUnknown() {
+			return prev
+		}
+
+		return types.SetNull(elemType)
+	}
+
+	setValue, setDiags := types.SetValue(elemType, values)
+	diags.Append(setDiags...)
+
+	return setValue
+}
+
+// flattenTioneTrainingTaskLogConfig converts the SDK LogConfig into the nested
+// object.
+func flattenTioneTrainingTaskLogConfig(ctx context.Context, cloud *tionev20211111.LogConfig, prev types.Object, diags *diag.Diagnostics) types.Object {
+	attrTypes := TioneTrainingTaskLogConfigAttrTypes()
+	if cloud == nil {
+		return prev
+	}
+	prevModel := tioneTrainingTaskAsModel[TioneTrainingTaskLogConfigModel](ctx, prev, diags)
+
+	return tioneTrainingTaskObjectOrNull(ctx, attrTypes, TioneTrainingTaskLogConfigModel{
+		LogsetId: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.LogsetId, prevModel.LogsetId).ValueString()),
+		TopicId:  fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.TopicId, prevModel.TopicId).ValueString()),
+	}, diags)
+}
+
+// flattenTioneTrainingTaskCodeRepos converts the cloud code repos into the
+// code_repos set.
+func flattenTioneTrainingTaskCodeRepos(ctx context.Context, cloud []*tionev20211111.CodeRepoConfig, prev types.Set, diags *diag.Diagnostics) types.Set {
+	elemType := types.ObjectType{AttrTypes: TioneTrainingTaskCodeRepoAttrTypes()}
+	if cloud == nil {
+		return prev
+	}
+	if len(cloud) == 0 && !prev.IsNull() && !prev.IsUnknown() {
+		return prev
+	}
+
+	prevModels := tioneTrainingTaskPrevSetModels[TioneTrainingTaskCodeRepoModel](ctx, prev, diags)
+	values := make([]attr.Value, 0, len(cloud))
+	for i, repo := range cloud {
+		if repo == nil {
+			continue
+		}
+		var prevModel TioneTrainingTaskCodeRepoModel
+		if i < len(prevModels) {
+			prevModel = prevModels[i]
+		}
+		values = append(values, tioneTrainingTaskObjectOrNull(ctx, elemType.AttrTypes, TioneTrainingTaskCodeRepoModel{
+			Id:         fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(repo.Id, prevModel.Id).ValueString()),
+			TargetPath: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(repo.TargetPath, prevModel.TargetPath).ValueString()),
+		}, diags))
+	}
+	if len(values) == 0 {
+		if !prev.IsNull() && !prev.IsUnknown() {
+			return prev
+		}
+
+		return types.SetNull(elemType)
+	}
+
+	setValue, setDiags := types.SetValue(elemType, values)
+	diags.Append(setDiags...)
+
+	return setValue
+}
+
+// flattenTioneTrainingTaskExposeNetworkConfig converts the SDK
+// ExposeNetworkConfig into the nested object.
+func flattenTioneTrainingTaskExposeNetworkConfig(ctx context.Context, cloud *tionev20211111.ExposeNetworkConfig, prev types.Object, diags *diag.Diagnostics) types.Object {
+	attrTypes := TioneTrainingTaskExposeNetworkConfigAttrTypes()
+	if cloud == nil {
+		return prev
+	}
+	prevModel := tioneTrainingTaskAsModel[TioneTrainingTaskExposeNetworkConfigModel](ctx, prev, diags)
+
+	sshConfig := tioneTrainingTaskPrevObject(prevModel.SSHConfig, TioneTrainingTaskSSHConfigAttrTypes())
+	if cloud.SSHConfig != nil {
+		prevSSH := tioneTrainingTaskAsModel[TioneTrainingTaskSSHConfigModel](ctx, prevModel.SSHConfig, diags)
+		podSSHInfo := tioneTrainingTaskPrevObject(prevSSH.PodSSHInfo, TioneTrainingTaskPodSSHInfoAttrTypes())
+		if cloud.SSHConfig.PodSSHInfo != nil {
+			prevPod := tioneTrainingTaskAsModel[TioneTrainingTaskPodSSHInfoModel](ctx, prevSSH.PodSSHInfo, diags)
+			podSSHInfo = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskPodSSHInfoAttrTypes(), TioneTrainingTaskPodSSHInfoModel{
+				Host:         fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.SSHConfig.PodSSHInfo.Host, prevPod.Host).ValueString()),
+				Port:         fwHelper.Int64ValueOrPrev(cloud.SSHConfig.PodSSHInfo.Port, prevPod.Port),
+				LoginCommand: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.SSHConfig.PodSSHInfo.LoginCommand, prevPod.LoginCommand).ValueString()),
+			}, diags)
+		}
+		sshConfig = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskSSHConfigAttrTypes(), TioneTrainingTaskSSHConfigModel{
+			Enable:           fwHelper.BoolValueOrPrev(cloud.SSHConfig.Enable, prevSSH.Enable),
+			PublicKey:        fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.SSHConfig.PublicKey, prevSSH.PublicKey).ValueString()),
+			Port:             fwHelper.Int64ValueOrPrev(cloud.SSHConfig.Port, prevSSH.Port),
+			LoginCommand:     fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.SSHConfig.LoginCommand, prevSSH.LoginCommand).ValueString()),
+			IsAddressChanged: fwHelper.BoolValueOrPrev(cloud.SSHConfig.IsAddressChanged, prevSSH.IsAddressChanged),
+			PodSSHInfo:       podSSHInfo,
+		}, diags)
+	}
+
+	exposePortConfig := tioneTrainingTaskPrevObject(prevModel.ExposePortConfig, TioneTrainingTaskExposePortConfigAttrTypes())
+	if cloud.ExposePortConfig != nil {
+		prevPort := tioneTrainingTaskAsModel[TioneTrainingTaskExposePortConfigModel](ctx, prevModel.ExposePortConfig, diags)
+		exposePortConfig = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskExposePortConfigAttrTypes(), TioneTrainingTaskExposePortConfigModel{
+			Enable:  fwHelper.BoolValueOrPrev(cloud.ExposePortConfig.Enable, prevPort.Enable),
+			VpcId:   fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ExposePortConfig.VpcId, prevPort.VpcId).ValueString()),
+			ClbId:   fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ExposePortConfig.ClbId, prevPort.ClbId).ValueString()),
+			ClbHost: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ExposePortConfig.ClbHost, prevPort.ClbHost).ValueString()),
+		}, diags)
+	}
+
+	return tioneTrainingTaskObjectOrNull(ctx, attrTypes, TioneTrainingTaskExposeNetworkConfigModel{
+		SSHConfig:        sshConfig,
+		ExposePortConfig: exposePortConfig,
+	}, diags)
 }
 
 // expandTioneTrainingTaskResourceConfigInfos converts the planned
