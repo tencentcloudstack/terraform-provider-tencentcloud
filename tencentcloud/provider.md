@@ -792,6 +792,7 @@ tencentcloud_kubernetes_cluster_scheduler_policy_config
 tencentcloud_kubernetes_cluster_extra_args_config
 tencentcloud_kubernetes_roll_out_sequence
 tencentcloud_kubernetes_cluster_roll_out_sequence_tag_config
+tencentcloud_kubernetes_image_cache
 
 TDMQ for Pulsar(tpulsar)
 Data Source
@@ -2104,6 +2105,16 @@ tencentcloud_tdmysql_dbs_backup_policy_config
 tencentcloud_tdmysql_user
 tencentcloud_tdmysql_user_privilege_config
 
+TencentCloud TI-ONE(tione)
+Data Source
+tencentcloud_tione_images
+tencentcloud_tione_training_tasks
+tencentcloud_tione_notebooks
+tencentcloud_tione_logs
+
+Resource
+tencentcloud_tione_model_service
+
 TencentDB for DBbrain(dbbrain)
 Data Source
 tencentcloud_dbbrain_sql_filters
@@ -2517,6 +2528,7 @@ tencentcloud_waf_instance_qps_limit
 tencentcloud_waf_user_clb_regions
 tencentcloud_waf_owasp_rule_types
 tencentcloud_waf_owasp_rules
+tencentcloud_waf_custom_page_rule
 
 Resource
 tencentcloud_waf_custom_rule
@@ -2557,6 +2569,8 @@ tencentcloud_waf_api_sec_sensitive_scene_rule
 tencentcloud_waf_api_sec_sensitive_custom_event_rule
 tencentcloud_waf_api_sec_sensitive_custom_api_exclude_rule
 tencentcloud_waf_api_sec_sensitive_white_rule
+tencentcloud_waf_block_page
+tencentcloud_waf_response_page
 
 Wedata
 Data Source
@@ -2765,6 +2779,8 @@ tencentcloud_bi_embed_interval_apply
 Cloud Native Etcd(CETCD)
 Data Source
 tencentcloud_cetcd_available_versions
+tencentcloud_cetcd_quota
+tencentcloud_cetcd_regions
 
 Ephemeral Resource
 tencentcloud_cetcd_credential
@@ -2998,3 +3014,8 @@ Resource
 tencentcloud_makers_project
 tencentcloud_makers_project_envs
 tencentcloud_makers_zone_custom_domain
+
+DataBuddy(databuddy)
+Resource
+tencentcloud_databuddy_analysis_space
+

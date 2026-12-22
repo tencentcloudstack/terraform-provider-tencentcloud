@@ -50,6 +50,9 @@ const (
 	// 域名校验有误
 	FAILEDOPERATION_DOMAINNAMEVERIFICATIONERROR = "FailedOperation.DomainNameVerificationError"
 
+	// FailedOperation.GetlogReachLimit
+	FAILEDOPERATION_GETLOGREACHLIMIT = "FailedOperation.GetlogReachLimit"
+
 	// FailedOperation.InvalidContext
 	FAILEDOPERATION_INVALIDCONTEXT = "FailedOperation.InvalidContext"
 
@@ -62,14 +65,14 @@ const (
 	// FailedOperation.QueryError
 	FAILEDOPERATION_QUERYERROR = "FailedOperation.QueryError"
 
+	// FailedOperation.ReadQpsLimit
+	FAILEDOPERATION_READQPSLIMIT = "FailedOperation.ReadQpsLimit"
+
 	// 操作Redis数据库失败
 	FAILEDOPERATION_REDISOPERATIONFAILED = "FailedOperation.RedisOperationFailed"
 
 	// FailedOperation.SearchTimeout
 	FAILEDOPERATION_SEARCHTIMEOUT = "FailedOperation.SearchTimeout"
-
-	// 删除的Session正在被启用
-	FAILEDOPERATION_SESSIONINUSED = "FailedOperation.SessionInUsed"
 
 	// FailedOperation.SyntaxError
 	FAILEDOPERATION_SYNTAXERROR = "FailedOperation.SyntaxError"
@@ -95,11 +98,14 @@ const (
 	// 一次性删除数量达到上限
 	FAILEDOPERATION_THENUMBEROFONETIMEDELETIONSREACHEDTHEUPPERLIMIT = "FailedOperation.TheNumberOfOneTimeDeletionsReachedTheUpperLimit"
 
-	// FailedOperation.Timeout
-	FAILEDOPERATION_TIMEOUT = "FailedOperation.Timeout"
+	// 超时
+	FAILEDOPERATION_TIMEOUT = "FailedOperation.TimeOut"
 
 	// FailedOperation.TopicClosed
 	FAILEDOPERATION_TOPICCLOSED = "FailedOperation.TopicClosed"
+
+	// FailedOperation.TopicCreating
+	FAILEDOPERATION_TOPICCREATING = "FailedOperation.TopicCreating"
 
 	// FailedOperation.TopicIsolated
 	FAILEDOPERATION_TOPICISOLATED = "FailedOperation.TopicIsolated"
@@ -254,8 +260,17 @@ const (
 	// UnknownAction
 	INVALIDPARAMETER_UNKNOWNACTION = "InvalidParameter.UnknownAction"
 
+	// InvalidParameter.UploadMaxSizeErr
+	INVALIDPARAMETER_UPLOADMAXSIZEERR = "InvalidParameter.UploadMaxSizeErr"
+
+	// InvalidParameter.UpstreamIpsErr
+	INVALIDPARAMETER_UPSTREAMIPSERR = "InvalidParameter.UpstreamIpsErr"
+
 	// 回源信息参数错误
 	INVALIDPARAMETER_UPSTREAMPARAMETERERR = "InvalidParameter.UpstreamParameterErr"
+
+	// InvalidParameter.UpstreamPolicyErr
+	INVALIDPARAMETER_UPSTREAMPOLICYERR = "InvalidParameter.UpstreamPolicyErr"
 
 	// XFF重置参数错误
 	INVALIDPARAMETER_XFFRESETPARAMETERERR = "InvalidParameter.XFFResetParameterErr"
@@ -269,14 +284,23 @@ const (
 	// 自定义规则CEL逻辑表达式语法错误
 	INVALIDPARAMETERVALUE_CELSYNTAXERR = "InvalidParameterValue.CELSyntaxErr"
 
+	// InvalidParameterValue.CustomHeaderKeyForbidden
+	INVALIDPARAMETERVALUE_CUSTOMHEADERKEYFORBIDDEN = "InvalidParameterValue.CustomHeaderKeyForbidden"
+
 	// InvalidRequest
 	INVALIDPARAMETERVALUE_INVALIDREQUEST = "InvalidParameterValue.InvalidRequest"
 
 	// 超过配额限制。
 	LIMITEXCEEDED = "LimitExceeded"
 
+	// 当前域名下的内容规则数量已达上限
+	LIMITEXCEEDED_CONTENTRULEERR = "LimitExceeded.ContentRuleErr"
+
 	// LimitExceeded.Export
 	LIMITEXCEEDED_EXPORT = "LimitExceeded.Export"
+
+	// 当前域名下的算力消耗规则数量已达上限
+	LIMITEXCEEDED_LIMITRULEERR = "LimitExceeded.LimitRuleErr"
 
 	// LimitExceeded.LogSearch
 	LIMITEXCEEDED_LOGSEARCH = "LimitExceeded.LogSearch"
@@ -299,13 +323,13 @@ const (
 	// OperationDenied.ACLFailed
 	OPERATIONDENIED_ACLFAILED = "OperationDenied.ACLFailed"
 
-	// OperationDenied.AccountDestroy
+	// 账户已销毁
 	OPERATIONDENIED_ACCOUNTDESTROY = "OperationDenied.AccountDestroy"
 
-	// OperationDenied.AccountIsolate
+	// 账户欠费
 	OPERATIONDENIED_ACCOUNTISOLATE = "OperationDenied.AccountIsolate"
 
-	// OperationDenied.AccountNotExists
+	// 账户不存在
 	OPERATIONDENIED_ACCOUNTNOTEXISTS = "OperationDenied.AccountNotExists"
 
 	// OperationDenied.AnalysisSwitchClose
@@ -332,7 +356,7 @@ const (
 	// 资源不存在。
 	RESOURCENOTFOUND = "ResourceNotFound"
 
-	// ResourceNotFound.ExportNotExist
+	// 导出任务不存在
 	RESOURCENOTFOUND_EXPORTNOTEXIST = "ResourceNotFound.ExportNotExist"
 
 	// ResourceNotFound.LogsetNotExist
@@ -370,4 +394,7 @@ const (
 
 	// InvalidRequest
 	UNSUPPORTEDOPERATION_INVALIDREQUEST = "UnsupportedOperation.InvalidRequest"
+
+	// 不支持的操作，会话配置在被引用
+	UNSUPPORTEDOPERATION_SESSIONINUSED = "UnsupportedOperation.SessionInUsed"
 )

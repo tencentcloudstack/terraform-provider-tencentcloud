@@ -17,6 +17,8 @@ func NewCetcdService(client *connectivity.TencentCloudClient) CetcdService {
 	return CetcdService{client: client}
 }
 
+// CetcdService wraps the versioned SDK client of the cetcd product: every API
+// call lives here, with retry and logging.
 type CetcdService struct {
 	client *connectivity.TencentCloudClient
 }
@@ -92,5 +94,86 @@ func (me *CetcdService) DescribeEtcdCredentials(ctx context.Context, request *ce
 	}
 
 	credentials = response.Response.Credentials
+	return
+}
+
+// DescribeEtcdRegions returns the full list of regions supported by etcd.
+// The request has no pagination fields, so a single retried call is enough.
+func (me *CetcdService) DescribeEtcdRegions(ctx context.Context, request *cetcdv20220325.DescribeEtcdRegionsRequest) (regions []*cetcdv20220325.RegionInstance, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cetcdv20220325.DescribeEtcdRegionsResponse
+	)
+
+	regions = make([]*cetcdv20220325.RegionInstance, 0)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().DescribeEtcdRegions(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe etcd regions failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s describe etcd regions failed, reason:%+v", logId, err)
+		return nil, err
+	}
+
+	if len(response.Response.Regions) > 0 {
+		regions = append(regions, response.Response.Regions...)
+	}
+
+	return
+}
+
+// DescribeEtcdQuota queries the etcd cluster quota limit of the current
+// account.
+func (me *CetcdService) DescribeEtcdQuota(ctx context.Context, request *cetcdv20220325.DescribeEtcdQuotaRequest) (quotaLimit uint64, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *cetcdv20220325.DescribeEtcdQuotaResponse
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().DescribeEtcdQuota(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe etcd quota failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+	if errRet != nil {
+		return
+	}
+
+	if response.Response.QuotaLimit == nil {
+		errRet = fmt.Errorf("api %s returns empty quota limit", request.GetAction())
+		return
+	}
+
+	quotaLimit = *response.Response.QuotaLimit
+
 	return
 }
