@@ -22,6 +22,12 @@ type WafService struct {
 	client *connectivity.TencentCloudClient
 }
 
+// NewWafService returns the WAF service wrapper used by the framework
+// reference resources of this product.
+func NewWafService(client *connectivity.TencentCloudClient) WafService {
+	return WafService{client: client}
+}
+
 func (me *WafService) DescribeWafCustomRuleById(ctx context.Context, domain, ruleId string) (CustomRule *waf.DescribeCustomRulesRspRuleListItem, errRet error) {
 	logId := tccommon.GetLogId(ctx)
 
@@ -2478,6 +2484,148 @@ func (me *WafService) DescribeWafApiSecSensitiveRuleListByFilter(ctx context.Con
 	if err != nil {
 		errRet = err
 		return
+	}
+
+	return
+}
+
+// AddBlockPage creates or edits a custom block page via the AddBlockPage API
+// and returns the page id reported in the response.
+func (me *WafService) AddBlockPage(ctx context.Context, request *waf.AddBlockPageRequest) (pageId uint64, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *waf.AddBlockPageResponse
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseWafV20180125Client().AddBlockPage(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("add block page failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response.Response.Id == nil || *response.Response.Id == 0 {
+		errRet = fmt.Errorf("api %s returns empty block page id", request.GetAction())
+		return
+	}
+
+	pageId = *response.Response.Id
+
+	return
+}
+
+// DescribeCustomPage returns the full custom page list of the DescribeCustomPage
+// API. The request carries Offset/Limit, so the pagination loop is built in:
+// a filtered query terminates after the first round, a full query keeps paging
+// until the whole set is fetched. TotalCount is an internal paging detail and
+// is never returned.
+func (me *WafService) DescribeCustomPage(ctx context.Context, request *waf.DescribeCustomPageRequest) (pages []*waf.CustomPageItem, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *waf.DescribeCustomPageResponse
+		offset   = uint64(0)
+		limit    = uint64(100)
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	pages = make([]*waf.CustomPageItem, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseWafV20180125Client().DescribeCustomPage(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe custom pages failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			return nil, errRet
+		}
+
+		if len(response.Response.Pages) < 1 {
+			break
+		}
+
+		pages = append(pages, response.Response.Pages...)
+
+		if uint64(len(response.Response.Pages)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// DeleteBlockPage deletes one custom block page by its id.
+func (me *WafService) DeleteBlockPage(ctx context.Context, request *waf.DeleteBlockPageRequest) (errRet error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseWafV20180125Client().DeleteBlockPage(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete block page failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
 	}
 
 	return

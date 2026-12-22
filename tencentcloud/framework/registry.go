@@ -57,6 +57,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tione"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tke"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tokenhub"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/waf"
 )
 
 // resourcesMap maps every framework managed resource type name to its factory.
@@ -96,6 +97,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_kubernetes_image_cache":               tke.NewKubernetesImageCacheResource,
 	"tencentcloud_tione_model_service":                  tione.NewTioneModelServiceResource,
 	"tencentcloud_tokenhub_api_key":                     tokenhub.NewTokenhubApiKeyResource,
+	"tencentcloud_waf_block_page":                       waf.NewWafBlockPageResource,
 }
 
 // dataSourcesMap maps every framework data source type name to its factory.
