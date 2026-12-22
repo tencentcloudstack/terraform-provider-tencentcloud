@@ -85,13 +85,6 @@ func (r *WafBlockPageResource) Schema(_ context.Context, _ resource.SchemaReques
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			// The attribute is named page_id instead of id because `id` is
-			// reserved by Terraform for the resource identity itself; it holds
-			// the same cloud-side custom page id as `id`.
-			"page_id": schema.StringAttribute{
-				Computed:    true,
-				Description: "Custom page ID.",
-			},
 			"name": schema.StringAttribute{
 				Required:    true,
 				Description: "Displayed name, which can contain at most 30 characters.",
@@ -174,6 +167,13 @@ func (r *WafBlockPageResource) Schema(_ context.Context, _ resource.SchemaReques
 						},
 					},
 				},
+			},
+			// The attribute is named page_id instead of id because `id` is
+			// reserved by Terraform for the resource identity itself; it holds
+			// the same cloud-side custom page id as `id`.
+			"page_id": schema.StringAttribute{
+				Computed:    true,
+				Description: "Custom page ID.",
 			},
 		},
 	}

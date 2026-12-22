@@ -15,22 +15,32 @@ Provides a resource to manage a WAF custom block page.
 
 ```hcl
 resource "tencentcloud_waf_block_page" "example" {
-  name         = "tf-example-block-page"
-  status       = 403
+  name         = "tf-example"
+  status       = 405
   content_type = "text/html"
-  html         = "forbidden-page-html"
+  html         = "<!DOCTYPE html>\n<html>\n<head>\n    <title>Request Blocked</title>\n</head>\n<body>\n    <h1>Request Blocked</h1>\n    <p>The Web Application Firewall (WAF) detected a potential security threat.</p>\n    <p>Request ID: WAF-REQUEST-ID</p>\n    <p>Reason for Blocking: SECURITY_REASON</p>\n    <p>If you need assistance, please contact your administrator.</p>\n</body>\n</html>"
+  desc         = "remark."
   custom_headers = [
     {
-      key   = "X-Block"
-      value = "denied"
-      type  = "custom"
+      key   = "x-frame-options"
+      value = "DENY"
+      type  = "default"
     },
+    {
+      key   = "x-content-type-options"
+      value = "test"
+      type  = "default"
+    },
+    {
+      key   = "content-security-policy"
+      value = "test"
+      type  = "default"
+    }
   ]
-  desc = "created by terraform"
   tags = [
     {
-      tag_key   = "env"
-      tag_value = "prod"
+      tag_key   = "createBy"
+      tag_value = "Terraform"
     },
   ]
 }
@@ -81,6 +91,6 @@ This resource interacts with the following TencentCloud APIs:
 WAF block page can be imported using the id, e.g.
 
 ```
-terraform import tencentcloud_waf_block_page.example 12345
+terraform import tencentcloud_waf_block_page.example 226280
 ```
 
