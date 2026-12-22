@@ -326,3 +326,182 @@ func (me *AlbService) WaitLoadBalancerDeleted(ctx context.Context, loadBalancerI
 
 	return
 }
+
+// albAsyncJobStatusSucceeded and albAsyncJobStatusFailed are the terminal
+// states of a Job reported by DescribeAsyncJobs.
+const (
+	albAsyncJobStatusSucceeded = "Succeeded"
+	albAsyncJobStatusFailed    = "Failed"
+)
+
+// AssociateBandwidthPackageWithLoadBalancer binds a bandwidth package to a
+// load balancer. The API is asynchronous and answers with an empty response
+// body: the job is tracked by the request id of this call, so the request id
+// is returned for the async wait.
+func (me *AlbService) AssociateBandwidthPackageWithLoadBalancer(ctx context.Context, request *albv20251030.AssociateBandwidthPackageWithLoadBalancerRequest) (requestId string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.AssociateBandwidthPackageWithLoadBalancerResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().AssociateBandwidthPackageWithLoadBalancerWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("AssociateBandwidthPackageWithLoadBalancer returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response.Response.RequestId == nil || *response.Response.RequestId == "" {
+		errRet = fmt.Errorf("AssociateBandwidthPackageWithLoadBalancer returned an empty request id")
+		return
+	}
+
+	requestId = *response.Response.RequestId
+	return
+}
+
+// DisassociateBandwidthPackageFromLoadBalancer unbinds a bandwidth package
+// from a load balancer. The API is asynchronous and answers with an empty
+// response body: the job is tracked by the request id of this call, so the
+// request id is returned for the async wait.
+func (me *AlbService) DisassociateBandwidthPackageFromLoadBalancer(ctx context.Context, request *albv20251030.DisassociateBandwidthPackageFromLoadBalancerRequest) (requestId string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.DisassociateBandwidthPackageFromLoadBalancerResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().DisassociateBandwidthPackageFromLoadBalancerWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DisassociateBandwidthPackageFromLoadBalancer returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response.Response.RequestId == nil || *response.Response.RequestId == "" {
+		errRet = fmt.Errorf("DisassociateBandwidthPackageFromLoadBalancer returned an empty request id")
+		return
+	}
+
+	requestId = *response.Response.RequestId
+	return
+}
+
+// DescribeAsyncJobs queries the asynchronous jobs identified by the given
+// request ids and returns the full job list.
+func (me *AlbService) DescribeAsyncJobs(ctx context.Context, request *albv20251030.DescribeAsyncJobsRequest) (jobs []*albv20251030.Job, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.DescribeAsyncJobsResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().DescribeAsyncJobsWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeAsyncJobs returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	jobs = response.Response.Jobs
+	return
+}
+
+// WaitAlbAsyncJobResult polls DescribeAsyncJobs with the request id of an
+// asynchronous write until the job reaches a terminal state. The ALB async
+// write APIs answer with an empty response body (only a RequestId), so the
+// request id of the write call is the job identifier.
+func (me *AlbService) WaitAlbAsyncJobResult(ctx context.Context, requestId string, timeout time.Duration) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	request := albv20251030.NewDescribeAsyncJobsRequest()
+	request.RequestIds = []*string{fwHelper.String(requestId)}
+
+	err := resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseAlbV20251030Client().DescribeAsyncJobsWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeAsyncJobs returned an empty response"))
+		}
+
+		for _, job := range response.Response.Jobs {
+			if job == nil || job.Status == nil {
+				continue
+			}
+
+			switch *job.Status {
+			case albAsyncJobStatusSucceeded:
+				return nil
+			case albAsyncJobStatusFailed:
+				return resource.NonRetryableError(fmt.Errorf("async job %s failed", requestId))
+			}
+		}
+
+		return resource.RetryableError(fmt.Errorf("async job %s is still processing", requestId))
+	})
+	if err != nil {
+		errRet = err
+		log.Printf("[CRITAL]%s api[%s] fail, requestId[%s], reason[%s]\n", logId, request.GetAction(), requestId, err.Error())
+	}
+
+	return
+}

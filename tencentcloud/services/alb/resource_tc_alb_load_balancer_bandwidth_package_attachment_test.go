@@ -1,0 +1,497 @@
+package alb_test
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	"github.com/agiledragon/gomonkey/v2"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	albv20251030 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
+
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
+	svallb "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/alb"
+)
+
+const (
+	albBandwidthPackageAttachmentTestLoadBalancerId     = "alb-12345678"
+	albBandwidthPackageAttachmentTestBandwidthPackageId = "bwp-12345678"
+	albBandwidthPackageAttachmentTestOtherPackageId     = "bwp-87654321"
+	albBandwidthPackageAttachmentTestId                 = "alb-12345678#bwp-12345678"
+	albBandwidthPackageAttachmentTestRequestId          = "fake-request-id"
+)
+
+// albBandwidthPackageAttachmentStr returns a pointer to the given string.
+func albBandwidthPackageAttachmentStr(v string) *string { return &v }
+
+// albBandwidthPackageAttachmentTestTimeoutsAttrTypes mirrors the timeouts
+// block attributes declared by the resource schema.
+func albBandwidthPackageAttachmentTestTimeoutsAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"create": types.StringType,
+		"delete": types.StringType,
+	}
+}
+
+// albBandwidthPackageAttachmentTestTimeouts builds a short user timeout so
+// the wait path is exercised without waiting minutes.
+func albBandwidthPackageAttachmentTestTimeouts() resourcetimeouts.Value {
+	return resourcetimeouts.Value{Object: types.ObjectValueMust(
+		albBandwidthPackageAttachmentTestTimeoutsAttrTypes(),
+		map[string]attr.Value{
+			"create": types.StringValue("5s"),
+			"delete": types.StringValue("5s"),
+		},
+	)}
+}
+
+// albBandwidthPackageAttachmentTestModel builds the terraform model used for
+// plan/state. Every unset attribute carries an explicit typed null value.
+func albBandwidthPackageAttachmentTestModel() svallb.AlbLoadBalancerBandwidthPackageAttachmentResourceModel {
+	return svallb.AlbLoadBalancerBandwidthPackageAttachmentResourceModel{
+		Id:                 types.StringValue(albBandwidthPackageAttachmentTestId),
+		LoadBalancerId:     types.StringValue(albBandwidthPackageAttachmentTestLoadBalancerId),
+		BandwidthPackageId: types.StringValue(albBandwidthPackageAttachmentTestBandwidthPackageId),
+		Timeouts:           albBandwidthPackageAttachmentTestTimeouts(),
+	}
+}
+
+// albBandwidthPackageAttachmentTestDetail builds the DescribeLoadBalancerDetail
+// answer carrying the given bandwidth package binding.
+func albBandwidthPackageAttachmentTestDetail(bandwidthPackageId string) *albv20251030.LoadBalancerDetail {
+	return &albv20251030.LoadBalancerDetail{
+		LoadBalancerId: albBandwidthPackageAttachmentStr(albBandwidthPackageAttachmentTestLoadBalancerId),
+		LoadBalancerBillingConfig: &albv20251030.LoadBalancerBillingConfig{
+			ChargeType:         albBandwidthPackageAttachmentStr("POSTPAID_BY_HOUR"),
+			BandwidthPackageId: albBandwidthPackageAttachmentStr(bandwidthPackageId),
+		},
+	}
+}
+
+// albBandwidthPackageAttachmentTestContext wires the resource to a configured
+// client.
+type albBandwidthPackageAttachmentTestContext struct {
+	resource resource.Resource
+	schema   schema.Schema
+	client   *connectivity.TencentCloudClient
+}
+
+func newAlbBandwidthPackageAttachmentTestContext(t *testing.T) *albBandwidthPackageAttachmentTestContext {
+	t.Helper()
+
+	client := &connectivity.TencentCloudClient{}
+
+	res := svallb.NewAlbLoadBalancerBandwidthPackageAttachmentResource()
+	configured, ok := res.(resource.ResourceWithConfigure)
+	if !ok {
+		t.Fatalf("resource does not implement resource.ResourceWithConfigure")
+	}
+
+	var configureResp resource.ConfigureResponse
+	configured.Configure(
+		context.Background(),
+		resource.ConfigureRequest{ProviderData: &sharedmeta.ProviderMeta{Client: client}},
+		&configureResp,
+	)
+	if configureResp.Diagnostics.HasError() {
+		t.Fatalf("failed to configure resource: %v", configureResp.Diagnostics.Errors())
+	}
+
+	var schemaResp resource.SchemaResponse
+	res.Schema(context.Background(), resource.SchemaRequest{}, &schemaResp)
+	if schemaResp.Diagnostics.HasError() {
+		t.Fatalf("failed to build schema: %v", schemaResp.Diagnostics.Errors())
+	}
+
+	return &albBandwidthPackageAttachmentTestContext{resource: res, schema: schemaResp.Schema, client: client}
+}
+
+func (c *albBandwidthPackageAttachmentTestContext) plan(t *testing.T, m svallb.AlbLoadBalancerBandwidthPackageAttachmentResourceModel) tfsdk.Plan {
+	t.Helper()
+
+	plan := tfsdk.Plan{Schema: c.schema}
+	if diags := plan.Set(context.Background(), m); diags.HasError() {
+		t.Fatalf("failed to build plan: %v", diags.Errors())
+	}
+
+	return plan
+}
+
+func (c *albBandwidthPackageAttachmentTestContext) state(t *testing.T, m svallb.AlbLoadBalancerBandwidthPackageAttachmentResourceModel) tfsdk.State {
+	t.Helper()
+
+	state := tfsdk.State{Schema: c.schema}
+	if diags := state.Set(context.Background(), m); diags.HasError() {
+		t.Fatalf("failed to build state: %v", diags.Errors())
+	}
+
+	return state
+}
+
+// patchAlbBandwidthPackageAttachmentSdkClient stubs the versioned client
+// accessor and returns the mock SDK client.
+func patchAlbBandwidthPackageAttachmentSdkClient(patches *gomonkey.Patches, client *connectivity.TencentCloudClient) *albv20251030.Client {
+	albClient := &albv20251030.Client{}
+	patches.ApplyMethodReturn(client, "UseAlbV20251030Client", albClient)
+
+	return albClient
+}
+
+// stubAlbBandwidthPackageAttachmentDetail stubs DescribeLoadBalancerDetail with
+// a fixed answer.
+func stubAlbBandwidthPackageAttachmentDetail(patches *gomonkey.Patches, albClient *albv20251030.Client, detail *albv20251030.LoadBalancerDetail) {
+	patches.ApplyMethodFunc(albClient, "DescribeLoadBalancerDetailWithContext", func(_ context.Context, req *albv20251030.DescribeLoadBalancerDetailRequest) (*albv20251030.DescribeLoadBalancerDetailResponse, error) {
+		return &albv20251030.DescribeLoadBalancerDetailResponse{Response: &albv20251030.DescribeLoadBalancerDetailResponseParams{
+			LoadBalancerDetail: detail,
+			RequestId:          albBandwidthPackageAttachmentStr(albBandwidthPackageAttachmentTestRequestId),
+		}}, nil
+	})
+}
+
+// stubAlbBandwidthPackageAttachmentAsyncJobs stubs DescribeAsyncJobs to answer
+// the terminal Succeeded status on the first poll.
+func stubAlbBandwidthPackageAttachmentAsyncJobs(patches *gomonkey.Patches, albClient *albv20251030.Client) {
+	patches.ApplyMethodFunc(albClient, "DescribeAsyncJobsWithContext", func(_ context.Context, req *albv20251030.DescribeAsyncJobsRequest) (*albv20251030.DescribeAsyncJobsResponse, error) {
+		return &albv20251030.DescribeAsyncJobsResponse{Response: &albv20251030.DescribeAsyncJobsResponseParams{
+			Jobs: []*albv20251030.Job{
+				{
+					ApiName:   albBandwidthPackageAttachmentStr("AssociateBandwidthPackageWithLoadBalancer"),
+					RequestId: albBandwidthPackageAttachmentStr(albBandwidthPackageAttachmentTestRequestId),
+					Status:    albBandwidthPackageAttachmentStr("Succeeded"),
+				},
+			},
+			RequestId: albBandwidthPackageAttachmentStr(albBandwidthPackageAttachmentTestRequestId),
+		}}, nil
+	})
+}
+
+// TestAlbBandwidthPackageAttachmentMetadata verifies the registered type name.
+func TestAlbBandwidthPackageAttachmentMetadata(t *testing.T) {
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+
+	var metadataResp resource.MetadataResponse
+	ctx.resource.Metadata(context.Background(), resource.MetadataRequest{ProviderTypeName: "tencentcloud"}, &metadataResp)
+	if metadataResp.TypeName != "tencentcloud_alb_load_balancer_bandwidth_package_attachment" {
+		t.Errorf("type name = %q, want tencentcloud_alb_load_balancer_bandwidth_package_attachment", metadataResp.TypeName)
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentCreateSuccess verifies Create sends the bind
+// request, waits for the async task, composes the parent-first composite id
+// and reads the binding back from the load balancer detail.
+func TestAlbBandwidthPackageAttachmentCreateSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+	albClient := patchAlbBandwidthPackageAttachmentSdkClient(patches, ctx.client)
+
+	var captured *albv20251030.AssociateBandwidthPackageWithLoadBalancerRequest
+	patches.ApplyMethodFunc(albClient, "AssociateBandwidthPackageWithLoadBalancerWithContext", func(_ context.Context, req *albv20251030.AssociateBandwidthPackageWithLoadBalancerRequest) (*albv20251030.AssociateBandwidthPackageWithLoadBalancerResponse, error) {
+		captured = req
+
+		return &albv20251030.AssociateBandwidthPackageWithLoadBalancerResponse{Response: &albv20251030.AssociateBandwidthPackageWithLoadBalancerResponseParams{
+			RequestId: albBandwidthPackageAttachmentStr(albBandwidthPackageAttachmentTestRequestId),
+		}}, nil
+	})
+
+	var polledRequestIds []string
+	patches.ApplyMethodFunc(albClient, "DescribeAsyncJobsWithContext", func(_ context.Context, req *albv20251030.DescribeAsyncJobsRequest) (*albv20251030.DescribeAsyncJobsResponse, error) {
+		for _, id := range req.RequestIds {
+			if id != nil {
+				polledRequestIds = append(polledRequestIds, *id)
+			}
+		}
+
+		return &albv20251030.DescribeAsyncJobsResponse{Response: &albv20251030.DescribeAsyncJobsResponseParams{
+			Jobs: []*albv20251030.Job{
+				{
+					RequestId: albBandwidthPackageAttachmentStr(albBandwidthPackageAttachmentTestRequestId),
+					Status:    albBandwidthPackageAttachmentStr("Succeeded"),
+				},
+			},
+			RequestId: albBandwidthPackageAttachmentStr(albBandwidthPackageAttachmentTestRequestId),
+		}}, nil
+	})
+	stubAlbBandwidthPackageAttachmentDetail(patches, albClient, albBandwidthPackageAttachmentTestDetail(albBandwidthPackageAttachmentTestBandwidthPackageId))
+
+	model := albBandwidthPackageAttachmentTestModel()
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("AssociateBandwidthPackageWithLoadBalancer request is nil")
+	}
+	if captured.LoadBalancerId == nil || *captured.LoadBalancerId != albBandwidthPackageAttachmentTestLoadBalancerId {
+		t.Errorf("bind request load_balancer_id = %v, want %q", captured.LoadBalancerId, albBandwidthPackageAttachmentTestLoadBalancerId)
+	}
+	if captured.BandwidthPackageId == nil || *captured.BandwidthPackageId != albBandwidthPackageAttachmentTestBandwidthPackageId {
+		t.Errorf("bind request bandwidth_package_id = %v, want %q", captured.BandwidthPackageId, albBandwidthPackageAttachmentTestBandwidthPackageId)
+	}
+	if captured.ClientToken == nil || *captured.ClientToken == "" {
+		t.Error("bind request client_token should be generated")
+	}
+	if len(polledRequestIds) != 1 || polledRequestIds[0] != albBandwidthPackageAttachmentTestRequestId {
+		t.Errorf("DescribeAsyncJobs polled with %v, want [%q]", polledRequestIds, albBandwidthPackageAttachmentTestRequestId)
+	}
+
+	var got svallb.AlbLoadBalancerBandwidthPackageAttachmentResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Id.ValueString() != albBandwidthPackageAttachmentTestId {
+		t.Errorf("id = %q, want the parent-first composite %q", got.Id.ValueString(), albBandwidthPackageAttachmentTestId)
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentCreateApiError verifies a bind failure
+// surfaces as an error diagnostic.
+func TestAlbBandwidthPackageAttachmentCreateApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+	albClient := patchAlbBandwidthPackageAttachmentSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(albClient, "AssociateBandwidthPackageWithLoadBalancerWithContext", func(_ context.Context, req *albv20251030.AssociateBandwidthPackageWithLoadBalancerRequest) (*albv20251030.AssociateBandwidthPackageWithLoadBalancerResponse, error) {
+		return nil, fmt.Errorf("associate failed")
+	})
+
+	model := albBandwidthPackageAttachmentTestModel()
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if !createResp.Diagnostics.HasError() {
+		t.Fatal("Create should fail on an API error")
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentCreateWaitFailed verifies a failed async
+// task surfaces as an error diagnostic.
+func TestAlbBandwidthPackageAttachmentCreateWaitFailed(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+	albClient := patchAlbBandwidthPackageAttachmentSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(albClient, "AssociateBandwidthPackageWithLoadBalancerWithContext", func(_ context.Context, req *albv20251030.AssociateBandwidthPackageWithLoadBalancerRequest) (*albv20251030.AssociateBandwidthPackageWithLoadBalancerResponse, error) {
+		return &albv20251030.AssociateBandwidthPackageWithLoadBalancerResponse{Response: &albv20251030.AssociateBandwidthPackageWithLoadBalancerResponseParams{
+			RequestId: albBandwidthPackageAttachmentStr(albBandwidthPackageAttachmentTestRequestId),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(albClient, "DescribeAsyncJobsWithContext", func(_ context.Context, req *albv20251030.DescribeAsyncJobsRequest) (*albv20251030.DescribeAsyncJobsResponse, error) {
+		return &albv20251030.DescribeAsyncJobsResponse{Response: &albv20251030.DescribeAsyncJobsResponseParams{
+			Jobs: []*albv20251030.Job{
+				{
+					RequestId: albBandwidthPackageAttachmentStr(albBandwidthPackageAttachmentTestRequestId),
+					Status:    albBandwidthPackageAttachmentStr("Failed"),
+				},
+			},
+			RequestId: albBandwidthPackageAttachmentStr(albBandwidthPackageAttachmentTestRequestId),
+		}}, nil
+	})
+
+	model := albBandwidthPackageAttachmentTestModel()
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if !createResp.Diagnostics.HasError() {
+		t.Fatal("Create should fail when the async task fails")
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentReadSuccess verifies Read splits the
+// composite id and checks the binding in the parent load balancer detail.
+func TestAlbBandwidthPackageAttachmentReadSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+	albClient := patchAlbBandwidthPackageAttachmentSdkClient(patches, ctx.client)
+
+	var gotLoadBalancerId string
+	patches.ApplyMethodFunc(albClient, "DescribeLoadBalancerDetailWithContext", func(_ context.Context, req *albv20251030.DescribeLoadBalancerDetailRequest) (*albv20251030.DescribeLoadBalancerDetailResponse, error) {
+		if req.LoadBalancerId != nil {
+			gotLoadBalancerId = *req.LoadBalancerId
+		}
+
+		return &albv20251030.DescribeLoadBalancerDetailResponse{Response: &albv20251030.DescribeLoadBalancerDetailResponseParams{
+			LoadBalancerDetail: albBandwidthPackageAttachmentTestDetail(albBandwidthPackageAttachmentTestBandwidthPackageId),
+			RequestId:          albBandwidthPackageAttachmentStr(albBandwidthPackageAttachmentTestRequestId),
+		}}, nil
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, albBandwidthPackageAttachmentTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, albBandwidthPackageAttachmentTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	if gotLoadBalancerId != albBandwidthPackageAttachmentTestLoadBalancerId {
+		t.Errorf("DescribeLoadBalancerDetail called with %q, want %q", gotLoadBalancerId, albBandwidthPackageAttachmentTestLoadBalancerId)
+	}
+
+	var got svallb.AlbLoadBalancerBandwidthPackageAttachmentResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.BandwidthPackageId.ValueString() != albBandwidthPackageAttachmentTestBandwidthPackageId {
+		t.Errorf("bandwidth_package_id = %q, want %q", got.BandwidthPackageId.ValueString(), albBandwidthPackageAttachmentTestBandwidthPackageId)
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentReadNotFound verifies that a load balancer
+// detail carrying another bandwidth package drops the resource from state.
+func TestAlbBandwidthPackageAttachmentReadNotFound(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+	albClient := patchAlbBandwidthPackageAttachmentSdkClient(patches, ctx.client)
+	stubAlbBandwidthPackageAttachmentDetail(patches, albClient, albBandwidthPackageAttachmentTestDetail(albBandwidthPackageAttachmentTestOtherPackageId))
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, albBandwidthPackageAttachmentTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, albBandwidthPackageAttachmentTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read should not error on a binding that is gone: %v", readResp.Diagnostics.Errors())
+	}
+	if !readResp.State.Raw.IsNull() {
+		t.Error("state should be removed after the binding is confirmed gone")
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentReadApiError verifies a describe failure
+// surfaces as an error diagnostic.
+func TestAlbBandwidthPackageAttachmentReadApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+	albClient := patchAlbBandwidthPackageAttachmentSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(albClient, "DescribeLoadBalancerDetailWithContext", func(_ context.Context, req *albv20251030.DescribeLoadBalancerDetailRequest) (*albv20251030.DescribeLoadBalancerDetailResponse, error) {
+		return nil, fmt.Errorf("describe failed")
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, albBandwidthPackageAttachmentTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, albBandwidthPackageAttachmentTestModel())}, &readResp)
+	if !readResp.Diagnostics.HasError() {
+		t.Fatal("Read should fail on a transport error")
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentDeleteSuccess verifies Delete splits the
+// composite id into the unbind request and waits for the async task.
+func TestAlbBandwidthPackageAttachmentDeleteSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+	albClient := patchAlbBandwidthPackageAttachmentSdkClient(patches, ctx.client)
+
+	var captured *albv20251030.DisassociateBandwidthPackageFromLoadBalancerRequest
+	patches.ApplyMethodFunc(albClient, "DisassociateBandwidthPackageFromLoadBalancerWithContext", func(_ context.Context, req *albv20251030.DisassociateBandwidthPackageFromLoadBalancerRequest) (*albv20251030.DisassociateBandwidthPackageFromLoadBalancerResponse, error) {
+		captured = req
+
+		return &albv20251030.DisassociateBandwidthPackageFromLoadBalancerResponse{Response: &albv20251030.DisassociateBandwidthPackageFromLoadBalancerResponseParams{
+			RequestId: albBandwidthPackageAttachmentStr(albBandwidthPackageAttachmentTestRequestId),
+		}}, nil
+	})
+	stubAlbBandwidthPackageAttachmentAsyncJobs(patches, albClient)
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, albBandwidthPackageAttachmentTestModel())}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("DisassociateBandwidthPackageFromLoadBalancer request is nil")
+	}
+	if captured.LoadBalancerId == nil || *captured.LoadBalancerId != albBandwidthPackageAttachmentTestLoadBalancerId {
+		t.Errorf("unbind request load_balancer_id = %v, want %q", captured.LoadBalancerId, albBandwidthPackageAttachmentTestLoadBalancerId)
+	}
+	if captured.BandwidthPackageId == nil || *captured.BandwidthPackageId != albBandwidthPackageAttachmentTestBandwidthPackageId {
+		t.Errorf("unbind request bandwidth_package_id = %v, want %q", captured.BandwidthPackageId, albBandwidthPackageAttachmentTestBandwidthPackageId)
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentDeleteApiError verifies an unbind failure
+// surfaces as an error diagnostic.
+func TestAlbBandwidthPackageAttachmentDeleteApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+	albClient := patchAlbBandwidthPackageAttachmentSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(albClient, "DisassociateBandwidthPackageFromLoadBalancerWithContext", func(_ context.Context, req *albv20251030.DisassociateBandwidthPackageFromLoadBalancerRequest) (*albv20251030.DisassociateBandwidthPackageFromLoadBalancerResponse, error) {
+		return nil, fmt.Errorf("disassociate failed")
+	})
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, albBandwidthPackageAttachmentTestModel())}, &deleteResp)
+	if !deleteResp.Diagnostics.HasError() {
+		t.Fatal("Delete should fail on an API error")
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentImportState verifies the composite id is
+// split into the id and both segment attributes.
+func TestAlbBandwidthPackageAttachmentImportState(t *testing.T) {
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+
+	importer, ok := ctx.resource.(resource.ResourceWithImportState)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithImportState")
+	}
+
+	resp := resource.ImportStateResponse{State: tfsdk.State{
+		Schema: ctx.schema,
+		Raw:    tftypes.NewValue(ctx.schema.Type().TerraformType(context.Background()), nil),
+	}}
+	importer.ImportState(context.Background(), resource.ImportStateRequest{ID: albBandwidthPackageAttachmentTestId}, &resp)
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("ImportState failed: %v", resp.Diagnostics.Errors())
+	}
+
+	var got svallb.AlbLoadBalancerBandwidthPackageAttachmentResourceModel
+	if diags := resp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.LoadBalancerId.ValueString() != albBandwidthPackageAttachmentTestLoadBalancerId || got.BandwidthPackageId.ValueString() != albBandwidthPackageAttachmentTestBandwidthPackageId {
+		t.Errorf("segments = %q / %q, want %q / %q", got.LoadBalancerId.ValueString(), got.BandwidthPackageId.ValueString(), albBandwidthPackageAttachmentTestLoadBalancerId, albBandwidthPackageAttachmentTestBandwidthPackageId)
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentImportStateInvalidId verifies a malformed
+// id is rejected instead of producing a half-filled state.
+func TestAlbBandwidthPackageAttachmentImportStateInvalidId(t *testing.T) {
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+
+	importer, ok := ctx.resource.(resource.ResourceWithImportState)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithImportState")
+	}
+
+	resp := resource.ImportStateResponse{State: tfsdk.State{
+		Schema: ctx.schema,
+		Raw:    tftypes.NewValue(ctx.schema.Type().TerraformType(context.Background()), nil),
+	}}
+	importer.ImportState(context.Background(), resource.ImportStateRequest{ID: "only-one-segment"}, &resp)
+	if !resp.Diagnostics.HasError() {
+		t.Fatal("ImportState should reject an id without both segments")
+	}
+}
