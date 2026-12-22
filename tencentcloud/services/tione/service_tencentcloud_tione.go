@@ -658,8 +658,7 @@ func (me *TioneService) DescribeExport(ctx context.Context, request *tionev20211
 	return
 }
 
-// DeleteExport deletes a log export task. The API is asynchronous; the caller
-// waits until the export is no longer readable via WaitTioneExportDeleted.
+// DeleteExport deletes a log export task (synchronous API).
 func (me *TioneService) DeleteExport(ctx context.Context, request *tionev20211111.DeleteExportRequest) (err error) {
 	logId := tccommon.GetLogId(ctx)
 	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
@@ -718,44 +717,6 @@ func (me *TioneService) WaitTioneExportResult(ctx context.Context, exportId, tiP
 		default:
 			return resource.RetryableError(fmt.Errorf("tione export %s status is %s, waiting for Completed", exportId, fwHelper.StringOrEmpty(response.Response.Status)))
 		}
-	})
-
-	if err != nil {
-		log.Printf("[CRITAL]%s api[%s] fail, export[%s], reason[%s]\n", logId, request.GetAction(), exportId, err.Error())
-	}
-
-	return
-}
-
-// WaitTioneExportDeleted polls DescribeExport until the export task is no
-// longer readable; a response without an export id is the terminal
-// "deleted" state.
-func (me *TioneService) WaitTioneExportDeleted(ctx context.Context, exportId, tiProjectId string, timeout time.Duration) (err error) {
-	var (
-		logId   = tccommon.GetLogId(ctx)
-		request = tionev20211111.NewDescribeExportRequest()
-	)
-	request.ExportId = fwHelper.String(exportId)
-	if tiProjectId != "" {
-		request.TiProjectId = fwHelper.String(tiProjectId)
-	}
-
-	err = resource.Retry(timeout, func() *resource.RetryError {
-		ratelimit.Check(request.GetAction())
-		response, e := me.client.UseTioneV20211111Client().DescribeExport(request)
-		if e != nil {
-			return tccommon.RetryError(e)
-		}
-
-		if response == nil || response.Response == nil {
-			return resource.NonRetryableError(fmt.Errorf("describe tione export failed, Response is nil."))
-		}
-
-		if response.Response.ExportId == nil || *response.Response.ExportId == "" {
-			return nil
-		}
-
-		return resource.RetryableError(fmt.Errorf("tione export %s still exists, waiting for deletion", exportId))
 	})
 
 	if err != nil {

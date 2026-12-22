@@ -15,7 +15,6 @@ resource "tencentcloud_tione_export" "example" {
 
   timeouts {
     create = "15m"
-    delete = "15m"
   }
 }
 ```

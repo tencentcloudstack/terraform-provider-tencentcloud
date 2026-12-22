@@ -2,7 +2,7 @@
 // implementation). It implements terraform-plugin-framework reference resource
 // tencentcloud_tione_export (TI-ONE log export task). APIs:
 // CreateExport (async, polled via DescribeExport), DescribeExport and
-// DeleteExport (async, polled via DescribeExport).
+// DeleteExport (synchronous).
 package tione
 
 import (
@@ -181,17 +181,16 @@ func (r *TioneExportResource) Schema(ctx context.Context, _ resource.SchemaReque
 const defaultTioneExportTimeout = 15 * time.Minute
 
 // tioneExportTimeoutsBlock builds the `timeouts` block from the official
-// terraform-plugin-framework-timeouts module.
+// terraform-plugin-framework-timeouts module. Only the create stage waits:
+// CreateExport is asynchronous, DeleteExport is synchronous.
 func tioneExportTimeoutsBlock(ctx context.Context) schema.Block {
 	block := resourcetimeouts.Block(ctx, resourcetimeouts.Opts{
 		Create:            true,
-		Delete:            true,
 		CreateDescription: "A string that can be parsed as a duration (https://pkg.go.dev/time#ParseDuration), e.g. `30m`. It limits how long to wait for the asynchronous export creation task. Default is `15m`.",
-		DeleteDescription: "A string that can be parsed as a duration (https://pkg.go.dev/time#ParseDuration), e.g. `30m`. It limits how long to wait for the asynchronous export deletion task. Default is `15m`.",
 	})
 
 	if nested, ok := block.(schema.SingleNestedBlock); ok {
-		nested.Description = "The timeouts block allows you to specify the timeout for the create/delete operations."
+		nested.Description = "The timeouts block allows you to specify the timeout for the create operation."
 		return nested
 	}
 
@@ -373,7 +372,7 @@ func (r *TioneExportResource) Update(ctx context.Context, req resource.UpdateReq
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
-// Delete handles resource deletion.
+// Delete handles resource deletion (DeleteExport is synchronous).
 func (r *TioneExportResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var state TioneExportResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -384,12 +383,6 @@ func (r *TioneExportResource) Delete(ctx context.Context, req resource.DeleteReq
 	exportId := state.Id.ValueString()
 	service := NewTioneService(r.Client())
 
-	timeout, timeoutDiags := state.Timeouts.Delete(ctx, defaultTioneExportTimeout)
-	resp.Diagnostics.Append(timeoutDiags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
 	deleteExportRequest := tionev20211111.NewDeleteExportRequest()
 	deleteExportRequest.ExportId = fwHelper.String(exportId)
 	deleteExportRequest.TiProjectId = fwHelper.StringPointerFromValue(state.TiProjectId)
@@ -398,15 +391,6 @@ func (r *TioneExportResource) Delete(ctx context.Context, req resource.DeleteReq
 		resp.Diagnostics.AddError(
 			"Error deleting TI-ONE export",
 			fmt.Sprintf("DeleteExport failed: %v", err),
-		)
-
-		return
-	}
-
-	if err := service.WaitTioneExportDeleted(ctx, exportId, state.TiProjectId.ValueString(), timeout); err != nil {
-		resp.Diagnostics.AddError(
-			"Error waiting for TI-ONE export deletion",
-			fmt.Sprintf("export deletion wait failed: %v", err),
 		)
 
 		return

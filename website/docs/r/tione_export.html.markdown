@@ -26,7 +26,6 @@ resource "tencentcloud_tione_export" "example" {
 
   timeouts {
     create = "15m"
-    delete = "15m"
   }
 }
 ```
@@ -45,7 +44,7 @@ The following arguments are supported:
 * `service_id` - (Optional, String) Service ID, which corresponds to the Service parameter. The way to obtain the service ID differs by Service type, as follows: - When Service is TRAIN: call [DescribeTrainingTask](https://cloud.tencent.com/document/product/851/75089) to query training task details; ServiceId is Response.TrainingTaskDetail.LatestInstanceId in the API response. - When Service is NOTEBOOK: call [DescribeNotebook](https://cloud.tencent.com/document/product/851/95662) to query Notebook details; ServiceId is Response.NotebookDetail.PodName in the API response. - When Service is INFER: call [DescribeModelServiceGroup](https://cloud.tencent.com/document/product/851/82285) to query service group details; ServiceId is Response.ServiceGroup.Services.ServiceId in the API response. - When Service is BATCH: call [DescribeBatchTask](https://cloud.tencent.com/document/product/851/80180) to query batch task details; ServiceId is Response.BatchTaskDetail.LatestInstanceId in the API response.
 * `start_time` - (Optional, String) Log query start time (an RFC3339 time string). Defaults to one hour before the current time.
 * `ti_project_id` - (Optional, String) TI workspace ID. The workspace ID must be specified when using a non-default workspace, and is not required for the default workspace.
-* `timeouts` - (Optional, Object) The timeouts block allows you to specify the timeout for the create/delete operations.
+* `timeouts` - (Optional, Object) The timeouts block allows you to specify the timeout for the create operation.
 * `type` - (Optional, String) Log type. Valid values: PLATFORM_INIT, PLATFORM_SANITY_CHECK, USER.
 
 ## Attributes Reference
@@ -66,9 +65,7 @@ This resource interacts with the following TencentCloud APIs:
   - [DescribeExport](https://www.tencentcloud.com/search/?wd=DescribeExport&type=document&lang=en)
 * Read: [DescribeExport](https://www.tencentcloud.com/search/?wd=DescribeExport&type=document&lang=en)
 * Update: [DescribeExport](https://www.tencentcloud.com/search/?wd=DescribeExport&type=document&lang=en)
-* Delete:
-  - [DeleteExport](https://www.tencentcloud.com/search/?wd=DeleteExport&type=document&lang=en)
-  - [DescribeExport](https://www.tencentcloud.com/search/?wd=DescribeExport&type=document&lang=en)
+* Delete: [DeleteExport](https://www.tencentcloud.com/search/?wd=DeleteExport&type=document&lang=en)
 
 ## Import
 

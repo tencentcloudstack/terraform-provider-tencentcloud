@@ -47,7 +47,6 @@ func tioneExportStr(v string) *string { return &v }
 func tioneExportTestTimeoutsAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
 		"create": types.StringType,
-		"delete": types.StringType,
 	}
 }
 
@@ -58,7 +57,6 @@ func tioneExportTestModel() svtione.TioneExportResourceModel {
 			tioneExportTestTimeoutsAttrTypes(),
 			map[string]attr.Value{
 				"create": types.StringValue("5s"),
-				"delete": types.StringValue("5s"),
 			},
 		)},
 		Service:      types.StringValue(tioneExportTestService),
@@ -425,8 +423,7 @@ func TestTioneExportUpdateTimeoutsOnly(t *testing.T) {
 	plannedModel.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(
 		tioneExportTestTimeoutsAttrTypes(),
 		map[string]attr.Value{
-			"create": types.StringValue("5s"),
-			"delete": types.StringValue("7s"),
+			"create": types.StringValue("7s"),
 		},
 	)}
 
@@ -460,7 +457,7 @@ func TestTioneExportUpdateTimeoutsOnly(t *testing.T) {
 }
 
 // TestTioneExportDeleteSuccess verifies Delete sends the delete request with
-// the tracked id and waits until the export is gone.
+// the tracked id (DeleteExport is synchronous, no follow-up query).
 func TestTioneExportDeleteSuccess(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
@@ -477,9 +474,7 @@ func TestTioneExportDeleteSuccess(t *testing.T) {
 		}}, nil
 	})
 	patches.ApplyMethodFunc(tioneClient, "DescribeExport", func(req *tionev20211111.DescribeExportRequest) (*tionev20211111.DescribeExportResponse, error) {
-		return &tionev20211111.DescribeExportResponse{Response: &tionev20211111.DescribeExportResponseParams{
-			RequestId: tioneExportStr("fake-request-id"),
-		}}, nil
+		return nil, fmt.Errorf("the describe API must not be called after a synchronous delete")
 	})
 
 	var deleteResp resource.DeleteResponse
