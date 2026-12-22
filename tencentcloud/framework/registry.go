@@ -103,6 +103,7 @@ var resourcesMap = map[string]func() resource.Resource{
 
 // dataSourcesMap maps every framework data source type name to its factory.
 var dataSourcesMap = map[string]func() datasource.DataSource{
+	"tencentcloud_alb_zones":                              alb.NewAlbZonesDataSource,
 	"tencentcloud_cetcd_available_versions":               cetcd.NewCetcdAvailableVersionsDataSource,
 	"tencentcloud_cetcd_quota":                            cetcd.NewCetcdQuotaDataSource,
 	"tencentcloud_csip_check_view_risks":                  csip.NewCsipCheckViewRisksDataSource,

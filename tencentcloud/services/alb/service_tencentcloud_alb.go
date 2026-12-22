@@ -326,3 +326,44 @@ func (me *AlbService) WaitLoadBalancerDeleted(ctx context.Context, loadBalancerI
 
 	return
 }
+
+// DescribeZones queries the availability zones available to application load
+// balancers. The describe API takes no request parameters and returns the
+// full list in a single call (no pagination fields), so the retry closure
+// above is not wrapped in a loop.
+func (me *AlbService) DescribeZones(ctx context.Context, request *albv20251030.DescribeZonesRequest) (zones []*albv20251030.Zone, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.DescribeZonesResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().DescribeZones(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeZones returned an empty response"))
+		}
+
+		response = result
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	zones = response.Response.Zones
+	return
+}

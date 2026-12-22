@@ -63,6 +63,9 @@ tencentcloud_ags_sandbox_tool
 tencentcloud_ags_sandbox_instance
 
 Application Load Balancer(ALB)
+Data Source
+tencentcloud_alb_zones
+
 Resource
 tencentcloud_alb_load_balancer
 
