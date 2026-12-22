@@ -119,6 +119,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_tione_images":                           tione.NewTioneImagesDataSource,
 	"tencentcloud_tione_training_tasks":                   tione.NewTioneTrainingTasksDataSource,
 	"tencentcloud_tione_notebooks":                        tione.NewTioneNotebooksDataSource,
+	"tencentcloud_tione_logs":                             tione.NewTioneLogsDataSource,
 }
 
 // functionsMap maps every framework function name to its factory. Function
