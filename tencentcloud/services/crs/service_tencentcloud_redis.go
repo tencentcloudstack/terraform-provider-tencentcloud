@@ -1475,6 +1475,10 @@ func (me *RedisService) DescribeRedisSslById(ctx context.Context, instanceId str
 			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
 		}
 
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Describe ssl status failed, Response is nil"))
+		}
+
 		response = result
 		return nil
 	})

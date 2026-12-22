@@ -2111,6 +2111,7 @@ tencentcloud_tione_images
 tencentcloud_tione_training_tasks
 tencentcloud_tione_notebooks
 tencentcloud_tione_events
+tencentcloud_tione_logs
 
 Resource
 tencentcloud_tione_model_service
@@ -2528,6 +2529,7 @@ tencentcloud_waf_instance_qps_limit
 tencentcloud_waf_user_clb_regions
 tencentcloud_waf_owasp_rule_types
 tencentcloud_waf_owasp_rules
+tencentcloud_waf_custom_page_rule
 
 Resource
 tencentcloud_waf_custom_rule
@@ -2568,6 +2570,8 @@ tencentcloud_waf_api_sec_sensitive_scene_rule
 tencentcloud_waf_api_sec_sensitive_custom_event_rule
 tencentcloud_waf_api_sec_sensitive_custom_api_exclude_rule
 tencentcloud_waf_api_sec_sensitive_white_rule
+tencentcloud_waf_block_page
+tencentcloud_waf_response_page
 
 Wedata
 Data Source

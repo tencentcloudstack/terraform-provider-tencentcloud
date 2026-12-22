@@ -86,7 +86,7 @@ resource "tencentcloud_redis_instance" "example" {
 
 resource "tencentcloud_redis_ssl" "example" {
   instance_id = tencentcloud_redis_instance.example.id
-  ssl_config  = "disabled"
+  ssl_config  = "enabled"
 }
 ```
 
