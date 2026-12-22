@@ -1057,25 +1057,23 @@ func (me *CosService) ListObjects(ctx context.Context, bucket string) (objects [
 	return
 }
 
-// SetBucketTags if len(tags) == 0, only delete tags
+// SetBucketTags if len(tags) == 0, only delete tags; otherwise overwrite tags by PutBucketTagging.
 func (me *CosService) SetBucketTags(ctx context.Context, bucket string, tags map[string]string, cdcId string) error {
 	logId := tccommon.GetLogId(ctx)
 
-	deleteReq := &s3.DeleteBucketTaggingInput{Bucket: aws.String(bucket)}
-
-	ratelimit.Check("DeleteBucketTagging")
-	deleteResp, err := me.client.UseCosClientNew(cdcId).DeleteBucketTagging(deleteReq)
-
-	if err != nil {
-		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]",
-			logId, "delete olg tags", deleteReq.String(), err)
-		return err
-	}
-
-	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]",
-		logId, "delete olg tags", deleteReq.String(), deleteResp.String())
-
 	if len(tags) == 0 {
+		deleteReq := &s3.DeleteBucketTaggingInput{Bucket: aws.String(bucket)}
+
+		ratelimit.Check("DeleteBucketTagging")
+		deleteResp, err := me.client.UseCosClientNew(cdcId).DeleteBucketTagging(deleteReq)
+		if err != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]",
+				logId, "delete old tags", deleteReq.String(), err)
+			return err
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]",
+			logId, "delete old tags", deleteReq.String(), deleteResp.String())
 		return nil
 	}
 
@@ -1094,10 +1092,9 @@ func (me *CosService) SetBucketTags(ctx context.Context, bucket string, tags map
 	ratelimit.Check("PutBucketTagging")
 
 	resp, err := me.client.UseCosClientNew(cdcId).PutBucketTagging(putReq)
-
 	if err != nil {
-		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%v]",
-			logId, "put new tags", deleteReq.String(), err)
+		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]",
+			logId, "put new tags", putReq.String(), err)
 		return err
 	}
 
