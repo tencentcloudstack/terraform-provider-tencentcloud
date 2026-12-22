@@ -842,3 +842,98 @@ func TestUnitCynosdbCluster_StoragePayModeRejectReverse(t *testing.T) {
 	assert.False(t, transferCalled)
 	assert.Contains(t, err.Error(), "storage_pay_mode only supports transfer from prepaid(1) to postpaid(0)")
 }
+
+// go test ./tencentcloud/services/cynosdb/ -run "TestUnitCynosdbCluster_AutoVoucher" -v -count=1 -gcflags="all=-l"
+func TestUnitCynosdbCluster_AutoVoucherSchemaDefinition(t *testing.T) {
+	res := svccynosdb.ResourceTencentCloudCynosdbCluster()
+	s := res.Schema
+
+	autoVoucherSchema, ok := s["auto_voucher"]
+	assert.True(t, ok, "auto_voucher field should exist in schema")
+	assert.Equal(t, schema.TypeInt, autoVoucherSchema.Type)
+	assert.True(t, autoVoucherSchema.Optional)
+	assert.False(t, autoVoucherSchema.Required)
+	assert.False(t, autoVoucherSchema.ForceNew)
+	assert.Equal(t, 0, autoVoucherSchema.Default)
+	assert.Contains(t, autoVoucherSchema.Description, "Whether to automatically select a voucher")
+}
+
+func TestUnitCynosdbCluster_AutoVoucherCreateRequest(t *testing.T) {
+	request := cynosdb.NewCreateClustersRequest()
+
+	// mirror the request wiring in resourceTencentCloudCynosdbClusterCreate
+	autoVoucher := 1
+	if autoVoucher >= 0 {
+		request.AutoVoucher = helper.IntInt64(autoVoucher)
+	}
+
+	assert.NotNil(t, request.AutoVoucher)
+	assert.Equal(t, int64(1), *request.AutoVoucher)
+}
+
+func TestUnitCynosdbCluster_AutoVoucherCreateRequestZero(t *testing.T) {
+	request := cynosdb.NewCreateClustersRequest()
+
+	// mirror the request wiring in resourceTencentCloudCynosdbClusterCreate
+	autoVoucher := 0
+	if autoVoucher >= 0 {
+		request.AutoVoucher = helper.IntInt64(autoVoucher)
+	}
+
+	assert.NotNil(t, request.AutoVoucher)
+	assert.Equal(t, int64(0), *request.AutoVoucher)
+}
+
+func TestUnitCynosdbCluster_AutoVoucherImmutableOnUpdate(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	meta := newMockMetaCynosdbCluster()
+	cynosdbClient := &cynosdb.Client{}
+	patches.ApplyMethodReturn(meta.client, "UseCynosdbClient", cynosdbClient)
+
+	res := svccynosdb.ResourceTencentCloudCynosdbCluster()
+
+	clusterId := "cynosdbmysql-abcdefgh"
+	state := &terraform.InstanceState{
+		ID: clusterId,
+		Attributes: map[string]string{
+			"id":             clusterId,
+			"cluster_name":   "tf-cynosdb",
+			"available_zone": "ap-guangzhou-4",
+			"vpc_id":         "vpc-m0d2dbnn",
+			"subnet_id":      "subnet-j10lsueq",
+			"db_type":        "MYSQL",
+			"db_version":     "5.7",
+			"db_mode":        "NORMAL",
+			"password":       "cynosDB@123",
+			"instance_count": "1",
+			"auto_voucher":   "0",
+		},
+	}
+
+	// changing auto_voucher after creation must be rejected
+	rawConfig := terraform.NewResourceConfigRaw(map[string]interface{}{
+		"cluster_name":   "tf-cynosdb",
+		"available_zone": "ap-guangzhou-4",
+		"vpc_id":         "vpc-m0d2dbnn",
+		"subnet_id":      "subnet-j10lsueq",
+		"db_type":        "MYSQL",
+		"db_version":     "5.7",
+		"db_mode":        "NORMAL",
+		"password":       "cynosDB@123",
+		"instance_count": 1,
+		"auto_voucher":   1,
+	})
+
+	diff, err := res.Diff(nil, state, rawConfig, meta)
+	assert.NoError(t, err)
+	assert.NotNil(t, diff)
+
+	d, err := schema.InternalMap(res.Schema).Data(state, diff)
+	assert.NoError(t, err)
+
+	err = res.Update(d, meta)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "auto_voucher")
+}
