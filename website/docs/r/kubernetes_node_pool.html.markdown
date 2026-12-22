@@ -487,7 +487,6 @@ This resource interacts with the following TencentCloud APIs:
   - [ModifyClusterNodePool](https://www.tencentcloud.com/document/api/457/38776)
   - [ModifyLaunchConfigurationAttributes](https://www.tencentcloud.com/document/api/377/30998)
   - [ModifyNodePoolDesiredCapacityAboutAsg](https://www.tencentcloud.com/search/?wd=ModifyNodePoolDesiredCapacityAboutAsg&type=document&lang=en)
-  - [Send](https://www.tencentcloud.com/search/?wd=Send&type=document&lang=en)
   - [UseAsClient](https://www.tencentcloud.com/search/?wd=UseAsClient&type=document&lang=en)
 * Delete: [DeleteClusterNodePool](https://www.tencentcloud.com/document/api/457/38779)
 
