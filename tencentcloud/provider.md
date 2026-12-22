@@ -2528,6 +2528,7 @@ tencentcloud_waf_instance_qps_limit
 tencentcloud_waf_user_clb_regions
 tencentcloud_waf_owasp_rule_types
 tencentcloud_waf_owasp_rules
+tencentcloud_waf_custom_page_rule
 
 Resource
 tencentcloud_waf_custom_rule

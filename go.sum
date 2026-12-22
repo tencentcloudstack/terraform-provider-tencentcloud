@@ -1022,7 +1022,6 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.222/go.mod 
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.224/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.228/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.229/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
-github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.230/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.231/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.235 h1:GFo6ExqKgVYDBy9POql0GoBWf4v+cL2Pk+mLawlGpbY=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.235/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
@@ -1155,8 +1154,6 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/teo v1.3.209 h1:QLNy/p+
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/teo v1.3.209/go.mod h1:K5ooHYkynfEhCAFBvrGX0uc6uPHiJERP708TCrb6w0M=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/thpc v1.0.998 h1:f4/n0dVKQTD06xJ84B5asHViNJHrZmGojdAWEPIsITM=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/thpc v1.0.998/go.mod h1:fyi/HUwCwVe2NCCCjz8k/C5GwPu3QazCZO+OBJ3MhLk=
-github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tione v1.3.230 h1:5eKN6eVziEXPk5dB8E+M5RFkkZjWX0lZGTGfdaIg3fE=
-github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tione v1.3.230/go.mod h1:C52qkJEJygSFFl+7fGr2V8OkxCVeM/+NebEalMuBNu0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tione v1.3.235 h1:f4v+B+GMks0BAf4HUZn8nMf0mXySaxV4D8u4gr0Uxyc=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tione v1.3.235/go.mod h1:6PpooaSxF2fyKKqIVLSEmAwE8HWUWPeOR6RnynXP4qc=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke v1.3.221 h1:o57lf2/6lZ59x1yY0Hptek8Y3oLCoikMVHisFREHeWY=
