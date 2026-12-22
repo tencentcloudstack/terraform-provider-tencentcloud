@@ -23,6 +23,74 @@ type CetcdService struct {
 	client *connectivity.TencentCloudClient
 }
 
+// cetcdInstancesPageSize is the page size used when the service loops
+// through DescribeEtcdInstances pages. The cloud API documents 50 as the
+// maximum value of Limit.
+const cetcdInstancesPageSize uint64 = 50
+
+// DescribeEtcdInstances returns the full list of etcd instances matching the
+// query. Pagination is handled internally: the service keeps fetching pages of
+// cetcdInstancesPageSize records until the cloud side returns an empty page or
+// fewer records than the page size, so callers always get the full result set.
+func (me *CetcdService) DescribeEtcdInstances(ctx context.Context, request *cetcdv20220325.DescribeEtcdInstancesRequest) (etcds []*cetcdv20220325.Etcd, errRet error) {
+	var (
+		logId         = tccommon.GetLogId(ctx)
+		offset uint64 = 0
+		limit  uint64 = cetcdInstancesPageSize
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	etcds = make([]*cetcdv20220325.Etcd, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		var response *cetcdv20220325.DescribeEtcdInstancesResponse
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseCetcdV20220325Client().DescribeEtcdInstances(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe etcd instances failed, Response is nil."))
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			response = result
+			return nil
+		})
+		if err != nil {
+			errRet = err
+			return
+		}
+
+		if len(response.Response.Etcds) < 1 {
+			break
+		}
+
+		etcds = append(etcds, response.Response.Etcds...)
+
+		if uint64(len(response.Response.Etcds)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
 func (me *CetcdService) DescribeEtcdAvailableVersions(ctx context.Context, request *cetcdv20220325.DescribeEtcdAvailableVersionsRequest) (versions []*cetcdv20220325.VersionInstance, errRet error) {
 	var (
 		logId    = tccommon.GetLogId(ctx)

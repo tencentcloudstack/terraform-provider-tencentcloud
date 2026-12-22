@@ -2781,6 +2781,7 @@ Data Source
 tencentcloud_cetcd_available_versions
 tencentcloud_cetcd_quota
 tencentcloud_cetcd_regions
+tencentcloud_cetcd_instances
 
 CDWPG
 Data Source
