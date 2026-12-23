@@ -2785,6 +2785,9 @@ tencentcloud_cetcd_quota
 tencentcloud_cetcd_regions
 tencentcloud_cetcd_rpc_method_list
 
+Ephemeral Resource
+tencentcloud_cetcd_credential
+
 CDWPG
 Data Source
 tencentcloud_cdwpg_instances

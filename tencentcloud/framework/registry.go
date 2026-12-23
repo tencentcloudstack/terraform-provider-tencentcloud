@@ -139,6 +139,7 @@ var functionsMap = map[string]func() function.Function{}
 // ephemeralResourcesMap maps every framework ephemeral resource type name to its
 // factory.
 var ephemeralResourcesMap = map[string]func() ephemeral.EphemeralResource{
+	"tencentcloud_cetcd_credential":   cetcd.NewCetcdCredentialEphemeralResource,
 	"tencentcloud_ssm_secret_version": ssm.NewSsmSecretVersionEphemeralResource,
 }
 
