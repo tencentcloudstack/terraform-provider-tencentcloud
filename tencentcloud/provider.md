@@ -3031,3 +3031,7 @@ DataBuddy(databuddy)
 Resource
 tencentcloud_databuddy_analysis_space
 
+Cloud Native API Gateway(cngw)
+Resource
+tencentcloud_cngw_llm_model_service
+
