@@ -411,12 +411,6 @@ var LABEL_TYPES_SAAS = map[string]string{
 	WAF_ULTIMATE_SAAS:   "sv_wsm_waf_package_ultimate",
 }
 
-var LABEL_TYPES_CLB = map[string]string{
-	WAF_PREMIUM_CLB:    "sv_wsm_waf_package_premium_clb",
-	WAF_ENTERPRISE_CLB: "sv_wsm_waf_package_enterprise_clb",
-	WAF_ULTIMATE_CLB:   "sv_wsm_waf_package_ultimate_clb",
-}
-
 const (
 	LABEL_TYPE_CLB_PREMIUM         = "sv_wsm_waf_package_premium_clb"
 	LABEL_TYPE_CLB_ENTERPRISE      = "sv_wsm_waf_package_enterprise_clb"
@@ -424,19 +418,18 @@ const (
 	LABEL_TYPE_CLB_PREMIUM_INTL    = "sv_wsm_waf_package_premium_clb_intl"
 	LABEL_TYPE_CLB_ENTERPRISE_INTL = "sv_wsm_waf_package_enterprise_clb_intl"
 	LABEL_TYPE_CLB_ULTIMATE_INTL   = "sv_wsm_waf_package_ultimate_clb_intl"
-	LABEL_TYPE_CLB_QPS_EP          = "sv_wsm_waf_qps_ep_clb"
-	LABEL_TYPE_CLB_DOMAIN          = "sv_wsm_waf_domain_clb"
 )
 
-var LABEL_TYPES_CLB_VALUES = []string{
-	LABEL_TYPE_CLB_PREMIUM,
-	LABEL_TYPE_CLB_ENTERPRISE,
-	LABEL_TYPE_CLB_ULTIMATE,
-	LABEL_TYPE_CLB_PREMIUM_INTL,
-	LABEL_TYPE_CLB_ENTERPRISE_INTL,
-	LABEL_TYPE_CLB_ULTIMATE_INTL,
-	LABEL_TYPE_CLB_QPS_EP,
-	LABEL_TYPE_CLB_DOMAIN,
+var LABEL_TYPES_CLB = map[string]string{
+	WAF_PREMIUM_CLB:    LABEL_TYPE_CLB_PREMIUM,
+	WAF_ENTERPRISE_CLB: LABEL_TYPE_CLB_ENTERPRISE,
+	WAF_ULTIMATE_CLB:   LABEL_TYPE_CLB_ULTIMATE,
+}
+
+var LABEL_TYPES_CLB_INTL = map[string]string{
+	WAF_PREMIUM_CLB:    LABEL_TYPE_CLB_PREMIUM_INTL,
+	WAF_ENTERPRISE_CLB: LABEL_TYPE_CLB_ENTERPRISE_INTL,
+	WAF_ULTIMATE_CLB:   LABEL_TYPE_CLB_ULTIMATE_INTL,
 }
 
 var BOT_MANAGEMENT_LABEL_TYPES_CLB = map[int]string{

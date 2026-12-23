@@ -5,7 +5,6 @@ import (
 
 	"github.com/agiledragon/gomonkey/v2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/stretchr/testify/assert"
 	wafv20180125 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/waf/v20180125"
 
@@ -134,44 +133,26 @@ func patchWafClbInstanceSdk(
 	})
 }
 
-// TestWafClbInstanceLabelTypesSchema verifies `label_types` accepts the CLB
-// billing detail label enum values and rejects anything else.
-func TestWafClbInstanceLabelTypesSchema(t *testing.T) {
-	res := waf.ResourceTencentCloudWafClbInstance()
-	labelTypes := res.Schema["label_types"]
-	assert.NotNil(t, labelTypes)
-	assert.Equal(t, schema.TypeList, labelTypes.Type)
-	assert.True(t, labelTypes.Optional)
-
-	elem := labelTypes.Elem.(*schema.Schema)
-	assert.Equal(t, schema.TypeString, elem.Type)
-
-	warns, errs := elem.ValidateFunc("sv_wsm_waf_package_premium_clb", "label_types.0")
-	assert.Empty(t, warns)
-	assert.Empty(t, errs)
-
-	valid := []string{
-		"sv_wsm_waf_package_premium_clb",
-		"sv_wsm_waf_package_enterprise_clb",
-		"sv_wsm_waf_package_ultimate_clb",
-		"sv_wsm_waf_package_premium_clb_intl",
-		"sv_wsm_waf_package_enterprise_clb_intl",
-		"sv_wsm_waf_package_ultimate_clb_intl",
-		"sv_wsm_waf_qps_ep_clb",
-		"sv_wsm_waf_domain_clb",
-	}
-	for _, v := range valid {
-		_, errs = elem.ValidateFunc(v, "label_types.0")
-		assert.Empty(t, errs, "label type %q should be allowed", v)
-	}
-
-	_, errs = elem.ValidateFunc("sv_wsm_waf_package_premium", "label_types.0")
-	assert.NotEmpty(t, errs, "saas label type should not be allowed")
+// TestWafClbInstanceLabelTypesEnums verifies the CLB billing detail label
+// enum values are defined for both mainland and non-mainland regions.
+func TestWafClbInstanceLabelTypesEnums(t *testing.T) {
+	assert.Equal(t, map[string]string{
+		"premium_clb":    "sv_wsm_waf_package_premium_clb",
+		"enterprise_clb": "sv_wsm_waf_package_enterprise_clb",
+		"ultimate_clb":   "sv_wsm_waf_package_ultimate_clb",
+	}, waf.LABEL_TYPES_CLB)
+	assert.Equal(t, map[string]string{
+		"premium_clb":    "sv_wsm_waf_package_premium_clb_intl",
+		"enterprise_clb": "sv_wsm_waf_package_enterprise_clb_intl",
+		"ultimate_clb":   "sv_wsm_waf_package_ultimate_clb_intl",
+	}, waf.LABEL_TYPES_CLB_INTL)
+	assert.Equal(t, "sv_wsm_waf_qps_ep_clb", waf.QPS_LABEL_TYPE_CLB)
+	assert.Equal(t, "sv_wsm_waf_domain_clb", waf.DOMAIN_LABEL_TYPE_CLB)
 }
 
-// TestWafClbInstanceCreateWithLabelTypes verifies that user supplied
-// `label_types` are sent to the billing API with one count per label.
-func TestWafClbInstanceCreateWithLabelTypes(t *testing.T) {
+// TestWafClbInstanceCreateLabelTypes verifies the mainland label type is sent
+// to the billing API.
+func TestWafClbInstanceCreateLabelTypes(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
@@ -183,10 +164,6 @@ func TestWafClbInstanceCreateWithLabelTypes(t *testing.T) {
 	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
 		"goods_category": "premium_clb",
 		"instance_name":  "tf-example-clb-waf",
-		"label_types": []interface{}{
-			"sv_wsm_waf_package_premium_clb",
-			"sv_wsm_waf_domain_clb",
-		},
 	})
 
 	assert.NoError(t, res.Create(d, meta))
@@ -195,67 +172,31 @@ func TestWafClbInstanceCreateWithLabelTypes(t *testing.T) {
 	assert.Len(t, captured.Goods, 1)
 
 	detail := captured.Goods[0].GoodsDetail
-	assert.Equal(t, []string{"sv_wsm_waf_package_premium_clb", "sv_wsm_waf_domain_clb"}, helper.PStrings(detail.LabelTypes))
-	assert.Equal(t, []int64{1, 1}, pInt64sWCI(detail.LabelCounts))
+	assert.Equal(t, []string{"sv_wsm_waf_package_premium_clb"}, helper.PStrings(detail.LabelTypes))
+	assert.Equal(t, []int64{1}, pInt64sWCI(detail.LabelCounts))
 }
 
-// TestWafClbInstanceCreateLabelTypesFallback verifies the default label type is
-// still derived from `goods_category` when `label_types` is omitted.
-func TestWafClbInstanceCreateLabelTypesFallback(t *testing.T) {
+// TestWafClbInstanceCreateLabelTypesIntl verifies the non-mainland label type
+// is sent to the billing API.
+func TestWafClbInstanceCreateLabelTypesIntl(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
-	meta := newMockMetaWafClbInstance("ap-guangzhou")
+	meta := newMockMetaWafClbInstance("ap-seoul")
 	var captured *wafv20180125.GenerateDealsAndPayNewRequest
 	patchWafClbInstanceSdk(patches, meta, &captured)
 
 	res := waf.ResourceTencentCloudWafClbInstance()
 	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
-		"goods_category": "ultimate_clb",
+		"goods_category": "enterprise_clb",
 		"instance_name":  "tf-example-clb-waf",
 	})
 
 	assert.NoError(t, res.Create(d, meta))
 	assert.NotNil(t, captured)
 	detail := captured.Goods[0].GoodsDetail
-	assert.Equal(t, []string{"sv_wsm_waf_package_ultimate_clb"}, helper.PStrings(detail.LabelTypes))
+	assert.Equal(t, []string{"sv_wsm_waf_package_enterprise_clb_intl"}, helper.PStrings(detail.LabelTypes))
 	assert.Equal(t, []int64{1}, pInt64sWCI(detail.LabelCounts))
-}
-
-// TestWafClbInstanceUpdateLabelTypesImmutable verifies `label_types` cannot be
-// changed after creation.
-func TestWafClbInstanceUpdateLabelTypesImmutable(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
-
-	meta := newMockMetaWafClbInstance("ap-guangzhou")
-	patchWafClbInstanceSdk(patches, meta, nil)
-
-	res := waf.ResourceTencentCloudWafClbInstance()
-	state := &terraform.InstanceState{
-		ID: "waf_2kxtlbky11b4wcrb",
-		Attributes: map[string]string{
-			"goods_category": "premium_clb",
-			"label_types.#":  "1",
-			"label_types.0":  "sv_wsm_waf_package_premium_clb",
-		},
-	}
-	diff := &terraform.InstanceDiff{
-		Attributes: map[string]*terraform.ResourceAttrDiff{
-			"label_types.#": {Old: "1", New: "1"},
-			"label_types.0": {
-				Old: "sv_wsm_waf_package_premium_clb",
-				New: "sv_wsm_waf_domain_clb",
-			},
-		},
-	}
-	d, err := schema.InternalMap(res.Schema).Data(state, diff)
-	assert.NoError(t, err)
-	assert.True(t, d.HasChange("label_types"))
-
-	err = res.Update(d, meta)
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "label_types")
 }
 
 func pInt64sWCI(in []*int64) []int64 {
