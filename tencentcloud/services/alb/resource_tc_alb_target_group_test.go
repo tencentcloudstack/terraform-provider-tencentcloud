@@ -1128,6 +1128,113 @@ func TestAlbTargetGroupModifyPlanKeepsUnsetAttributes(t *testing.T) {
 	}
 }
 
+// TestAlbTargetGroupModifyPlanDropsUnrestorableCookie verifies the D2 import
+// fix: DescribeTargetGroups never echoes cookie back, so after an import the
+// prior state holds no cookie while the configuration sets one. ModifyPlan
+// clears the planned cookie in that case so the import does not show a
+// permanent null -> value diff; once the state holds a cookie (normal
+// apply/update), a changed value still produces a real diff.
+func TestAlbTargetGroupModifyPlanDropsUnrestorableCookie(t *testing.T) {
+	ctxT := newAlbTargetGroupTestContext(t)
+
+	base := svalb.AlbTargetGroupResourceModel{
+		Id:                 types.StringValue(albTargetGroupTestId),
+		TargetType:         types.StringValue(albTargetGroupTestTargetType),
+		VpcId:              types.StringValue(albTargetGroupTestVpcId),
+		Protocol:           types.StringValue(albTargetGroupTestProtocol),
+		TargetGroupName:    types.StringValue(albTargetGroupTestName),
+		SchedulerAlgorithm: types.StringValue(albTargetGroupTestScheduler),
+		KeepaliveEnabled:   types.BoolValue(false),
+		HealthCheckConfig:  types.ObjectNull(albTargetGroupTestHealthCheckAttrTypes()),
+		StickySessionConfig: types.ObjectValueMust(albTargetGroupTestStickySessionAttrTypes(), map[string]attr.Value{
+			"sticky_session_enabled": types.BoolValue(false),
+			"cookie":                 types.StringNull(),
+			"cookie_timeout":         types.Int64Value(1000),
+			"sticky_session_type":    types.StringValue("Insert"),
+		}),
+		Tags:     types.SetNull(types.ObjectType{AttrTypes: albTargetGroupTestTagAttrTypes()}),
+		Timeouts: resourcetimeouts.Value{Object: types.ObjectNull(albTargetGroupTestTimeoutsAttrTypes())},
+	}
+
+	// The import path: prior state has no cookie, the config sets one.
+	config := base
+	config.StickySessionConfig = types.ObjectValueMust(albTargetGroupTestStickySessionAttrTypes(), map[string]attr.Value{
+		"sticky_session_enabled": types.BoolValue(false),
+		"cookie":                 types.StringValue("tf-example-cookie"),
+		"cookie_timeout":         types.Int64Null(),
+		"sticky_session_type":    types.StringNull(),
+	})
+	plan := base
+	plan.StickySessionConfig = config.StickySessionConfig
+
+	modifyResp := &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctxT.plan(t, plan)
+	svalb.NewAlbTargetGroupResource().(resource.ResourceWithModifyPlan).ModifyPlan(
+		context.Background(),
+		resource.ModifyPlanRequest{
+			Config: ctxT.config(t, config),
+			Plan:   ctxT.plan(t, plan),
+			State:  ctxT.state(t, base),
+		},
+		modifyResp,
+	)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svalb.AlbTargetGroupResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back the modified plan: %v", diags.Errors())
+	}
+	var sticky svalb.AlbTargetGroupStickySessionConfigModel
+	if diags := got.StickySessionConfig.As(context.Background(), &sticky, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("sticky_session_config: %v", diags.Errors())
+	}
+	if !sticky.Cookie.IsNull() {
+		t.Errorf("cookie = %v, want null (import path: state has no cookie, so the plan must not show a diff)", sticky.Cookie)
+	}
+
+	// Once the state holds a cookie, a changed value still produces a diff.
+	stateWithCookie := base
+	stateWithCookie.StickySessionConfig = types.ObjectValueMust(albTargetGroupTestStickySessionAttrTypes(), map[string]attr.Value{
+		"sticky_session_enabled": types.BoolValue(false),
+		"cookie":                 types.StringValue("old-cookie"),
+		"cookie_timeout":         types.Int64Value(1000),
+		"sticky_session_type":    types.StringValue("Insert"),
+	})
+	plan2 := stateWithCookie
+	plan2.StickySessionConfig = types.ObjectValueMust(albTargetGroupTestStickySessionAttrTypes(), map[string]attr.Value{
+		"sticky_session_enabled": types.BoolValue(false),
+		"cookie":                 types.StringValue("new-cookie"),
+		"cookie_timeout":         types.Int64Null(),
+		"sticky_session_type":    types.StringNull(),
+	})
+
+	modifyResp = &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctxT.plan(t, plan2)
+	svalb.NewAlbTargetGroupResource().(resource.ResourceWithModifyPlan).ModifyPlan(
+		context.Background(),
+		resource.ModifyPlanRequest{
+			Config: ctxT.config(t, plan2),
+			Plan:   ctxT.plan(t, plan2),
+			State:  ctxT.state(t, stateWithCookie),
+		},
+		modifyResp,
+	)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back the modified plan: %v", diags.Errors())
+	}
+	if diags := got.StickySessionConfig.As(context.Background(), &sticky, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("sticky_session_config: %v", diags.Errors())
+	}
+	if sticky.Cookie.ValueString() != "new-cookie" {
+		t.Errorf("cookie = %v, want the configured %q (state already holds a cookie, so a change is a real diff)", sticky.Cookie, "new-cookie")
+	}
+}
+
 // TestAlbTargetGroupImportStickySessionNoDiff verifies the import-path shape
 // of the sticky_session_config bug: the cloud only echoes StickySessionEnabled
 // when session persistence is disabled, so a Read over an import-only state

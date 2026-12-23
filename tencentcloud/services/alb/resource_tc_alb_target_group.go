@@ -243,6 +243,7 @@ func (r *AlbTargetGroupResource) ModifyPlan(ctx context.Context, req resource.Mo
 	plan.HealthCheckConfig = albTargetGroupKeepPriorObject(plan.HealthCheckConfig, state.HealthCheckConfig, config.HealthCheckConfig, &resp.Diagnostics)
 	plan.HealthCheckConfig = albTargetGroupClearHostForTCP(plan.HealthCheckConfig, config.HealthCheckConfig, &resp.Diagnostics)
 	plan.StickySessionConfig = albTargetGroupKeepPriorObject(plan.StickySessionConfig, state.StickySessionConfig, config.StickySessionConfig, &resp.Diagnostics)
+	plan.StickySessionConfig = albTargetGroupDropUnrestorableCookie(plan.StickySessionConfig, state.StickySessionConfig, config.StickySessionConfig, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -285,6 +286,48 @@ func albTargetGroupClearHostForTCP(planVal, configVal types.Object, diags *diag.
 	}
 
 	planAttrs["health_check_host"] = types.StringNull()
+
+	value, d := types.ObjectValue(planVal.AttributeTypes(context.Background()), planAttrs)
+	diags.Append(d...)
+	if d.HasError() {
+		return planVal
+	}
+
+	return value
+}
+
+// albTargetGroupDropUnrestorableCookie clears the planned cookie when the
+// configuration sets one but the prior state has none. DescribeTargetGroups
+// never echoes cookie back (in either session-persistence state), so this is
+// exactly the import path: the state can never learn the configured value, and
+// leaving it in the plan would make every plan after an import show a
+// null -> "value" diff. Once the state holds a cookie (normal apply / update),
+// the configured value keeps producing a real diff as usual.
+func albTargetGroupDropUnrestorableCookie(planVal, stateVal, configVal types.Object, diags *diag.Diagnostics) types.Object {
+	if planVal.IsNull() || planVal.IsUnknown() || configVal.IsNull() || configVal.IsUnknown() {
+		return planVal
+	}
+
+	planAttrs := planVal.Attributes()
+	configAttrs := configVal.Attributes()
+
+	configCookie, ok := configAttrs["cookie"]
+	if !ok || configCookie.IsNull() || configCookie.IsUnknown() {
+		return planVal
+	}
+
+	// Only the import path (prior state has no cookie) is affected.
+	priorCookie := types.StringNull()
+	if !stateVal.IsNull() && !stateVal.IsUnknown() {
+		if v, ok := stateVal.Attributes()["cookie"].(types.String); ok {
+			priorCookie = v
+		}
+	}
+	if !priorCookie.IsNull() {
+		return planVal
+	}
+
+	planAttrs["cookie"] = types.StringNull()
 
 	value, d := types.ObjectValue(planVal.AttributeTypes(context.Background()), planAttrs)
 	diags.Append(d...)
@@ -489,7 +532,7 @@ func (r *AlbTargetGroupResource) Schema(ctx context.Context, _ resource.SchemaRe
 			"sticky_session_config": schema.SingleNestedAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "Session persistence configuration. Note: when `sticky_session_enabled` is set to `false`, the cloud only echoes `sticky_session_enabled` back from the API; the API still applies its documented defaults, which the provider records in state (`cookie_timeout` 1000, `sticky_session_type` Insert), so an import does not show a permanent null diff on these leaves. `cookie` is never echoed back: an imported resource keeps it null until an apply writes the configured value.",
+				Description: "Session persistence configuration. Note: when `sticky_session_enabled` is set to `false`, the cloud only echoes `sticky_session_enabled` back from the API; the API still applies its documented defaults, which the provider records in state (`cookie_timeout` 1000, `sticky_session_type` Insert), so an import does not show a permanent null diff on these leaves. `cookie` is never echoed back: an imported resource keeps it null in state and in the plan until the next write sends the configured value.",
 				Attributes: map[string]schema.Attribute{
 					"sticky_session_enabled": schema.BoolAttribute{
 						Required:    true,
@@ -498,7 +541,7 @@ func (r *AlbTargetGroupResource) Schema(ctx context.Context, _ resource.SchemaRe
 					"cookie": schema.StringAttribute{
 						Optional:    true,
 						Computed:    true,
-						Description: "Custom Cookie name. Length: 1-255 characters. It can only contain English letters and digits, and cannot be `tgw_l7_tg_route`. This field is a reserved field for the session persistence Cookie between target groups. >This parameter takes effect only when **StickySessionEnabled** is **true**. Note: `DescribeTargetGroups` never echoes this field back (in either session-persistence state), so a refreshed state keeps the configured value and an imported resource cannot recover it: after `terraform import` the first plan shows the configured `cookie` as a change. Apply once (or ignore the diff) to converge.",
+						Description: "Custom Cookie name. Length: 1-255 characters. It can only contain English letters and digits, and cannot be `tgw_l7_tg_route`. This field is a reserved field for the session persistence Cookie between target groups. >This parameter takes effect only when **StickySessionEnabled** is **true**. Note: `DescribeTargetGroups` never echoes this field back (in either session-persistence state), so a refreshed state keeps the configured value and an imported resource cannot recover it: after `terraform import` the state holds no cookie and the plan is kept free of a diff, so the configured value is only sent on the next write. Once the state holds a cookie, a change to it shows up as a normal diff.",
 					},
 					"cookie_timeout": schema.Int64Attribute{
 						Optional:    true,
