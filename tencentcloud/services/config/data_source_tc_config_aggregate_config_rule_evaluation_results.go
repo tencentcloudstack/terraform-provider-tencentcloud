@@ -259,12 +259,18 @@ func (d *ConfigAggregateConfigRuleEvaluationResultsDataSource) Read(ctx context.
 
 	results, err := service.DescribeAggregateConfigRuleEvaluationResults(ctx, listAggregateConfigRuleEvaluationResultsRequest)
 	if err != nil {
-		resp.Diagnostics.AddError(
-			"Error querying Config aggregate config rule evaluation results",
-			fmt.Sprintf("ListAggregateConfigRuleEvaluationResults failed: %v", err),
-		)
+		// A missing rule is reported as ResourceNotFound.RuleIsNotExist; treat it
+		// as an empty result instead of failing the query.
+		if fwHelper.IsSDKErrorCode(err, "ResourceNotFound.RuleIsNotExist") {
+			results = make([]*configv20220802.AggregateEvaluationResult, 0)
+		} else {
+			resp.Diagnostics.AddError(
+				"Error querying Config aggregate config rule evaluation results",
+				fmt.Sprintf("ListAggregateConfigRuleEvaluationResults failed: %v", err),
+			)
 
-		return
+			return
+		}
 	}
 
 	// An empty result is a genuinely empty list, not a failure.

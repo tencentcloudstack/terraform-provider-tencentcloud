@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/stretchr/testify/assert"
 
+	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 	configv20220802 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/config/v20220802"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
@@ -344,6 +345,45 @@ func TestConfigAggregateConfigRuleEvaluationResults_ReadEmpty(t *testing.T) {
 	resp.Diagnostics.Append(resp.State.Get(context.Background(), &result)...)
 	assert.False(t, resp.Diagnostics.HasError())
 
+	assert.False(t, result.Items.IsNull())
+	assert.Equal(t, 0, len(result.Items.Elements()))
+}
+
+// TestConfigAggregateConfigRuleEvaluationResults_ReadRuleNotExist covers a
+// missing rule: ResourceNotFound.RuleIsNotExist must be treated as an empty
+// result rather than surfaced as an error.
+func TestConfigAggregateConfigRuleEvaluationResults_ReadRuleNotExist(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	client := &connectivity.TencentCloudClient{}
+	configClient := &configv20220802.Client{}
+	patches.ApplyMethodReturn(client, "UseConfigV20220802Client", configClient)
+
+	callCount := 0
+	patches.ApplyMethodFunc(configClient, "ListAggregateConfigRuleEvaluationResults", func(request *configv20220802.ListAggregateConfigRuleEvaluationResultsRequest) (*configv20220802.ListAggregateConfigRuleEvaluationResultsResponse, error) {
+		callCount++
+		return nil, sdkErrors.NewTencentCloudSDKError("ResourceNotFound.RuleIsNotExist", "规则不存在。", "fake-request-id")
+	})
+
+	ds := svcconfig.NewConfigAggregateConfigRuleEvaluationResultsDataSource().(*svcconfig.ConfigAggregateConfigRuleEvaluationResultsDataSource)
+	setConfigAggregateRuleResultsClient(ds, client)
+
+	sch := configAggregateRuleResultsSchema(t)
+	raw := buildConfigAggregateRuleResultsRawValue("ca-aggregator-missing", "cr-missing", nil, nil, nil)
+	req := newConfigAggregateRuleResultsReadRequest(sch, raw)
+	resp := newConfigAggregateRuleResultsReadResponse(sch)
+
+	ds.Read(context.Background(), req, resp)
+
+	assert.False(t, resp.Diagnostics.HasError(), "ResourceNotFound.RuleIsNotExist must not be reported as an error, got: %v", resp.Diagnostics)
+	assert.Equal(t, 1, callCount)
+
+	var result svcconfig.ConfigAggregateConfigRuleEvaluationResultsDataSourceModel
+	resp.Diagnostics.Append(resp.State.Get(context.Background(), &result)...)
+	assert.False(t, resp.Diagnostics.HasError())
+
+	assert.NotEmpty(t, result.Id.ValueString())
 	assert.False(t, result.Items.IsNull())
 	assert.Equal(t, 0, len(result.Items.Elements()))
 }
