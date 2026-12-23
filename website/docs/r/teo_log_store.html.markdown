@@ -42,13 +42,13 @@ In addition to all arguments above, the following attributes are exported:
 This resource interacts with the following TencentCloud APIs:
 
 * Create:
-  - [CreateLogStore](https://www.tencentcloud.com/search/?wd=CreateLogStore&type=document&lang=en)
-  - [DescribeLogStores](https://www.tencentcloud.com/search/?wd=DescribeLogStores&type=document&lang=en)
-* Read: [DescribeLogStores](https://www.tencentcloud.com/search/?wd=DescribeLogStores&type=document&lang=en)
+  - [CreateLogStore](https://www.tencentcloud.com/document/api/1145/87251)
+  - [DescribeLogStores](https://www.tencentcloud.com/document/api/1145/87252)
+* Read: [DescribeLogStores](https://www.tencentcloud.com/document/api/1145/87252)
 * Update:
-  - [DescribeLogStores](https://www.tencentcloud.com/search/?wd=DescribeLogStores&type=document&lang=en)
-  - [ModifyLogStore](https://www.tencentcloud.com/search/?wd=ModifyLogStore&type=document&lang=en)
-* Delete: [DeleteLogStore](https://www.tencentcloud.com/search/?wd=DeleteLogStore&type=document&lang=en)
+  - [DescribeLogStores](https://www.tencentcloud.com/document/api/1145/87252)
+  - [ModifyLogStore](https://www.tencentcloud.com/document/api/1145/87253)
+* Delete: [DeleteLogStore](https://www.tencentcloud.com/document/api/1145/87254)
 
 ## Import
 
