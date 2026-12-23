@@ -296,6 +296,7 @@ type TencentCloudClient struct {
 	advisorv20200721Conn        *advisorv20200721.Client
 	tdmysqlv20211122Conn        *tdmysqlv20211122.Client
 	databuddyv20260715Conn      *databuddyv20260715.Client
+	ckafkav20190819Conn         *ckafka.Client
 }
 
 // NewClientProfile returns a new ClientProfile
@@ -2558,4 +2559,16 @@ func (me *TencentCloudClient) UseTioneV20211111Client() *tionev20211111.Client {
 	me.tionev20211111Conn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.tionev20211111Conn
+}
+
+// UseCkafkaV20190819Client return CKafka client for service
+func (me *TencentCloudClient) UseCkafkaV20190819Client() *ckafka.Client {
+	if me.ckafkav20190819Conn != nil {
+		return me.ckafkav20190819Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.ckafkav20190819Conn, _ = ckafka.NewClient(me.Credential, me.Region, cpf)
+	me.ckafkav20190819Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.ckafkav20190819Conn
 }
