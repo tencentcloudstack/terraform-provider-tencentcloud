@@ -522,7 +522,11 @@ func isAPIActionName(name string) bool {
 	}
 	switch {
 	case strings.HasSuffix(name, "WithRetry"), strings.HasSuffix(name, "AwaitTask"),
-		name == "WithHttpTransport":
+		name == "WithHttpTransport", name == "Send":
+		// Send is the transport method of the common-request client
+		// (tchttp.CommonClient.Send), not a cloud API action: an update that
+		// sends an explicit empty list through the common-request path must
+		// not grow a bogus "Send" entry in the generated API section.
 		return false
 	case strings.HasSuffix(name, "WithContext"):
 		return len(strings.TrimSuffix(name, "WithContext")) > 0

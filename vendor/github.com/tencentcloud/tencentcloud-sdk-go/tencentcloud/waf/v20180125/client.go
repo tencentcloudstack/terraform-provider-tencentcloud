@@ -453,6 +453,70 @@ func (c *Client) AddBatchCustomWhiteRuleWithContext(ctx context.Context, request
     return
 }
 
+func NewAddBlockPageRequest() (request *AddBlockPageRequest) {
+    request = &AddBlockPageRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "AddBlockPage")
+    
+    
+    return
+}
+
+func NewAddBlockPageResponse() (response *AddBlockPageResponse) {
+    response = &AddBlockPageResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// AddBlockPage
+// 添加自定义拦截页面，每个用户最多允许添加5个自定义拦截页面，添加完后需要审核通过才可以应用到域名。
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+//  INTERNALERROR = "InternalError"
+//  INTERNALERROR_DBERR = "InternalError.DBErr"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  INVALIDPARAMETERVALUE_CUSTOMHEADERKEYFORBIDDEN = "InvalidParameterValue.CustomHeaderKeyForbidden"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) AddBlockPage(request *AddBlockPageRequest) (response *AddBlockPageResponse, err error) {
+    return c.AddBlockPageWithContext(context.Background(), request)
+}
+
+// AddBlockPage
+// 添加自定义拦截页面，每个用户最多允许添加5个自定义拦截页面，添加完后需要审核通过才可以应用到域名。
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+//  INTERNALERROR = "InternalError"
+//  INTERNALERROR_DBERR = "InternalError.DBErr"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  INVALIDPARAMETERVALUE_CUSTOMHEADERKEYFORBIDDEN = "InvalidParameterValue.CustomHeaderKeyForbidden"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) AddBlockPageWithContext(ctx context.Context, request *AddBlockPageRequest) (response *AddBlockPageResponse, err error) {
+    if request == nil {
+        request = NewAddBlockPageRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "AddBlockPage")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("AddBlockPage require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewAddBlockPageResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewAddBypassAllRuleRequest() (request *AddBypassAllRuleRequest) {
     request = &AddBypassAllRuleRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -749,6 +813,70 @@ func (c *Client) AddLLMSdkAccessWithContext(ctx context.Context, request *AddLLM
     request.SetContext(ctx)
     
     response = NewAddLLMSdkAccessResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewAddResponsePageRequest() (request *AddResponsePageRequest) {
+    request = &AddResponsePageRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "AddResponsePage")
+    
+    
+    return
+}
+
+func NewAddResponsePageResponse() (response *AddResponsePageResponse) {
+    response = &AddResponsePageResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// AddResponsePage
+// 添加自定义响应页面，每个用户最多允许添加5个自定义响应页面，添加完后需要审核通过才可以应用到域名。
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+//  INTERNALERROR = "InternalError"
+//  INTERNALERROR_DBERR = "InternalError.DBErr"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  INVALIDPARAMETERVALUE_CUSTOMHEADERKEYFORBIDDEN = "InvalidParameterValue.CustomHeaderKeyForbidden"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) AddResponsePage(request *AddResponsePageRequest) (response *AddResponsePageResponse, err error) {
+    return c.AddResponsePageWithContext(context.Background(), request)
+}
+
+// AddResponsePage
+// 添加自定义响应页面，每个用户最多允许添加5个自定义响应页面，添加完后需要审核通过才可以应用到域名。
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+//  INTERNALERROR = "InternalError"
+//  INTERNALERROR_DBERR = "InternalError.DBErr"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  INVALIDPARAMETERVALUE_CUSTOMHEADERKEYFORBIDDEN = "InvalidParameterValue.CustomHeaderKeyForbidden"
+//  LIMITEXCEEDED = "LimitExceeded"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+func (c *Client) AddResponsePageWithContext(ctx context.Context, request *AddResponsePageRequest) (response *AddResponsePageResponse, err error) {
+    if request == nil {
+        request = NewAddResponsePageRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "AddResponsePage")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("AddResponsePage require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewAddResponsePageResponse()
     err = c.Send(request, response)
     return
 }
@@ -2417,6 +2545,60 @@ func (c *Client) DeleteBatchIpAccessControlWithContext(ctx context.Context, requ
     return
 }
 
+func NewDeleteBlockPageRequest() (request *DeleteBlockPageRequest) {
+    request = &DeleteBlockPageRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DeleteBlockPage")
+    
+    
+    return
+}
+
+func NewDeleteBlockPageResponse() (response *DeleteBlockPageResponse) {
+    response = &DeleteBlockPageResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DeleteBlockPage
+// 删除自定义拦截页面，所有应用了该拦截页面的域名都会自动删除该拦截页面。
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) DeleteBlockPage(request *DeleteBlockPageRequest) (response *DeleteBlockPageResponse, err error) {
+    return c.DeleteBlockPageWithContext(context.Background(), request)
+}
+
+// DeleteBlockPage
+// 删除自定义拦截页面，所有应用了该拦截页面的域名都会自动删除该拦截页面。
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) DeleteBlockPageWithContext(ctx context.Context, request *DeleteBlockPageRequest) (response *DeleteBlockPageResponse, err error) {
+    if request == nil {
+        request = NewDeleteBlockPageRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DeleteBlockPage")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DeleteBlockPage require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDeleteBlockPageResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewDeleteBotSceneUCBRuleRequest() (request *DeleteBotSceneUCBRuleRequest) {
     request = &DeleteBotSceneUCBRuleRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -3439,6 +3621,60 @@ func (c *Client) DeleteRateLimitsV2WithContext(ctx context.Context, request *Del
     request.SetContext(ctx)
     
     response = NewDeleteRateLimitsV2Response()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDeleteResponsePageRequest() (request *DeleteResponsePageRequest) {
+    request = &DeleteResponsePageRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DeleteResponsePage")
+    
+    
+    return
+}
+
+func NewDeleteResponsePageResponse() (response *DeleteResponsePageResponse) {
+    response = &DeleteResponsePageResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DeleteResponsePage
+// 删除自定义响应页面，所有应用了该响应页面的域名都会自动删除该响应页面。
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) DeleteResponsePage(request *DeleteResponsePageRequest) (response *DeleteResponsePageResponse, err error) {
+    return c.DeleteResponsePageWithContext(context.Background(), request)
+}
+
+// DeleteResponsePage
+// 删除自定义响应页面，所有应用了该响应页面的域名都会自动删除该响应页面。
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+//  RESOURCENOTFOUND = "ResourceNotFound"
+func (c *Client) DeleteResponsePageWithContext(ctx context.Context, request *DeleteResponsePageRequest) (response *DeleteResponsePageResponse, err error) {
+    if request == nil {
+        request = NewDeleteResponsePageRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DeleteResponsePage")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DeleteResponsePage require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDeleteResponsePageResponse()
     err = c.Send(request, response)
     return
 }
@@ -5595,6 +5831,110 @@ func (c *Client) DescribeCiphersDetailWithContext(ctx context.Context, request *
     return
 }
 
+func NewDescribeCustomPageRequest() (request *DescribeCustomPageRequest) {
+    request = &DescribeCustomPageRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DescribeCustomPage")
+    
+    
+    return
+}
+
+func NewDescribeCustomPageResponse() (response *DescribeCustomPageResponse) {
+    response = &DescribeCustomPageResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeCustomPage
+// 展示自定义页面
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+func (c *Client) DescribeCustomPage(request *DescribeCustomPageRequest) (response *DescribeCustomPageResponse, err error) {
+    return c.DescribeCustomPageWithContext(context.Background(), request)
+}
+
+// DescribeCustomPage
+// 展示自定义页面
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+func (c *Client) DescribeCustomPageWithContext(ctx context.Context, request *DescribeCustomPageRequest) (response *DescribeCustomPageResponse, err error) {
+    if request == nil {
+        request = NewDescribeCustomPageRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DescribeCustomPage")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeCustomPage require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeCustomPageResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDescribeCustomPageRuleRequest() (request *DescribeCustomPageRuleRequest) {
+    request = &DescribeCustomPageRuleRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("waf", APIVersion, "DescribeCustomPageRule")
+    
+    
+    return
+}
+
+func NewDescribeCustomPageRuleResponse() (response *DescribeCustomPageRuleResponse) {
+    response = &DescribeCustomPageRuleResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DescribeCustomPageRule
+// 展示自定义页面的引用规则
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+func (c *Client) DescribeCustomPageRule(request *DescribeCustomPageRuleRequest) (response *DescribeCustomPageRuleResponse, err error) {
+    return c.DescribeCustomPageRuleWithContext(context.Background(), request)
+}
+
+// DescribeCustomPageRule
+// 展示自定义页面的引用规则
+//
+// 可能返回的错误码:
+//  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETER = "InvalidParameter"
+func (c *Client) DescribeCustomPageRuleWithContext(ctx context.Context, request *DescribeCustomPageRuleRequest) (response *DescribeCustomPageRuleResponse, err error) {
+    if request == nil {
+        request = NewDescribeCustomPageRuleRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "waf", APIVersion, "DescribeCustomPageRule")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DescribeCustomPageRule require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDescribeCustomPageRuleResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewDescribeCustomRuleListRequest() (request *DescribeCustomRuleListRequest) {
     request = &DescribeCustomRuleListRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -7463,6 +7803,7 @@ func NewDescribeLogHistogramResponse() (response *DescribeLogHistogramResponse) 
 //  FAILEDOPERATION_SEARCHTIMEOUT = "FailedOperation.SearchTimeout"
 //  FAILEDOPERATION_SYNTAXERROR = "FailedOperation.SyntaxError"
 //  FAILEDOPERATION_TAGQPSLIMIT = "FailedOperation.TagQpsLimit"
+//  FAILEDOPERATION_TIMEOUT = "FailedOperation.TimeOut"
 //  FAILEDOPERATION_TOPICISOLATED = "FailedOperation.TopicIsolated"
 //  INTERNALERROR = "InternalError"
 //  INTERNALERROR_SEARCHERROR = "InternalError.SearchError"
@@ -7492,6 +7833,7 @@ func (c *Client) DescribeLogHistogram(request *DescribeLogHistogramRequest) (res
 //  FAILEDOPERATION_SEARCHTIMEOUT = "FailedOperation.SearchTimeout"
 //  FAILEDOPERATION_SYNTAXERROR = "FailedOperation.SyntaxError"
 //  FAILEDOPERATION_TAGQPSLIMIT = "FailedOperation.TagQpsLimit"
+//  FAILEDOPERATION_TIMEOUT = "FailedOperation.TimeOut"
 //  FAILEDOPERATION_TOPICISOLATED = "FailedOperation.TopicIsolated"
 //  INTERNALERROR = "InternalError"
 //  INTERNALERROR_SEARCHERROR = "InternalError.SearchError"
@@ -15641,18 +15983,25 @@ func NewSearchLogResponse() (response *SearchLogResponse) {
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
+//  FAILEDOPERATION_CLSINTERNALERROR = "FailedOperation.CLSInternalError"
 //  FAILEDOPERATION_CLSRESOURCESNOTFOUND = "FailedOperation.CLSResourcesNotFound"
+//  FAILEDOPERATION_GETLOGREACHLIMIT = "FailedOperation.GetlogReachLimit"
 //  FAILEDOPERATION_INVALIDCONTEXT = "FailedOperation.InvalidContext"
 //  FAILEDOPERATION_QUERYERROR = "FailedOperation.QueryError"
+//  FAILEDOPERATION_READQPSLIMIT = "FailedOperation.ReadQpsLimit"
 //  FAILEDOPERATION_SEARCHTIMEOUT = "FailedOperation.SearchTimeout"
 //  FAILEDOPERATION_SYNTAXERROR = "FailedOperation.SyntaxError"
-//  FAILEDOPERATION_TIMEOUT = "FailedOperation.Timeout"
+//  FAILEDOPERATION_TAGQPSLIMIT = "FailedOperation.TagQpsLimit"
+//  FAILEDOPERATION_TIMEOUT = "FailedOperation.TimeOut"
+//  FAILEDOPERATION_TOPICCLOSED = "FailedOperation.TopicClosed"
+//  FAILEDOPERATION_TOPICCREATING = "FailedOperation.TopicCreating"
 //  FAILEDOPERATION_TOPICISOLATED = "FailedOperation.TopicIsolated"
 //  INTERNALERROR = "InternalError"
 //  INTERNALERROR_SEARCHERROR = "InternalError.SearchError"
 //  INTERNALERROR_SEARCHFAILED = "InternalError.SearchFailed"
 //  INTERNALERROR_SERVERBUSY = "InternalError.ServerBusy"
 //  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  LIMITEXCEEDED_LOGSEARCH = "LimitExceeded.LogSearch"
 //  LIMITEXCEEDED_SEARCHRESOURCES = "LimitExceeded.SearchResources"
 //  LIMITEXCEEDED_SEARCHRESULTTOOLARGE = "LimitExceeded.SearchResultTooLarge"
@@ -15661,8 +16010,11 @@ func NewSearchLogResponse() (response *SearchLogResponse) {
 //  OPERATIONDENIED_ACCOUNTDESTROY = "OperationDenied.AccountDestroy"
 //  OPERATIONDENIED_ACCOUNTISOLATE = "OperationDenied.AccountIsolate"
 //  OPERATIONDENIED_ACCOUNTNOTEXISTS = "OperationDenied.AccountNotExists"
+//  OPERATIONDENIED_ANALYSISSWITCHCLOSE = "OperationDenied.AnalysisSwitchClose"
 //  OPERATIONDENIED_NEWSYNTAXNOTSUPPORTED = "OperationDenied.NewSyntaxNotSupported"
 //  OPERATIONDENIED_OPERATIONNOTSUPPORTINSEARCHLOW = "OperationDenied.OperationNotSupportInSearchLow"
+//  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
+//  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCENOTFOUND_TOPICNOTEXIST = "ResourceNotFound.TopicNotExist"
 func (c *Client) SearchLog(request *SearchLogRequest) (response *SearchLogResponse, err error) {
     return c.SearchLogWithContext(context.Background(), request)
@@ -15679,18 +16031,25 @@ func (c *Client) SearchLog(request *SearchLogRequest) (response *SearchLogRespon
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
+//  FAILEDOPERATION_CLSINTERNALERROR = "FailedOperation.CLSInternalError"
 //  FAILEDOPERATION_CLSRESOURCESNOTFOUND = "FailedOperation.CLSResourcesNotFound"
+//  FAILEDOPERATION_GETLOGREACHLIMIT = "FailedOperation.GetlogReachLimit"
 //  FAILEDOPERATION_INVALIDCONTEXT = "FailedOperation.InvalidContext"
 //  FAILEDOPERATION_QUERYERROR = "FailedOperation.QueryError"
+//  FAILEDOPERATION_READQPSLIMIT = "FailedOperation.ReadQpsLimit"
 //  FAILEDOPERATION_SEARCHTIMEOUT = "FailedOperation.SearchTimeout"
 //  FAILEDOPERATION_SYNTAXERROR = "FailedOperation.SyntaxError"
-//  FAILEDOPERATION_TIMEOUT = "FailedOperation.Timeout"
+//  FAILEDOPERATION_TAGQPSLIMIT = "FailedOperation.TagQpsLimit"
+//  FAILEDOPERATION_TIMEOUT = "FailedOperation.TimeOut"
+//  FAILEDOPERATION_TOPICCLOSED = "FailedOperation.TopicClosed"
+//  FAILEDOPERATION_TOPICCREATING = "FailedOperation.TopicCreating"
 //  FAILEDOPERATION_TOPICISOLATED = "FailedOperation.TopicIsolated"
 //  INTERNALERROR = "InternalError"
 //  INTERNALERROR_SEARCHERROR = "InternalError.SearchError"
 //  INTERNALERROR_SEARCHFAILED = "InternalError.SearchFailed"
 //  INTERNALERROR_SERVERBUSY = "InternalError.ServerBusy"
 //  INVALIDPARAMETER = "InvalidParameter"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  LIMITEXCEEDED_LOGSEARCH = "LimitExceeded.LogSearch"
 //  LIMITEXCEEDED_SEARCHRESOURCES = "LimitExceeded.SearchResources"
 //  LIMITEXCEEDED_SEARCHRESULTTOOLARGE = "LimitExceeded.SearchResultTooLarge"
@@ -15699,8 +16058,11 @@ func (c *Client) SearchLog(request *SearchLogRequest) (response *SearchLogRespon
 //  OPERATIONDENIED_ACCOUNTDESTROY = "OperationDenied.AccountDestroy"
 //  OPERATIONDENIED_ACCOUNTISOLATE = "OperationDenied.AccountIsolate"
 //  OPERATIONDENIED_ACCOUNTNOTEXISTS = "OperationDenied.AccountNotExists"
+//  OPERATIONDENIED_ANALYSISSWITCHCLOSE = "OperationDenied.AnalysisSwitchClose"
 //  OPERATIONDENIED_NEWSYNTAXNOTSUPPORTED = "OperationDenied.NewSyntaxNotSupported"
 //  OPERATIONDENIED_OPERATIONNOTSUPPORTINSEARCHLOW = "OperationDenied.OperationNotSupportInSearchLow"
+//  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
+//  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCENOTFOUND_TOPICNOTEXIST = "ResourceNotFound.TopicNotExist"
 func (c *Client) SearchLogWithContext(ctx context.Context, request *SearchLogRequest) (response *SearchLogResponse, err error) {
     if request == nil {

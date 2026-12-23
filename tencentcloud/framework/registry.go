@@ -55,7 +55,9 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tdmysql"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/teo"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tione"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tke"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tokenhub"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/waf"
 )
 
 // resourcesMap maps every framework managed resource type name to its factory.
@@ -68,6 +70,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_antiddos_protection_resource":         antiddos.NewAntiddosProtectionResourceResource,
 	"tencentcloud_cam_update_password_rule_config":      cam.NewCamUpdatePasswordRuleConfigResource,
 	"tencentcloud_cam_user_wo":                          cam.NewCamUserWoResource,
+	"tencentcloud_config_aggregate_config_rule":         config.NewConfigAggregateConfigRuleResource,
 	"tencentcloud_config_aggregate_compliance_pack":     config.NewConfigAggregateCompliancePackResource,
 	"tencentcloud_cos_vector_bucket":                    cos.NewCosVectorBucketResource,
 	"tencentcloud_cos_vector_bucket_policy":             cos.NewCosVectorBucketPolicyResource,
@@ -92,9 +95,12 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_tdmysql_dbs_backup_policy_config":     tdmysql.NewTdmysqlDbsBackupPolicyConfigResource,
 	"tencentcloud_tdmysql_user":                         tdmysql.NewTdmysqlUserResource,
 	"tencentcloud_tdmysql_user_privilege_config":        tdmysql.NewTdmysqlUserPrivilegeConfigResource,
+	"tencentcloud_kubernetes_image_cache":               tke.NewKubernetesImageCacheResource,
 	"tencentcloud_teo_log_store":                        teo.NewTeoLogStoreResource,
 	"tencentcloud_tione_model_service":                  tione.NewTioneModelServiceResource,
 	"tencentcloud_tokenhub_api_key":                     tokenhub.NewTokenhubApiKeyResource,
+	"tencentcloud_waf_block_page":                       waf.NewWafBlockPageResource,
+	"tencentcloud_waf_response_page":                    waf.NewWafResponsePageResource,
 }
 
 // dataSourcesMap maps every framework data source type name to its factory.
@@ -116,6 +122,10 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_ags_sandbox_instances":                  ags.NewAgsSandboxInstancesDataSource,
 	"tencentcloud_cetcd_regions":                          cetcd.NewCetcdRegionsDataSource,
 	"tencentcloud_tione_images":                           tione.NewTioneImagesDataSource,
+	"tencentcloud_tione_training_tasks":                   tione.NewTioneTrainingTasksDataSource,
+	"tencentcloud_tione_notebooks":                        tione.NewTioneNotebooksDataSource,
+	"tencentcloud_tione_logs":                             tione.NewTioneLogsDataSource,
+	"tencentcloud_waf_custom_page_rule":                   waf.NewWafCustomPageRuleDataSource,
 }
 
 // functionsMap maps every framework function name to its factory. Function
