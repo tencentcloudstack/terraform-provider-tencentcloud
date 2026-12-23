@@ -7,7 +7,6 @@ import (
 	"time"
 
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -130,98 +129,13 @@ func albTargetGroupTargetTimeoutsBlock(ctx context.Context) schema.Block {
 	})
 }
 
-// albTargetGroupTargetTimeoutsAttrTypes mirrors the attribute types of the
-// `timeouts` block declared by the resource schema.
-func albTargetGroupTargetTimeoutsAttrTypes() map[string]attr.Type {
-	return map[string]attr.Type{
-		"create": types.StringType,
-		"update": types.StringType,
-		"delete": types.StringType,
-	}
-}
-
-// ModifyPlan normalizes the `timeouts` plan by duration semantics rather than
-// by literal string comparison: a stage whose configured duration parses to
-// the same value as the prior state (e.g. `15m` vs `15m0s` vs `900s`) keeps the
-// prior state spelling, so no spurious `~ timeouts` diff is shown. A genuinely
-// different duration, or a `timeouts` value absent from state (for example
-// right after `terraform import`), is left to the normal plan diff.
+// ModifyPlan reconciles the `timeouts` plan by duration semantics (see
+// fw.TimeoutsModifyPlan): `15m` / `15m0s` / `900s` against the same duration in
+// state never diff, while a genuinely different duration - or a `timeouts`
+// value absent from state (right after `terraform import`) - keeps the normal
+// plan.
 func (r *AlbTargetGroupTargetResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
-		return
-	}
-
-	var state AlbTargetGroupTargetResourceModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	var plan AlbTargetGroupTargetResourceModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	var config AlbTargetGroupTargetResourceModel
-	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if state.Timeouts.IsNull() || state.Timeouts.IsUnknown() || config.Timeouts.IsNull() || config.Timeouts.IsUnknown() {
-		return
-	}
-
-	if plan.Timeouts.IsNull() || plan.Timeouts.IsUnknown() {
-		return
-	}
-
-	stateAttributes := state.Timeouts.Attributes()
-	configAttributes := config.Timeouts.Attributes()
-	planAttributes := plan.Timeouts.Attributes()
-
-	changed := false
-
-	for name, planAttribute := range planAttributes {
-		planString, ok := planAttribute.(types.String)
-		if !ok {
-			continue
-		}
-
-		stateString, ok := stateAttributes[name].(types.String)
-		if !ok || stateString.IsNull() || stateString.IsUnknown() {
-			continue
-		}
-
-		configString, ok := configAttributes[name].(types.String)
-		if !ok {
-			continue
-		}
-
-		if configString.IsNull() || configString.IsUnknown() {
-			continue
-		}
-
-		configDuration, configErr := time.ParseDuration(configString.ValueString())
-		stateDuration, stateErr := time.ParseDuration(stateString.ValueString())
-
-		if configErr != nil || stateErr != nil || configDuration != stateDuration {
-			continue
-		}
-
-		if !planString.Equal(stateString) {
-			planAttributes[name] = stateString
-			changed = true
-		}
-	}
-
-	if !changed {
-		return
-	}
-
-	plan.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(albTargetGroupTargetTimeoutsAttrTypes(), planAttributes)}
-	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(fw.TimeoutsModifyPlan(ctx, req, resp)...)
 }
 
 // Create handles `terraform apply` for new resources.
