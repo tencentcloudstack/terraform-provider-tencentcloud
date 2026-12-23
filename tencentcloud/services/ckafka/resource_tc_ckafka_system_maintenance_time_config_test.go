@@ -23,6 +23,7 @@ const (
 	ckafkaSystemMaintenanceTimeTestInstanceId = "ckafka-12345"
 	ckafkaSystemMaintenanceTimeTestStartTime  = "2019-08-19 00:00:00"
 	ckafkaSystemMaintenanceTimeTestDuration   = int64(10)
+	ckafkaSystemMaintenanceTimeTestRawValue   = `{"duration":10,"startTime":"2019-08-19 00:00:00","week":["1","1","1","1","1","0","0"]}`
 )
 
 func ckafkaSystemMaintenanceTimeStr(v string) *string { return &v }
@@ -46,7 +47,7 @@ func ckafkaSystemMaintenanceTimeTestWeek() types.List {
 func ckafkaSystemMaintenanceTimeTestAttributes() *ckafkav20190819.InstanceAttributesResponse {
 	return &ckafkav20190819.InstanceAttributesResponse{
 		InstanceId:            ckafkaSystemMaintenanceTimeStr(ckafkaSystemMaintenanceTimeTestInstanceId),
-		SystemMaintenanceTime: ckafkaSystemMaintenanceTimeStr(ckafkaSystemMaintenanceTimeTestStartTime),
+		SystemMaintenanceTime: ckafkaSystemMaintenanceTimeStr(ckafkaSystemMaintenanceTimeTestRawValue),
 	}
 }
 
@@ -186,6 +187,10 @@ func TestCkafkaSystemMaintenanceTimeConfigCreateSuccess(t *testing.T) {
 		captured = request
 
 		return &ckafkav20190819.CreateSystemMaintenanceTimeResponse{Response: &ckafkav20190819.CreateSystemMaintenanceTimeResponseParams{
+			Result: &ckafkav20190819.JgwOperateResponse{
+				ReturnCode:    ckafkaSystemMaintenanceTimeStr("0"),
+				ReturnMessage: ckafkaSystemMaintenanceTimeStr("success"),
+			},
 			RequestId: ckafkaSystemMaintenanceTimeStr("fake-request-id"),
 		}}, nil
 	})
@@ -197,6 +202,9 @@ func TestCkafkaSystemMaintenanceTimeConfigCreateSuccess(t *testing.T) {
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
 	if createResp.Diagnostics.HasError() {
 		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+	if createResp.Diagnostics.WarningsCount() != 0 {
+		t.Fatalf("Create should not warn when overwriting an existing configuration, got: %v", createResp.Diagnostics.Warnings())
 	}
 
 	if captured == nil {
@@ -230,9 +238,10 @@ func TestCkafkaSystemMaintenanceTimeConfigCreateSuccess(t *testing.T) {
 	}
 }
 
-// TestCkafkaSystemMaintenanceTimeConfigCreateExistingWarning verifies Create
-// warns when the instance already carries a system maintenance time.
-func TestCkafkaSystemMaintenanceTimeConfigCreateExistingWarning(t *testing.T) {
+// TestCkafkaSystemMaintenanceTimeConfigCreateReturnCodeError verifies a
+// non-zero ReturnCode in the write response surfaces as an error diagnostic
+// instead of being silently treated as success.
+func TestCkafkaSystemMaintenanceTimeConfigCreateReturnCodeError(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
@@ -240,20 +249,20 @@ func TestCkafkaSystemMaintenanceTimeConfigCreateExistingWarning(t *testing.T) {
 	ckafkaClient := patchCkafkaSystemMaintenanceTimeSdkClient(patches, ctx.client)
 	patches.ApplyMethodFunc(ckafkaClient, "CreateSystemMaintenanceTime", func(request *ckafkav20190819.CreateSystemMaintenanceTimeRequest) (*ckafkav20190819.CreateSystemMaintenanceTimeResponse, error) {
 		return &ckafkav20190819.CreateSystemMaintenanceTimeResponse{Response: &ckafkav20190819.CreateSystemMaintenanceTimeResponseParams{
+			Result: &ckafkav20190819.JgwOperateResponse{
+				ReturnCode:    ckafkaSystemMaintenanceTimeStr("1"),
+				ReturnMessage: ckafkaSystemMaintenanceTimeStr("create failed"),
+			},
 			RequestId: ckafkaSystemMaintenanceTimeStr("fake-request-id"),
 		}}, nil
 	})
-	stubCkafkaSystemMaintenanceTimeDescribe(patches, ckafkaClient, ckafkaSystemMaintenanceTimeTestAttributes())
 
-	model := ckafkaSystemMaintenanceTimeTestCreatePlan()
+	model := ckafkaSystemMaintenanceTimeTestModel()
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
-	if createResp.Diagnostics.HasError() {
-		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
-	}
-	if createResp.Diagnostics.WarningsCount() < 1 {
-		t.Fatal("Create should warn when the instance already has a system maintenance time")
+	if !createResp.Diagnostics.HasError() {
+		t.Fatal("Create should fail when the write API returns a non-zero ReturnCode")
 	}
 }
 
@@ -323,6 +332,76 @@ func TestCkafkaSystemMaintenanceTimeConfigReadSuccess(t *testing.T) {
 	}
 }
 
+// TestCkafkaSystemMaintenanceTimeConfigReadParsesSystemMaintenanceTime
+// verifies Read parses the SystemMaintenanceTime JSON string returned by
+// DescribeInstanceAttributes into duration, week and start_time.
+func TestCkafkaSystemMaintenanceTimeConfigReadParsesSystemMaintenanceTime(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCkafkaSystemMaintenanceTimeTestContext(t)
+	ckafkaClient := patchCkafkaSystemMaintenanceTimeSdkClient(patches, ctx.client)
+	attributes := &ckafkav20190819.InstanceAttributesResponse{
+		InstanceId:            ckafkaSystemMaintenanceTimeStr(ckafkaSystemMaintenanceTimeTestInstanceId),
+		SystemMaintenanceTime: ckafkaSystemMaintenanceTimeStr(`{"duration":1,"startTime":"2026-12-22 23:30:00","week":["1","1","1","1","1","1","1"]}`),
+	}
+	stubCkafkaSystemMaintenanceTimeDescribe(patches, ckafkaClient, attributes)
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, ckafkaSystemMaintenanceTimeTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, ckafkaSystemMaintenanceTimeTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svckafka.CkafkaSystemMaintenanceTimeConfigResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Duration.ValueInt64() != 1 {
+		t.Errorf("duration = %d, want 1", got.Duration.ValueInt64())
+	}
+	if got.StartTime.ValueString() != "2026-12-22 23:30:00" {
+		t.Errorf("start_time = %q, want %q", got.StartTime.ValueString(), "2026-12-22 23:30:00")
+	}
+
+	gotWeek := make([]int64, 0)
+	if diags := got.Week.ElementsAs(context.Background(), &gotWeek, false); diags.HasError() {
+		t.Fatalf("failed to read week: %v", diags.Errors())
+	}
+	wantWeek := []int64{1, 1, 1, 1, 1, 1, 1}
+	if len(gotWeek) != len(wantWeek) {
+		t.Fatalf("week = %v, want %v", gotWeek, wantWeek)
+	}
+	for i := range wantWeek {
+		if gotWeek[i] != wantWeek[i] {
+			t.Errorf("week[%d] = %d, want %d", i, gotWeek[i], wantWeek[i])
+		}
+	}
+}
+
+// TestCkafkaSystemMaintenanceTimeConfigReadMalformedSystemMaintenanceTime
+// verifies an unparsable SystemMaintenanceTime value surfaces as an error.
+func TestCkafkaSystemMaintenanceTimeConfigReadMalformedSystemMaintenanceTime(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCkafkaSystemMaintenanceTimeTestContext(t)
+	ckafkaClient := patchCkafkaSystemMaintenanceTimeSdkClient(patches, ctx.client)
+	attributes := &ckafkav20190819.InstanceAttributesResponse{
+		InstanceId:            ckafkaSystemMaintenanceTimeStr(ckafkaSystemMaintenanceTimeTestInstanceId),
+		SystemMaintenanceTime: ckafkaSystemMaintenanceTimeStr("not-json"),
+	}
+	stubCkafkaSystemMaintenanceTimeDescribe(patches, ckafkaClient, attributes)
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, ckafkaSystemMaintenanceTimeTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, ckafkaSystemMaintenanceTimeTestModel())}, &readResp)
+	if !readResp.Diagnostics.HasError() {
+		t.Fatal("Read should fail when SystemMaintenanceTime cannot be parsed")
+	}
+}
+
 // TestCkafkaSystemMaintenanceTimeConfigReadNotFound verifies that a describe
 // answer without a result object (fwHelper.ErrNotFound) drops the resource
 // from state.
@@ -379,6 +458,10 @@ func TestCkafkaSystemMaintenanceTimeConfigUpdateSuccess(t *testing.T) {
 		captured = request
 
 		return &ckafkav20190819.CreateSystemMaintenanceTimeResponse{Response: &ckafkav20190819.CreateSystemMaintenanceTimeResponseParams{
+			Result: &ckafkav20190819.JgwOperateResponse{
+				ReturnCode:    ckafkaSystemMaintenanceTimeStr("0"),
+				ReturnMessage: ckafkaSystemMaintenanceTimeStr("success"),
+			},
 			RequestId: ckafkaSystemMaintenanceTimeStr("fake-request-id"),
 		}}, nil
 	})
@@ -411,6 +494,46 @@ func TestCkafkaSystemMaintenanceTimeConfigUpdateSuccess(t *testing.T) {
 	}
 	if got.Id.ValueString() != ckafkaSystemMaintenanceTimeTestInstanceId {
 		t.Errorf("id = %q, want %q", got.Id.ValueString(), ckafkaSystemMaintenanceTimeTestInstanceId)
+	}
+}
+
+// TestCkafkaSystemMaintenanceTimeConfigUpdateAlwaysWrites verifies Update
+// calls the write API unconditionally so the cloud configuration is
+// overwritten even when plan and state look identical.
+func TestCkafkaSystemMaintenanceTimeConfigUpdateAlwaysWrites(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCkafkaSystemMaintenanceTimeTestContext(t)
+	ckafkaClient := patchCkafkaSystemMaintenanceTimeSdkClient(patches, ctx.client)
+
+	var captured *ckafkav20190819.CreateSystemMaintenanceTimeRequest
+	patches.ApplyMethodFunc(ckafkaClient, "CreateSystemMaintenanceTime", func(request *ckafkav20190819.CreateSystemMaintenanceTimeRequest) (*ckafkav20190819.CreateSystemMaintenanceTimeResponse, error) {
+		captured = request
+
+		return &ckafkav20190819.CreateSystemMaintenanceTimeResponse{Response: &ckafkav20190819.CreateSystemMaintenanceTimeResponseParams{
+			Result: &ckafkav20190819.JgwOperateResponse{
+				ReturnCode:    ckafkaSystemMaintenanceTimeStr("0"),
+				ReturnMessage: ckafkaSystemMaintenanceTimeStr("success"),
+			},
+			RequestId: ckafkaSystemMaintenanceTimeStr("fake-request-id"),
+		}}, nil
+	})
+	stubCkafkaSystemMaintenanceTimeDescribe(patches, ckafkaClient, ckafkaSystemMaintenanceTimeTestAttributes())
+
+	model := ckafkaSystemMaintenanceTimeTestModel()
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, model)
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, model),
+			State: ctx.state(t, model),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+	if captured == nil {
+		t.Fatal("Update should call CreateSystemMaintenanceTime unconditionally")
 	}
 }
 

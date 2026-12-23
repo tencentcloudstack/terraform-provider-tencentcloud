@@ -15,10 +15,10 @@ Provides a resource to manage the CKafka system maintenance time configuration o
 
 ```hcl
 resource "tencentcloud_ckafka_system_maintenance_time_config" "example" {
-  instance_id = "ckafka-12345678"
+  instance_id = "ckafka-7k5nbnem"
   duration    = 10
   week        = [1, 1, 1, 1, 1, 0, 0]
-  start_time  = "2019-08-19 00:00:00"
+  start_time  = "2026-12-24 00:00:00"
 }
 ```
 
@@ -54,6 +54,6 @@ This resource interacts with the following TencentCloud APIs:
 Ckafka system maintenance time config can be imported using the id, e.g.
 
 ```
-terraform import tencentcloud_ckafka_system_maintenance_time_config.example ckafka-12345678
+terraform import tencentcloud_ckafka_system_maintenance_time_config.example ckafka-7k5nbnem
 ```
 

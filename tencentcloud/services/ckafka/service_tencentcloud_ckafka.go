@@ -2123,6 +2123,16 @@ func (me *CkafkaService) CreateSystemMaintenanceTime(ctx context.Context, reques
 			return resource.NonRetryableError(fmt.Errorf("Create ckafka system maintenance time failed, Response is nil."))
 		}
 
+		if result.Response.Result == nil || fwHelper.StringOrEmpty(result.Response.Result.ReturnCode) != "0" {
+			var returnCode, returnMessage string
+			if result.Response.Result != nil {
+				returnCode = fwHelper.StringOrEmpty(result.Response.Result.ReturnCode)
+				returnMessage = fwHelper.StringOrEmpty(result.Response.Result.ReturnMessage)
+			}
+
+			return resource.NonRetryableError(fmt.Errorf("Create ckafka system maintenance time failed, ReturnCode=%s, ReturnMessage=%s", returnCode, returnMessage))
+		}
+
 		return nil
 	})
 

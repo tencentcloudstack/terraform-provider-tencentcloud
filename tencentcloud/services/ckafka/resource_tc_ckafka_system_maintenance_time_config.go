@@ -8,8 +8,11 @@ package ckafka
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -121,28 +124,6 @@ func (r *CkafkaSystemMaintenanceTimeConfigResource) Create(ctx context.Context, 
 
 	service := NewCkafkaService(r.Client())
 
-	// Warn instead of error when the instance already carries a system
-	// maintenance time: two resource blocks with the same locator would
-	// silently overwrite each other.
-	describeInstanceAttributesRequest := ckafkav20190819.NewDescribeInstanceAttributesRequest()
-	describeInstanceAttributesRequest.InstanceId = fwHelper.String(instanceId)
-	current, err := service.DescribeInstanceAttributes(ctx, describeInstanceAttributesRequest)
-	if err != nil && !errors.Is(err, fwHelper.ErrNotFound) {
-		resp.Diagnostics.AddError("Error reading ckafka instance attributes before create", err.Error())
-
-		return
-	}
-
-	if err == nil && systemMaintenanceTimeTouched(current) {
-		resp.Diagnostics.AddWarning(
-			"Existing ckafka system maintenance time detected",
-			fmt.Sprintf("The ckafka instance %s already has a system maintenance time configured (%q). "+
-				"Applying this configuration will overwrite it. Run `terraform import tencentcloud_ckafka_system_maintenance_time_config.example %s` "+
-				"and inspect the plan first if the existing values should be kept.",
-				instanceId, fwHelper.StringOrEmpty(current.SystemMaintenanceTime), instanceId),
-		)
-	}
-
 	r.applySystemMaintenanceTime(ctx, service, &plan, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
@@ -186,7 +167,10 @@ func (r *CkafkaSystemMaintenanceTimeConfigResource) Read(ctx context.Context, re
 	}
 
 	state.InstanceId = types.StringValue(instanceId)
-	state = refreshSystemMaintenanceTime(current, state)
+	state = refreshSystemMaintenanceTime(ctx, current, state, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
@@ -211,11 +195,9 @@ func (r *CkafkaSystemMaintenanceTimeConfigResource) Update(ctx context.Context, 
 
 	service := NewCkafkaService(r.Client())
 
-	if !plan.Duration.Equal(state.Duration) || !plan.Week.Equal(state.Week) || !plan.StartTime.Equal(state.StartTime) {
-		r.applySystemMaintenanceTime(ctx, service, &plan, &resp.Diagnostics)
-		if resp.Diagnostics.HasError() {
-			return
-		}
+	r.applySystemMaintenanceTime(ctx, service, &plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -263,43 +245,85 @@ func (r *CkafkaSystemMaintenanceTimeConfigResource) applySystemMaintenanceTime(c
 	*plan = flattenSystemMaintenanceTimeForApply(observed, *plan)
 }
 
-// systemMaintenanceTimeTouched reports whether the instance already has a
-// system maintenance time configured, using the API's own signal: the
-// DescribeInstanceAttributes result carries the configured maintenance window
-// as a non-empty SystemMaintenanceTime string.
-func systemMaintenanceTimeTouched(params *ckafkav20190819.InstanceAttributesResponse) bool {
-	if params == nil {
-		return false
-	}
-
-	if params.SystemMaintenanceTime == nil || *params.SystemMaintenanceTime == "" {
-		return false
-	}
-
-	return true
-}
-
 // flattenSystemMaintenanceTimeForApply converts the cloud-side instance
 // attributes into the planned configuration for the APPLY read-back. Every
 // configurable attribute (duration / week / start_time) is Required and
 // therefore KNOWN in the plan, so the planned values are kept VERBATIM
 // (plan-equality invariant); instance_id and id are never touched here.
-//
-// TODO(human): DescribeInstanceAttributes reports the maintenance window only
-// as the opaque SystemMaintenanceTime string, not as structured
-// Duration / Week / StartTime fields; confirm whether the string should be
-// parsed back into those attributes.
+// Drift is detected on the next Read from the parsed SystemMaintenanceTime.
 func flattenSystemMaintenanceTimeForApply(_ *ckafkav20190819.InstanceAttributesResponse, plan CkafkaSystemMaintenanceTimeConfigResourceModel) CkafkaSystemMaintenanceTimeConfigResourceModel {
 	return plan
 }
 
+// systemMaintenanceTimePayload maps the JSON payload returned by
+// DescribeInstanceAttributes in the SystemMaintenanceTime field, e.g.
+// {"duration":1,"startTime":"2026-12-22 23:30:00","week":["1","1","1","1","1","1","1"]}.
+type systemMaintenanceTimePayload struct {
+	Duration  *systemMaintenanceTimeInt64  `json:"duration"`
+	StartTime *string                      `json:"startTime"`
+	Week      []systemMaintenanceTimeInt64 `json:"week"`
+}
+
+// systemMaintenanceTimeInt64 accepts an integer encoded either as a JSON
+// number (1) or as a JSON string ("1").
+type systemMaintenanceTimeInt64 int64
+
+func (v *systemMaintenanceTimeInt64) UnmarshalJSON(data []byte) error {
+	raw := strings.Trim(strings.TrimSpace(string(data)), `"`)
+
+	n, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return fmt.Errorf("invalid integer value %s: %w", string(data), err)
+	}
+
+	*v = systemMaintenanceTimeInt64(n)
+	return nil
+}
+
+// parseSystemMaintenanceTime parses the SystemMaintenanceTime JSON string
+// into the duration, week and start_time schema values.
+func parseSystemMaintenanceTime(raw string) (duration int64, week []int64, startTime string, err error) {
+	var payload systemMaintenanceTimePayload
+	if e := json.Unmarshal([]byte(raw), &payload); e != nil {
+		return 0, nil, "", fmt.Errorf("unmarshal SystemMaintenanceTime %q: %w", raw, e)
+	}
+
+	if payload.Duration == nil || payload.StartTime == nil || len(payload.Week) == 0 {
+		return 0, nil, "", fmt.Errorf("incomplete SystemMaintenanceTime payload %q", raw)
+	}
+
+	week = make([]int64, 0, len(payload.Week))
+	for _, v := range payload.Week {
+		week = append(week, int64(v))
+	}
+
+	return int64(*payload.Duration), week, *payload.StartTime, nil
+}
+
 // refreshSystemMaintenanceTime refreshes the configuration from the cloud in
-// Read. DescribeInstanceAttributes returns no structured counterpart for
-// duration / week / start_time, so the previously recorded configuration is
-// kept as-is; instance_id is already restored from the state id by the caller.
-//
-// TODO(human): decide whether the opaque SystemMaintenanceTime string should
-// be parsed to detect drift in duration / week / start_time during Read.
-func refreshSystemMaintenanceTime(_ *ckafkav20190819.InstanceAttributesResponse, prev CkafkaSystemMaintenanceTimeConfigResourceModel) CkafkaSystemMaintenanceTimeConfigResourceModel {
+// Read by parsing the SystemMaintenanceTime JSON string returned by
+// DescribeInstanceAttributes. An absent value keeps the previously recorded
+// configuration; an unparsable value surfaces as an error diagnostic.
+func refreshSystemMaintenanceTime(ctx context.Context, current *ckafkav20190819.InstanceAttributesResponse, prev CkafkaSystemMaintenanceTimeConfigResourceModel, diags *diag.Diagnostics) CkafkaSystemMaintenanceTimeConfigResourceModel {
+	if current == nil || current.SystemMaintenanceTime == nil || *current.SystemMaintenanceTime == "" {
+		return prev
+	}
+
+	duration, week, startTime, err := parseSystemMaintenanceTime(*current.SystemMaintenanceTime)
+	if err != nil {
+		diags.AddError("Error parsing ckafka system maintenance time", err.Error())
+		return prev
+	}
+
+	weekList, d := types.ListValueFrom(ctx, types.Int64Type, week)
+	diags.Append(d...)
+	if diags.HasError() {
+		return prev
+	}
+
+	prev.Duration = types.Int64Value(duration)
+	prev.Week = weekList
+	prev.StartTime = types.StringValue(startTime)
+
 	return prev
 }
