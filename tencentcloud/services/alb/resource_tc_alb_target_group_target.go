@@ -115,15 +115,12 @@ func (r *AlbTargetGroupTargetResource) Schema(ctx context.Context, _ resource.Sc
 // target write API is asynchronous, so the create, update and delete stages
 // are all configurable.
 //
-// The stage attributes are Optional+Computed: `terraform import` has no
-// configuration to read from, so the imported state is seeded with the
-// documented default (see albTargetGroupTargetDefaultTimeouts). Making the
-// attributes computed lets a configuration that only spells out a subset of
-// the stages keep the seeded/prior values for the omitted stages instead of
-// planning them back to null, so a plan right after import converges instead
-// of reporting a one-off `~ timeouts` update.
+// The stages stay pure Optional (the module's own shape): the default
+// (defaultAlbTargetGroupTargetAsyncTimeout) is applied in code when a stage is
+// left out of the configuration, so a configuration that does not spell out the
+// block reports no diff, and imported state keeps a null `timeouts` value.
 func albTargetGroupTargetTimeoutsBlock(ctx context.Context) schema.Block {
-	block := resourcetimeouts.Block(ctx, resourcetimeouts.Opts{
+	return resourcetimeouts.Block(ctx, resourcetimeouts.Opts{
 		Create:            true,
 		Update:            true,
 		Delete:            true,
@@ -131,29 +128,6 @@ func albTargetGroupTargetTimeoutsBlock(ctx context.Context) schema.Block {
 		UpdateDescription: "A string that can be parsed as a duration (https://pkg.go.dev/time#ParseDuration), e.g. `20m`. It limits how long to wait for the asynchronous update task. Default is `15m`.",
 		DeleteDescription: "A string that can be parsed as a duration (https://pkg.go.dev/time#ParseDuration), e.g. `20m`. It limits how long to wait for the asynchronous deletion task. Default is `15m`.",
 	})
-
-	nested, ok := block.(schema.SingleNestedBlock)
-	if !ok {
-		return block
-	}
-
-	nested.Description = "The timeouts block allows you to specify the timeout for the create/update/delete operations."
-
-	attributes := make(map[string]schema.Attribute, len(nested.Attributes))
-	for name, attribute := range nested.Attributes {
-		stage, ok := attribute.(schema.StringAttribute)
-		if !ok {
-			attributes[name] = attribute
-			continue
-		}
-
-		stage.Computed = true
-		attributes[name] = stage
-	}
-
-	nested.Attributes = attributes
-
-	return nested
 }
 
 // albTargetGroupTargetTimeoutsAttrTypes mirrors the attribute types of the
@@ -166,30 +140,12 @@ func albTargetGroupTargetTimeoutsAttrTypes() map[string]attr.Type {
 	}
 }
 
-// albTargetGroupTargetDefaultTimeouts builds the `timeouts` value seeded into
-// the state by ImportState: the documented default of every stage.
-func albTargetGroupTargetDefaultTimeouts() resourcetimeouts.Value {
-	defaultTimeout := defaultAlbTargetGroupTargetAsyncTimeout.String()
-
-	return resourcetimeouts.Value{Object: types.ObjectValueMust(
-		albTargetGroupTargetTimeoutsAttrTypes(),
-		map[string]attr.Value{
-			"create": types.StringValue(defaultTimeout),
-			"update": types.StringValue(defaultTimeout),
-			"delete": types.StringValue(defaultTimeout),
-		},
-	)}
-}
-
 // ModifyPlan normalizes the `timeouts` plan by duration semantics rather than
-// by literal string comparison:
-//
-//   - a stage omitted from the configuration block is planned unknown
-//     (Optional+Computed) and keeps the prior state value, so the state seeded
-//     by import (or the value chosen by the previous apply) is not re-planned;
-//   - a stage whose configured duration parses to the same value as the prior
-//     state (e.g. `15m` vs `15m0s` vs `900s`) keeps the prior state spelling, so
-//     no spurious `~ timeouts` diff is shown.
+// by literal string comparison: a stage whose configured duration parses to
+// the same value as the prior state (e.g. `15m` vs `15m0s` vs `900s`) keeps the
+// prior state spelling, so no spurious `~ timeouts` diff is shown. A genuinely
+// different duration, or a `timeouts` value absent from state (for example
+// right after `terraform import`), is left to the normal plan diff.
 func (r *AlbTargetGroupTargetResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
 		return
@@ -240,13 +196,6 @@ func (r *AlbTargetGroupTargetResource) ModifyPlan(ctx context.Context, req resou
 
 		configString, ok := configAttributes[name].(types.String)
 		if !ok {
-			continue
-		}
-
-		if configString.IsNull() && planString.IsUnknown() {
-			planAttributes[name] = stateString
-			changed = true
-
 			continue
 		}
 
@@ -344,7 +293,6 @@ func (r *AlbTargetGroupTargetResource) Create(ctx context.Context, req resource.
 	// answer for exactly those attributes.
 	persisted := plan
 	normalizeAlbTargetGroupTargetComputedUnknowns(&persisted)
-	resolveAlbTargetGroupTargetTimeouts(&persisted)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &persisted)...)
 	if resp.Diagnostics.HasError() {
@@ -381,44 +329,7 @@ func (r *AlbTargetGroupTargetResource) Create(ctx context.Context, req resource.
 	}
 
 	applyAlbTargetGroupTargetCloudValues(&plan, item)
-	resolveAlbTargetGroupTargetTimeouts(&plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-}
-
-// resolveAlbTargetGroupTargetTimeouts fills the unknown timeouts stages of a
-// model about to be persisted with the documented default. The timeouts stage
-// attributes are Optional+Computed, so a stage omitted from the configuration
-// is planned unknown; state can never hold an unknown value, so the default
-// that the resource actually applied (see defaultAlbTargetGroupTargetAsyncTimeout)
-// is recorded instead.
-func resolveAlbTargetGroupTargetTimeouts(m *AlbTargetGroupTargetResourceModel) {
-	if m.Timeouts.IsNull() || m.Timeouts.IsUnknown() {
-		return
-	}
-
-	attributes := m.Timeouts.Attributes()
-	if len(attributes) == 0 {
-		return
-	}
-
-	changed := false
-
-	for name, value := range attributes {
-		if !value.IsUnknown() {
-			continue
-		}
-
-		attributes[name] = types.StringValue(defaultAlbTargetGroupTargetAsyncTimeout.String())
-		changed = true
-	}
-
-	if !changed {
-		return
-	}
-
-	if object, diags := types.ObjectValue(albTargetGroupTargetTimeoutsAttrTypes(), attributes); !diags.HasError() {
-		m.Timeouts = resourcetimeouts.Value{Object: object}
-	}
 }
 
 // Read handles `terraform refresh` and post-apply state refresh.
@@ -548,7 +459,6 @@ func (r *AlbTargetGroupTargetResource) Update(ctx context.Context, req resource.
 
 	plan.Id = state.Id
 	applyAlbTargetGroupTargetCloudValues(&plan, item)
-	resolveAlbTargetGroupTargetTimeouts(&plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -632,14 +542,6 @@ func (r *AlbTargetGroupTargetResource) ImportState(ctx context.Context, req reso
 	}
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("port"), port)...)
-
-	// Seed the timeouts block with the documented defaults: `terraform import`
-	// has no configuration to read from, and leaving the block null makes the
-	// first plan after import report a one-off `~ timeouts` update against a
-	// configuration that declares the block. The block attributes are
-	// Optional+Computed, so a configured stage overrides the seeded value while
-	// an omitted one keeps it (no diff).
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("timeouts"), albTargetGroupTargetDefaultTimeouts())...)
 }
 
 // albTargetGroupTargetReadBack describes the target group of the given id and
