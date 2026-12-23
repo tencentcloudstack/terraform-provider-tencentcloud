@@ -2111,10 +2111,13 @@ Data Source
 tencentcloud_tione_images
 tencentcloud_tione_training_tasks
 tencentcloud_tione_notebooks
+tencentcloud_tione_events
 tencentcloud_tione_logs
+tencentcloud_tione_billing_resource_group
 
 Resource
 tencentcloud_tione_model_service
+tencentcloud_tione_export
 
 TencentDB for DBbrain(dbbrain)
 Data Source
@@ -2782,6 +2785,11 @@ Data Source
 tencentcloud_cetcd_available_versions
 tencentcloud_cetcd_quota
 tencentcloud_cetcd_regions
+tencentcloud_cetcd_instances
+tencentcloud_cetcd_rpc_method_list
+
+Ephemeral Resource
+tencentcloud_cetcd_credential
 
 CDWPG
 Data Source
