@@ -4,7 +4,7 @@ Example Usage
 
 ```hcl
 data "tencentcloud_config_aggregate_config_rules" "example" {
-  account_group_id = "ca-12345678"
-  rule_name        = "tf-example-rule"
+  account_group_id = "ca-Zp9EiU7Pa4Vy0lFFm8XM"
+  rule_name        = "tf-example"
 }
 ```

@@ -96,6 +96,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_tdmysql_user":                         tdmysql.NewTdmysqlUserResource,
 	"tencentcloud_tdmysql_user_privilege_config":        tdmysql.NewTdmysqlUserPrivilegeConfigResource,
 	"tencentcloud_kubernetes_image_cache":               tke.NewKubernetesImageCacheResource,
+	"tencentcloud_teo_log_store":                        teo.NewTeoLogStoreResource,
 	"tencentcloud_tione_model_service":                  tione.NewTioneModelServiceResource,
 	"tencentcloud_tione_export":                         tione.NewTioneExportResource,
 	"tencentcloud_tokenhub_api_key":                     tokenhub.NewTokenhubApiKeyResource,
@@ -105,29 +106,34 @@ var resourcesMap = map[string]func() resource.Resource{
 
 // dataSourcesMap maps every framework data source type name to its factory.
 var dataSourcesMap = map[string]func() datasource.DataSource{
-	"tencentcloud_cetcd_available_versions":               cetcd.NewCetcdAvailableVersionsDataSource,
-	"tencentcloud_cetcd_quota":                            cetcd.NewCetcdQuotaDataSource,
-	"tencentcloud_csip_check_view_risks":                  csip.NewCsipCheckViewRisksDataSource,
-	"tencentcloud_config_list_aggregate_compliance_packs": config.NewConfigListAggregateCompliancePacksDataSource,
-	"tencentcloud_config_aggregate_config_rules":          config.NewConfigAggregateConfigRulesDataSource,
-	"tencentcloud_cos_vector_buckets":                     cos.NewCosVectorBucketsDataSource,
-	"tencentcloud_cos_vector_indexes":                     cos.NewCosVectorIndexesDataSource,
-	"tencentcloud_monitor_ext_metric":                     monitor.NewMonitorExtMetricDataSource,
-	"tencentcloud_monitor_ext_namespace":                  monitor.NewMonitorExtNamespaceDataSource,
-	"tencentcloud_monitor_dispense_region":                monitor.NewMonitorDispenseRegionDataSource,
-	"tencentcloud_makers_deployment_log":                  makers.NewMakersDeploymentLogDataSource,
-	"tencentcloud_makers_deployments":                     makers.NewMakersDeploymentsDataSource,
-	"tencentcloud_tdmysql_sale_info":                      tdmysql.NewTdmysqlSaleInfoDataSource,
-	"tencentcloud_tdmysql_db_engines":                     tdmysql.NewTdmysqlDbEnginesDataSource,
-	"tencentcloud_tdmysql_specs":                          tdmysql.NewTdmysqlSpecsDataSource,
-	"tencentcloud_ags_sandbox_instances":                  ags.NewAgsSandboxInstancesDataSource,
-	"tencentcloud_cetcd_regions":                          cetcd.NewCetcdRegionsDataSource,
-	"tencentcloud_tione_images":                           tione.NewTioneImagesDataSource,
-	"tencentcloud_tione_training_tasks":                   tione.NewTioneTrainingTasksDataSource,
-	"tencentcloud_tione_notebooks":                        tione.NewTioneNotebooksDataSource,
-	"tencentcloud_tione_events":                           tione.NewTioneEventsDataSource,
-	"tencentcloud_tione_logs":                             tione.NewTioneLogsDataSource,
-	"tencentcloud_waf_custom_page_rule":                   waf.NewWafCustomPageRuleDataSource,
+	"tencentcloud_cetcd_available_versions":                                 cetcd.NewCetcdAvailableVersionsDataSource,
+	"tencentcloud_cetcd_quota":                                              cetcd.NewCetcdQuotaDataSource,
+	"tencentcloud_cetcd_rpc_method_list":                                    cetcd.NewCetcdRpcMethodListDataSource,
+	"tencentcloud_csip_check_view_risks":                                    csip.NewCsipCheckViewRisksDataSource,
+	"tencentcloud_config_list_aggregate_compliance_packs":                   config.NewConfigListAggregateCompliancePacksDataSource,
+	"tencentcloud_config_aggregate_config_rules":                            config.NewConfigAggregateConfigRulesDataSource,
+	"tencentcloud_config_aggregate_config_rule_evaluation_results":          config.NewConfigAggregateConfigRuleEvaluationResultsDataSource,
+	"tencentcloud_config_aggregate_config_rule_resource_evaluation_results": config.NewConfigAggregateConfigRuleResourceEvaluationResultsDataSource,
+	"tencentcloud_cos_vector_buckets":                                       cos.NewCosVectorBucketsDataSource,
+	"tencentcloud_cos_vector_indexes":                                       cos.NewCosVectorIndexesDataSource,
+	"tencentcloud_monitor_ext_metric":                                       monitor.NewMonitorExtMetricDataSource,
+	"tencentcloud_monitor_ext_namespace":                                    monitor.NewMonitorExtNamespaceDataSource,
+	"tencentcloud_monitor_dispense_region":                                  monitor.NewMonitorDispenseRegionDataSource,
+	"tencentcloud_makers_deployment_log":                                    makers.NewMakersDeploymentLogDataSource,
+	"tencentcloud_makers_deployments":                                       makers.NewMakersDeploymentsDataSource,
+	"tencentcloud_tdmysql_sale_info":                                        tdmysql.NewTdmysqlSaleInfoDataSource,
+	"tencentcloud_tdmysql_db_engines":                                       tdmysql.NewTdmysqlDbEnginesDataSource,
+	"tencentcloud_tdmysql_specs":                                            tdmysql.NewTdmysqlSpecsDataSource,
+	"tencentcloud_ags_sandbox_instances":                                    ags.NewAgsSandboxInstancesDataSource,
+	"tencentcloud_cetcd_regions":                                            cetcd.NewCetcdRegionsDataSource,
+	"tencentcloud_cetcd_instances":                                          cetcd.NewCetcdInstancesDataSource,
+	"tencentcloud_tione_images":                                             tione.NewTioneImagesDataSource,
+	"tencentcloud_tione_training_tasks":                                     tione.NewTioneTrainingTasksDataSource,
+	"tencentcloud_tione_notebooks":                                          tione.NewTioneNotebooksDataSource,
+	"tencentcloud_tione_events":                                             tione.NewTioneEventsDataSource,
+	"tencentcloud_tione_logs":                                               tione.NewTioneLogsDataSource,
+	"tencentcloud_tione_billing_resource_group":                             tione.NewTioneBillingResourceGroupDataSource,
+	"tencentcloud_waf_custom_page_rule":                                     waf.NewWafCustomPageRuleDataSource,
 }
 
 // functionsMap maps every framework function name to its factory. Function
@@ -139,6 +145,7 @@ var functionsMap = map[string]func() function.Function{}
 // ephemeralResourcesMap maps every framework ephemeral resource type name to its
 // factory.
 var ephemeralResourcesMap = map[string]func() ephemeral.EphemeralResource{
+	"tencentcloud_cetcd_credential":   cetcd.NewCetcdCredentialEphemeralResource,
 	"tencentcloud_ssm_secret_version": ssm.NewSsmSecretVersionEphemeralResource,
 }
 
