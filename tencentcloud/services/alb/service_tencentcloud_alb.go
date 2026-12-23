@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"time"
 
@@ -484,11 +485,67 @@ func (me *AlbService) DescribeTargetGroupTargets(ctx context.Context, request *a
 	return
 }
 
+// albTargetGroupTargetJobCheck describes the effect a target group target
+// write call must have produced on the cloud side. It is used when
+// DescribeAsyncJobs reports the asynchronous job as Failed: the cloud job
+// state machine is not reliable (a Failed job frequently follows a change that
+// actually took effect), so the describe API is the source of truth.
+type albTargetGroupTargetJobCheck struct {
+	TargetGroupId string
+	TargetKey     string
+	Port          uint64
+	// ExpectExists is true for Add/Modify (the target must be present) and
+	// false for Remove (the target must be gone).
+	ExpectExists bool
+	// ExpectWeight, when set, requires the described target to carry exactly
+	// this weight (the effect of a Modify call).
+	ExpectWeight *uint64
+}
+
+// checkAlbTargetGroupTargetJobApplied reads back the target group targets and
+// reports whether the expected effect of the asynchronous write is visible.
+func (me *AlbService) checkAlbTargetGroupTargetJobApplied(ctx context.Context, check *albTargetGroupTargetJobCheck) (bool, error) {
+	request := albv20251030.NewDescribeTargetGroupTargetsRequest()
+	request.TargetGroupId = fwHelper.String(check.TargetGroupId)
+
+	targets, err := me.DescribeTargetGroupTargets(ctx, request)
+	if err != nil {
+		return false, err
+	}
+
+	item := findAlbTargetGroupTarget(targets, check.TargetKey, strconv.FormatUint(check.Port, 10))
+
+	if !check.ExpectExists {
+		return item == nil, nil
+	}
+
+	if item == nil {
+		return false, nil
+	}
+
+	if check.ExpectWeight != nil {
+		if item.Weight == nil {
+			return false, nil
+		}
+
+		return *item.Weight == *check.ExpectWeight, nil
+	}
+
+	return true, nil
+}
+
 // WaitAlbAsyncJobResult polls DescribeAsyncJobs until the asynchronous job
 // started by an ALB write call (keyed by the RequestId that call answered)
 // reaches its terminal state. The polling request construction lives here
 // because the request id comes from the previous write call, not the schema.
-func (me *AlbService) WaitAlbAsyncJobResult(ctx context.Context, requestId string, timeout time.Duration) (err error) {
+//
+// A Failed job is not taken at face value: the cloud job state machine
+// frequently reports Failed for a change that actually took effect, so the
+// effect is verified against DescribeTargetGroupTargets through `check` (may
+// be nil for callers that have no describe-side check to run). The job's
+// ApiName is included in the error so a failure can be attributed to the
+// Add/Modify/Remove API that produced it.
+func (me *AlbService) WaitAlbAsyncJobResult(ctx context.Context, requestId string, timeout time.Duration, check *albTargetGroupTargetJobCheck) (err error) {
 	var (
 		logId   = tccommon.GetLogId(ctx)
 		request = albv20251030.NewDescribeAsyncJobsRequest()
@@ -517,7 +574,23 @@ func (me *AlbService) WaitAlbAsyncJobResult(ctx context.Context, requestId strin
 			case albAsyncJobStatusSucceeded:
 				return nil
 			case albAsyncJobStatusFailed:
-				return resource.NonRetryableError(fmt.Errorf("asynchronous job %s failed", requestId))
+				apiName := ""
+				if job.ApiName != nil {
+					apiName = *job.ApiName
+				}
+
+				if check != nil {
+					applied, verifyErr := me.checkAlbTargetGroupTargetJobApplied(ctx, check)
+					if verifyErr != nil {
+						log.Printf("[WARN]%s api[%s] job %s failed, describe-side verification failed: %s\n", logId, request.GetAction(), requestId, verifyErr.Error())
+					} else if applied {
+						log.Printf("[WARN]%s api[%s] job %s (%s) reported Failed but the target change is already applied on the cloud side, treating as success\n", logId, request.GetAction(), requestId, apiName)
+
+						return nil
+					}
+				}
+
+				return resource.NonRetryableError(fmt.Errorf("asynchronous job %s (%s) failed", requestId, apiName))
 			case albAsyncJobStatusProcessing:
 				return resource.RetryableError(fmt.Errorf("asynchronous job %s is %s", requestId, albAsyncJobStatusProcessing))
 			default:

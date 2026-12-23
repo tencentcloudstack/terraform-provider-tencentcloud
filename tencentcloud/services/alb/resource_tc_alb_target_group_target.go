@@ -7,6 +7,7 @@ import (
 	"time"
 
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -112,6 +113,14 @@ func (r *AlbTargetGroupTargetResource) Schema(ctx context.Context, _ resource.Sc
 // official terraform-plugin-framework-timeouts module. Every target group
 // target write API is asynchronous, so the create, update and delete stages
 // are all configurable.
+//
+// The stage attributes are Optional+Computed: `terraform import` has no
+// configuration to read from, so the imported state is seeded with the
+// documented default (see albTargetGroupTargetDefaultTimeouts). Making the
+// attributes computed lets a configuration that only spells out a subset of
+// the stages keep the seeded/prior values for the omitted stages instead of
+// planning them back to null, so a plan right after import converges instead
+// of reporting a one-off `~ timeouts` update.
 func albTargetGroupTargetTimeoutsBlock(ctx context.Context) schema.Block {
 	block := resourcetimeouts.Block(ctx, resourcetimeouts.Opts{
 		Create:            true,
@@ -122,12 +131,53 @@ func albTargetGroupTargetTimeoutsBlock(ctx context.Context) schema.Block {
 		DeleteDescription: "A string that can be parsed as a duration (https://pkg.go.dev/time#ParseDuration), e.g. `20m`. It limits how long to wait for the asynchronous deletion task. Default is `15m`.",
 	})
 
-	if nested, ok := block.(schema.SingleNestedBlock); ok {
-		nested.Description = "The timeouts block allows you to specify the timeout for the create/update/delete operations."
-		return nested
+	nested, ok := block.(schema.SingleNestedBlock)
+	if !ok {
+		return block
 	}
 
-	return block
+	nested.Description = "The timeouts block allows you to specify the timeout for the create/update/delete operations."
+
+	attributes := make(map[string]schema.Attribute, len(nested.Attributes))
+	for name, attribute := range nested.Attributes {
+		stage, ok := attribute.(schema.StringAttribute)
+		if !ok {
+			attributes[name] = attribute
+			continue
+		}
+
+		stage.Computed = true
+		attributes[name] = stage
+	}
+
+	nested.Attributes = attributes
+
+	return nested
+}
+
+// albTargetGroupTargetTimeoutsAttrTypes mirrors the attribute types of the
+// `timeouts` block declared by the resource schema.
+func albTargetGroupTargetTimeoutsAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"create": types.StringType,
+		"update": types.StringType,
+		"delete": types.StringType,
+	}
+}
+
+// albTargetGroupTargetDefaultTimeouts builds the `timeouts` value seeded into
+// the state by ImportState: the documented default of every stage.
+func albTargetGroupTargetDefaultTimeouts() resourcetimeouts.Value {
+	defaultTimeout := defaultAlbTargetGroupTargetAsyncTimeout.String()
+
+	return resourcetimeouts.Value{Object: types.ObjectValueMust(
+		albTargetGroupTargetTimeoutsAttrTypes(),
+		map[string]attr.Value{
+			"create": types.StringValue(defaultTimeout),
+			"update": types.StringValue(defaultTimeout),
+			"delete": types.StringValue(defaultTimeout),
+		},
+	)}
 }
 
 // Create handles `terraform apply` for new resources.
@@ -199,13 +249,19 @@ func (r *AlbTargetGroupTargetResource) Create(ctx context.Context, req resource.
 	// answer for exactly those attributes.
 	persisted := plan
 	normalizeAlbTargetGroupTargetComputedUnknowns(&persisted)
+	resolveAlbTargetGroupTargetTimeouts(&persisted)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &persisted)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	if err := service.WaitAlbAsyncJobResult(ctx, requestId, timeout); err != nil {
+	if err := service.WaitAlbAsyncJobResult(ctx, requestId, timeout, &albTargetGroupTargetJobCheck{
+		TargetGroupId: plan.TargetGroupId.ValueString(),
+		TargetKey:     plan.TargetIp.ValueString(),
+		Port:          uint64(plan.Port.ValueInt64()),
+		ExpectExists:  true,
+	}); err != nil {
 		resp.Diagnostics.AddError(
 			"Error waiting for ALB target group target creation",
 			fmt.Sprintf("target group target task wait failed: %v", err),
@@ -230,7 +286,44 @@ func (r *AlbTargetGroupTargetResource) Create(ctx context.Context, req resource.
 	}
 
 	applyAlbTargetGroupTargetCloudValues(&plan, item)
+	resolveAlbTargetGroupTargetTimeouts(&plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// resolveAlbTargetGroupTargetTimeouts fills the unknown timeouts stages of a
+// model about to be persisted with the documented default. The timeouts stage
+// attributes are Optional+Computed, so a stage omitted from the configuration
+// is planned unknown; state can never hold an unknown value, so the default
+// that the resource actually applied (see defaultAlbTargetGroupTargetAsyncTimeout)
+// is recorded instead.
+func resolveAlbTargetGroupTargetTimeouts(m *AlbTargetGroupTargetResourceModel) {
+	if m.Timeouts.IsNull() || m.Timeouts.IsUnknown() {
+		return
+	}
+
+	attributes := m.Timeouts.Attributes()
+	if len(attributes) == 0 {
+		return
+	}
+
+	changed := false
+
+	for name, value := range attributes {
+		if !value.IsUnknown() {
+			continue
+		}
+
+		attributes[name] = types.StringValue(defaultAlbTargetGroupTargetAsyncTimeout.String())
+		changed = true
+	}
+
+	if !changed {
+		return
+	}
+
+	if object, diags := types.ObjectValue(albTargetGroupTargetTimeoutsAttrTypes(), attributes); !diags.HasError() {
+		m.Timeouts = resourcetimeouts.Value{Object: object}
+	}
 }
 
 // Read handles `terraform refresh` and post-apply state refresh.
@@ -325,7 +418,13 @@ func (r *AlbTargetGroupTargetResource) Update(ctx context.Context, req resource.
 			return
 		}
 
-		if err := service.WaitAlbAsyncJobResult(ctx, requestId, timeout); err != nil {
+		if err := service.WaitAlbAsyncJobResult(ctx, requestId, timeout, &albTargetGroupTargetJobCheck{
+			TargetGroupId: plan.TargetGroupId.ValueString(),
+			TargetKey:     plan.TargetIp.ValueString(),
+			Port:          uint64(plan.Port.ValueInt64()),
+			ExpectExists:  true,
+			ExpectWeight:  fwHelper.Uint64PointerFromValue(plan.Weight),
+		}); err != nil {
 			resp.Diagnostics.AddError(
 				"Error waiting for ALB target group target update",
 				fmt.Sprintf("target group target task wait failed: %v", err),
@@ -354,6 +453,7 @@ func (r *AlbTargetGroupTargetResource) Update(ctx context.Context, req resource.
 
 	plan.Id = state.Id
 	applyAlbTargetGroupTargetCloudValues(&plan, item)
+	resolveAlbTargetGroupTargetTimeouts(&plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -392,7 +492,12 @@ func (r *AlbTargetGroupTargetResource) Delete(ctx context.Context, req resource.
 		return
 	}
 
-	if err := service.WaitAlbAsyncJobResult(ctx, requestId, timeout); err != nil {
+	if err := service.WaitAlbAsyncJobResult(ctx, requestId, timeout, &albTargetGroupTargetJobCheck{
+		TargetGroupId: state.TargetGroupId.ValueString(),
+		TargetKey:     state.TargetIp.ValueString(),
+		Port:          uint64(state.Port.ValueInt64()),
+		ExpectExists:  false,
+	}); err != nil {
 		resp.Diagnostics.AddError(
 			"Error waiting for ALB target group target deletion",
 			fmt.Sprintf("target group target task wait failed: %v", err),
@@ -432,6 +537,14 @@ func (r *AlbTargetGroupTargetResource) ImportState(ctx context.Context, req reso
 	}
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("port"), port)...)
+
+	// Seed the timeouts block with the documented defaults: `terraform import`
+	// has no configuration to read from, and leaving the block null makes the
+	// first plan after import report a one-off `~ timeouts` update against a
+	// configuration that declares the block. The block attributes are
+	// Optional+Computed, so a configured stage overrides the seeded value while
+	// an omitted one keeps it (no diff).
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("timeouts"), albTargetGroupTargetDefaultTimeouts())...)
 }
 
 // albTargetGroupTargetReadBack describes the target group of the given id and
