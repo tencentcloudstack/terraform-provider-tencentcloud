@@ -36,6 +36,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/bdrc"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cam"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cetcd"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cloudaudit"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/config"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cos"
 	crs "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/crs"
@@ -109,6 +110,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_cetcd_available_versions":                                 cetcd.NewCetcdAvailableVersionsDataSource,
 	"tencentcloud_cetcd_quota":                                              cetcd.NewCetcdQuotaDataSource,
 	"tencentcloud_cetcd_rpc_method_list":                                    cetcd.NewCetcdRpcMethodListDataSource,
+	"tencentcloud_cloudaudit_audit":                                         cloudaudit.NewCloudauditAuditDataSource,
 	"tencentcloud_csip_check_view_risks":                                    csip.NewCsipCheckViewRisksDataSource,
 	"tencentcloud_config_list_aggregate_compliance_packs":                   config.NewConfigListAggregateCompliancePacksDataSource,
 	"tencentcloud_config_aggregate_config_rules":                            config.NewConfigAggregateConfigRulesDataSource,
