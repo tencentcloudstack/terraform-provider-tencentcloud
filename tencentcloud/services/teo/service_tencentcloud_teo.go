@@ -3876,3 +3876,139 @@ func (me *TeoService) DescribeTeoAvailableOriginACLFamilyByFilter(ctx context.Co
 
 	return
 }
+
+func (me *TeoService) CreateLogStore(ctx context.Context, request *teov20220901.CreateLogStoreRequest) (logStoreId string, err error) {
+	logId := tccommon.GetLogId(ctx)
+	var response *teov20220901.CreateLogStoreResponse
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTeoV20220901Client().CreateLogStore(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create log store failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create log store failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.LogStoreId == nil {
+		err = fmt.Errorf("api %s returns empty log store id", request.GetAction())
+		return
+	}
+
+	logStoreId = *response.Response.LogStoreId
+
+	return
+}
+
+func (me *TeoService) DescribeLogStores(ctx context.Context, request *teov20220901.DescribeLogStoresRequest) (logStores []*teov20220901.LogStore, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribeLogStoresResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	logStores = make([]*teov20220901.LogStore, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeLogStores(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe log stores failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe log stores failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.LogStores) < 1 {
+			break
+		}
+
+		logStores = append(logStores, response.Response.LogStores...)
+
+		if len(response.Response.LogStores) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+func (me *TeoService) ModifyLogStore(ctx context.Context, request *teov20220901.ModifyLogStoreRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTeoV20220901Client().ModifyLogStore(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify log store failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify log store failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+func (me *TeoService) DeleteLogStore(ctx context.Context, request *teov20220901.DeleteLogStoreRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTeoV20220901Client().DeleteLogStore(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete log store failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete log store failed, reason:%+v", logId, err)
+	}
+
+	return
+}
