@@ -70,6 +70,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_antiddos_protection_resource":         antiddos.NewAntiddosProtectionResourceResource,
 	"tencentcloud_cam_update_password_rule_config":      cam.NewCamUpdatePasswordRuleConfigResource,
 	"tencentcloud_cam_user_wo":                          cam.NewCamUserWoResource,
+	"tencentcloud_config_aggregate_config_rule":         config.NewConfigAggregateConfigRuleResource,
 	"tencentcloud_config_aggregate_compliance_pack":     config.NewConfigAggregateCompliancePackResource,
 	"tencentcloud_cos_vector_bucket":                    cos.NewCosVectorBucketResource,
 	"tencentcloud_cos_vector_bucket_policy":             cos.NewCosVectorBucketPolicyResource,
@@ -96,6 +97,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_tdmysql_user_privilege_config":        tdmysql.NewTdmysqlUserPrivilegeConfigResource,
 	"tencentcloud_kubernetes_image_cache":               tke.NewKubernetesImageCacheResource,
 	"tencentcloud_tione_model_service":                  tione.NewTioneModelServiceResource,
+	"tencentcloud_tione_export":                         tione.NewTioneExportResource,
 	"tencentcloud_tokenhub_api_key":                     tokenhub.NewTokenhubApiKeyResource,
 	"tencentcloud_waf_block_page":                       waf.NewWafBlockPageResource,
 	"tencentcloud_waf_response_page":                    waf.NewWafResponsePageResource,
@@ -105,6 +107,7 @@ var resourcesMap = map[string]func() resource.Resource{
 var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_cetcd_available_versions":               cetcd.NewCetcdAvailableVersionsDataSource,
 	"tencentcloud_cetcd_quota":                            cetcd.NewCetcdQuotaDataSource,
+	"tencentcloud_cetcd_rpc_method_list":                  cetcd.NewCetcdRpcMethodListDataSource,
 	"tencentcloud_csip_check_view_risks":                  csip.NewCsipCheckViewRisksDataSource,
 	"tencentcloud_config_list_aggregate_compliance_packs": config.NewConfigListAggregateCompliancePacksDataSource,
 	"tencentcloud_cos_vector_buckets":                     cos.NewCosVectorBucketsDataSource,
@@ -122,6 +125,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_tione_images":                           tione.NewTioneImagesDataSource,
 	"tencentcloud_tione_training_tasks":                   tione.NewTioneTrainingTasksDataSource,
 	"tencentcloud_tione_notebooks":                        tione.NewTioneNotebooksDataSource,
+	"tencentcloud_tione_events":                           tione.NewTioneEventsDataSource,
 	"tencentcloud_tione_logs":                             tione.NewTioneLogsDataSource,
 	"tencentcloud_waf_custom_page_rule":                   waf.NewWafCustomPageRuleDataSource,
 }
