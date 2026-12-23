@@ -75,6 +75,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_cos_vector_bucket":                    cos.NewCosVectorBucketResource,
 	"tencentcloud_cos_vector_bucket_policy":             cos.NewCosVectorBucketPolicyResource,
 	"tencentcloud_cos_vector_index":                     cos.NewCosVectorIndexResource,
+	"tencentcloud_csip_scan_task":                       csip.NewCsipScanTaskResource,
 	"tencentcloud_databuddy_analysis_space":             databuddy.NewDatabuddyAnalysisSpaceResource,
 	"tencentcloud_fwm_strategy_order_config":            fwm.NewFwmStrategyOrderConfigResource,
 	"tencentcloud_fwm_edge_acl_rule_order_config":       fwm.NewFwmEdgeAclRuleOrderConfigResource,

@@ -250,6 +250,7 @@ type TencentCloudClient struct {
 	biConn                *bi.Client
 	cdwpgConn             *cdwpg.Client
 	csipConn              *csip.Client
+	csipv20221121Conn     *csip.Client
 	regionConn            *region.Client
 	//internal version: replace client begin, please do not modify this annotation and refrain from inserting any code between the beginning and end lines of the annotation.
 	//internal version: replace client end, please do not modify this annotation and refrain from inserting any code between the beginning and end lines of the annotation.
@@ -2022,6 +2023,19 @@ func (me *TencentCloudClient) UseCsipClient() *csip.Client {
 	me.csipConn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.csipConn
+}
+
+// UseCsipV20221121Client returns the versioned csip client for service
+func (me *TencentCloudClient) UseCsipV20221121Client() *csip.Client {
+	if me.csipv20221121Conn != nil {
+		return me.csipv20221121Conn
+	}
+
+	cpf := me.NewClientProfile(300)
+	me.csipv20221121Conn, _ = csip.NewClient(me.Credential, me.Region, cpf)
+	me.csipv20221121Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.csipv20221121Conn
 }
 
 // UseRegionClient returns region client for service

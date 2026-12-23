@@ -198,3 +198,82 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 
 	return
 }
+
+// CreateCsipScanTask creates an immediate CSIP scan task and returns its id.
+func (me *CsipService) CreateCsipScanTask(ctx context.Context, request *csip.CreateScanTaskRequest) (taskId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *csip.CreateScanTaskResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().CreateScanTask(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create scan task failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create scan task failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.TaskID == nil {
+		err = fmt.Errorf("api %s returns empty task id", request.GetAction())
+		return
+	}
+
+	taskId = *response.Response.TaskID
+
+	return
+}
+
+// DescribeScanTaskStatus queries the status of a CSIP scan task. The API is
+// exact-query shaped (single TaskID in, single status out), so the response
+// body is returned as-is; the caller judges "not found" structurally from
+// the returned TaskID.
+func (me *CsipService) DescribeScanTaskStatus(ctx context.Context, request *csip.DescribeScanTaskStatusRequest) (taskStatus *csip.DescribeScanTaskStatusResponseParams, err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if err != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), err.Error())
+		}
+	}()
+
+	var response *csip.DescribeScanTaskStatusResponse
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().DescribeScanTaskStatus(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe scan task status failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		return
+	}
+
+	taskStatus = response.Response
+
+	return
+}
