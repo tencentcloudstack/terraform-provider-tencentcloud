@@ -26,6 +26,7 @@ import (
 var (
 	_ resource.ResourceWithConfigure   = &AlbTargetGroupTargetResource{}
 	_ resource.ResourceWithImportState = &AlbTargetGroupTargetResource{}
+	_ resource.ResourceWithModifyPlan  = &AlbTargetGroupTargetResource{}
 )
 
 // defaultAlbTargetGroupTargetAsyncTimeout is the built-in maximum duration to
@@ -178,6 +179,100 @@ func albTargetGroupTargetDefaultTimeouts() resourcetimeouts.Value {
 			"delete": types.StringValue(defaultTimeout),
 		},
 	)}
+}
+
+// ModifyPlan normalizes the `timeouts` plan by duration semantics rather than
+// by literal string comparison:
+//
+//   - a stage omitted from the configuration block is planned unknown
+//     (Optional+Computed) and keeps the prior state value, so the state seeded
+//     by import (or the value chosen by the previous apply) is not re-planned;
+//   - a stage whose configured duration parses to the same value as the prior
+//     state (e.g. `15m` vs `15m0s` vs `900s`) keeps the prior state spelling, so
+//     no spurious `~ timeouts` diff is shown.
+func (r *AlbTargetGroupTargetResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+
+	var state AlbTargetGroupTargetResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var plan AlbTargetGroupTargetResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var config AlbTargetGroupTargetResourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if state.Timeouts.IsNull() || state.Timeouts.IsUnknown() || config.Timeouts.IsNull() || config.Timeouts.IsUnknown() {
+		return
+	}
+
+	if plan.Timeouts.IsNull() || plan.Timeouts.IsUnknown() {
+		return
+	}
+
+	stateAttributes := state.Timeouts.Attributes()
+	configAttributes := config.Timeouts.Attributes()
+	planAttributes := plan.Timeouts.Attributes()
+
+	changed := false
+
+	for name, planAttribute := range planAttributes {
+		planString, ok := planAttribute.(types.String)
+		if !ok {
+			continue
+		}
+
+		stateString, ok := stateAttributes[name].(types.String)
+		if !ok || stateString.IsNull() || stateString.IsUnknown() {
+			continue
+		}
+
+		configString, ok := configAttributes[name].(types.String)
+		if !ok {
+			continue
+		}
+
+		if configString.IsNull() && planString.IsUnknown() {
+			planAttributes[name] = stateString
+			changed = true
+
+			continue
+		}
+
+		if configString.IsNull() || configString.IsUnknown() {
+			continue
+		}
+
+		configDuration, configErr := time.ParseDuration(configString.ValueString())
+		stateDuration, stateErr := time.ParseDuration(stateString.ValueString())
+
+		if configErr != nil || stateErr != nil || configDuration != stateDuration {
+			continue
+		}
+
+		if !planString.Equal(stateString) {
+			planAttributes[name] = stateString
+			changed = true
+		}
+	}
+
+	if !changed {
+		return
+	}
+
+	plan.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(albTargetGroupTargetTimeoutsAttrTypes(), planAttributes)}
+	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
 }
 
 // Create handles `terraform apply` for new resources.
