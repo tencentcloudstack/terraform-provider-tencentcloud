@@ -719,13 +719,15 @@ func TestUnitCynosdbCluster_ImmutableFields(t *testing.T) {
 		"param_template_id",
 		"sync_way",
 		"semi_sync_timeout",
+		"auto_voucher",
 	}
 
 	// storage_pay_mode was removed from immutableArgs to support transfer from prepaid to postpaid
 	assert.NotContains(t, immutableArgs, "storage_pay_mode")
 	assert.Contains(t, immutableArgs, "sync_way")
 	assert.Contains(t, immutableArgs, "semi_sync_timeout")
-	assert.Equal(t, 9, len(immutableArgs))
+	assert.Contains(t, immutableArgs, "auto_voucher")
+	assert.Equal(t, 10, len(immutableArgs))
 }
 
 type mockMetaCynosdbCluster struct {
@@ -854,34 +856,78 @@ func TestUnitCynosdbCluster_AutoVoucherSchemaDefinition(t *testing.T) {
 	assert.True(t, autoVoucherSchema.Optional)
 	assert.False(t, autoVoucherSchema.Required)
 	assert.False(t, autoVoucherSchema.ForceNew)
-	assert.Equal(t, 0, autoVoucherSchema.Default)
+	assert.Nil(t, autoVoucherSchema.Default)
 	assert.Contains(t, autoVoucherSchema.Description, "Whether to automatically select a voucher")
 }
 
 func TestUnitCynosdbCluster_AutoVoucherCreateRequest(t *testing.T) {
-	request := cynosdb.NewCreateClustersRequest()
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
 
-	// mirror the request wiring in resourceTencentCloudCynosdbClusterCreate
-	autoVoucher := 1
-	if autoVoucher >= 0 {
-		request.AutoVoucher = helper.IntInt64(autoVoucher)
-	}
+	meta := newMockMetaCynosdbCluster()
+	cynosdbClient := &cynosdb.Client{}
+	patches.ApplyMethodReturn(meta.client, "UseCynosdbClient", cynosdbClient)
 
-	assert.NotNil(t, request.AutoVoucher)
-	assert.Equal(t, int64(1), *request.AutoVoucher)
+	var capturedRequest *cynosdb.CreateClustersRequest
+	patches.ApplyMethodFunc(cynosdbClient, "CreateClusters", func(request *cynosdb.CreateClustersRequest) (*cynosdb.CreateClustersResponse, error) {
+		capturedRequest = request
+		return nil, sdkErrors.NewTencentCloudSDKError("InvalidParameterValue.AutoVoucherTest", "stop after capturing request", "fake-request-id")
+	})
+
+	res := svccynosdb.ResourceTencentCloudCynosdbCluster()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"available_zone":       "ap-guangzhou-4",
+		"vpc_id":               "vpc-m0d2dbnn",
+		"subnet_id":            "subnet-j10lsueq",
+		"db_type":              "MYSQL",
+		"db_version":           "5.7",
+		"cluster_name":         "tf-cynosdb",
+		"password":             "cynosDB@123",
+		"instance_cpu_core":    1,
+		"instance_memory_size": 2,
+		"auto_voucher":         1,
+	})
+
+	err := res.Create(d, meta)
+	assert.Error(t, err)
+	assert.NotNil(t, capturedRequest)
+	assert.NotNil(t, capturedRequest.AutoVoucher)
+	assert.Equal(t, int64(1), *capturedRequest.AutoVoucher)
 }
 
 func TestUnitCynosdbCluster_AutoVoucherCreateRequestZero(t *testing.T) {
-	request := cynosdb.NewCreateClustersRequest()
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
 
-	// mirror the request wiring in resourceTencentCloudCynosdbClusterCreate
-	autoVoucher := 0
-	if autoVoucher >= 0 {
-		request.AutoVoucher = helper.IntInt64(autoVoucher)
-	}
+	meta := newMockMetaCynosdbCluster()
+	cynosdbClient := &cynosdb.Client{}
+	patches.ApplyMethodReturn(meta.client, "UseCynosdbClient", cynosdbClient)
 
-	assert.NotNil(t, request.AutoVoucher)
-	assert.Equal(t, int64(0), *request.AutoVoucher)
+	var capturedRequest *cynosdb.CreateClustersRequest
+	patches.ApplyMethodFunc(cynosdbClient, "CreateClusters", func(request *cynosdb.CreateClustersRequest) (*cynosdb.CreateClustersResponse, error) {
+		capturedRequest = request
+		return nil, sdkErrors.NewTencentCloudSDKError("InvalidParameterValue.AutoVoucherTest", "stop after capturing request", "fake-request-id")
+	})
+
+	res := svccynosdb.ResourceTencentCloudCynosdbCluster()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"available_zone":       "ap-guangzhou-4",
+		"vpc_id":               "vpc-m0d2dbnn",
+		"subnet_id":            "subnet-j10lsueq",
+		"db_type":              "MYSQL",
+		"db_version":           "5.7",
+		"cluster_name":         "tf-cynosdb",
+		"password":             "cynosDB@123",
+		"instance_cpu_core":    1,
+		"instance_memory_size": 2,
+		"auto_voucher":         0,
+	})
+
+	err := res.Create(d, meta)
+	assert.Error(t, err)
+	assert.NotNil(t, capturedRequest)
+	assert.NotNil(t, capturedRequest.AutoVoucher)
+	assert.Equal(t, int64(0), *capturedRequest.AutoVoucher)
 }
 
 func TestUnitCynosdbCluster_AutoVoucherImmutableOnUpdate(t *testing.T) {

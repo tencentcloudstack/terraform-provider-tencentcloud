@@ -219,7 +219,6 @@ func TencentCynosdbClusterBaseInfo() map[string]*schema.Schema {
 		"auto_voucher": {
 			Type:        schema.TypeInt,
 			Optional:    true,
-			Default:     0,
 			Description: "Whether to automatically select a voucher. 1: Yes; 0: No. Default is 0. Enumeration values: 1: Yes; 0: No Default value: 0.",
 		},
 		"force_delete": {
