@@ -122,6 +122,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_tdmysql_specs":                          tdmysql.NewTdmysqlSpecsDataSource,
 	"tencentcloud_ags_sandbox_instances":                  ags.NewAgsSandboxInstancesDataSource,
 	"tencentcloud_cetcd_regions":                          cetcd.NewCetcdRegionsDataSource,
+	"tencentcloud_cetcd_instances":                        cetcd.NewCetcdInstancesDataSource,
 	"tencentcloud_tione_images":                           tione.NewTioneImagesDataSource,
 	"tencentcloud_tione_training_tasks":                   tione.NewTioneTrainingTasksDataSource,
 	"tencentcloud_tione_notebooks":                        tione.NewTioneNotebooksDataSource,
