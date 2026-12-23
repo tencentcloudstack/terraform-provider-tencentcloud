@@ -3,12 +3,15 @@ package alb_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/agiledragon/gomonkey/v2"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
@@ -364,6 +367,13 @@ func (c *albTargetGroupTestContext) state(t *testing.T, m svalb.AlbTargetGroupRe
 	return state
 }
 
+func (c *albTargetGroupTestContext) config(t *testing.T, m svalb.AlbTargetGroupResourceModel) tfsdk.Config {
+	t.Helper()
+
+	plan := c.plan(t, m)
+	return tfsdk.Config{Schema: c.schema, Raw: plan.Raw}
+}
+
 // TestAlbTargetGroupMetadata verifies the registered type name.
 func TestAlbTargetGroupMetadata(t *testing.T) {
 	res := svalb.NewAlbTargetGroupResource()
@@ -519,6 +529,163 @@ func TestAlbTargetGroupCreateOmittedHealthCheckAdoptsCloud(t *testing.T) {
 	}
 }
 
+// TestAlbTargetGroupCreateOmittedStickySessionAdoptsDefaults verifies the
+// apply-side of the sticky_session_config shape: when the config omits the
+// object the plan is unknown and the create request carries none; the read-back
+// adopts the cloud answer, and when the cloud (session persistence disabled)
+// only echoes StickySessionEnabled the API-documented defaults resolve the
+// unknown cookie_timeout / sticky_session_type instead of null.
+func TestAlbTargetGroupCreateOmittedStickySessionAdoptsDefaults(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbTargetGroupTestContext(t)
+	albClient := patchAlbTargetGroupSdkClient(patches, ctx.client)
+
+	var captured *albv20251030.CreateTargetGroupRequest
+	patches.ApplyMethodFunc(albClient, "CreateTargetGroupWithContext", func(_ context.Context, req *albv20251030.CreateTargetGroupRequest) (*albv20251030.CreateTargetGroupResponse, error) {
+		captured = req
+
+		return &albv20251030.CreateTargetGroupResponse{Response: &albv20251030.CreateTargetGroupResponseParams{
+			TargetGroupId: albTargetGroupStr(albTargetGroupTestId),
+			RequestId:     albTargetGroupStr(albTargetGroupTestRequestId),
+		}}, nil
+	})
+	stubAlbTargetGroupJobStatus(patches, albClient, "Succeeded")
+
+	// The cloud answers the read-back with the disabled echo-only shape.
+	disabledEchoOnly := albTargetGroupTestItem()
+	disabledEchoOnly.StickySessionConfig = &albv20251030.StickySessionConfig{
+		StickySessionEnabled: albTargetGroupBool(false),
+	}
+	stubAlbTargetGroupDescribe(patches, albClient, []*albv20251030.TargetGroupOutput{disabledEchoOnly})
+
+	model := albTargetGroupTestUnknownComputed(albTargetGroupTestModel())
+	model.StickySessionConfig = types.ObjectUnknown(albTargetGroupTestStickySessionAttrTypes())
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("CreateTargetGroup request is nil")
+	}
+	if captured.StickySessionConfig != nil {
+		t.Errorf("create request sticky_session_config = %v, want nil (omitted from the config)", captured.StickySessionConfig)
+	}
+
+	var got svalb.AlbTargetGroupResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	var stickySession svalb.AlbTargetGroupStickySessionConfigModel
+	if diags := got.StickySessionConfig.As(context.Background(), &stickySession, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("sticky_session_config: %v", diags.Errors())
+	}
+	if stickySession.StickySessionEnabled.ValueBool() != false {
+		t.Errorf("sticky_session_enabled = %v, want the cloud value false (planned unknown)", stickySession.StickySessionEnabled.ValueBool())
+	}
+	if stickySession.CookieTimeout.ValueInt64() != 1000 {
+		t.Errorf("cookie_timeout = %v, want the API default 1000 (planned unknown, cloud omitted)", stickySession.CookieTimeout.ValueInt64())
+	}
+	if stickySession.StickySessionType.ValueString() != "Insert" {
+		t.Errorf("sticky_session_type = %q, want the API default \"Insert\" (planned unknown, cloud omitted)", stickySession.StickySessionType.ValueString())
+	}
+}
+
+// TestAlbTargetGroupHealthCheckHostValidator verifies the local guard for the
+// undocumented cloud rule: with health_check_enabled = true a missing
+// health_check_host is a config-time error (the cloud would reject the async
+// job with MissingParameter: Lack of parameter HealthCheckHost only AFTER the
+// target group was created), and with health_check_enabled = false (or the
+// whole object omitted) no host is demanded.
+func TestAlbTargetGroupHealthCheckHostValidator(t *testing.T) {
+	ctx := newAlbTargetGroupTestContext(t)
+
+	base := albTargetGroupTestModel()
+	enabledNoHost := base
+	enabledNoHost.HealthCheckConfig = types.ObjectValueMust(albTargetGroupTestHealthCheckAttrTypes(), map[string]attr.Value{
+		"health_check_enabled":             types.BoolValue(true),
+		"health_check_codes":               types.SetNull(types.StringType),
+		"health_check_healthy_threshold":   types.Int64Null(),
+		"health_check_host":                types.StringNull(),
+		"health_check_http_version":        types.StringNull(),
+		"health_check_interval":            types.Int64Null(),
+		"health_check_method":              types.StringNull(),
+		"health_check_path":                types.StringNull(),
+		"health_check_port":                types.Int64Null(),
+		"health_check_protocol":            types.StringNull(),
+		"health_check_timeout":             types.Int64Null(),
+		"health_check_unhealthy_threshold": types.Int64Null(),
+	})
+
+	config := ctx.config(t, enabledNoHost)
+	validateReq := validator.ObjectRequest{
+		Config:      config,
+		ConfigValue: enabledNoHost.HealthCheckConfig,
+		Path:        path.Root("health_check_config"),
+	}
+	validateResp := &validator.ObjectResponse{}
+	svalb.NewAlbTargetGroupHealthCheckHostRequired().ValidateObject(context.Background(), validateReq, validateResp)
+	if !validateResp.Diagnostics.HasError() {
+		t.Fatal("an enabled health check without health_check_host must fail config validation")
+	}
+	found := false
+	for _, d := range validateResp.Diagnostics.Errors() {
+		if strings.Contains(d.Summary(), "Invalid Attribute Combination") || strings.Contains(d.Detail(), "MissingParameter: Lack of parameter HealthCheckHost") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Errorf("diagnostics = %v, want the MissingParameter: Lack of parameter HealthCheckHost combination error", validateResp.Diagnostics.Errors())
+	}
+
+	// disabledNoHost: health_check_enabled = false needs no host.
+	disabledNoHost := enabledNoHost
+	disabledNoHost.HealthCheckConfig = types.ObjectValueMust(albTargetGroupTestHealthCheckAttrTypes(), map[string]attr.Value{
+		"health_check_enabled":             types.BoolValue(false),
+		"health_check_codes":               types.SetNull(types.StringType),
+		"health_check_healthy_threshold":   types.Int64Null(),
+		"health_check_host":                types.StringNull(),
+		"health_check_http_version":        types.StringNull(),
+		"health_check_interval":            types.Int64Null(),
+		"health_check_method":              types.StringNull(),
+		"health_check_path":                types.StringNull(),
+		"health_check_port":                types.Int64Null(),
+		"health_check_protocol":            types.StringNull(),
+		"health_check_timeout":             types.Int64Null(),
+		"health_check_unhealthy_threshold": types.Int64Null(),
+	})
+
+	validateResp = &validator.ObjectResponse{}
+	validateReq.ConfigValue = disabledNoHost.HealthCheckConfig
+	svalb.NewAlbTargetGroupHealthCheckHostRequired().ValidateObject(context.Background(), validateReq, validateResp)
+	if validateResp.Diagnostics.HasError() {
+		t.Errorf("a disabled health check without health_check_host must validate cleanly: %v", validateResp.Diagnostics.Errors())
+	}
+
+	// A null object is skipped (an omitted health_check_config leaves the
+	// cloud default in charge, which the validator cannot inspect).
+	validateResp = &validator.ObjectResponse{}
+	validateReq.ConfigValue = types.ObjectNull(albTargetGroupTestHealthCheckAttrTypes())
+	svalb.NewAlbTargetGroupHealthCheckHostRequired().ValidateObject(context.Background(), validateReq, validateResp)
+	if validateResp.Diagnostics.HasError() {
+		t.Errorf("an omitted health_check_config must be skipped: %v", validateResp.Diagnostics.Errors())
+	}
+
+	// An unknown object is deferred, never failed.
+	validateResp = &validator.ObjectResponse{}
+	validateReq.ConfigValue = types.ObjectUnknown(albTargetGroupTestHealthCheckAttrTypes())
+	svalb.NewAlbTargetGroupHealthCheckHostRequired().ValidateObject(context.Background(), validateReq, validateResp)
+	if validateResp.Diagnostics.HasError() {
+		t.Errorf("an unknown health_check_config must be deferred: %v", validateResp.Diagnostics.Errors())
+	}
+}
+
 // TestAlbTargetGroupCreateEmptyId verifies that Create fails loudly when the
 // API returns no target group id.
 func TestAlbTargetGroupCreateEmptyId(t *testing.T) {
@@ -665,6 +832,83 @@ func TestAlbTargetGroupReadDetectsTagsDrift(t *testing.T) {
 	}
 	if len(tags) != 1 || tags[0].TagKey.ValueString() != albTargetGroupTestDriftedTagKey {
 		t.Errorf("tags = %v, want the cloud value [%q]", tags, albTargetGroupTestDriftedTagKey)
+	}
+}
+
+// TestAlbTargetGroupImportStickySessionNoDiff verifies the import-path shape
+// of the sticky_session_config bug: the cloud only echoes StickySessionEnabled
+// when session persistence is disabled, so a Read over an import-only state
+// (no previous values) must record the API-documented defaults for
+// cookie_timeout (1000) and sticky_session_type (Insert) instead of null —
+// otherwise every plan after an import shows a permanent null -> value diff
+// on the Optional+Computed leaves.
+func TestAlbTargetGroupImportStickySessionNoDiff(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbTargetGroupTestContext(t)
+	albClient := patchAlbTargetGroupSdkClient(patches, ctx.client)
+
+	// The cloud answer of a session-persistence-disabled target group: only
+	// StickySessionEnabled comes back, every other sub-field is omitted.
+	disabledEchoOnly := albTargetGroupTestItem()
+	disabledEchoOnly.StickySessionConfig = &albv20251030.StickySessionConfig{
+		StickySessionEnabled: albTargetGroupBool(false),
+	}
+	stubAlbTargetGroupDescribe(patches, albClient, []*albv20251030.TargetGroupOutput{disabledEchoOnly})
+
+	// The import-only state carries nothing but the id: every other attribute
+	// is the typed null of its schema attribute.
+	imported := albTargetGroupTestModel()
+	imported.Protocol = types.StringNull()
+	imported.TargetGroupName = types.StringNull()
+	imported.SchedulerAlgorithm = types.StringNull()
+	imported.KeepaliveEnabled = types.BoolNull()
+	imported.HealthCheckConfig = types.ObjectNull(albTargetGroupTestHealthCheckAttrTypes())
+	imported.StickySessionConfig = types.ObjectNull(albTargetGroupTestStickySessionAttrTypes())
+	imported.Tags = types.SetNull(types.ObjectType{AttrTypes: albTargetGroupTestTagAttrTypes()})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, imported)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, imported)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svalb.AlbTargetGroupResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	var stickySession svalb.AlbTargetGroupStickySessionConfigModel
+	if diags := got.StickySessionConfig.As(context.Background(), &stickySession, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("sticky_session_config: %v", diags.Errors())
+	}
+	if stickySession.StickySessionEnabled.ValueBool() != false {
+		t.Errorf("sticky_session_enabled = %v, want the cloud value false", stickySession.StickySessionEnabled.ValueBool())
+	}
+	if stickySession.CookieTimeout.ValueInt64() != 1000 {
+		t.Errorf("cookie_timeout = %v, want the API default %d (no diff after an import)", stickySession.CookieTimeout.ValueInt64(), 1000)
+	}
+	if stickySession.StickySessionType.ValueString() != "Insert" {
+		t.Errorf("sticky_session_type = %q, want the API default %q (no diff after an import)", stickySession.StickySessionType.ValueString(), "Insert")
+	}
+
+	// A subsequent Read over the refreshed state keeps the defaults stable:
+	// the second refresh must not turn them back into nulls.
+	var readResp2 resource.ReadResponse
+	readResp2.State = readResp.State
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: readResp.State}, &readResp2)
+	if readResp2.Diagnostics.HasError() {
+		t.Fatalf("second Read failed: %v", readResp2.Diagnostics.Errors())
+	}
+
+	var got2 svalb.AlbTargetGroupResourceModel
+	if diags := readResp2.State.Get(context.Background(), &got2); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if !got2.StickySessionConfig.Equal(got.StickySessionConfig) {
+		t.Errorf("sticky_session_config = %v, want the unchanged %v", got2.StickySessionConfig, got.StickySessionConfig)
 	}
 }
 

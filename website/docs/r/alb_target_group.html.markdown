@@ -23,6 +23,10 @@ resource "tencentcloud_alb_target_group" "example" {
   target_type       = "Instance"
   vpc_id            = tencentcloud_vpc.example.id
   target_group_name = "tf-example-target-group"
+  health_check_config = {
+    health_check_enabled = true
+    health_check_host    = "example.com"
+  }
 }
 ```
 
@@ -32,11 +36,11 @@ The following arguments are supported:
 
 * `target_type` - (Required, String) Target Group Type. Value: Instance (default): Cvm server type or Eni type.
 * `vpc_id` - (Required, String) VPC ID.
-* `health_check_config` - (Optional, Object) Health check configuration.
+* `health_check_config` - (Optional, Object) Health check configuration. When `health_check_enabled` is set to `true`, `health_check_host` MUST also be set: the ALB API rejects an enabled health check without a health check domain, and a request missing it fails asynchronously AFTER the target group itself was created (MissingParameter: Lack of parameter HealthCheckHost). A configuration that omits this whole object creates the target group with health checks enabled by the cloud default, which is why the validator cannot fire for an omitted object: pass an explicit `health_check_enabled = false` (or a full block with `health_check_host`) to stay reproducible.
 * `keepalive_enabled` - (Optional, Bool) Whether to enable long connections.
 * `protocol` - (Optional, String) Backend service protocol type. Values: HTTP (default): supports binding HTTP and HTTPS listeners; HTTPS: supports binding HTTPS listeners; GRPC: supports binding HTTPS listeners; GRPCS: supports binding HTTPS listeners.
 * `scheduler_algorithm` - (Optional, String) Scheduling algorithm. Value: wrr (default): weighted polling. Backend servers are selected by weight. The higher the weight, the more likely the server is to be polled.; wlc: weighted least connections. When different backend servers have the same weight, the server with fewer current connections is more likely to be polled.
-* `sticky_session_config` - (Optional, Object) Session persistence configuration.
+* `sticky_session_config` - (Optional, Object) Session persistence configuration. Note: when `sticky_session_enabled` is set to `false`, the cloud only echoes `sticky_session_enabled` back from the API; the API still applies its documented defaults, which the provider records in state (`cookie_timeout` 1000, `sticky_session_type` Insert), so an import does not show a permanent null diff on these leaves.
 * `tags` - (Optional, Set) Tag.
 * `target_group_name` - (Optional, String) Target group name, defaulting to the target group ID. It is 1-255 characters long and can contain digits, upper- and lower-case letters, Chinese characters, half-width periods (.), underscores (_), and dashes (-).
 * `timeouts` - (Optional, Object) The timeouts block allows you to specify the timeout for the create/update/delete operations.

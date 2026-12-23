@@ -13,9 +13,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	albv20251030 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
+
+	"github.com/hashicorp/terraform-plugin-framework-validators/helpers/validatordiag"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/fw"
 	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
@@ -25,6 +28,54 @@ var (
 	_ resource.ResourceWithConfigure   = &AlbTargetGroupResource{}
 	_ resource.ResourceWithImportState = &AlbTargetGroupResource{}
 )
+
+// albTargetGroupHealthCheckHostRequired is the local version of the cloud
+// validation that the ALB CreateTargetGroup / ModifyTargetGroupAttributes
+// APIs enforce but never documented: with `health_check_enabled = true` the
+// request MUST carry `health_check_host`, otherwise the asynchronous job is
+// rejected with `MissingParameter: Lack of parameter HealthCheckHost` AFTER
+// the target group itself has been created (a half-created resource that only
+// a manual `terraform destroy` cleans up). Surfacing the rule as a config
+// validator fails the plan before any write happens; `health_check_enabled =
+// false` needs no host, exactly like the cloud behavior.
+func NewAlbTargetGroupHealthCheckHostRequired() validator.Object {
+	return albTargetGroupHealthCheckHostRequired{}
+}
+
+type albTargetGroupHealthCheckHostRequired struct{}
+
+var _ validator.Object = albTargetGroupHealthCheckHostRequired{}
+
+func (v albTargetGroupHealthCheckHostRequired) Description(_ context.Context) string {
+	return "When health_check_enabled is true, health_check_host must be set: the ALB API rejects an enabled health check without a health check domain."
+}
+
+func (v albTargetGroupHealthCheckHostRequired) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v albTargetGroupHealthCheckHostRequired) ValidateObject(_ context.Context, req validator.ObjectRequest, resp *validator.ObjectResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	var config AlbTargetGroupHealthCheckConfigModel
+	resp.Diagnostics.Append(req.ConfigValue.As(context.Background(), &config, basetypes.ObjectAsOptions{})...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if !config.HealthCheckEnabled.ValueBool() || config.HealthCheckEnabled.IsUnknown() {
+		return
+	}
+
+	if config.HealthCheckHost.IsNull() || config.HealthCheckHost.IsUnknown() {
+		resp.Diagnostics.Append(validatordiag.InvalidAttributeCombinationDiagnostic(
+			req.Path,
+			fmt.Sprintf("health_check_host must be set when health_check_enabled is true: the ALB API rejects an enabled health check without a health check domain (MissingParameter: Lack of parameter HealthCheckHost); set %s.health_check_host in the configuration", req.Path),
+		))
+	}
+}
 
 // defaultAlbTargetGroupAsyncTimeout is the built-in maximum duration to wait
 // for an asynchronous target group task when the user does not override it
@@ -158,7 +209,10 @@ func (r *AlbTargetGroupResource) Schema(ctx context.Context, _ resource.SchemaRe
 			"health_check_config": schema.SingleNestedAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "Health check configuration.",
+				Description: "Health check configuration. When `health_check_enabled` is set to `true`, `health_check_host` MUST also be set: the ALB API rejects an enabled health check without a health check domain, and a request missing it fails asynchronously AFTER the target group itself was created (MissingParameter: Lack of parameter HealthCheckHost). A configuration that omits this whole object creates the target group with health checks enabled by the cloud default, which is why the validator cannot fire for an omitted object: pass an explicit `health_check_enabled = false` (or a full block with `health_check_host`) to stay reproducible.",
+				Validators: []validator.Object{
+					albTargetGroupHealthCheckHostRequired{},
+				},
 				Attributes: map[string]schema.Attribute{
 					"health_check_enabled": schema.BoolAttribute{
 						Required:    true,
@@ -225,7 +279,7 @@ func (r *AlbTargetGroupResource) Schema(ctx context.Context, _ resource.SchemaRe
 			"sticky_session_config": schema.SingleNestedAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "Session persistence configuration.",
+				Description: "Session persistence configuration. Note: when `sticky_session_enabled` is set to `false`, the cloud only echoes `sticky_session_enabled` back from the API; the API still applies its documented defaults, which the provider records in state (`cookie_timeout` 1000, `sticky_session_type` Insert), so an import does not show a permanent null diff on these leaves.",
 				Attributes: map[string]schema.Attribute{
 					"sticky_session_enabled": schema.BoolAttribute{
 						Required:    true,
@@ -904,10 +958,27 @@ func flattenAlbTargetGroupHealthCheckConfig(ctx context.Context, cloud *albv2025
 	return value
 }
 
+// albTargetGroupStickySessionCookieTimeoutDefault and
+// albTargetGroupStickySessionTypeDefault are the API-documented defaults of
+// the session persistence sub-fields. The cloud only echoes
+// StickySessionEnabled when session persistence is disabled: CookieTimeout and
+// StickySessionType are omitted from the describe answer even though the API
+// still applies its defaults (1000 seconds, Insert). When the cloud omits a
+// sub-field and the state has no previous value (the import path), the
+// documented default is recorded instead of null, so the first plan after an
+// import does not show a permanent null -> configured-value diff on the
+// Optional+Computed leaves the user left unset.
+const (
+	albTargetGroupStickySessionCookieTimeoutDefault = int64(1000)
+	albTargetGroupStickySessionTypeDefault          = "Insert"
+)
+
 // flattenAlbTargetGroupStickySessionConfig converts the cloud answer into the
 // sticky_session_config object, keeping the previous value when the cloud
-// omits the object. String leaves treat an empty cloud answer as "not set" so
-// a configuration that omits the leaf is not reported as drift.
+// omits the object or one of its sub-fields. String leaves treat an empty
+// cloud answer as "not set" so a configuration that omits the leaf is not
+// reported as drift; with no previous value (import) the documented API
+// defaults take over.
 func flattenAlbTargetGroupStickySessionConfig(ctx context.Context, cloud *albv20251030.StickySessionConfig, prev types.Object, diags *diag.Diagnostics) types.Object {
 	if cloud == nil {
 		return prev
@@ -934,7 +1005,11 @@ func flattenAlbTargetGroupStickySessionConfig(ctx context.Context, cloud *albv20
 	if hasPrev {
 		cookieTimeout = prevModel.CookieTimeout
 	}
-	cookieTimeout = fwHelper.Int64ValueOrPrev(cloud.CookieTimeout, cookieTimeout)
+	if cloud.CookieTimeout != nil {
+		cookieTimeout = types.Int64Value(*cloud.CookieTimeout)
+	} else if cookieTimeout.IsNull() || cookieTimeout.IsUnknown() {
+		cookieTimeout = types.Int64Value(albTargetGroupStickySessionCookieTimeoutDefault)
+	}
 
 	prevCookie := types.StringNull()
 	prevStickySessionType := types.StringNull()
@@ -943,11 +1018,16 @@ func flattenAlbTargetGroupStickySessionConfig(ctx context.Context, cloud *albv20
 		prevStickySessionType = prevModel.StickySessionType
 	}
 
+	stickySessionType := fwHelper.StringValueOrPrevEmptyAsNull(cloud.StickySessionType, prevStickySessionType)
+	if (cloud.StickySessionType == nil || *cloud.StickySessionType == "") && (stickySessionType.IsNull() || stickySessionType.ValueString() == "") {
+		stickySessionType = types.StringValue(albTargetGroupStickySessionTypeDefault)
+	}
+
 	value, d := types.ObjectValue(albTargetGroupStickySessionConfigAttrTypes(), map[string]attr.Value{
 		"sticky_session_enabled": enabled,
 		"cookie":                 fwHelper.StringValueOrPrevEmptyAsNull(cloud.Cookie, prevCookie),
 		"cookie_timeout":         cookieTimeout,
-		"sticky_session_type":    fwHelper.StringValueOrPrevEmptyAsNull(cloud.StickySessionType, prevStickySessionType),
+		"sticky_session_type":    stickySessionType,
 	})
 	diags.Append(d...)
 
@@ -1195,10 +1275,14 @@ func applyAlbTargetGroupStickySessionConfig(ctx context.Context, plan types.Obje
 
 	cookieTimeout := model.CookieTimeout
 	if cookieTimeout.IsUnknown() {
-		if cloud != nil {
-			cookieTimeout = fwHelper.Int64ValueOrNull(cloud.CookieTimeout)
-		} else {
-			cookieTimeout = types.Int64Null()
+		switch {
+		case cloud != nil && cloud.CookieTimeout != nil:
+			cookieTimeout = types.Int64Value(*cloud.CookieTimeout)
+		default:
+			// The cloud omits CookieTimeout when session persistence is
+			// disabled while still applying its documented default, so the
+			// same default resolves the planned unknown.
+			cookieTimeout = types.Int64Value(albTargetGroupStickySessionCookieTimeoutDefault)
 		}
 	}
 
@@ -1207,7 +1291,7 @@ func applyAlbTargetGroupStickySessionConfig(ctx context.Context, plan types.Obje
 		if cloud != nil && cloud.StickySessionType != nil && *cloud.StickySessionType != "" {
 			stickySessionType = types.StringValue(*cloud.StickySessionType)
 		} else {
-			stickySessionType = types.StringNull()
+			stickySessionType = types.StringValue(albTargetGroupStickySessionTypeDefault)
 		}
 	}
 
