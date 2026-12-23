@@ -906,6 +906,228 @@ func TestAlbTargetGroupReadDetectsTagsDrift(t *testing.T) {
 	}
 }
 
+// TestAlbTargetGroupModifyPlanKeepsUnsetAttributes verifies the D3 fix: the
+// framework marks every config-null Computed attribute unknown whenever the
+// proposed plan differs from the prior state, which made an omitted attribute
+// plan `-> (known after apply)` on every run and never converge. ModifyPlan
+// restores the prior state value for the attributes the configuration omits,
+// so a plan over an unchanged configuration is a no-op, while a configured
+// value still produces a real diff.
+func TestAlbTargetGroupModifyPlanKeepsUnsetAttributes(t *testing.T) {
+	ctxT := newAlbTargetGroupTestContext(t)
+
+	state := svalb.AlbTargetGroupResourceModel{
+		Id:                 types.StringValue(albTargetGroupTestId),
+		TargetType:         types.StringValue(albTargetGroupTestTargetType),
+		VpcId:              types.StringValue(albTargetGroupTestVpcId),
+		Protocol:           types.StringValue(albTargetGroupTestProtocol),
+		TargetGroupName:    types.StringValue(albTargetGroupTestName),
+		SchedulerAlgorithm: types.StringValue(albTargetGroupTestScheduler),
+		KeepaliveEnabled:   types.BoolValue(false),
+		HealthCheckConfig: types.ObjectValueMust(albTargetGroupTestHealthCheckAttrTypes(), map[string]attr.Value{
+			"health_check_enabled":             types.BoolValue(false),
+			"health_check_codes":               types.SetNull(types.StringType),
+			"health_check_healthy_threshold":   types.Int64Value(2),
+			"health_check_host":                types.StringNull(),
+			"health_check_http_version":        types.StringNull(),
+			"health_check_interval":            types.Int64Value(5),
+			"health_check_method":              types.StringNull(),
+			"health_check_path":                types.StringNull(),
+			"health_check_port":                types.Int64Value(0),
+			"health_check_protocol":            types.StringNull(),
+			"health_check_timeout":             types.Int64Value(2),
+			"health_check_unhealthy_threshold": types.Int64Value(2),
+		}),
+		StickySessionConfig: types.ObjectValueMust(albTargetGroupTestStickySessionAttrTypes(), map[string]attr.Value{
+			"sticky_session_enabled": types.BoolValue(false),
+			"cookie":                 types.StringNull(),
+			"cookie_timeout":         types.Int64Value(1000),
+			"sticky_session_type":    types.StringValue("Insert"),
+		}),
+		Tags:     types.SetNull(types.ObjectType{AttrTypes: albTargetGroupTestTagAttrTypes()}),
+		Timeouts: resourcetimeouts.Value{Object: types.ObjectNull(albTargetGroupTestTimeoutsAttrTypes())},
+	}
+
+	// The plan after MarkComputedNilsAsUnknown: every attribute the config
+	// omits is unknown, exactly what Terraform core proposes. protocol and
+	// tags already carry a UseStateForUnknown plan modifier, so the framework
+	// has restored the prior state value for them before ModifyPlan runs; the
+	// other attributes have no modifier, which is what ModifyPlan repairs.
+	plan := state
+	plan.TargetGroupName = types.StringUnknown()
+	plan.SchedulerAlgorithm = types.StringUnknown()
+	plan.KeepaliveEnabled = types.BoolUnknown()
+	plan.HealthCheckConfig = types.ObjectValueMust(albTargetGroupTestHealthCheckAttrTypes(), map[string]attr.Value{
+		"health_check_enabled":             types.BoolValue(false),
+		"health_check_codes":               types.SetUnknown(types.StringType),
+		"health_check_healthy_threshold":   types.Int64Unknown(),
+		"health_check_host":                types.StringUnknown(),
+		"health_check_http_version":        types.StringUnknown(),
+		"health_check_interval":            types.Int64Unknown(),
+		"health_check_method":              types.StringUnknown(),
+		"health_check_path":                types.StringUnknown(),
+		"health_check_port":                types.Int64Unknown(),
+		"health_check_protocol":            types.StringUnknown(),
+		"health_check_timeout":             types.Int64Unknown(),
+		"health_check_unhealthy_threshold": types.Int64Unknown(),
+	})
+	plan.StickySessionConfig = types.ObjectUnknown(albTargetGroupTestStickySessionAttrTypes())
+
+	// The configuration only sets the two Required attributes and the required
+	// health_check_enabled leaf: protocol / target_group_name /
+	// scheduler_algorithm / keepalive_enabled / sticky_session_config / tags
+	// and the eleven optional health check leaves are omitted.
+	config := plan
+	config.Protocol = types.StringNull()
+	config.TargetGroupName = types.StringNull()
+	config.SchedulerAlgorithm = types.StringNull()
+	config.KeepaliveEnabled = types.BoolNull()
+	config.HealthCheckConfig = types.ObjectValueMust(albTargetGroupTestHealthCheckAttrTypes(), map[string]attr.Value{
+		"health_check_enabled":             types.BoolValue(false),
+		"health_check_codes":               types.SetNull(types.StringType),
+		"health_check_healthy_threshold":   types.Int64Null(),
+		"health_check_host":                types.StringNull(),
+		"health_check_http_version":        types.StringNull(),
+		"health_check_interval":            types.Int64Null(),
+		"health_check_method":              types.StringNull(),
+		"health_check_path":                types.StringNull(),
+		"health_check_port":                types.Int64Null(),
+		"health_check_protocol":            types.StringNull(),
+		"health_check_timeout":             types.Int64Null(),
+		"health_check_unhealthy_threshold": types.Int64Null(),
+	})
+	config.StickySessionConfig = types.ObjectNull(albTargetGroupTestStickySessionAttrTypes())
+	config.Tags = types.SetNull(types.ObjectType{AttrTypes: albTargetGroupTestTagAttrTypes()})
+
+	modifyResp := &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctxT.plan(t, plan)
+	svalb.NewAlbTargetGroupResource().(resource.ResourceWithModifyPlan).ModifyPlan(
+		context.Background(),
+		resource.ModifyPlanRequest{
+			Config: ctxT.config(t, config),
+			Plan:   ctxT.plan(t, plan),
+			State:  ctxT.state(t, state),
+		},
+		modifyResp,
+	)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svalb.AlbTargetGroupResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back the modified plan: %v", diags.Errors())
+	}
+
+	if !got.TargetGroupName.Equal(state.TargetGroupName) {
+		t.Errorf("target_group_name = %v, want the prior state value %v", got.TargetGroupName, state.TargetGroupName)
+	}
+	if !got.SchedulerAlgorithm.Equal(state.SchedulerAlgorithm) {
+		t.Errorf("scheduler_algorithm = %v, want the prior state value %v", got.SchedulerAlgorithm, state.SchedulerAlgorithm)
+	}
+	if !got.KeepaliveEnabled.Equal(state.KeepaliveEnabled) {
+		t.Errorf("keepalive_enabled = %v, want the prior state value %v", got.KeepaliveEnabled, state.KeepaliveEnabled)
+	}
+	if !got.StickySessionConfig.Equal(state.StickySessionConfig) {
+		t.Errorf("sticky_session_config = %v, want the prior state value %v", got.StickySessionConfig, state.StickySessionConfig)
+	}
+	if !got.HealthCheckConfig.Equal(state.HealthCheckConfig) {
+		t.Errorf("health_check_config = %v, want the prior state value %v", got.HealthCheckConfig, state.HealthCheckConfig)
+	}
+	if !got.Tags.Equal(state.Tags) {
+		t.Errorf("tags = %v, want the prior state value %v", got.Tags, state.Tags)
+	}
+
+	// A configured value still produces a real diff: the plan value wins.
+	changedPlan := plan
+	changedPlan.TargetGroupName = types.StringValue(albTargetGroupTestRenamedName)
+	changedConfig := config
+	changedConfig.TargetGroupName = types.StringValue(albTargetGroupTestRenamedName)
+
+	modifyResp = &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctxT.plan(t, changedPlan)
+	svalb.NewAlbTargetGroupResource().(resource.ResourceWithModifyPlan).ModifyPlan(
+		context.Background(),
+		resource.ModifyPlanRequest{
+			Config: ctxT.config(t, changedConfig),
+			Plan:   ctxT.plan(t, changedPlan),
+			State:  ctxT.state(t, state),
+		},
+		modifyResp,
+	)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back the modified plan: %v", diags.Errors())
+	}
+	if got.TargetGroupName.ValueString() != albTargetGroupTestRenamedName {
+		t.Errorf("target_group_name = %q, want the configured %q", got.TargetGroupName.ValueString(), albTargetGroupTestRenamedName)
+	}
+
+	// A partially configured nested object keeps the configured leaf and
+	// restores the omitted ones from state.
+	partialPlan := plan
+	partialPlan.HealthCheckConfig = types.ObjectValueMust(albTargetGroupTestHealthCheckAttrTypes(), map[string]attr.Value{
+		"health_check_enabled":             types.BoolValue(true),
+		"health_check_codes":               types.SetUnknown(types.StringType),
+		"health_check_healthy_threshold":   types.Int64Unknown(),
+		"health_check_host":                types.StringValue(albTargetGroupTestHost),
+		"health_check_http_version":        types.StringUnknown(),
+		"health_check_interval":            types.Int64Unknown(),
+		"health_check_method":              types.StringUnknown(),
+		"health_check_path":                types.StringUnknown(),
+		"health_check_port":                types.Int64Unknown(),
+		"health_check_protocol":            types.StringUnknown(),
+		"health_check_timeout":             types.Int64Unknown(),
+		"health_check_unhealthy_threshold": types.Int64Unknown(),
+	})
+	partialConfig := config
+	partialConfig.HealthCheckConfig = types.ObjectValueMust(albTargetGroupTestHealthCheckAttrTypes(), map[string]attr.Value{
+		"health_check_enabled":             types.BoolValue(true),
+		"health_check_codes":               types.SetNull(types.StringType),
+		"health_check_healthy_threshold":   types.Int64Null(),
+		"health_check_host":                types.StringValue(albTargetGroupTestHost),
+		"health_check_http_version":        types.StringNull(),
+		"health_check_interval":            types.Int64Null(),
+		"health_check_method":              types.StringNull(),
+		"health_check_path":                types.StringNull(),
+		"health_check_port":                types.Int64Null(),
+		"health_check_protocol":            types.StringNull(),
+		"health_check_timeout":             types.Int64Null(),
+		"health_check_unhealthy_threshold": types.Int64Null(),
+	})
+
+	modifyResp = &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctxT.plan(t, partialPlan)
+	svalb.NewAlbTargetGroupResource().(resource.ResourceWithModifyPlan).ModifyPlan(
+		context.Background(),
+		resource.ModifyPlanRequest{
+			Config: ctxT.config(t, partialConfig),
+			Plan:   ctxT.plan(t, partialPlan),
+			State:  ctxT.state(t, state),
+		},
+		modifyResp,
+	)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+	var gotPartial svalb.AlbTargetGroupResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &gotPartial); diags.HasError() {
+		t.Fatalf("failed to read back the modified plan: %v", diags.Errors())
+	}
+	var hc svalb.AlbTargetGroupHealthCheckConfigModel
+	if diags := gotPartial.HealthCheckConfig.As(context.Background(), &hc, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("health_check_config: %v", diags.Errors())
+	}
+	if hc.HealthCheckEnabled.ValueBool() != true || hc.HealthCheckHost.ValueString() != albTargetGroupTestHost {
+		t.Errorf("configured leaves changed: enabled=%v host=%v", hc.HealthCheckEnabled, hc.HealthCheckHost)
+	}
+	if hc.HealthCheckInterval.IsUnknown() || hc.HealthCheckInterval.ValueInt64() != 5 {
+		t.Errorf("health_check_interval = %v, want the prior state value 5 (omitted leaf)", hc.HealthCheckInterval)
+	}
+}
+
 // TestAlbTargetGroupImportStickySessionNoDiff verifies the import-path shape
 // of the sticky_session_config bug: the cloud only echoes StickySessionEnabled
 // when session persistence is disabled, so a Read over an import-only state

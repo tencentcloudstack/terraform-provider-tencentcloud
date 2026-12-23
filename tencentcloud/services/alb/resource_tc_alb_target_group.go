@@ -27,6 +27,7 @@ import (
 var (
 	_ resource.ResourceWithConfigure   = &AlbTargetGroupResource{}
 	_ resource.ResourceWithImportState = &AlbTargetGroupResource{}
+	_ resource.ResourceWithModifyPlan  = &AlbTargetGroupResource{}
 )
 
 // albTargetGroupHealthCheckHostRequired is the local version of the cloud
@@ -186,6 +187,131 @@ type AlbTargetGroupResourceModel struct {
 
 func (r *AlbTargetGroupResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = "tencentcloud_alb_target_group"
+}
+
+// ModifyPlan restores the prior state value for every attribute the
+// configuration leaves unset.
+//
+// The framework marks every config-null Computed attribute unknown whenever
+// the proposed plan differs from the prior state (MarkComputedNilsAsUnknown).
+// For an Optional+Computed attribute that means an attribute the user never
+// wrote — protocol, target_group_name, scheduler_algorithm,
+// keepalive_enabled, health_check_config, sticky_session_config, tags — is
+// planned `-> (known after apply)` on every run, so the plan shows a change
+// forever and never converges (the resource is not actually modified, because
+// Update skips unknown values, but the diff is permanent).
+//
+// Restoring the state value when the configuration omits the attribute gives
+// it plain Computed semantics: the cloud-populated value stays in state, and
+// only a real configuration change produces a diff. Unknown configuration
+// values (interpolated expressions) and the create path (no prior state) are
+// left untouched, as is the destroy path (null plan).
+func (r *AlbTargetGroupResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	// Create (no prior state) and destroy (null plan): nothing to restore.
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+
+	var config AlbTargetGroupResourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var plan AlbTargetGroupResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var state AlbTargetGroupResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if config.TargetGroupName.IsNull() && plan.TargetGroupName.IsUnknown() {
+		plan.TargetGroupName = state.TargetGroupName
+	}
+	if config.SchedulerAlgorithm.IsNull() && plan.SchedulerAlgorithm.IsUnknown() {
+		plan.SchedulerAlgorithm = state.SchedulerAlgorithm
+	}
+	if config.KeepaliveEnabled.IsNull() && plan.KeepaliveEnabled.IsUnknown() {
+		plan.KeepaliveEnabled = state.KeepaliveEnabled
+	}
+
+	plan.HealthCheckConfig = albTargetGroupKeepPriorObject(plan.HealthCheckConfig, state.HealthCheckConfig, config.HealthCheckConfig, &resp.Diagnostics)
+	plan.StickySessionConfig = albTargetGroupKeepPriorObject(plan.StickySessionConfig, state.StickySessionConfig, config.StickySessionConfig, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+}
+
+// albTargetGroupKeepPriorObject restores prior state values into a planned
+// nested object when the configuration omits the object or one of its leaves
+// (see ModifyPlan). An omitted object takes the whole prior state object; a
+// configured object restores only the leaves the configuration leaves unset.
+// Unknown configuration values, the create path and a null plan are returned
+// unchanged.
+func albTargetGroupKeepPriorObject(planVal, stateVal, configVal types.Object, diags *diag.Diagnostics) types.Object {
+	if planVal.IsNull() {
+		return planVal
+	}
+
+	// The whole object is omitted from the configuration.
+	if configVal.IsNull() {
+		if planVal.IsUnknown() && !stateVal.IsNull() && !stateVal.IsUnknown() {
+			return stateVal
+		}
+
+		return planVal
+	}
+
+	if configVal.IsUnknown() || planVal.IsUnknown() {
+		return planVal
+	}
+
+	if stateVal.IsNull() || stateVal.IsUnknown() {
+		return planVal
+	}
+
+	planAttrs := planVal.Attributes()
+	stateAttrs := stateVal.Attributes()
+	configAttrs := configVal.Attributes()
+
+	changed := false
+	for name, planAttr := range planAttrs {
+		if !planAttr.IsUnknown() {
+			continue
+		}
+
+		configAttr, ok := configAttrs[name]
+		if !ok || !configAttr.IsNull() {
+			continue
+		}
+
+		stateAttr, ok := stateAttrs[name]
+		if !ok || stateAttr.IsUnknown() {
+			continue
+		}
+
+		planAttrs[name] = stateAttr
+		changed = true
+	}
+
+	if !changed {
+		return planVal
+	}
+
+	value, d := types.ObjectValue(planVal.AttributeTypes(context.Background()), planAttrs)
+	diags.Append(d...)
+	if d.HasError() {
+		return planVal
+	}
+
+	return value
 }
 
 func (r *AlbTargetGroupResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
