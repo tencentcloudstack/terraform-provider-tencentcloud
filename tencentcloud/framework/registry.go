@@ -128,6 +128,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_tione_notebooks":                        tione.NewTioneNotebooksDataSource,
 	"tencentcloud_tione_events":                           tione.NewTioneEventsDataSource,
 	"tencentcloud_tione_logs":                             tione.NewTioneLogsDataSource,
+	"tencentcloud_tione_billing_resource_group":           tione.NewTioneBillingResourceGroupDataSource,
 	"tencentcloud_waf_custom_page_rule":                   waf.NewWafCustomPageRuleDataSource,
 }
 

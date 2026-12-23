@@ -2112,6 +2112,7 @@ tencentcloud_tione_training_tasks
 tencentcloud_tione_notebooks
 tencentcloud_tione_events
 tencentcloud_tione_logs
+tencentcloud_tione_billing_resource_group
 
 Resource
 tencentcloud_tione_model_service
