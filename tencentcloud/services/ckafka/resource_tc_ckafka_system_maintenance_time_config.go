@@ -234,25 +234,10 @@ func (r *CkafkaSystemMaintenanceTimeConfigResource) applySystemMaintenanceTime(c
 
 	describeInstanceAttributesRequest := ckafkav20190819.NewDescribeInstanceAttributesRequest()
 	describeInstanceAttributesRequest.InstanceId = fwHelper.String(plan.InstanceId.ValueString())
-	observed, err := service.DescribeInstanceAttributes(ctx, describeInstanceAttributesRequest)
-	if err != nil {
+	if _, err := service.DescribeInstanceAttributes(ctx, describeInstanceAttributesRequest); err != nil {
 		diags.AddError("Error reading ckafka instance attributes after update", err.Error())
 		return
 	}
-
-	// The id is the locator input — set once in Create, carried through
-	// Update from state; this apply helper never touches it.
-	*plan = flattenSystemMaintenanceTimeForApply(observed, *plan)
-}
-
-// flattenSystemMaintenanceTimeForApply converts the cloud-side instance
-// attributes into the planned configuration for the APPLY read-back. Every
-// configurable attribute (duration / week / start_time) is Required and
-// therefore KNOWN in the plan, so the planned values are kept VERBATIM
-// (plan-equality invariant); instance_id and id are never touched here.
-// Drift is detected on the next Read from the parsed SystemMaintenanceTime.
-func flattenSystemMaintenanceTimeForApply(_ *ckafkav20190819.InstanceAttributesResponse, plan CkafkaSystemMaintenanceTimeConfigResourceModel) CkafkaSystemMaintenanceTimeConfigResourceModel {
-	return plan
 }
 
 // systemMaintenanceTimePayload maps the JSON payload returned by
