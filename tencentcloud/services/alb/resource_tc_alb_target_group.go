@@ -241,12 +241,58 @@ func (r *AlbTargetGroupResource) ModifyPlan(ctx context.Context, req resource.Mo
 	}
 
 	plan.HealthCheckConfig = albTargetGroupKeepPriorObject(plan.HealthCheckConfig, state.HealthCheckConfig, config.HealthCheckConfig, &resp.Diagnostics)
+	plan.HealthCheckConfig = albTargetGroupClearHostForTCP(plan.HealthCheckConfig, config.HealthCheckConfig, &resp.Diagnostics)
 	plan.StickySessionConfig = albTargetGroupKeepPriorObject(plan.StickySessionConfig, state.StickySessionConfig, config.StickySessionConfig, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+}
+
+// albTargetGroupClearHostForTCP drops the health_check_host restored from the
+// prior state when the planned health check protocol is TCP and the
+// configuration omits the host.
+//
+// TCP probes carry no HTTP Host header, so the cloud rejects a request that
+// carries one ("A parameter `HealthCheckHost` specified in a request is not
+// valid"). Restoring the prior host in that case (see ModifyPlan) would make
+// an HTTP -> TCP update fail forever, and it contradicts the config validator,
+// which accepts an enabled TCP health check with no host. Only a host the
+// configuration leaves unset is cleared: an explicitly configured host is
+// forwarded as-is so the cloud can reject it.
+func albTargetGroupClearHostForTCP(planVal, configVal types.Object, diags *diag.Diagnostics) types.Object {
+	if planVal.IsNull() || planVal.IsUnknown() || configVal.IsNull() || configVal.IsUnknown() {
+		return planVal
+	}
+
+	planAttrs := planVal.Attributes()
+	configAttrs := configVal.Attributes()
+
+	configHost, ok := configAttrs["health_check_host"]
+	if !ok || !configHost.IsNull() {
+		return planVal
+	}
+
+	planProtocol, ok := planAttrs["health_check_protocol"].(types.String)
+	if !ok || planProtocol.IsUnknown() || planProtocol.IsNull() || planProtocol.ValueString() != "TCP" {
+		return planVal
+	}
+
+	planHost, ok := planAttrs["health_check_host"]
+	if !ok || planHost.IsNull() {
+		return planVal
+	}
+
+	planAttrs["health_check_host"] = types.StringNull()
+
+	value, d := types.ObjectValue(planVal.AttributeTypes(context.Background()), planAttrs)
+	diags.Append(d...)
+	if d.HasError() {
+		return planVal
+	}
+
+	return value
 }
 
 // albTargetGroupKeepPriorObject restores prior state values into a planned
