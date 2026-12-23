@@ -35,7 +35,7 @@ The following arguments are supported:
 * `port` - (Required, Int) Port used by the real server. Value range: **1-65535**. >When the **targetType** value of the target group is **Instance**, this parameter is required.
 * `target_group_id` - (Required, String) Target group ID. The format is `lbtg-` followed by 8 alphanumeric characters.
 * `target_ip` - (Required, String) Backend service IP. At least one of **TargetIp** and **TargetId** is required. - When the server group is of the **Instance** type, this parameter is the primary or secondary private IP of **Eni**.
-* `timeouts` - (Optional, Object) The timeouts block allows you to specify the timeout for the create/update/delete operations.
+* `timeouts` - (Optional, Object) The `timeouts` block.
 * `weight` - (Optional, Int) Weight of the backend service. Value range: **0-100**. Default value: **10**. If the weight is set to **0**, no request will be forwarded to this backend service.
 
 ## Attributes Reference
@@ -51,11 +51,14 @@ This resource interacts with the following TencentCloud APIs:
 * Create:
   - [AddTargetsToTargetGroup](https://www.tencentcloud.com/document/api/1311/84234)
   - [DescribeAsyncJobs](https://www.tencentcloud.com/document/api/1311/84253)
+  - [DescribeTargetGroupTargets](https://www.tencentcloud.com/document/api/1311/84231)
 * Update:
   - [DescribeAsyncJobs](https://www.tencentcloud.com/document/api/1311/84253)
+  - [DescribeTargetGroupTargets](https://www.tencentcloud.com/document/api/1311/84231)
   - [ModifyTargetsInTargetGroup](https://www.tencentcloud.com/document/api/1311/84227)
 * Delete:
   - [DescribeAsyncJobs](https://www.tencentcloud.com/document/api/1311/84253)
+  - [DescribeTargetGroupTargets](https://www.tencentcloud.com/document/api/1311/84231)
   - [RemoveTargetsFromTargetGroup](https://www.tencentcloud.com/document/api/1311/84226)
 
 ## Import
