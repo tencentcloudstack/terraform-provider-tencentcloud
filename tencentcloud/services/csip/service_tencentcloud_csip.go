@@ -10,6 +10,7 @@ import (
 	csip "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip/v20221121"
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
 
@@ -195,6 +196,72 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 	}
 
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	return
+}
+
+// DescribeLogAnalysisStorageLanguage describes the log analysis storage
+// language configuration. The describe API has no pagination; an answer
+// without any entry is the singleton "no configuration" signal, handed to the
+// caller as the shared fwHelper.ErrNotFound sentinel.
+func (me *CsipService) DescribeLogAnalysisStorageLanguage(ctx context.Context, request *csip.DescribeLogAnalysisStorageLanguageRequest) (storageLanguageList []*csip.LogAnalysisStorageLanguageEntry, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	var response *csip.DescribeLogAnalysisStorageLanguageResponse
+
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().DescribeLogAnalysisStorageLanguage(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe log analysis storage language failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), err.Error())
+		return nil, err
+	}
+
+	if len(response.Response.StorageLanguageList) == 0 {
+		return nil, fwHelper.ErrNotFound
+	}
+
+	return response.Response.StorageLanguageList, nil
+}
+
+// ModifyLogAnalysisStorageLanguage modifies the log analysis storage language
+// configuration. The write API is synchronous, so this method only performs
+// the retried call.
+func (me *CsipService) ModifyLogAnalysisStorageLanguage(ctx context.Context, request *csip.ModifyLogAnalysisStorageLanguageRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyLogAnalysisStorageLanguage(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify log analysis storage language failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+	}
 
 	return
 }
