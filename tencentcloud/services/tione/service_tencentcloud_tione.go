@@ -577,6 +577,155 @@ func (me *TioneService) DescribeNotebooks(ctx context.Context, request *tionev20
 	return
 }
 
+// CreateExport creates a log export task and returns its export id. The API
+// is asynchronous; the caller waits for the export status to reach a terminal
+// state via WaitTioneExportResult.
+func (me *TioneService) CreateExport(ctx context.Context, request *tionev20211111.CreateExportRequest) (exportId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tionev20211111.CreateExportResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().CreateExport(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create tione export failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create tione export failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.ExportId == nil || *response.Response.ExportId == "" {
+		err = fmt.Errorf("api %s returns empty export id", request.GetAction())
+		return
+	}
+
+	exportId = *response.Response.ExportId
+
+	return
+}
+
+// DescribeExport returns the export task identified by the request. The API
+// is a single-item query, so a response without an export id is the
+// structural "not found" signal (fwHelper.ErrNotFound).
+func (me *TioneService) DescribeExport(ctx context.Context, request *tionev20211111.DescribeExportRequest) (export *tionev20211111.DescribeExportResponseParams, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tionev20211111.DescribeExportResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().DescribeExport(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe tione export failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s describe tione export failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.ExportId == nil || *response.Response.ExportId == "" {
+		return nil, fwHelper.ErrNotFound
+	}
+
+	export = response.Response
+
+	return
+}
+
+// DeleteExport deletes a log export task (synchronous API).
+func (me *TioneService) DeleteExport(ctx context.Context, request *tionev20211111.DeleteExportRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().DeleteExport(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete tione export failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete tione export failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// WaitTioneExportResult polls DescribeExport until the export task reaches a
+// terminal status ("Completed" on success, "Failed"/"Expired" on failure).
+// The export API is asynchronous without a task id, so the export id itself
+// is the polling key.
+func (me *TioneService) WaitTioneExportResult(ctx context.Context, exportId, tiProjectId string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tionev20211111.NewDescribeExportRequest()
+	)
+	request.ExportId = fwHelper.String(exportId)
+	if tiProjectId != "" {
+		request.TiProjectId = fwHelper.String(tiProjectId)
+	}
+
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTioneV20211111Client().DescribeExport(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe tione export failed, Response is nil."))
+		}
+
+		switch fwHelper.StringOrEmpty(response.Response.Status) {
+		case "Completed":
+			return nil
+		case "Failed", "Expired":
+			return resource.NonRetryableError(fmt.Errorf("tione export %s failed with status %s", exportId, fwHelper.StringOrEmpty(response.Response.Status)))
+		default:
+			return resource.RetryableError(fmt.Errorf("tione export %s status is %s, waiting for Completed", exportId, fwHelper.StringOrEmpty(response.Response.Status)))
+		}
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, export[%s], reason[%s]\n", logId, request.GetAction(), exportId, err.Error())
+	}
+
+	return
+}
+
 // DescribeLogs returns the log list. When the caller sets a positive Limit the
 // query is user-driven paging: one request is sent with the caller's
 // Offset/Limit and only that page is returned. Otherwise the method pages

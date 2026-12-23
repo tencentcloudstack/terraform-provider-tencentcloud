@@ -2114,6 +2114,7 @@ tencentcloud_tione_logs
 
 Resource
 tencentcloud_tione_model_service
+tencentcloud_tione_export
 
 TencentDB for DBbrain(dbbrain)
 Data Source

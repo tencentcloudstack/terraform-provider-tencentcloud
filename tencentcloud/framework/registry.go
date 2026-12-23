@@ -97,6 +97,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_tdmysql_user_privilege_config":        tdmysql.NewTdmysqlUserPrivilegeConfigResource,
 	"tencentcloud_kubernetes_image_cache":               tke.NewKubernetesImageCacheResource,
 	"tencentcloud_tione_model_service":                  tione.NewTioneModelServiceResource,
+	"tencentcloud_tione_export":                         tione.NewTioneExportResource,
 	"tencentcloud_tokenhub_api_key":                     tokenhub.NewTokenhubApiKeyResource,
 	"tencentcloud_waf_block_page":                       waf.NewWafBlockPageResource,
 	"tencentcloud_waf_response_page":                    waf.NewWafResponsePageResource,
