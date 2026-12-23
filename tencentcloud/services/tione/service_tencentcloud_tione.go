@@ -791,6 +791,63 @@ func (me *TioneService) DescribeLogs(ctx context.Context, request *tionev2021111
 	return
 }
 
+// DescribeBillingResourceGroup returns the node list of a billing resource
+// group. The method pages internally with the fixed page size 100 and returns
+// the full set plus the resource group management type from the last response;
+// the total count stays an implementation detail of the paging loop.
+func (me *TioneService) DescribeBillingResourceGroup(ctx context.Context, request *tionev20211111.DescribeBillingResourceGroupRequest) (instanceSet []*tionev20211111.Instance, resourceGroupSWType *string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tionev20211111.DescribeBillingResourceGroupResponse
+		offset   = uint64(0)
+		limit    = uint64(100)
+	)
+
+	instanceSet = make([]*tionev20211111.Instance, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTioneV20211111Client().DescribeBillingResourceGroup(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe billing resource group failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe billing resource group failed, reason:%+v", logId, errRet)
+			return nil, nil, errRet
+		}
+
+		if len(response.Response.InstanceSet) < 1 {
+			break
+		}
+
+		instanceSet = append(instanceSet, response.Response.InstanceSet...)
+
+		if uint64(len(response.Response.InstanceSet)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
+	resourceGroupSWType = response.Response.ResourceGroupSWType
+
+	return
+}
+
 // DescribeEvents returns the full event list. The request carries
 // Offset/Limit, so the pagination loop is built into this method: a
 // unique-filter query terminates after the first round, a data-source query

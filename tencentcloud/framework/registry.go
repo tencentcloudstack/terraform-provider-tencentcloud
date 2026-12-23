@@ -107,6 +107,7 @@ var resourcesMap = map[string]func() resource.Resource{
 var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_cetcd_available_versions":                        cetcd.NewCetcdAvailableVersionsDataSource,
 	"tencentcloud_cetcd_quota":                                     cetcd.NewCetcdQuotaDataSource,
+	"tencentcloud_cetcd_rpc_method_list":                           cetcd.NewCetcdRpcMethodListDataSource,
 	"tencentcloud_csip_check_view_risks":                           csip.NewCsipCheckViewRisksDataSource,
 	"tencentcloud_config_list_aggregate_compliance_packs":          config.NewConfigListAggregateCompliancePacksDataSource,
 	"tencentcloud_config_aggregate_config_rule_evaluation_results": config.NewConfigAggregateConfigRuleEvaluationResultsDataSource,
@@ -122,11 +123,13 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_tdmysql_specs":                                   tdmysql.NewTdmysqlSpecsDataSource,
 	"tencentcloud_ags_sandbox_instances":                           ags.NewAgsSandboxInstancesDataSource,
 	"tencentcloud_cetcd_regions":                                   cetcd.NewCetcdRegionsDataSource,
+	"tencentcloud_cetcd_instances":                                 cetcd.NewCetcdInstancesDataSource,
 	"tencentcloud_tione_images":                                    tione.NewTioneImagesDataSource,
 	"tencentcloud_tione_training_tasks":                            tione.NewTioneTrainingTasksDataSource,
 	"tencentcloud_tione_notebooks":                                 tione.NewTioneNotebooksDataSource,
 	"tencentcloud_tione_events":                                    tione.NewTioneEventsDataSource,
 	"tencentcloud_tione_logs":                                      tione.NewTioneLogsDataSource,
+	"tencentcloud_tione_billing_resource_group":                    tione.NewTioneBillingResourceGroupDataSource,
 	"tencentcloud_waf_custom_page_rule":                            waf.NewWafCustomPageRuleDataSource,
 }
 
@@ -139,6 +142,7 @@ var functionsMap = map[string]func() function.Function{}
 // ephemeralResourcesMap maps every framework ephemeral resource type name to its
 // factory.
 var ephemeralResourcesMap = map[string]func() ephemeral.EphemeralResource{
+	"tencentcloud_cetcd_credential":   cetcd.NewCetcdCredentialEphemeralResource,
 	"tencentcloud_ssm_secret_version": ssm.NewSsmSecretVersionEphemeralResource,
 }
 
