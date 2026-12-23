@@ -2110,11 +2110,13 @@ Data Source
 tencentcloud_tione_images
 tencentcloud_tione_training_tasks
 tencentcloud_tione_notebooks
+tencentcloud_tione_events
 tencentcloud_tione_logs
 tencentcloud_tione_billing_resource_group_attached_workspaces
 
 Resource
 tencentcloud_tione_model_service
+tencentcloud_tione_export
 
 TencentDB for DBbrain(dbbrain)
 Data Source
@@ -2959,6 +2961,7 @@ tencentcloud_config_aggregator
 tencentcloud_config_aggregate_compliance_pack
 tencentcloud_config_alarm_policy
 tencentcloud_config_rule
+tencentcloud_config_aggregate_config_rule
 
 GS
 Data Source
