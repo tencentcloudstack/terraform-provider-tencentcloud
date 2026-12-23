@@ -264,6 +264,7 @@ tencentcloud_ckafka_consumer_group
 tencentcloud_ckafka_consumer_group_modify_offset
 tencentcloud_ckafka_datahub_task
 tencentcloud_ckafka_route
+tencentcloud_ckafka_system_maintenance_time_config
 
 Cloud Access Management(CAM)
 Data Source
