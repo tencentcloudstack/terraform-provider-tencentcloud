@@ -109,6 +109,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_cetcd_quota":                            cetcd.NewCetcdQuotaDataSource,
 	"tencentcloud_csip_check_view_risks":                  csip.NewCsipCheckViewRisksDataSource,
 	"tencentcloud_config_list_aggregate_compliance_packs": config.NewConfigListAggregateCompliancePacksDataSource,
+	"tencentcloud_config_aggregate_config_rules":          config.NewConfigAggregateConfigRulesDataSource,
 	"tencentcloud_cos_vector_buckets":                     cos.NewCosVectorBucketsDataSource,
 	"tencentcloud_cos_vector_indexes":                     cos.NewCosVectorIndexesDataSource,
 	"tencentcloud_monitor_ext_metric":                     monitor.NewMonitorExtMetricDataSource,
