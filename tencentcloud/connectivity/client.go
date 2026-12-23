@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/credentials"
 	"github.com/aws/aws-sdk-go/aws/endpoints"
+	"github.com/aws/aws-sdk-go/aws/request"
 	"github.com/aws/aws-sdk-go/aws/session"
 	"github.com/aws/aws-sdk-go/service/s3"
 	captchaintl "github.com/tencentcloud/tencentcloud-sdk-go-intl-en/tencentcloud/captcha/v20190722"
@@ -23,6 +24,8 @@ import (
 	privatednsIntl "github.com/tencentcloud/tencentcloud-sdk-go-intl-en/tencentcloud/privatedns/v20201028"
 	advisorv20200721 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/advisor/v20200721"
 	v20200721 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/advisor/v20200721"
+	agsv20250920 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ags/v20250920"
+	albv20251030 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
 	antiddos "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos/v20200309"
 	antiddosv20250903 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos/v20250903"
 	api "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/api/v20201106"
@@ -42,6 +45,7 @@ import (
 	cdwch "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwch/v20200915"
 	cdwdoris "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwdoris/v20211228"
 	cdwpg "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwpg/v20201230"
+	cetcd "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd/v20220325"
 	cfs "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cfs/v20190719"
 	cfw "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cfw/v20190904"
 	chdfs "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/chdfs/v20201112"
@@ -59,6 +63,7 @@ import (
 	cwp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cwp/v20180228"
 	cynosdb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cynosdb/v20190107"
 	dasb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dasb/v20191018"
+	databuddyv20260715 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/databuddy/v20260715"
 	dayu "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dayu/v20180709"
 	dbbrain "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dbbrain/v20210527"
 	dbdcv20201029 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dbdc/v20201029"
@@ -77,10 +82,12 @@ import (
 	gsv20191118 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/gs/v20191118"
 	gwlb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/gwlb/v20240906"
 	igtmv20231024 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/igtm/v20231024"
+	ioav20220601 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ioa/v20220601"
 	keewidbv20220308 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/keewidb/v20220308"
 	kms "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/kms/v20190118"
 	lighthouse "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/lighthouse/v20200324"
 	css "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/live/v20180801"
+	makers "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/makers/v20261113"
 	mariadb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/mariadb/v20170312"
 	mongodb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/mongodb/v20190725"
 	monitor "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/monitor/v20180724"
@@ -110,11 +117,14 @@ import (
 	tcss "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tcss/v20201101"
 	tdcpg "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tdcpg/v20211118"
 	tdmq "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tdmq/v20200217"
+	tdmysqlv20211122 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tdmysql/v20211122"
 	tem "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tem/v20210701"
 	teo "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/teo/v20220901"
 	thpc "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/thpc/v20230321"
+	tionev20211111 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tione/v20211111"
 	tkev20180525 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke/v20180525"
 	tkev20220501 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke/v20220501"
+	tokenhubv20260322 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tokenhub/v20260322"
 	trocket "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/trocket/v20230308"
 	tse "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tse/v20201207"
 	tsf "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tsf/v20180326"
@@ -147,6 +157,7 @@ type TencentCloudClient struct {
 
 	cosConn               *s3.S3
 	tencentCosConn        *cos.Client
+	tencentCosVectorConn  *cos.Client
 	mysqlConn             *cdb.Client
 	redisConn             *redis.Client
 	asConn                *as.Client
@@ -160,6 +171,7 @@ type TencentCloudClient struct {
 	dcConn                *dc.Client
 	tagConn               *tag.Client
 	mongodbConn           *mongodb.Client
+	makersConn            *makers.Client
 	tkev20180525Conn      *tkev20180525.Client
 	tdmqConn              *tdmq.Client
 	tcrConn               *tcr.Client
@@ -184,6 +196,7 @@ type TencentCloudClient struct {
 	sslCertificateConn    *sslCertificate.Client
 	kmsConn               *kms.Client
 	ssmConn               *ssm.Client
+	agsConn               *agsv20250920.Client
 	apiConn               *api.Client
 	emrConn               *emr.Client
 	clsConn               *cls.Client
@@ -227,6 +240,8 @@ type TencentCloudClient struct {
 	captchaConn           *captchaintl.Client
 	wedataConn            *wedata.Client
 	wedatav20250806Conn   *wedatav20250806.Client
+	cetcdv20220325Conn    *cetcd.Client
+	albv20251030Conn      *albv20251030.Client
 	wafConn               *waf.Client
 	cfwConn               *cfw.Client
 	oceanusConn           *oceanus.Client
@@ -238,11 +253,13 @@ type TencentCloudClient struct {
 	regionConn            *region.Client
 	//internal version: replace client begin, please do not modify this annotation and refrain from inserting any code between the beginning and end lines of the annotation.
 	//internal version: replace client end, please do not modify this annotation and refrain from inserting any code between the beginning and end lines of the annotation.
-	tkev20220501Conn  *tkev20220501.Client
-	cdcConn           *cdc.Client
-	cdwdorisConn      *cdwdoris.Client
-	controlcenterConn *controlcenter.Client
-	thpcConn          *thpc.Client
+	tkev20220501Conn      *tkev20220501.Client
+	cdcConn               *cdc.Client
+	cdwdorisConn          *cdwdoris.Client
+	controlcenterConn     *controlcenter.Client
+	thpcConn              *thpc.Client
+	tionev20211111Conn    *tionev20211111.Client
+	tokenhubv20260322Conn *tokenhubv20260322.Client
 	//omit nil client
 	omitNilConn                 *common.Client
 	emrv20190103Conn            *emr.Client
@@ -268,6 +285,7 @@ type TencentCloudClient struct {
 	billingv20180709Conn        *billing.Client
 	bdrcv20260330Conn           *bdrcv20260330.Client
 	igtmv20231024Conn           *igtmv20231024.Client
+	ioaV20220601Conn            *ioav20220601.Client
 	ga2v20250115Conn            *ga2v20250115.Client
 	gsv20191118Conn             *gsv20191118.Client
 	keewidbv20220308Conn        *keewidbv20220308.Client
@@ -276,6 +294,8 @@ type TencentCloudClient struct {
 	dbdcv20201029Conn           *dbdcv20201029.Client
 	vcubev20220410Conn          *vcubev20220410.Client
 	advisorv20200721Conn        *advisorv20200721.Client
+	tdmysqlv20211122Conn        *tdmysqlv20211122.Client
+	databuddyv20260715Conn      *databuddyv20260715.Client
 }
 
 // NewClientProfile returns a new ClientProfile
@@ -348,6 +368,13 @@ func (me *TencentCloudClient) UseCosClient() *s3.S3 {
 		Region:           aws.String(me.Region),
 		EndpointResolver: endpoints.ResolverFunc(resolver),
 	}))
+	// Mark every COS request with the provider identity, e.g. "Terraform-1.83.41".
+	// aws-sdk-go has no UserAgent field; the official extension point is a Build
+	// handler and AddToUserAgent appends to the default SDK user agent.
+	userAgent := fmt.Sprintf("Terraform-%s", GetReqClientVersion())
+	sess.Handlers.Build.PushBack(func(r *request.Request) {
+		request.AddToUserAgent(r, userAgent)
+	})
 
 	return s3.New(sess)
 }
@@ -371,6 +398,11 @@ func (me *TencentCloudClient) UseCosCdcClient(cdcId string) *s3.S3 {
 		Region:           aws.String(me.Region),
 		EndpointResolver: endpoints.ResolverFunc(resolver),
 	}))
+	// Mark every COS request with the provider identity, e.g. "Terraform-1.83.41".
+	userAgent := fmt.Sprintf("Terraform-%s", GetReqClientVersion())
+	sess.Handlers.Build.PushBack(func(r *request.Request) {
+		request.AddToUserAgent(r, userAgent)
+	})
 
 	return s3.New(sess)
 }
@@ -415,6 +447,8 @@ func (me *TencentCloudClient) UseTencentCosClient(bucket string, clientTimeout .
 			SessionToken: me.Credential.Token,
 		},
 	})
+	// Mark every COS request with the provider identity, e.g. "Terraform-1.83.41".
+	me.tencentCosConn.UserAgent = fmt.Sprintf("Terraform-%s", GetReqClientVersion())
 
 	return me.tencentCosConn
 }
@@ -440,8 +474,41 @@ func (me *TencentCloudClient) UseTencentCosCdcClient(bucket string, cdcId string
 			SessionToken: me.Credential.Token,
 		},
 	})
+	// Mark every COS request with the provider identity, e.g. "Terraform-1.83.41".
+	me.tencentCosConn.UserAgent = fmt.Sprintf("Terraform-%s", GetReqClientVersion())
 
 	return me.tencentCosConn
+}
+
+// UseTencentCosVectorClient returns the tencent cloud own cos client wired to
+// the vector bucket service endpoint (vectors.<region>.coslake.com), used by
+// the Vector API family (Create/Get/DeleteVectorBucket, ...).
+func (me *TencentCloudClient) UseTencentCosVectorClient() *cos.Client {
+	if me.tencentCosVectorConn != nil {
+		return me.tencentCosVectorConn
+	}
+
+	u, err := cos.NewVectorURL(me.Region, true)
+	if err != nil {
+		log.Printf("[CRITAL] build cos vector client url failed, region:[%s], reason:[%s]\n", me.Region, err.Error())
+	}
+
+	baseUrl := &cos.BaseURL{
+		VectorURL: u,
+	}
+
+	me.tencentCosVectorConn = cos.NewClient(baseUrl, &http.Client{
+		Timeout: 100 * time.Second,
+		Transport: &cos.AuthorizationTransport{
+			SecretID:     me.Credential.SecretId,
+			SecretKey:    me.Credential.SecretKey,
+			SessionToken: me.Credential.Token,
+		},
+	})
+	// Mark every COS request with the provider identity, e.g. "Terraform-1.83.41".
+	me.tencentCosVectorConn.UserAgent = fmt.Sprintf("Terraform-%s", GetReqClientVersion())
+
+	return me.tencentCosVectorConn
 }
 
 // UseMysqlClient returns mysql(cdb) client for service
@@ -595,6 +662,18 @@ func (me *TencentCloudClient) UseMongodbClient(iacExtInfo ...IacExtInfo) *mongod
 	me.mongodbConn.WithHttpTransport(&logRoundTripper)
 
 	return me.mongodbConn
+}
+
+// UseMakersClient returns makers client for service
+func (me *TencentCloudClient) UseMakersClient() *makers.Client {
+	if me.makersConn != nil {
+		return me.makersConn
+	}
+
+	cpf := me.NewClientProfile(300)
+	me.makersConn, _ = makers.NewClient(me.Credential, me.Region, cpf)
+
+	return me.makersConn
 }
 
 // UseClbClient returns clb client for service
@@ -1117,6 +1196,19 @@ func (me *TencentCloudClient) UseSsmClient() *ssm.Client {
 	me.ssmConn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.ssmConn
+}
+
+// UseAgsClient returns AGS client for service
+func (me *TencentCloudClient) UseAgsClient() *agsv20250920.Client {
+	if me.agsConn != nil {
+		return me.agsConn
+	}
+
+	cpf := me.NewClientProfile(300)
+	me.agsConn, _ = agsv20250920.NewClient(me.Credential, me.Region, cpf)
+	me.agsConn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.agsConn
 }
 
 // UseApiClient return API client for service
@@ -1752,6 +1844,30 @@ func (me *TencentCloudClient) UseWedataV20250806Client() *wedatav20250806.Client
 	return me.wedatav20250806Conn
 }
 
+// UseCetcdV20220325Client return CETCD client for service
+func (me *TencentCloudClient) UseCetcdV20220325Client() *cetcd.Client {
+	if me.cetcdv20220325Conn != nil {
+		return me.cetcdv20220325Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.cetcdv20220325Conn, _ = cetcd.NewClient(me.Credential, me.Region, cpf)
+	me.cetcdv20220325Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.cetcdv20220325Conn
+}
+
+// UseAlbV20251030Client return ALB client for service
+func (me *TencentCloudClient) UseAlbV20251030Client() *albv20251030.Client {
+	if me.albv20251030Conn != nil {
+		return me.albv20251030Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.albv20251030Conn, _ = albv20251030.NewClient(me.Credential, me.Region, cpf)
+	me.albv20251030Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.albv20251030Conn
+}
+
 func (me *TencentCloudClient) UseWafClient(iacExtInfo ...IacExtInfo) *waf.Client {
 	var logRoundTripper LogRoundTripper
 	if len(iacExtInfo) != 0 {
@@ -2288,6 +2404,18 @@ func (me *TencentCloudClient) UseIgtmV20231024Client() *igtmv20231024.Client {
 	return me.igtmv20231024Conn
 }
 
+// UseIoaV20220601Client return IOA client for service
+func (me *TencentCloudClient) UseIoaV20220601Client() *ioav20220601.Client {
+	if me.ioaV20220601Conn != nil {
+		return me.ioaV20220601Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.ioaV20220601Conn, _ = ioav20220601.NewClient(me.Credential, me.Region, cpf)
+	me.ioaV20220601Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.ioaV20220601Conn
+}
+
 // UseGa2V20250115Client return GA2 (Global Accelerator 2) client for service
 func (me *TencentCloudClient) UseGa2V20250115Client() *ga2v20250115.Client {
 	if me.ga2v20250115Conn != nil {
@@ -2382,4 +2510,52 @@ func (me *TencentCloudClient) UseDbdcV20201029Client() *dbdcv20201029.Client {
 	me.dbdcv20201029Conn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.dbdcv20201029Conn
+}
+
+// UseTdmysqlV20211122Client return TDSQL-C for MySQL client for service
+func (me *TencentCloudClient) UseTdmysqlV20211122Client() *tdmysqlv20211122.Client {
+	if me.tdmysqlv20211122Conn != nil {
+		return me.tdmysqlv20211122Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.tdmysqlv20211122Conn, _ = tdmysqlv20211122.NewClient(me.Credential, me.Region, cpf)
+	me.tdmysqlv20211122Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.tdmysqlv20211122Conn
+}
+
+// UseDatabuddyV20260715Client return DataBuddy client for service
+func (me *TencentCloudClient) UseDatabuddyV20260715Client() *databuddyv20260715.Client {
+	if me.databuddyv20260715Conn != nil {
+		return me.databuddyv20260715Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.databuddyv20260715Conn, _ = databuddyv20260715.NewClient(me.Credential, me.Region, cpf)
+	me.databuddyv20260715Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.databuddyv20260715Conn
+}
+
+// UseTokenhubV20260322Client return TokenHub client for service
+func (me *TencentCloudClient) UseTokenhubV20260322Client() *tokenhubv20260322.Client {
+	if me.tokenhubv20260322Conn != nil {
+		return me.tokenhubv20260322Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.tokenhubv20260322Conn, _ = tokenhubv20260322.NewClient(me.Credential, me.Region, cpf)
+	me.tokenhubv20260322Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.tokenhubv20260322Conn
+}
+
+// UseTioneV20211111Client return TIONE client for service
+func (me *TencentCloudClient) UseTioneV20211111Client() *tionev20211111.Client {
+	if me.tionev20211111Conn != nil {
+		return me.tionev20211111Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.tionev20211111Conn, _ = tionev20211111.NewClient(me.Credential, me.Region, cpf)
+	me.tionev20211111Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.tionev20211111Conn
 }

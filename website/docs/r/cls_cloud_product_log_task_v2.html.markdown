@@ -105,8 +105,46 @@ The following arguments are supported:
 * `logset_id` - (Optional, String, ForceNew) Log set ID. Obtain it via the DescribeLogsets API.
 * `logset_name` - (Optional, String, ForceNew) Log set name, required when `logset_id` is not specified. If the log set does not exist, it will be created automatically.
 * `tags` - (Optional, Map) Tag description list. Up to 10 tag key-value pairs are supported, and each tag key can only be bound to the same resource once. Tags are bound to the associated log topic.
+* `topic_config` - (Optional, List, ForceNew) Log topic information. When creating a cloud product log task with `topic_name` specified, a log topic with these attributes will be created.
 * `topic_id` - (Optional, String, ForceNew) Log topic ID. Obtain it via the DescribeTopics API.
 * `topic_name` - (Optional, String, ForceNew) Log topic name, required when `topic_id` is not specified. If the log topic does not exist, it will be created automatically.
+
+The `anonymous_access` object of `extends` supports the following:
+
+* `conditions` - (Optional, List) Condition list.
+* `operations` - (Optional, List) Operation list, supporting trackLog (JS/HTTP upload log) and realtimeProducer (kafka protocol upload log).
+
+The `conditions` object of `anonymous_access` supports the following:
+
+* `attributes` - (Optional, String) Condition attribute, currently only VpcID is supported.
+* `condition_value` - (Optional, String) The value of the corresponding conditional attribute.
+* `rule` - (Optional, Int) Conditional rule, `1`: equal, `2`: not equal.
+
+The `custom_kms_info` object of `topic_config` supports the following:
+
+* `kms_key_id` - (Optional, String) KMS key ID.
+* `kms_region` - (Optional, String) KMS region. Refer to Tencent Cloud KMS documentation for supported regions. Format: `ap-guangzhou`.
+
+The `extends` object of `topic_config` supports the following:
+
+* `anonymous_access` - (Optional, List) Log topic authentication free configuration information. Note: this field may return null, indicating that no valid value can be obtained.
+
+The `topic_config` object supports the following:
+
+* `auto_split` - (Optional, Bool) Whether to enable automatic split. Default value: `true`.
+* `billing_mode` - (Optional, Int) Billing mode. Valid values: `0` (pay by usage), `1` (pay by original log volume, currently only available for a small number of customers).
+* `custom_kms_info` - (Optional, List) User-defined KMS key information. If empty, the default key (alias `KMS-CLS`) is used. Only valid when `encryption` is `1`.
+* `describes` - (Optional, String) Log topic description.
+* `encryption` - (Optional, Int) Encryption-related parameters. Supported for encryption-enabled regions and allowlisted users; cannot be passed in other scenarios. Valid values: `0` (no encryption), `1` (kms-cls cloud product key encryption). Default value: `0`.
+* `extends` - (Optional, List) Topic extension information.
+* `hot_period` - (Optional, Int) `0`: turn off log settling. Non-`0`: the number of days of standard storage after enabling log settling. `hot_period` must be greater than or equal to 7 and less than `period`. Only effective when `storage_type` is `hot`. Not supported for metric topics.
+* `is_source_from` - (Optional, Bool) Whether to record the public network source IP and the server receiving time.
+* `is_web_tracking` - (Optional, Bool) Free authentication switch. `false`: closed; `true`: enabled. Default value: `false`. When enabled, anonymous access to the log topic will be supported for specified operations.
+* `max_split_partitions` - (Optional, Int) Maximum number of partitions allowed for the topic if automatic split is enabled. Default value: `50`.
+* `partition_count` - (Optional, Int) Number of log topic partitions. Default: 1, maximum: 10.
+* `period` - (Optional, Int) Retention period, unit: days. Log topic (standard storage): 1 to 3600 days, value `3640` means permanent retention. Log topic (infrequent storage): 7 to 3600 days, value `3640` means permanent retention. Metric topic: 1 to 3600 days, value `3640` means permanent retention.
+* `storage_type` - (Optional, String) Log topic storage type. Valid values: `hot` (standard storage), `cold` (infrequent storage). Default value: `hot`. Not supported for metric topics.
+* `topic_id` - (Optional, String) Custom topic ID, format: `custom-part-appid`. If not specified, an ID will be generated automatically. The custom part supports lowercase letters, digits and `-`, must not start or end with `-`, and is 3 to 40 characters long. The user APPID should be appended at the end with `-`, which can be queried at https://console.cloud.tencent.com/developer. If specified, it must be unique across all regions.
 
 ## Attributes Reference
 

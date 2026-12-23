@@ -3,16 +3,13 @@ package cloudaudit
 import (
 	"context"
 	"fmt"
-	"log"
-	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/fw"
-	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/helper"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 
 	audit "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cloudaudit/v20190319"
 )
@@ -33,6 +30,7 @@ type CloudauditAuditDataSource struct {
 
 // CloudauditAuditDataSourceModel maps the schema attributes.
 type CloudauditAuditDataSourceModel struct {
+	Id                 types.String `tfsdk:"id"`
 	AuditName          types.String `tfsdk:"audit_name"`
 	IsEnableCmqNotify  types.Int64  `tfsdk:"is_enable_cmq_notify"`
 	ReadWriteAttribute types.Int64  `tfsdk:"read_write_attribute"`
@@ -56,6 +54,10 @@ func (d *CloudauditAuditDataSource) Schema(_ context.Context, _ datasource.Schem
 	resp.Schema = schema.Schema{
 		Description: "Use this data source to query detailed information of a CloudAudit audit track set.",
 		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:    true,
+				Description: "ID of the data source, a random token.",
+			},
 			// ---- Query input ----
 			"audit_name": schema.StringAttribute{
 				Required:    true,
@@ -139,22 +141,21 @@ func (d *CloudauditAuditDataSource) Read(ctx context.Context, req datasource.Rea
 		return
 	}
 
-	logId := tccommon.GetLogId(ctx)
 	request := audit.NewDescribeAuditRequest()
-	request.AuditName = helper.String(auditName)
+	request.AuditName = fwHelper.StringPointerFromValue(config.AuditName)
 
-	client := d.Client().UseAuditClient()
-	response, err := client.DescribeAuditWithContext(ctx, request)
+	service := NewAuditService(d.Client())
+
+	response, err := service.DescribeAudit(ctx, request)
 	if err != nil {
-		if strings.Contains(err.Error(), "ResourceNotFound.AuditNotExist") {
-			resp.Diagnostics.AddError(
-				"CloudAudit audit not found",
-				fmt.Sprintf("Audit track set %q not found: %v", auditName, err),
-			)
+		if fwHelper.IsSDKErrorCode(err, "ResourceNotFound.AuditNotExist") {
+			// A missing audit track set is returned as an empty result instead
+			// of failing the query.
+			config.Id = types.StringValue(fwHelper.BuildToken())
+
+			resp.Diagnostics.Append(resp.State.Set(ctx, &config)...)
 			return
 		}
-		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
-			logId, request.GetAction(), request.ToJsonString(), err.Error())
 		resp.Diagnostics.AddError(
 			"Error reading CloudAudit audit",
 			fmt.Sprintf("DescribeAudit failed: %v", err),
@@ -193,6 +194,9 @@ func (d *CloudauditAuditDataSource) Read(ctx context.Context, req datasource.Rea
 	config.CosBucketName = types.StringPointerValue(response.Response.CosBucketName)
 	config.CmqRegion = types.StringPointerValue(response.Response.CmqRegion)
 	config.LogFilePrefix = types.StringPointerValue(response.Response.LogFilePrefix)
+
+	// The state id is a random token.
+	config.Id = types.StringValue(fwHelper.BuildToken())
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &config)...)
 }

@@ -1323,6 +1323,8 @@ func resourceTencentCloudCosBucketUpdate(d *schema.ResourceData, meta interface{
 				return err
 			}
 		}
+
+		time.Sleep(10 * time.Second)
 	}
 
 	if d.HasChange("intelligent_tiering_archiving_rule_list") {
@@ -1501,6 +1503,7 @@ func resourceTencentCloudCosBucketUpdate(d *schema.ResourceData, meta interface{
 			return err
 		}
 
+		time.Sleep(10 * time.Second)
 	}
 
 	if d.HasChange("website") {
@@ -1545,7 +1548,6 @@ func resourceTencentCloudCosBucketUpdate(d *schema.ResourceData, meta interface{
 	if d.HasChange("tags") {
 		bucket := d.Id()
 
-		cosService := CosService{client: meta.(tccommon.ProviderMeta).GetAPIV3Conn()}
 		if err := cosService.SetBucketTags(ctx, bucket, helper.GetTags(d, "tags"), cdcId); err != nil {
 			return err
 		}

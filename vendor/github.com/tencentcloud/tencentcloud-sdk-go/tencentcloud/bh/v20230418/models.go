@@ -578,6 +578,228 @@ type AppAsset struct {
 	SubmitValue *string `json:"SubmitValue,omitnil,omitempty" name:"SubmitValue"`
 }
 
+// Predefined struct for user
+type ApproveTicketRequestParams struct {
+	// 工单唯一id，数据库索引id
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// 2-审批通过，4-审批驳回
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// 审批意见
+	ApproveDesc *string `json:"ApproveDesc,omitnil,omitempty" name:"ApproveDesc"`
+
+	// 申请时间戳，单位微妙
+	ApplyTimeVersion *int64 `json:"ApplyTimeVersion,omitnil,omitempty" name:"ApplyTimeVersion"`
+
+	// 审批权限工单时，设置的有效期开始时间，默认为当前时间
+	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
+
+	// 审批权限工单时，设置的有效期的结束时间，默认有限期为1天
+	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
+
+	// 是否开启磁盘映射
+	AllowDiskRedirect *bool `json:"AllowDiskRedirect,omitnil,omitempty" name:"AllowDiskRedirect"`
+
+	// 是否开启剪贴板文件上行
+	AllowClipFileUp *bool `json:"AllowClipFileUp,omitnil,omitempty" name:"AllowClipFileUp"`
+
+	// 是否开启剪贴板文件下行
+	AllowClipFileDown *bool `json:"AllowClipFileDown,omitnil,omitempty" name:"AllowClipFileDown"`
+
+	// 是否开启剪贴板文本（含图片）上行
+	AllowClipTextUp *bool `json:"AllowClipTextUp,omitnil,omitempty" name:"AllowClipTextUp"`
+
+	// 是否开启剪贴板文本（含图片）下行
+	AllowClipTextDown *bool `json:"AllowClipTextDown,omitnil,omitempty" name:"AllowClipTextDown"`
+
+	// 是否开启 SFTP 文件上传
+	AllowFileUp *bool `json:"AllowFileUp,omitnil,omitempty" name:"AllowFileUp"`
+
+	// 文件传输上传大小限制（预留参数，目前暂未使用）
+	MaxFileUpSize *uint64 `json:"MaxFileUpSize,omitnil,omitempty" name:"MaxFileUpSize"`
+
+	// 是否开启 SFTP 文件下载
+	AllowFileDown *bool `json:"AllowFileDown,omitnil,omitempty" name:"AllowFileDown"`
+
+	// 文件传输下载大小限制（预留参数，目前暂未使用）
+	MaxFileDownSize *uint64 `json:"MaxFileDownSize,omitnil,omitempty" name:"MaxFileDownSize"`
+
+	// 是否开启rdp磁盘映射文件上传
+	AllowDiskFileUp *bool `json:"AllowDiskFileUp,omitnil,omitempty" name:"AllowDiskFileUp"`
+
+	// 是否开启rdp磁盘映射文件下载
+	AllowDiskFileDown *bool `json:"AllowDiskFileDown,omitnil,omitempty" name:"AllowDiskFileDown"`
+
+	// 是否开启rz sz文件上传
+	AllowShellFileUp *bool `json:"AllowShellFileUp,omitnil,omitempty" name:"AllowShellFileUp"`
+
+	// 是否开启rz sz文件下载
+	AllowShellFileDown *bool `json:"AllowShellFileDown,omitnil,omitempty" name:"AllowShellFileDown"`
+
+	// 是否开启 SFTP 文件删除
+	AllowFileDel *bool `json:"AllowFileDel,omitnil,omitempty" name:"AllowFileDel"`
+
+	// 是否允许使用访问串，默认允许
+	AllowAccessCredential *bool `json:"AllowAccessCredential,omitnil,omitempty" name:"AllowAccessCredential"`
+
+	// 关联的高危命令模板ID
+	CmdTemplateIdSet []*uint64 `json:"CmdTemplateIdSet,omitnil,omitempty" name:"CmdTemplateIdSet"`
+
+	// 关联高危DB模板ID
+	ACTemplateIdSet []*string `json:"ACTemplateIdSet,omitnil,omitempty" name:"ACTemplateIdSet"`
+
+	// 部门id
+	DepartmentId *string `json:"DepartmentId,omitnil,omitempty" name:"DepartmentId"`
+
+	// 是否允许键盘记录
+	AllowKeyboardLogger *bool `json:"AllowKeyboardLogger,omitnil,omitempty" name:"AllowKeyboardLogger"`
+}
+
+type ApproveTicketRequest struct {
+	*tchttp.BaseRequest
+	
+	// 工单唯一id，数据库索引id
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// 2-审批通过，4-审批驳回
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// 审批意见
+	ApproveDesc *string `json:"ApproveDesc,omitnil,omitempty" name:"ApproveDesc"`
+
+	// 申请时间戳，单位微妙
+	ApplyTimeVersion *int64 `json:"ApplyTimeVersion,omitnil,omitempty" name:"ApplyTimeVersion"`
+
+	// 审批权限工单时，设置的有效期开始时间，默认为当前时间
+	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
+
+	// 审批权限工单时，设置的有效期的结束时间，默认有限期为1天
+	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
+
+	// 是否开启磁盘映射
+	AllowDiskRedirect *bool `json:"AllowDiskRedirect,omitnil,omitempty" name:"AllowDiskRedirect"`
+
+	// 是否开启剪贴板文件上行
+	AllowClipFileUp *bool `json:"AllowClipFileUp,omitnil,omitempty" name:"AllowClipFileUp"`
+
+	// 是否开启剪贴板文件下行
+	AllowClipFileDown *bool `json:"AllowClipFileDown,omitnil,omitempty" name:"AllowClipFileDown"`
+
+	// 是否开启剪贴板文本（含图片）上行
+	AllowClipTextUp *bool `json:"AllowClipTextUp,omitnil,omitempty" name:"AllowClipTextUp"`
+
+	// 是否开启剪贴板文本（含图片）下行
+	AllowClipTextDown *bool `json:"AllowClipTextDown,omitnil,omitempty" name:"AllowClipTextDown"`
+
+	// 是否开启 SFTP 文件上传
+	AllowFileUp *bool `json:"AllowFileUp,omitnil,omitempty" name:"AllowFileUp"`
+
+	// 文件传输上传大小限制（预留参数，目前暂未使用）
+	MaxFileUpSize *uint64 `json:"MaxFileUpSize,omitnil,omitempty" name:"MaxFileUpSize"`
+
+	// 是否开启 SFTP 文件下载
+	AllowFileDown *bool `json:"AllowFileDown,omitnil,omitempty" name:"AllowFileDown"`
+
+	// 文件传输下载大小限制（预留参数，目前暂未使用）
+	MaxFileDownSize *uint64 `json:"MaxFileDownSize,omitnil,omitempty" name:"MaxFileDownSize"`
+
+	// 是否开启rdp磁盘映射文件上传
+	AllowDiskFileUp *bool `json:"AllowDiskFileUp,omitnil,omitempty" name:"AllowDiskFileUp"`
+
+	// 是否开启rdp磁盘映射文件下载
+	AllowDiskFileDown *bool `json:"AllowDiskFileDown,omitnil,omitempty" name:"AllowDiskFileDown"`
+
+	// 是否开启rz sz文件上传
+	AllowShellFileUp *bool `json:"AllowShellFileUp,omitnil,omitempty" name:"AllowShellFileUp"`
+
+	// 是否开启rz sz文件下载
+	AllowShellFileDown *bool `json:"AllowShellFileDown,omitnil,omitempty" name:"AllowShellFileDown"`
+
+	// 是否开启 SFTP 文件删除
+	AllowFileDel *bool `json:"AllowFileDel,omitnil,omitempty" name:"AllowFileDel"`
+
+	// 是否允许使用访问串，默认允许
+	AllowAccessCredential *bool `json:"AllowAccessCredential,omitnil,omitempty" name:"AllowAccessCredential"`
+
+	// 关联的高危命令模板ID
+	CmdTemplateIdSet []*uint64 `json:"CmdTemplateIdSet,omitnil,omitempty" name:"CmdTemplateIdSet"`
+
+	// 关联高危DB模板ID
+	ACTemplateIdSet []*string `json:"ACTemplateIdSet,omitnil,omitempty" name:"ACTemplateIdSet"`
+
+	// 部门id
+	DepartmentId *string `json:"DepartmentId,omitnil,omitempty" name:"DepartmentId"`
+
+	// 是否允许键盘记录
+	AllowKeyboardLogger *bool `json:"AllowKeyboardLogger,omitnil,omitempty" name:"AllowKeyboardLogger"`
+}
+
+func (r *ApproveTicketRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ApproveTicketRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Id")
+	delete(f, "Status")
+	delete(f, "ApproveDesc")
+	delete(f, "ApplyTimeVersion")
+	delete(f, "StartTime")
+	delete(f, "EndTime")
+	delete(f, "AllowDiskRedirect")
+	delete(f, "AllowClipFileUp")
+	delete(f, "AllowClipFileDown")
+	delete(f, "AllowClipTextUp")
+	delete(f, "AllowClipTextDown")
+	delete(f, "AllowFileUp")
+	delete(f, "MaxFileUpSize")
+	delete(f, "AllowFileDown")
+	delete(f, "MaxFileDownSize")
+	delete(f, "AllowDiskFileUp")
+	delete(f, "AllowDiskFileDown")
+	delete(f, "AllowShellFileUp")
+	delete(f, "AllowShellFileDown")
+	delete(f, "AllowFileDel")
+	delete(f, "AllowAccessCredential")
+	delete(f, "CmdTemplateIdSet")
+	delete(f, "ACTemplateIdSet")
+	delete(f, "DepartmentId")
+	delete(f, "AllowKeyboardLogger")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ApproveTicketRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ApproveTicketResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ApproveTicketResponse struct {
+	*tchttp.BaseResponse
+	Response *ApproveTicketResponseParams `json:"Response"`
+}
+
+func (r *ApproveTicketResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ApproveTicketResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
 type AssetSyncFlags struct {
 	// 是否已完成角色授权
 	RoleGranted *bool `json:"RoleGranted,omitnil,omitempty" name:"RoleGranted"`
@@ -927,141 +1149,156 @@ type ChangePwdTaskDetail struct {
 }
 
 type ChangePwdTaskInfo struct {
-	// id
+	// <p>id</p>
 	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
 
-	// 任务id
+	// <p>任务id</p>
 	OperationId *string `json:"OperationId,omitnil,omitempty" name:"OperationId"`
 
-	// 任务名
+	// <p>任务名</p>
 	TaskName *string `json:"TaskName,omitnil,omitempty" name:"TaskName"`
 
-	// 所属部门信息
+	// <p>所属部门信息</p>
 	Department *Department `json:"Department,omitnil,omitempty" name:"Department"`
 
-	// 改密方式。1：使用执行账号。2：修改自身密码
+	// <p>改密方式。1：使用执行账号。2：修改自身密码</p>
 	ChangeMethod *uint64 `json:"ChangeMethod,omitnil,omitempty" name:"ChangeMethod"`
 
-	// 执行账号
+	// <p>执行账号</p>
 	RunAccount *string `json:"RunAccount,omitnil,omitempty" name:"RunAccount"`
 
-	// 密码生成策略
+	// <p>密码生成策略</p>
 	AuthGenerationStrategy *uint64 `json:"AuthGenerationStrategy,omitnil,omitempty" name:"AuthGenerationStrategy"`
 
-	// 密码长度
+	// <p>密码长度</p>
 	PasswordLength *uint64 `json:"PasswordLength,omitnil,omitempty" name:"PasswordLength"`
 
-	// 包含小写字母
+	// <p>包含小写字母</p>
 	SmallLetter *uint64 `json:"SmallLetter,omitnil,omitempty" name:"SmallLetter"`
 
-	// 包含大写字母
+	// <p>包含大写字母</p>
 	BigLetter *uint64 `json:"BigLetter,omitnil,omitempty" name:"BigLetter"`
 
-	// 包含数字
+	// <p>包含数字</p>
 	Digit *uint64 `json:"Digit,omitnil,omitempty" name:"Digit"`
 
-	// 包含的特殊字符，入参base64
+	// <p>包含的特殊字符，入参base64</p>
 	Symbol *string `json:"Symbol,omitnil,omitempty" name:"Symbol"`
 
-	// 改密完成通知。0-通知，1-不通知
+	// <p>改密完成通知。0-通知，1-不通知</p>
 	CompleteNotify *uint64 `json:"CompleteNotify,omitnil,omitempty" name:"CompleteNotify"`
 
-	// 通知人邮箱
+	// <p>通知人邮箱</p>
 	NotifyEmails []*string `json:"NotifyEmails,omitnil,omitempty" name:"NotifyEmails"`
 
-	// 加密附件密码
+	// <p>加密附件密码</p>
 	FilePassword *string `json:"FilePassword,omitnil,omitempty" name:"FilePassword"`
 
-	// 需要改密的账户
+	// <p>需要改密的账户</p>
 	AccountSet []*string `json:"AccountSet,omitnil,omitempty" name:"AccountSet"`
 
-	// 需要改密的主机
+	// <p>需要改密的主机</p>
 	DeviceSet []*Device `json:"DeviceSet,omitnil,omitempty" name:"DeviceSet"`
 
-	// 任务类型：4手动，5自动
+	// <p>任务类型：4手动，5自动</p>
 	Type *uint64 `json:"Type,omitnil,omitempty" name:"Type"`
 
-	// 周期
+	// <p>周期</p>
 	Period *uint64 `json:"Period,omitnil,omitempty" name:"Period"`
 
-	// 首次执行时间
+	// <p>首次执行时间</p>
 	FirstTime *string `json:"FirstTime,omitnil,omitempty" name:"FirstTime"`
 
-	// 下次执行时间
+	// <p>下次执行时间</p>
 	NextTime *string `json:"NextTime,omitnil,omitempty" name:"NextTime"`
 
-	// 上次执行时间
+	// <p>上次执行时间</p>
 	LastTime *string `json:"LastTime,omitnil,omitempty" name:"LastTime"`
 
-	// 改密任务状态，0-待执行，1-执行完成，2-执行失败，3-执行中，4-执行超时
+	// <p>改密任务状态，0-待执行，1-执行完成，2-执行失败，3-执行中，4-执行超时</p>
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>改密任务类别</p><p>枚举值：</p><ul><li>0： Linux 类型改密任务</li><li>1： Windows 类型改密任务</li></ul><p>默认值：0</p>
+	Category *int64 `json:"Category,omitnil,omitempty" name:"Category"`
+
+	// <p>改密任务协议类型</p><p>枚举值：</p><ul><li>0： 未定义，Linux 改密任务类型默认值</li><li>1： Windows OpenSSH 协议</li></ul><p>默认值：0</p>
+	Protocol *int64 `json:"Protocol,omitnil,omitempty" name:"Protocol"`
+
+	// <p>改密协议端口号. Linux 改密协议类型端口号值为0</p><p>默认值：0</p>
+	Port *uint64 `json:"Port,omitnil,omitempty" name:"Port"`
 }
 
 // Predefined struct for user
 type CheckLDAPConnectionRequestParams struct {
-	// 是否开启LDAP认证，必须为true
+	// <p>是否开启LDAP认证，必须为true</p>
 	Enable *bool `json:"Enable,omitnil,omitempty" name:"Enable"`
 
-	// 服务器地址
+	// <p>服务器地址</p>
 	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
 
-	// 服务端口
+	// <p>服务端口</p>
 	Port *uint64 `json:"Port,omitnil,omitempty" name:"Port"`
 
-	// 是否开启SSL，false-不开启，true-开启
+	// <p>是否开启SSL，false-不开启，true-开启</p>
 	EnableSSL *bool `json:"EnableSSL,omitnil,omitempty" name:"EnableSSL"`
 
-	// Base DN
+	// <p>Base DN</p>
 	BaseDN *string `json:"BaseDN,omitnil,omitempty" name:"BaseDN"`
 
-	// 管理员账号
+	// <p>管理员账号</p>
 	AdminAccount *string `json:"AdminAccount,omitnil,omitempty" name:"AdminAccount"`
 
-	// 管理员密码
+	// <p>管理员密码</p>
 	AdminPassword *string `json:"AdminPassword,omitnil,omitempty" name:"AdminPassword"`
 
-	// 备用服务器地址
+	// <p>备用服务器地址</p>
 	IpBackup *string `json:"IpBackup,omitnil,omitempty" name:"IpBackup"`
 
-	// 网络域id
+	// <p>网络域id</p>
 	DomainId *string `json:"DomainId,omitnil,omitempty" name:"DomainId"`
 
-	// 用户名称映射属性
+	// <p>用户名称映射属性</p>
 	AttributeUserName *string `json:"AttributeUserName,omitnil,omitempty" name:"AttributeUserName"`
+
+	// <p>堡垒机实例ID</p>
+	ResourceId *string `json:"ResourceId,omitnil,omitempty" name:"ResourceId"`
 }
 
 type CheckLDAPConnectionRequest struct {
 	*tchttp.BaseRequest
 	
-	// 是否开启LDAP认证，必须为true
+	// <p>是否开启LDAP认证，必须为true</p>
 	Enable *bool `json:"Enable,omitnil,omitempty" name:"Enable"`
 
-	// 服务器地址
+	// <p>服务器地址</p>
 	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
 
-	// 服务端口
+	// <p>服务端口</p>
 	Port *uint64 `json:"Port,omitnil,omitempty" name:"Port"`
 
-	// 是否开启SSL，false-不开启，true-开启
+	// <p>是否开启SSL，false-不开启，true-开启</p>
 	EnableSSL *bool `json:"EnableSSL,omitnil,omitempty" name:"EnableSSL"`
 
-	// Base DN
+	// <p>Base DN</p>
 	BaseDN *string `json:"BaseDN,omitnil,omitempty" name:"BaseDN"`
 
-	// 管理员账号
+	// <p>管理员账号</p>
 	AdminAccount *string `json:"AdminAccount,omitnil,omitempty" name:"AdminAccount"`
 
-	// 管理员密码
+	// <p>管理员密码</p>
 	AdminPassword *string `json:"AdminPassword,omitnil,omitempty" name:"AdminPassword"`
 
-	// 备用服务器地址
+	// <p>备用服务器地址</p>
 	IpBackup *string `json:"IpBackup,omitnil,omitempty" name:"IpBackup"`
 
-	// 网络域id
+	// <p>网络域id</p>
 	DomainId *string `json:"DomainId,omitnil,omitempty" name:"DomainId"`
 
-	// 用户名称映射属性
+	// <p>用户名称映射属性</p>
 	AttributeUserName *string `json:"AttributeUserName,omitnil,omitempty" name:"AttributeUserName"`
+
+	// <p>堡垒机实例ID</p>
+	ResourceId *string `json:"ResourceId,omitnil,omitempty" name:"ResourceId"`
 }
 
 func (r *CheckLDAPConnectionRequest) ToJsonString() string {
@@ -1086,6 +1323,7 @@ func (r *CheckLDAPConnectionRequest) FromJsonString(s string) error {
 	delete(f, "IpBackup")
 	delete(f, "DomainId")
 	delete(f, "AttributeUserName")
+	delete(f, "ResourceId")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CheckLDAPConnectionRequest has unknown keys!", "")
 	}
@@ -1134,61 +1372,61 @@ type CmdTemplate struct {
 }
 
 type Command struct {
-	// 命令
+	// <p>命令</p>
 	Cmd *string `json:"Cmd,omitnil,omitempty" name:"Cmd"`
 
-	// 命令输入的时间
+	// <p>命令输入的时间</p>
 	Time *string `json:"Time,omitnil,omitempty" name:"Time"`
 
-	// 命令执行时间相对于所属会话开始时间的偏移量，单位ms
+	// <p>命令执行时间相对于所属会话开始时间的偏移量，单位ms</p>
 	TimeOffset *uint64 `json:"TimeOffset,omitnil,omitempty" name:"TimeOffset"`
 
-	// 命令执行情况，1--允许，2--拒绝，3--确认
+	// <p>命令执行情况，1--已放行，2--已阻断，3--确认</p>
 	Action *int64 `json:"Action,omitnil,omitempty" name:"Action"`
 
-	// 会话id
+	// <p>会话id</p>
 	Sid *string `json:"Sid,omitnil,omitempty" name:"Sid"`
 
-	// 用户名
+	// <p>用户名</p>
 	UserName *string `json:"UserName,omitnil,omitempty" name:"UserName"`
 
-	// 设备account
+	// <p>设备account</p>
 	Account *string `json:"Account,omitnil,omitempty" name:"Account"`
 
-	// 设备ip
+	// <p>设备ip</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// source ip
+	// <p>source ip</p>
 	FromIp *string `json:"FromIp,omitnil,omitempty" name:"FromIp"`
 
-	// 该命令所属会话的会话开始时间
+	// <p>该命令所属会话的会话开始时间</p>
 	SessTime *string `json:"SessTime,omitnil,omitempty" name:"SessTime"`
 
-	// 该命令所属会话的会话开始时间
+	// <p>该命令所属会话的会话开始时间</p>
 	SessionTime *string `json:"SessionTime,omitnil,omitempty" name:"SessionTime"`
 
-	// 复核时间
+	// <p>复核时间</p>
 	ConfirmTime *string `json:"ConfirmTime,omitnil,omitempty" name:"ConfirmTime"`
 
-	// 用户部门id
+	// <p>用户部门id</p>
 	UserDepartmentId *string `json:"UserDepartmentId,omitnil,omitempty" name:"UserDepartmentId"`
 
-	// 用户部门name
+	// <p>用户部门name</p>
 	UserDepartmentName *string `json:"UserDepartmentName,omitnil,omitempty" name:"UserDepartmentName"`
 
-	// 设备部门id
+	// <p>设备部门id</p>
 	DeviceDepartmentId *string `json:"DeviceDepartmentId,omitnil,omitempty" name:"DeviceDepartmentId"`
 
-	// 设备部门name
+	// <p>设备部门name</p>
 	DeviceDepartmentName *string `json:"DeviceDepartmentName,omitnil,omitempty" name:"DeviceDepartmentName"`
 
-	// 会话大小
+	// <p>会话大小</p>
 	Size *uint64 `json:"Size,omitnil,omitempty" name:"Size"`
 
-	// 签名值
+	// <p>签名值</p>
 	SignValue *string `json:"SignValue,omitnil,omitempty" name:"SignValue"`
 
-	// 资产类型
+	// <p>资产类型</p>
 	DeviceKind *string `json:"DeviceKind,omitnil,omitempty" name:"DeviceKind"`
 }
 
@@ -1576,125 +1814,141 @@ func (r *CreateAssetSyncJobResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateChangePwdTaskRequestParams struct {
-	// 任务名
+	// <p>任务名</p>
 	TaskName *string `json:"TaskName,omitnil,omitempty" name:"TaskName"`
 
-	// 资产id数组
+	// <p>资产id数组</p>
 	DeviceIdSet []*uint64 `json:"DeviceIdSet,omitnil,omitempty" name:"DeviceIdSet"`
 
-	// 修改的账户数组
+	// <p>修改的账户数组</p>
 	AccountSet []*string `json:"AccountSet,omitnil,omitempty" name:"AccountSet"`
 
-	// 改密方式。1：使用执行账号修改密码；2：修改自身密码
+	// <p>改密方式。1：使用执行账号修改密码；2：修改自身密码</p>
 	ChangeMethod *int64 `json:"ChangeMethod,omitnil,omitempty" name:"ChangeMethod"`
 
-	// 认证生成方式。 1:自动生成相同密码 2:自动生成不同密码 3:手动指定相同密码
+	// <p>认证生成方式。 1:自动生成相同密码 2:自动生成不同密码 3:手动指定相同密码</p>
 	AuthGenerationStrategy *int64 `json:"AuthGenerationStrategy,omitnil,omitempty" name:"AuthGenerationStrategy"`
 
-	// 执行账号
+	// <p>执行账号</p>
 	RunAccount *string `json:"RunAccount,omitnil,omitempty" name:"RunAccount"`
 
-	// 手动指定密码时必传
+	// <p>手动指定密码时必传</p>
 	Password *string `json:"Password,omitnil,omitempty" name:"Password"`
 
-	// 密码限制长度，长度大于 12 位
+	// <p>密码限制长度，长度大于 12 位</p>
 	PasswordLength *int64 `json:"PasswordLength,omitnil,omitempty" name:"PasswordLength"`
 
-	// 密码包含小写字母。0：否，1：是
+	// <p>密码包含小写字母。0：否，1：是</p>
 	SmallLetter *int64 `json:"SmallLetter,omitnil,omitempty" name:"SmallLetter"`
 
-	// 密码包含大写字母。0：否，1：是
+	// <p>密码包含大写字母。0：否，1：是</p>
 	BigLetter *int64 `json:"BigLetter,omitnil,omitempty" name:"BigLetter"`
 
-	// 密码包含数字。0：否，1：是
+	// <p>密码包含数字。0：否，1：是</p>
 	Digit *int64 `json:"Digit,omitnil,omitempty" name:"Digit"`
 
-	// 密码包含的特殊字符（base64编码），包含：^[-_#();%~!+=]*$
+	// <p>密码包含的特殊字符（base64编码），包含：^[-_#();%~!+=]*$</p>
 	Symbol *string `json:"Symbol,omitnil,omitempty" name:"Symbol"`
 
-	// 改密完成通知。0：不通知 
-	//   1：通知
+	// <p>改密完成通知。0：不通知<br>  1：通知</p>
 	CompleteNotify *int64 `json:"CompleteNotify,omitnil,omitempty" name:"CompleteNotify"`
 
-	// 通知邮箱
+	// <p>通知邮箱</p>
 	NotifyEmails []*string `json:"NotifyEmails,omitnil,omitempty" name:"NotifyEmails"`
 
-	// 加密压缩文件密码
+	// <p>加密压缩文件密码</p>
 	FilePassword *string `json:"FilePassword,omitnil,omitempty" name:"FilePassword"`
 
-	// 所属部门id。“1.2.3”
+	// <p>所属部门id。“1.2.3”</p>
 	DepartmentId *string `json:"DepartmentId,omitnil,omitempty" name:"DepartmentId"`
 
-	// 任务类型  4-手工执行  5-周期自动执行
+	// <p>任务类型  4-手工执行  5-周期自动执行</p>
 	Type *uint64 `json:"Type,omitnil,omitempty" name:"Type"`
 
-	// 执行周期，单位天（大于等于 1，小于等于 365）
+	// <p>执行周期，单位天（大于等于 1，小于等于 365）</p>
 	Period *uint64 `json:"Period,omitnil,omitempty" name:"Period"`
 
-	// 周期任务首次执行时间
+	// <p>周期任务首次执行时间</p>
 	FirstTime *string `json:"FirstTime,omitnil,omitempty" name:"FirstTime"`
+
+	// <p>改密任务类别</p><p>枚举值：</p><ul><li>0： Linux 类型改密任务</li><li>1： Windows 类型改密任务</li></ul><p>默认值：0</p>
+	Category *int64 `json:"Category,omitnil,omitempty" name:"Category"`
+
+	// <p>改密任务协议类型</p><p>枚举值：</p><ul><li>0： 未定义，Linux改密任务类型默认值</li><li>1： Windows OpenSSH 协议</li></ul><p>默认值：0</p>
+	Protocol *int64 `json:"Protocol,omitnil,omitempty" name:"Protocol"`
+
+	// <p>改密协议端口号. Linux 改密类型协议端口号需设置为0</p><p>取值范围：[0, 65535]</p><p>默认值：0</p>
+	Port *uint64 `json:"Port,omitnil,omitempty" name:"Port"`
 }
 
 type CreateChangePwdTaskRequest struct {
 	*tchttp.BaseRequest
 	
-	// 任务名
+	// <p>任务名</p>
 	TaskName *string `json:"TaskName,omitnil,omitempty" name:"TaskName"`
 
-	// 资产id数组
+	// <p>资产id数组</p>
 	DeviceIdSet []*uint64 `json:"DeviceIdSet,omitnil,omitempty" name:"DeviceIdSet"`
 
-	// 修改的账户数组
+	// <p>修改的账户数组</p>
 	AccountSet []*string `json:"AccountSet,omitnil,omitempty" name:"AccountSet"`
 
-	// 改密方式。1：使用执行账号修改密码；2：修改自身密码
+	// <p>改密方式。1：使用执行账号修改密码；2：修改自身密码</p>
 	ChangeMethod *int64 `json:"ChangeMethod,omitnil,omitempty" name:"ChangeMethod"`
 
-	// 认证生成方式。 1:自动生成相同密码 2:自动生成不同密码 3:手动指定相同密码
+	// <p>认证生成方式。 1:自动生成相同密码 2:自动生成不同密码 3:手动指定相同密码</p>
 	AuthGenerationStrategy *int64 `json:"AuthGenerationStrategy,omitnil,omitempty" name:"AuthGenerationStrategy"`
 
-	// 执行账号
+	// <p>执行账号</p>
 	RunAccount *string `json:"RunAccount,omitnil,omitempty" name:"RunAccount"`
 
-	// 手动指定密码时必传
+	// <p>手动指定密码时必传</p>
 	Password *string `json:"Password,omitnil,omitempty" name:"Password"`
 
-	// 密码限制长度，长度大于 12 位
+	// <p>密码限制长度，长度大于 12 位</p>
 	PasswordLength *int64 `json:"PasswordLength,omitnil,omitempty" name:"PasswordLength"`
 
-	// 密码包含小写字母。0：否，1：是
+	// <p>密码包含小写字母。0：否，1：是</p>
 	SmallLetter *int64 `json:"SmallLetter,omitnil,omitempty" name:"SmallLetter"`
 
-	// 密码包含大写字母。0：否，1：是
+	// <p>密码包含大写字母。0：否，1：是</p>
 	BigLetter *int64 `json:"BigLetter,omitnil,omitempty" name:"BigLetter"`
 
-	// 密码包含数字。0：否，1：是
+	// <p>密码包含数字。0：否，1：是</p>
 	Digit *int64 `json:"Digit,omitnil,omitempty" name:"Digit"`
 
-	// 密码包含的特殊字符（base64编码），包含：^[-_#();%~!+=]*$
+	// <p>密码包含的特殊字符（base64编码），包含：^[-_#();%~!+=]*$</p>
 	Symbol *string `json:"Symbol,omitnil,omitempty" name:"Symbol"`
 
-	// 改密完成通知。0：不通知 
-	//   1：通知
+	// <p>改密完成通知。0：不通知<br>  1：通知</p>
 	CompleteNotify *int64 `json:"CompleteNotify,omitnil,omitempty" name:"CompleteNotify"`
 
-	// 通知邮箱
+	// <p>通知邮箱</p>
 	NotifyEmails []*string `json:"NotifyEmails,omitnil,omitempty" name:"NotifyEmails"`
 
-	// 加密压缩文件密码
+	// <p>加密压缩文件密码</p>
 	FilePassword *string `json:"FilePassword,omitnil,omitempty" name:"FilePassword"`
 
-	// 所属部门id。“1.2.3”
+	// <p>所属部门id。“1.2.3”</p>
 	DepartmentId *string `json:"DepartmentId,omitnil,omitempty" name:"DepartmentId"`
 
-	// 任务类型  4-手工执行  5-周期自动执行
+	// <p>任务类型  4-手工执行  5-周期自动执行</p>
 	Type *uint64 `json:"Type,omitnil,omitempty" name:"Type"`
 
-	// 执行周期，单位天（大于等于 1，小于等于 365）
+	// <p>执行周期，单位天（大于等于 1，小于等于 365）</p>
 	Period *uint64 `json:"Period,omitnil,omitempty" name:"Period"`
 
-	// 周期任务首次执行时间
+	// <p>周期任务首次执行时间</p>
 	FirstTime *string `json:"FirstTime,omitnil,omitempty" name:"FirstTime"`
+
+	// <p>改密任务类别</p><p>枚举值：</p><ul><li>0： Linux 类型改密任务</li><li>1： Windows 类型改密任务</li></ul><p>默认值：0</p>
+	Category *int64 `json:"Category,omitnil,omitempty" name:"Category"`
+
+	// <p>改密任务协议类型</p><p>枚举值：</p><ul><li>0： 未定义，Linux改密任务类型默认值</li><li>1： Windows OpenSSH 协议</li></ul><p>默认值：0</p>
+	Protocol *int64 `json:"Protocol,omitnil,omitempty" name:"Protocol"`
+
+	// <p>改密协议端口号. Linux 改密类型协议端口号需设置为0</p><p>取值范围：[0, 65535]</p><p>默认值：0</p>
+	Port *uint64 `json:"Port,omitnil,omitempty" name:"Port"`
 }
 
 func (r *CreateChangePwdTaskRequest) ToJsonString() string {
@@ -1728,6 +1982,9 @@ func (r *CreateChangePwdTaskRequest) FromJsonString(s string) error {
 	delete(f, "Type")
 	delete(f, "Period")
 	delete(f, "FirstTime")
+	delete(f, "Category")
+	delete(f, "Protocol")
+	delete(f, "Port")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateChangePwdTaskRequest has unknown keys!", "")
 	}
@@ -1736,7 +1993,7 @@ func (r *CreateChangePwdTaskRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateChangePwdTaskResponseParams struct {
-	// 任务id
+	// <p>任务id</p>
 	OperationId *string `json:"OperationId,omitnil,omitempty" name:"OperationId"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -2073,80 +2330,98 @@ func (r *CreateOperationTaskResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateResourceRequestParams struct {
-	// 部署region
+	// <p>部署region</p>
 	DeployRegion *string `json:"DeployRegion,omitnil,omitempty" name:"DeployRegion"`
 
-	// 部署堡垒机的VpcId
+	// <p>部署堡垒机的VpcId</p>
 	VpcId *string `json:"VpcId,omitnil,omitempty" name:"VpcId"`
 
-	// 部署堡垒机的SubnetId
+	// <p>部署堡垒机的SubnetId</p>
 	SubnetId *string `json:"SubnetId,omitnil,omitempty" name:"SubnetId"`
 
-	// 资源类型。取值:standard/pro
+	// <p>资源类型。取值:standard/pro</p>
 	ResourceEdition *string `json:"ResourceEdition,omitnil,omitempty" name:"ResourceEdition"`
 
-	// 资源节点数
+	// <p>资源节点数</p>
 	ResourceNode *int64 `json:"ResourceNode,omitnil,omitempty" name:"ResourceNode"`
 
-	// 计费周期
+	// <p>计费周期</p>
 	TimeUnit *string `json:"TimeUnit,omitnil,omitempty" name:"TimeUnit"`
 
-	// 计费时长
+	// <p>计费时长</p>
 	TimeSpan *int64 `json:"TimeSpan,omitnil,omitempty" name:"TimeSpan"`
 
-	// 计费模式 1预付费
+	// <p>计费模式 1预付费</p>
 	PayMode *int64 `json:"PayMode,omitnil,omitempty" name:"PayMode"`
 
-	// 自动续费
+	// <p>自动续费</p>
 	AutoRenewFlag *int64 `json:"AutoRenewFlag,omitnil,omitempty" name:"AutoRenewFlag"`
 
-	// 部署zone
+	// <p>零信任堡垒机功能包</p><p>枚举值：</p><ul><li>0： 不开通</li><li>1： 付费版（含 20 用户 / 10Mbps 带宽）</li></ul>
+	IOAResource *uint64 `json:"IOAResource,omitnil,omitempty" name:"IOAResource"`
+
+	// <p>零信任用户扩展包，1 个 = 20 用户</p><p>取值范围：[0, 999]</p>
+	PackageIOAUserCount *uint64 `json:"PackageIOAUserCount,omitnil,omitempty" name:"PackageIOAUserCount"`
+
+	// <p>零信任带宽扩展包，1 个 = 4Mbps</p><p>取值范围：[0, 509]</p>
+	PackageIOABandwidth *uint64 `json:"PackageIOABandwidth,omitnil,omitempty" name:"PackageIOABandwidth"`
+
+	// <p>部署zone</p>
 	DeployZone *string `json:"DeployZone,omitnil,omitempty" name:"DeployZone"`
 
-	// 0非试用版，1试用版
+	// <p>0非试用版，1试用版</p>
 	Trial *uint64 `json:"Trial,omitnil,omitempty" name:"Trial"`
 
-	// 是否共享clb，0：不共享，1：共享
+	// <p>是否共享clb</p><p>枚举值：</p><ul><li>0： 不共享</li><li>1： 共享</li></ul><p>默认值：0</p><p>公有云传0</p>
 	ShareClb *uint64 `json:"ShareClb,omitnil,omitempty" name:"ShareClb"`
 }
 
 type CreateResourceRequest struct {
 	*tchttp.BaseRequest
 	
-	// 部署region
+	// <p>部署region</p>
 	DeployRegion *string `json:"DeployRegion,omitnil,omitempty" name:"DeployRegion"`
 
-	// 部署堡垒机的VpcId
+	// <p>部署堡垒机的VpcId</p>
 	VpcId *string `json:"VpcId,omitnil,omitempty" name:"VpcId"`
 
-	// 部署堡垒机的SubnetId
+	// <p>部署堡垒机的SubnetId</p>
 	SubnetId *string `json:"SubnetId,omitnil,omitempty" name:"SubnetId"`
 
-	// 资源类型。取值:standard/pro
+	// <p>资源类型。取值:standard/pro</p>
 	ResourceEdition *string `json:"ResourceEdition,omitnil,omitempty" name:"ResourceEdition"`
 
-	// 资源节点数
+	// <p>资源节点数</p>
 	ResourceNode *int64 `json:"ResourceNode,omitnil,omitempty" name:"ResourceNode"`
 
-	// 计费周期
+	// <p>计费周期</p>
 	TimeUnit *string `json:"TimeUnit,omitnil,omitempty" name:"TimeUnit"`
 
-	// 计费时长
+	// <p>计费时长</p>
 	TimeSpan *int64 `json:"TimeSpan,omitnil,omitempty" name:"TimeSpan"`
 
-	// 计费模式 1预付费
+	// <p>计费模式 1预付费</p>
 	PayMode *int64 `json:"PayMode,omitnil,omitempty" name:"PayMode"`
 
-	// 自动续费
+	// <p>自动续费</p>
 	AutoRenewFlag *int64 `json:"AutoRenewFlag,omitnil,omitempty" name:"AutoRenewFlag"`
 
-	// 部署zone
+	// <p>零信任堡垒机功能包</p><p>枚举值：</p><ul><li>0： 不开通</li><li>1： 付费版（含 20 用户 / 10Mbps 带宽）</li></ul>
+	IOAResource *uint64 `json:"IOAResource,omitnil,omitempty" name:"IOAResource"`
+
+	// <p>零信任用户扩展包，1 个 = 20 用户</p><p>取值范围：[0, 999]</p>
+	PackageIOAUserCount *uint64 `json:"PackageIOAUserCount,omitnil,omitempty" name:"PackageIOAUserCount"`
+
+	// <p>零信任带宽扩展包，1 个 = 4Mbps</p><p>取值范围：[0, 509]</p>
+	PackageIOABandwidth *uint64 `json:"PackageIOABandwidth,omitnil,omitempty" name:"PackageIOABandwidth"`
+
+	// <p>部署zone</p>
 	DeployZone *string `json:"DeployZone,omitnil,omitempty" name:"DeployZone"`
 
-	// 0非试用版，1试用版
+	// <p>0非试用版，1试用版</p>
 	Trial *uint64 `json:"Trial,omitnil,omitempty" name:"Trial"`
 
-	// 是否共享clb，0：不共享，1：共享
+	// <p>是否共享clb</p><p>枚举值：</p><ul><li>0： 不共享</li><li>1： 共享</li></ul><p>默认值：0</p><p>公有云传0</p>
 	ShareClb *uint64 `json:"ShareClb,omitnil,omitempty" name:"ShareClb"`
 }
 
@@ -2171,6 +2446,9 @@ func (r *CreateResourceRequest) FromJsonString(s string) error {
 	delete(f, "TimeSpan")
 	delete(f, "PayMode")
 	delete(f, "AutoRenewFlag")
+	delete(f, "IOAResource")
+	delete(f, "PackageIOAUserCount")
+	delete(f, "PackageIOABandwidth")
 	delete(f, "DeployZone")
 	delete(f, "Trial")
 	delete(f, "ShareClb")
@@ -2182,7 +2460,7 @@ func (r *CreateResourceRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateResourceResponseParams struct {
-	// 实例Id
+	// <p>实例Id</p>
 	ResourceId *string `json:"ResourceId,omitnil,omitempty" name:"ResourceId"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -3270,16 +3548,16 @@ func (r *DeleteUsersResponse) FromJsonString(s string) error {
 }
 
 type Department struct {
-	// 部门ID
+	// <p>部门ID</p>
 	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
 
-	// 部门名称，1 - 256个字符
+	// <p>部门名称，1 - 256个字符</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 部门管理员账号ID
+	// <p>部门管理员账号ID</p>
 	Managers []*string `json:"Managers,omitnil,omitempty" name:"Managers"`
 
-	// 管理员用户
+	// <p>管理员用户</p>
 	ManagerUsers []*DepartmentManagerUser `json:"ManagerUsers,omitnil,omitempty" name:"ManagerUsers"`
 }
 
@@ -4694,113 +4972,117 @@ func (r *DescribeDeviceGroupsResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeDevicesRequestParams struct {
-	// 资产ID集合
+	// <p>资产ID集合</p>
 	IdSet []*uint64 `json:"IdSet,omitnil,omitempty" name:"IdSet"`
 
-	// 资产名或资产IP，模糊查询
+	// <p>资产名或资产IP，模糊查询</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 暂未使用
+	// <p>暂未使用</p>
 	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
 
-	// 地域码集合
+	// <p>地域码集合</p>
 	ApCodeSet []*string `json:"ApCodeSet,omitnil,omitempty" name:"ApCodeSet"`
 
-	// 操作系统类型, 1 - Linux, 2 - Windows, 3 - MySQL, 4 - SQLServer
+	// <p>操作系统类型, 1 - Linux, 2 - Windows, 3 - MySQL, 4 - SQLServer</p>
 	Kind *uint64 `json:"Kind,omitnil,omitempty" name:"Kind"`
 
-	// 分页偏移位置，默认值为0
+	// <p>分页偏移位置，默认值为0</p>
 	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 
-	// 每页条目数量，默认20
+	// <p>每页条目数量</p><p>取值范围：[0, 500]</p><p>默认值：20</p>
 	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 有该资产访问权限的用户ID集合
+	// <p>有该资产访问权限的用户ID集合</p>
 	AuthorizedUserIdSet []*uint64 `json:"AuthorizedUserIdSet,omitnil,omitempty" name:"AuthorizedUserIdSet"`
 
-	// 过滤条件，资产绑定的堡垒机服务ID集合
+	// <p>过滤条件，资产绑定的堡垒机服务ID集合</p>
 	ResourceIdSet []*string `json:"ResourceIdSet,omitnil,omitempty" name:"ResourceIdSet"`
 
-	// 可提供按照多种类型过滤, 1 - Linux, 2 - Windows, 3 - MySQL, 4 - SQLServer
+	// <p>可提供按照多种类型过滤, 1 - Linux, 2 - Windows, 3 - MySQL, 4 - SQLServer</p>
 	KindSet []*uint64 `json:"KindSet,omitnil,omitempty" name:"KindSet"`
 
-	// 资产是否包含托管账号。1，包含；0，不包含
+	// <p>资产是否包含托管账号。1，包含；0，不包含</p>
 	ManagedAccount *string `json:"ManagedAccount,omitnil,omitempty" name:"ManagedAccount"`
 
-	// 过滤条件，可按照部门ID进行过滤
+	// <p>过滤条件，可按照部门ID进行过滤</p>
 	DepartmentId *string `json:"DepartmentId,omitnil,omitempty" name:"DepartmentId"`
 
-	// 资产所属云账号id
+	// <p>资产所属云账号id</p>
 	AccountIdSet []*uint64 `json:"AccountIdSet,omitnil,omitempty" name:"AccountIdSet"`
 
-	// 云厂商类型，1-腾讯云，2-阿里云
+	// <p>云厂商类型，1-腾讯云，2-阿里云</p>
 	ProviderTypeSet []*uint64 `json:"ProviderTypeSet,omitnil,omitempty" name:"ProviderTypeSet"`
 
-	// 同步的云资产状态，标记同步的资产的状态情况，0-已删除,1-正常,2-已隔离,3-已过期
+	// <p>同步的云资产状态，标记同步的资产的状态情况，0-已删除,1-正常,2-已隔离,3-已过期</p>
 	CloudDeviceStatusSet []*uint64 `json:"CloudDeviceStatusSet,omitnil,omitempty" name:"CloudDeviceStatusSet"`
 
-	// 过滤条件，可按照标签键、标签进行过滤。如果同时指定标签键和标签过滤条件，它们之间为“AND”的关系
+	// <p>过滤条件，可按照标签键、标签进行过滤。如果同时指定标签键和标签过滤条件，它们之间为“AND”的关系</p>
 	TagFilters []*TagFilter `json:"TagFilters,omitnil,omitempty" name:"TagFilters"`
 
-	// 过滤数组。支持的Name：
-	// BindingStatus 绑定状态
+	// <p>过滤数组。支持的Name：<br>BindingStatus 绑定状态</p>
 	Filters []*Filter `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// <p>所属成员 AppId</p>
+	OwnerAppIds []*uint64 `json:"OwnerAppIds,omitnil,omitempty" name:"OwnerAppIds"`
 }
 
 type DescribeDevicesRequest struct {
 	*tchttp.BaseRequest
 	
-	// 资产ID集合
+	// <p>资产ID集合</p>
 	IdSet []*uint64 `json:"IdSet,omitnil,omitempty" name:"IdSet"`
 
-	// 资产名或资产IP，模糊查询
+	// <p>资产名或资产IP，模糊查询</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 暂未使用
+	// <p>暂未使用</p>
 	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
 
-	// 地域码集合
+	// <p>地域码集合</p>
 	ApCodeSet []*string `json:"ApCodeSet,omitnil,omitempty" name:"ApCodeSet"`
 
-	// 操作系统类型, 1 - Linux, 2 - Windows, 3 - MySQL, 4 - SQLServer
+	// <p>操作系统类型, 1 - Linux, 2 - Windows, 3 - MySQL, 4 - SQLServer</p>
 	Kind *uint64 `json:"Kind,omitnil,omitempty" name:"Kind"`
 
-	// 分页偏移位置，默认值为0
+	// <p>分页偏移位置，默认值为0</p>
 	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 
-	// 每页条目数量，默认20
+	// <p>每页条目数量</p><p>取值范围：[0, 500]</p><p>默认值：20</p>
 	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 有该资产访问权限的用户ID集合
+	// <p>有该资产访问权限的用户ID集合</p>
 	AuthorizedUserIdSet []*uint64 `json:"AuthorizedUserIdSet,omitnil,omitempty" name:"AuthorizedUserIdSet"`
 
-	// 过滤条件，资产绑定的堡垒机服务ID集合
+	// <p>过滤条件，资产绑定的堡垒机服务ID集合</p>
 	ResourceIdSet []*string `json:"ResourceIdSet,omitnil,omitempty" name:"ResourceIdSet"`
 
-	// 可提供按照多种类型过滤, 1 - Linux, 2 - Windows, 3 - MySQL, 4 - SQLServer
+	// <p>可提供按照多种类型过滤, 1 - Linux, 2 - Windows, 3 - MySQL, 4 - SQLServer</p>
 	KindSet []*uint64 `json:"KindSet,omitnil,omitempty" name:"KindSet"`
 
-	// 资产是否包含托管账号。1，包含；0，不包含
+	// <p>资产是否包含托管账号。1，包含；0，不包含</p>
 	ManagedAccount *string `json:"ManagedAccount,omitnil,omitempty" name:"ManagedAccount"`
 
-	// 过滤条件，可按照部门ID进行过滤
+	// <p>过滤条件，可按照部门ID进行过滤</p>
 	DepartmentId *string `json:"DepartmentId,omitnil,omitempty" name:"DepartmentId"`
 
-	// 资产所属云账号id
+	// <p>资产所属云账号id</p>
 	AccountIdSet []*uint64 `json:"AccountIdSet,omitnil,omitempty" name:"AccountIdSet"`
 
-	// 云厂商类型，1-腾讯云，2-阿里云
+	// <p>云厂商类型，1-腾讯云，2-阿里云</p>
 	ProviderTypeSet []*uint64 `json:"ProviderTypeSet,omitnil,omitempty" name:"ProviderTypeSet"`
 
-	// 同步的云资产状态，标记同步的资产的状态情况，0-已删除,1-正常,2-已隔离,3-已过期
+	// <p>同步的云资产状态，标记同步的资产的状态情况，0-已删除,1-正常,2-已隔离,3-已过期</p>
 	CloudDeviceStatusSet []*uint64 `json:"CloudDeviceStatusSet,omitnil,omitempty" name:"CloudDeviceStatusSet"`
 
-	// 过滤条件，可按照标签键、标签进行过滤。如果同时指定标签键和标签过滤条件，它们之间为“AND”的关系
+	// <p>过滤条件，可按照标签键、标签进行过滤。如果同时指定标签键和标签过滤条件，它们之间为“AND”的关系</p>
 	TagFilters []*TagFilter `json:"TagFilters,omitnil,omitempty" name:"TagFilters"`
 
-	// 过滤数组。支持的Name：
-	// BindingStatus 绑定状态
+	// <p>过滤数组。支持的Name：<br>BindingStatus 绑定状态</p>
 	Filters []*Filter `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// <p>所属成员 AppId</p>
+	OwnerAppIds []*uint64 `json:"OwnerAppIds,omitnil,omitempty" name:"OwnerAppIds"`
 }
 
 func (r *DescribeDevicesRequest) ToJsonString() string {
@@ -4832,6 +5114,7 @@ func (r *DescribeDevicesRequest) FromJsonString(s string) error {
 	delete(f, "CloudDeviceStatusSet")
 	delete(f, "TagFilters")
 	delete(f, "Filters")
+	delete(f, "OwnerAppIds")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeDevicesRequest has unknown keys!", "")
 	}
@@ -4840,10 +5123,10 @@ func (r *DescribeDevicesRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeDevicesResponseParams struct {
-	// 资产总数
+	// <p>资产总数</p>
 	TotalCount *uint64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
 
-	// 资产信息列表
+	// <p>资产信息列表</p>
 	DeviceSet []*Device `json:"DeviceSet,omitnil,omitempty" name:"DeviceSet"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -4942,75 +5225,81 @@ func (r *DescribeDomainsResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeLDAPUnitSetRequestParams struct {
-	// 是否开启LDAP认证，true-开启
+	// <p>是否开启LDAP认证，true-开启</p>
 	Enable *bool `json:"Enable,omitnil,omitempty" name:"Enable"`
 
-	// 服务器地址
+	// <p>服务器地址</p>
 	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
 
-	// 服务端口
+	// <p>服务端口</p>
 	Port *uint64 `json:"Port,omitnil,omitempty" name:"Port"`
 
-	// 是否开启SSL，false-不开启，true-开启
+	// <p>是否开启SSL，false-不开启，true-开启</p>
 	EnableSSL *bool `json:"EnableSSL,omitnil,omitempty" name:"EnableSSL"`
 
-	// Base DN
+	// <p>Base DN</p>
 	BaseDN *string `json:"BaseDN,omitnil,omitempty" name:"BaseDN"`
 
-	// 管理员账号
+	// <p>管理员账号</p>
 	AdminAccount *string `json:"AdminAccount,omitnil,omitempty" name:"AdminAccount"`
 
-	// 管理员密码
+	// <p>管理员密码</p>
 	AdminPassword *string `json:"AdminPassword,omitnil,omitempty" name:"AdminPassword"`
 
-	// 用户名映射属性
+	// <p>用户名映射属性</p>
 	AttributeUserName *string `json:"AttributeUserName,omitnil,omitempty" name:"AttributeUserName"`
 
-	// 部门过滤
+	// <p>部门过滤</p>
 	AttributeUnit *string `json:"AttributeUnit,omitnil,omitempty" name:"AttributeUnit"`
 
-	// 备用服务器地址
+	// <p>备用服务器地址</p>
 	IpBackup *string `json:"IpBackup,omitnil,omitempty" name:"IpBackup"`
 
-	// 网络域Id
+	// <p>网络域Id</p>
 	DomainId *string `json:"DomainId,omitnil,omitempty" name:"DomainId"`
+
+	// <p>堡垒机实例ID</p>
+	ResourceId *string `json:"ResourceId,omitnil,omitempty" name:"ResourceId"`
 }
 
 type DescribeLDAPUnitSetRequest struct {
 	*tchttp.BaseRequest
 	
-	// 是否开启LDAP认证，true-开启
+	// <p>是否开启LDAP认证，true-开启</p>
 	Enable *bool `json:"Enable,omitnil,omitempty" name:"Enable"`
 
-	// 服务器地址
+	// <p>服务器地址</p>
 	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
 
-	// 服务端口
+	// <p>服务端口</p>
 	Port *uint64 `json:"Port,omitnil,omitempty" name:"Port"`
 
-	// 是否开启SSL，false-不开启，true-开启
+	// <p>是否开启SSL，false-不开启，true-开启</p>
 	EnableSSL *bool `json:"EnableSSL,omitnil,omitempty" name:"EnableSSL"`
 
-	// Base DN
+	// <p>Base DN</p>
 	BaseDN *string `json:"BaseDN,omitnil,omitempty" name:"BaseDN"`
 
-	// 管理员账号
+	// <p>管理员账号</p>
 	AdminAccount *string `json:"AdminAccount,omitnil,omitempty" name:"AdminAccount"`
 
-	// 管理员密码
+	// <p>管理员密码</p>
 	AdminPassword *string `json:"AdminPassword,omitnil,omitempty" name:"AdminPassword"`
 
-	// 用户名映射属性
+	// <p>用户名映射属性</p>
 	AttributeUserName *string `json:"AttributeUserName,omitnil,omitempty" name:"AttributeUserName"`
 
-	// 部门过滤
+	// <p>部门过滤</p>
 	AttributeUnit *string `json:"AttributeUnit,omitnil,omitempty" name:"AttributeUnit"`
 
-	// 备用服务器地址
+	// <p>备用服务器地址</p>
 	IpBackup *string `json:"IpBackup,omitnil,omitempty" name:"IpBackup"`
 
-	// 网络域Id
+	// <p>网络域Id</p>
 	DomainId *string `json:"DomainId,omitnil,omitempty" name:"DomainId"`
+
+	// <p>堡垒机实例ID</p>
+	ResourceId *string `json:"ResourceId,omitnil,omitempty" name:"ResourceId"`
 }
 
 func (r *DescribeLDAPUnitSetRequest) ToJsonString() string {
@@ -5036,6 +5325,7 @@ func (r *DescribeLDAPUnitSetRequest) FromJsonString(s string) error {
 	delete(f, "AttributeUnit")
 	delete(f, "IpBackup")
 	delete(f, "DomainId")
+	delete(f, "ResourceId")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeLDAPUnitSetRequest has unknown keys!", "")
 	}
@@ -5044,7 +5334,7 @@ func (r *DescribeLDAPUnitSetRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeLDAPUnitSetResponseParams struct {
-	// ou 列表
+	// <p>ou 列表</p>
 	UnitSet []*string `json:"UnitSet,omitnil,omitempty" name:"UnitSet"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -5410,38 +5700,38 @@ func (r *DescribeOperationTaskResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeResourcesRequestParams struct {
-	// 地域码, 如: ap-guangzhou
+	// <p>地域码, 如: ap-guangzhou</p>
 	ApCode *string `json:"ApCode,omitnil,omitempty" name:"ApCode"`
 
-	// 按照堡垒机开通的 VPC 实例ID查询
+	// <p>按照堡垒机开通的 VPC 实例ID查询</p>
 	VpcId *string `json:"VpcId,omitnil,omitempty" name:"VpcId"`
 
-	// 资源ID集合，当传入ID集合时忽略 ApCode 和 VpcId
+	// <p>资源ID集合，当传入ID集合时忽略 ApCode 和 VpcId</p>
 	ResourceIds []*string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// 每页条目数量
+	// <p>每页条目数量</p>
 	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 分页偏移位置
+	// <p>分页偏移位置</p>
 	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 }
 
 type DescribeResourcesRequest struct {
 	*tchttp.BaseRequest
 	
-	// 地域码, 如: ap-guangzhou
+	// <p>地域码, 如: ap-guangzhou</p>
 	ApCode *string `json:"ApCode,omitnil,omitempty" name:"ApCode"`
 
-	// 按照堡垒机开通的 VPC 实例ID查询
+	// <p>按照堡垒机开通的 VPC 实例ID查询</p>
 	VpcId *string `json:"VpcId,omitnil,omitempty" name:"VpcId"`
 
-	// 资源ID集合，当传入ID集合时忽略 ApCode 和 VpcId
+	// <p>资源ID集合，当传入ID集合时忽略 ApCode 和 VpcId</p>
 	ResourceIds []*string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// 每页条目数量
+	// <p>每页条目数量</p>
 	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 分页偏移位置
+	// <p>分页偏移位置</p>
 	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 }
 
@@ -5470,10 +5760,10 @@ func (r *DescribeResourcesRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeResourcesResponseParams struct {
-	// 堡垒机资源列表
+	// <p>堡垒机资源列表</p>
 	ResourceSet []*Resource `json:"ResourceSet,omitnil,omitempty" name:"ResourceSet"`
 
-	// 堡垒机资源数量
+	// <p>堡垒机资源数量</p>
 	TotalCount *uint64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -5604,6 +5894,108 @@ func (r *DescribeSourceTypesResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DescribeSourceTypesResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeTicketsRequestParams struct {
+	// 状态：0待提交(草稿)，1待审批，2批准，3已执行，4驳回
+	StatusSet []*uint64 `json:"StatusSet,omitnil,omitempty" name:"StatusSet"`
+
+	// 工单类型：0-运维工单，1-权限工单
+	TicketType *string `json:"TicketType,omitnil,omitempty" name:"TicketType"`
+
+	// 过滤数组
+	Filters []*Filter `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// 资产过滤数组
+	DeviceFilters []*Filter `json:"DeviceFilters,omitnil,omitempty" name:"DeviceFilters"`
+
+	// 部门id
+	DepartmentId *string `json:"DepartmentId,omitnil,omitempty" name:"DepartmentId"`
+
+	// 分页偏移位置，默认值为0
+	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// 每页条目数量，默认20，最大500
+	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+type DescribeTicketsRequest struct {
+	*tchttp.BaseRequest
+	
+	// 状态：0待提交(草稿)，1待审批，2批准，3已执行，4驳回
+	StatusSet []*uint64 `json:"StatusSet,omitnil,omitempty" name:"StatusSet"`
+
+	// 工单类型：0-运维工单，1-权限工单
+	TicketType *string `json:"TicketType,omitnil,omitempty" name:"TicketType"`
+
+	// 过滤数组
+	Filters []*Filter `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// 资产过滤数组
+	DeviceFilters []*Filter `json:"DeviceFilters,omitnil,omitempty" name:"DeviceFilters"`
+
+	// 部门id
+	DepartmentId *string `json:"DepartmentId,omitnil,omitempty" name:"DepartmentId"`
+
+	// 分页偏移位置，默认值为0
+	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// 每页条目数量，默认20，最大500
+	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+func (r *DescribeTicketsRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeTicketsRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "StatusSet")
+	delete(f, "TicketType")
+	delete(f, "Filters")
+	delete(f, "DeviceFilters")
+	delete(f, "DepartmentId")
+	delete(f, "Offset")
+	delete(f, "Limit")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeTicketsRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeTicketsResponseParams struct {
+	// 运维工单总数
+	TotalCount *uint64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
+
+	// 运维工单列表
+	TicketSet []*Ticket `json:"TicketSet,omitnil,omitempty" name:"TicketSet"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeTicketsResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeTicketsResponseParams `json:"Response"`
+}
+
+func (r *DescribeTicketsResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeTicketsResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -6166,6 +6558,15 @@ type Device struct {
 
 	// <p>同步的云资产状态，标记同步的资产的状态情况，0-已删除,1-正常,2-已隔离,3-已过期</p>
 	SyncCloudDeviceStatus *uint64 `json:"SyncCloudDeviceStatus,omitnil,omitempty" name:"SyncCloudDeviceStatus"`
+
+	// <p>所属账号 AppId</p>
+	OwnerAppId *uint64 `json:"OwnerAppId,omitnil,omitempty" name:"OwnerAppId"`
+
+	// <p>所属账号 UIN</p>
+	OwnerAccountUin *string `json:"OwnerAccountUin,omitnil,omitempty" name:"OwnerAccountUin"`
+
+	// <p>所属账号展示名</p>
+	OwnerAccountName *string `json:"OwnerAccountName,omitnil,omitempty" name:"OwnerAccountName"`
 }
 
 type DeviceAccount struct {
@@ -6777,16 +7178,16 @@ type Filter struct {
 }
 
 type Group struct {
-	// 组ID
+	// <p>组ID</p>
 	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
 
-	// 组名称
+	// <p>组名称</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 所属部门信息
+	// <p>所属部门信息</p>
 	Department *Department `json:"Department,omitnil,omitempty" name:"Department"`
 
-	// 个数
+	// <p>个数</p>
 	Count *uint64 `json:"Count,omitnil,omitempty" name:"Count"`
 }
 
@@ -6973,6 +7374,9 @@ type LoginSetting struct {
 
 	// <p>运维账号单点登录开关：0-关闭，1-开启</p>
 	EnableSingleLogin *uint64 `json:"EnableSingleLogin,omitnil,omitempty" name:"EnableSingleLogin"`
+
+	// <p>主机指纹校验开关</p><p>枚举值：</p><ul><li>0： 关闭</li><li>1： 开启</li></ul>
+	EnableDeviceFingerprintVerify *uint64 `json:"EnableDeviceFingerprintVerify,omitnil,omitempty" name:"EnableDeviceFingerprintVerify"`
 }
 
 // Predefined struct for user
@@ -7547,135 +7951,153 @@ func (r *ModifyAuthModeSettingResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type ModifyChangePwdTaskRequestParams struct {
-	// 改密任务id
+	// <p>改密任务id</p>
 	OperationId *string `json:"OperationId,omitnil,omitempty" name:"OperationId"`
 
-	// 改密资产id列表
+	// <p>改密资产id列表</p>
 	DeviceIdSet []*uint64 `json:"DeviceIdSet,omitnil,omitempty" name:"DeviceIdSet"`
 
-	// 改密资产的账号列表
+	// <p>改密资产的账号列表</p>
 	AccountSet []*string `json:"AccountSet,omitnil,omitempty" name:"AccountSet"`
 
-	// 修改类型：1：修改任务信息  2：关联任务资产账号
+	// <p>修改类型：1：修改任务信息  2：关联任务资产账号</p>
 	ModifyType *uint64 `json:"ModifyType,omitnil,omitempty" name:"ModifyType"`
 
-	// 改密方式。1：使用执行账号修改密码；2：修改自身密码
+	// <p>改密方式。1：使用执行账号修改密码；2：修改自身密码</p>
 	ChangeMethod *int64 `json:"ChangeMethod,omitnil,omitempty" name:"ChangeMethod"`
 
-	// 密码生成方式。 1:自动生成相同密码 2:自动生成不同密码 3:手动指定相同密码
+	// <p>密码生成方式。 1:自动生成相同密码 2:自动生成不同密码 3:手动指定相同密码</p>
 	AuthGenerationStrategy *int64 `json:"AuthGenerationStrategy,omitnil,omitempty" name:"AuthGenerationStrategy"`
 
-	// 任务名称
+	// <p>任务名称</p>
 	TaskName *string `json:"TaskName,omitnil,omitempty" name:"TaskName"`
 
-	// 所属部门ID，"1,2,3"
+	// <p>所属部门ID，&quot;1,2,3&quot;</p>
 	DepartmentId *string `json:"DepartmentId,omitnil,omitempty" name:"DepartmentId"`
 
-	// 任务的执行账号	
+	// <p>任务的执行账号</p>
 	RunAccount *string `json:"RunAccount,omitnil,omitempty" name:"RunAccount"`
 
-	// 密码，手动指定密码时必传。
+	// <p>密码，手动指定密码时必传。</p>
 	Password *string `json:"Password,omitnil,omitempty" name:"Password"`
 
-	// 密码限制长度，自动生成密码必传。	
+	// <p>密码限制长度，自动生成密码必传。</p>
 	PasswordLength *int64 `json:"PasswordLength,omitnil,omitempty" name:"PasswordLength"`
 
-	// 密码包含小写字母，0：否，1：是。
+	// <p>密码包含小写字母，0：否，1：是。</p>
 	SmallLetter *int64 `json:"SmallLetter,omitnil,omitempty" name:"SmallLetter"`
 
-	// 密码包含大写字母，0：否，1：是。
+	// <p>密码包含大写字母，0：否，1：是。</p>
 	BigLetter *int64 `json:"BigLetter,omitnil,omitempty" name:"BigLetter"`
 
-	// 密码包含数字，0：否，1：是。
+	// <p>密码包含数字，0：否，1：是。</p>
 	Digit *int64 `json:"Digit,omitnil,omitempty" name:"Digit"`
 
-	// 密码包含的特殊字符（base64编码），包含：^[-_#();%~!+=]*$
+	// <p>密码包含的特殊字符（base64编码），包含：^[-_#();%~!+=]*$</p>
 	Symbol *string `json:"Symbol,omitnil,omitempty" name:"Symbol"`
 
-	// 改密完成通知。0：不通知 1：通知
+	// <p>改密完成通知。0：不通知 1：通知</p>
 	CompleteNotify *int64 `json:"CompleteNotify,omitnil,omitempty" name:"CompleteNotify"`
 
-	// 通知邮箱
+	// <p>通知邮箱</p>
 	NotifyEmails []*string `json:"NotifyEmails,omitnil,omitempty" name:"NotifyEmails"`
 
-	// 加密压缩文件密码
+	// <p>加密压缩文件密码</p>
 	FilePassword *string `json:"FilePassword,omitnil,omitempty" name:"FilePassword"`
 
-	// 任务类型， 4：手工执行  5：周期自动执行
+	// <p>任务类型， 4：手工执行  5：周期自动执行</p>
 	Type *uint64 `json:"Type,omitnil,omitempty" name:"Type"`
 
-	// 周期任务周期，单位天（大于等于 1，小于等于 365）
+	// <p>周期任务周期，单位天（大于等于 1，小于等于 365）</p>
 	Period *uint64 `json:"Period,omitnil,omitempty" name:"Period"`
 
-	// 周期任务首次执行时间
+	// <p>周期任务首次执行时间</p>
 	FirstTime *string `json:"FirstTime,omitnil,omitempty" name:"FirstTime"`
+
+	// <p>改密任务类别</p><p>枚举值：</p><ul><li>0： Linux 类型改密任务</li><li>1： Windows 类型改密任务</li></ul><p>默认值：0</p>
+	Category *int64 `json:"Category,omitnil,omitempty" name:"Category"`
+
+	// <p>改密任务协议类型</p><p>枚举值：</p><ul><li>0： 未定义，Linux 改密任务类型默认值</li><li>1： Windows OpenSSH 协议</li></ul><p>默认值：0</p>
+	Protocol *int64 `json:"Protocol,omitnil,omitempty" name:"Protocol"`
+
+	// <p>改密协议端口号，Linux 改密类型协议端口号需设置为0</p><p>取值范围：[0, 65535]</p><p>默认值：0</p>
+	Port *uint64 `json:"Port,omitnil,omitempty" name:"Port"`
 }
 
 type ModifyChangePwdTaskRequest struct {
 	*tchttp.BaseRequest
 	
-	// 改密任务id
+	// <p>改密任务id</p>
 	OperationId *string `json:"OperationId,omitnil,omitempty" name:"OperationId"`
 
-	// 改密资产id列表
+	// <p>改密资产id列表</p>
 	DeviceIdSet []*uint64 `json:"DeviceIdSet,omitnil,omitempty" name:"DeviceIdSet"`
 
-	// 改密资产的账号列表
+	// <p>改密资产的账号列表</p>
 	AccountSet []*string `json:"AccountSet,omitnil,omitempty" name:"AccountSet"`
 
-	// 修改类型：1：修改任务信息  2：关联任务资产账号
+	// <p>修改类型：1：修改任务信息  2：关联任务资产账号</p>
 	ModifyType *uint64 `json:"ModifyType,omitnil,omitempty" name:"ModifyType"`
 
-	// 改密方式。1：使用执行账号修改密码；2：修改自身密码
+	// <p>改密方式。1：使用执行账号修改密码；2：修改自身密码</p>
 	ChangeMethod *int64 `json:"ChangeMethod,omitnil,omitempty" name:"ChangeMethod"`
 
-	// 密码生成方式。 1:自动生成相同密码 2:自动生成不同密码 3:手动指定相同密码
+	// <p>密码生成方式。 1:自动生成相同密码 2:自动生成不同密码 3:手动指定相同密码</p>
 	AuthGenerationStrategy *int64 `json:"AuthGenerationStrategy,omitnil,omitempty" name:"AuthGenerationStrategy"`
 
-	// 任务名称
+	// <p>任务名称</p>
 	TaskName *string `json:"TaskName,omitnil,omitempty" name:"TaskName"`
 
-	// 所属部门ID，"1,2,3"
+	// <p>所属部门ID，&quot;1,2,3&quot;</p>
 	DepartmentId *string `json:"DepartmentId,omitnil,omitempty" name:"DepartmentId"`
 
-	// 任务的执行账号	
+	// <p>任务的执行账号</p>
 	RunAccount *string `json:"RunAccount,omitnil,omitempty" name:"RunAccount"`
 
-	// 密码，手动指定密码时必传。
+	// <p>密码，手动指定密码时必传。</p>
 	Password *string `json:"Password,omitnil,omitempty" name:"Password"`
 
-	// 密码限制长度，自动生成密码必传。	
+	// <p>密码限制长度，自动生成密码必传。</p>
 	PasswordLength *int64 `json:"PasswordLength,omitnil,omitempty" name:"PasswordLength"`
 
-	// 密码包含小写字母，0：否，1：是。
+	// <p>密码包含小写字母，0：否，1：是。</p>
 	SmallLetter *int64 `json:"SmallLetter,omitnil,omitempty" name:"SmallLetter"`
 
-	// 密码包含大写字母，0：否，1：是。
+	// <p>密码包含大写字母，0：否，1：是。</p>
 	BigLetter *int64 `json:"BigLetter,omitnil,omitempty" name:"BigLetter"`
 
-	// 密码包含数字，0：否，1：是。
+	// <p>密码包含数字，0：否，1：是。</p>
 	Digit *int64 `json:"Digit,omitnil,omitempty" name:"Digit"`
 
-	// 密码包含的特殊字符（base64编码），包含：^[-_#();%~!+=]*$
+	// <p>密码包含的特殊字符（base64编码），包含：^[-_#();%~!+=]*$</p>
 	Symbol *string `json:"Symbol,omitnil,omitempty" name:"Symbol"`
 
-	// 改密完成通知。0：不通知 1：通知
+	// <p>改密完成通知。0：不通知 1：通知</p>
 	CompleteNotify *int64 `json:"CompleteNotify,omitnil,omitempty" name:"CompleteNotify"`
 
-	// 通知邮箱
+	// <p>通知邮箱</p>
 	NotifyEmails []*string `json:"NotifyEmails,omitnil,omitempty" name:"NotifyEmails"`
 
-	// 加密压缩文件密码
+	// <p>加密压缩文件密码</p>
 	FilePassword *string `json:"FilePassword,omitnil,omitempty" name:"FilePassword"`
 
-	// 任务类型， 4：手工执行  5：周期自动执行
+	// <p>任务类型， 4：手工执行  5：周期自动执行</p>
 	Type *uint64 `json:"Type,omitnil,omitempty" name:"Type"`
 
-	// 周期任务周期，单位天（大于等于 1，小于等于 365）
+	// <p>周期任务周期，单位天（大于等于 1，小于等于 365）</p>
 	Period *uint64 `json:"Period,omitnil,omitempty" name:"Period"`
 
-	// 周期任务首次执行时间
+	// <p>周期任务首次执行时间</p>
 	FirstTime *string `json:"FirstTime,omitnil,omitempty" name:"FirstTime"`
+
+	// <p>改密任务类别</p><p>枚举值：</p><ul><li>0： Linux 类型改密任务</li><li>1： Windows 类型改密任务</li></ul><p>默认值：0</p>
+	Category *int64 `json:"Category,omitnil,omitempty" name:"Category"`
+
+	// <p>改密任务协议类型</p><p>枚举值：</p><ul><li>0： 未定义，Linux 改密任务类型默认值</li><li>1： Windows OpenSSH 协议</li></ul><p>默认值：0</p>
+	Protocol *int64 `json:"Protocol,omitnil,omitempty" name:"Protocol"`
+
+	// <p>改密协议端口号，Linux 改密类型协议端口号需设置为0</p><p>取值范围：[0, 65535]</p><p>默认值：0</p>
+	Port *uint64 `json:"Port,omitnil,omitempty" name:"Port"`
 }
 
 func (r *ModifyChangePwdTaskRequest) ToJsonString() string {
@@ -7711,6 +8133,9 @@ func (r *ModifyChangePwdTaskRequest) FromJsonString(s string) error {
 	delete(f, "Type")
 	delete(f, "Period")
 	delete(f, "FirstTime")
+	delete(f, "Category")
+	delete(f, "Protocol")
+	delete(f, "Port")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyChangePwdTaskRequest has unknown keys!", "")
 	}
@@ -7975,129 +8400,135 @@ func (r *ModifyDeviceResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type ModifyLDAPSettingRequestParams struct {
-	// 是否开启LDAP认证，false-不开启，true-开启
+	// <p>是否开启LDAP认证，false-不开启，true-开启</p>
 	Enable *bool `json:"Enable,omitnil,omitempty" name:"Enable"`
 
-	// 服务器地址
+	// <p>服务器地址</p>
 	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
 
-	// 备用服务器地址
+	// <p>备用服务器地址</p>
 	IpBackup *string `json:"IpBackup,omitnil,omitempty" name:"IpBackup"`
 
-	// 服务端口
+	// <p>服务端口</p>
 	Port *uint64 `json:"Port,omitnil,omitempty" name:"Port"`
 
-	// 是否开启SSL，false-不开启，true-开启
+	// <p>是否开启SSL，false-不开启，true-开启</p>
 	EnableSSL *bool `json:"EnableSSL,omitnil,omitempty" name:"EnableSSL"`
 
-	// Base DN
+	// <p>Base DN</p>
 	BaseDN *string `json:"BaseDN,omitnil,omitempty" name:"BaseDN"`
 
-	// 管理员账号
+	// <p>管理员账号</p>
 	AdminAccount *string `json:"AdminAccount,omitnil,omitempty" name:"AdminAccount"`
 
-	// 管理员密码
+	// <p>管理员密码</p>
 	AdminPassword *string `json:"AdminPassword,omitnil,omitempty" name:"AdminPassword"`
 
-	// 用户属性
+	// <p>用户属性</p>
 	AttributeUser *string `json:"AttributeUser,omitnil,omitempty" name:"AttributeUser"`
 
-	// 用户名属性
+	// <p>用户名属性</p>
 	AttributeUserName *string `json:"AttributeUserName,omitnil,omitempty" name:"AttributeUserName"`
 
-	// 自动同步，false-不开启，true-开启
+	// <p>自动同步，false-不开启，true-开启</p>
 	AutoSync *bool `json:"AutoSync,omitnil,omitempty" name:"AutoSync"`
 
-	// 覆盖用户信息，false-不开启，true-开启
+	// <p>覆盖用户信息，false-不开启，true-开启</p>
 	Overwrite *bool `json:"Overwrite,omitnil,omitempty" name:"Overwrite"`
 
-	// 同步周期，30～60000之间的整数
+	// <p>同步周期，30～60000之间的整数</p>
 	SyncPeriod *uint64 `json:"SyncPeriod,omitnil,omitempty" name:"SyncPeriod"`
 
-	// 是否同步全部，false-不开启，true-开启
+	// <p>是否同步全部，false-不开启，true-开启</p>
 	SyncAll *bool `json:"SyncAll,omitnil,omitempty" name:"SyncAll"`
 
-	// 同步OU列表，SyncAll为false时必传
+	// <p>同步OU列表，SyncAll为false时必传</p>
 	SyncUnitSet []*string `json:"SyncUnitSet,omitnil,omitempty" name:"SyncUnitSet"`
 
-	// 组织单元属性
+	// <p>组织单元属性</p>
 	AttributeUnit *string `json:"AttributeUnit,omitnil,omitempty" name:"AttributeUnit"`
 
-	// 用户姓名属性
+	// <p>用户姓名属性</p>
 	AttributeRealName *string `json:"AttributeRealName,omitnil,omitempty" name:"AttributeRealName"`
 
-	// 手机号属性
+	// <p>手机号属性</p>
 	AttributePhone *string `json:"AttributePhone,omitnil,omitempty" name:"AttributePhone"`
 
-	// 邮箱属性
+	// <p>邮箱属性</p>
 	AttributeEmail *string `json:"AttributeEmail,omitnil,omitempty" name:"AttributeEmail"`
 
-	// 网络域Id
+	// <p>网络域Id</p>
 	DomainId *string `json:"DomainId,omitnil,omitempty" name:"DomainId"`
+
+	// <p>堡垒机实例ID</p>
+	ResourceId *string `json:"ResourceId,omitnil,omitempty" name:"ResourceId"`
 }
 
 type ModifyLDAPSettingRequest struct {
 	*tchttp.BaseRequest
 	
-	// 是否开启LDAP认证，false-不开启，true-开启
+	// <p>是否开启LDAP认证，false-不开启，true-开启</p>
 	Enable *bool `json:"Enable,omitnil,omitempty" name:"Enable"`
 
-	// 服务器地址
+	// <p>服务器地址</p>
 	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
 
-	// 备用服务器地址
+	// <p>备用服务器地址</p>
 	IpBackup *string `json:"IpBackup,omitnil,omitempty" name:"IpBackup"`
 
-	// 服务端口
+	// <p>服务端口</p>
 	Port *uint64 `json:"Port,omitnil,omitempty" name:"Port"`
 
-	// 是否开启SSL，false-不开启，true-开启
+	// <p>是否开启SSL，false-不开启，true-开启</p>
 	EnableSSL *bool `json:"EnableSSL,omitnil,omitempty" name:"EnableSSL"`
 
-	// Base DN
+	// <p>Base DN</p>
 	BaseDN *string `json:"BaseDN,omitnil,omitempty" name:"BaseDN"`
 
-	// 管理员账号
+	// <p>管理员账号</p>
 	AdminAccount *string `json:"AdminAccount,omitnil,omitempty" name:"AdminAccount"`
 
-	// 管理员密码
+	// <p>管理员密码</p>
 	AdminPassword *string `json:"AdminPassword,omitnil,omitempty" name:"AdminPassword"`
 
-	// 用户属性
+	// <p>用户属性</p>
 	AttributeUser *string `json:"AttributeUser,omitnil,omitempty" name:"AttributeUser"`
 
-	// 用户名属性
+	// <p>用户名属性</p>
 	AttributeUserName *string `json:"AttributeUserName,omitnil,omitempty" name:"AttributeUserName"`
 
-	// 自动同步，false-不开启，true-开启
+	// <p>自动同步，false-不开启，true-开启</p>
 	AutoSync *bool `json:"AutoSync,omitnil,omitempty" name:"AutoSync"`
 
-	// 覆盖用户信息，false-不开启，true-开启
+	// <p>覆盖用户信息，false-不开启，true-开启</p>
 	Overwrite *bool `json:"Overwrite,omitnil,omitempty" name:"Overwrite"`
 
-	// 同步周期，30～60000之间的整数
+	// <p>同步周期，30～60000之间的整数</p>
 	SyncPeriod *uint64 `json:"SyncPeriod,omitnil,omitempty" name:"SyncPeriod"`
 
-	// 是否同步全部，false-不开启，true-开启
+	// <p>是否同步全部，false-不开启，true-开启</p>
 	SyncAll *bool `json:"SyncAll,omitnil,omitempty" name:"SyncAll"`
 
-	// 同步OU列表，SyncAll为false时必传
+	// <p>同步OU列表，SyncAll为false时必传</p>
 	SyncUnitSet []*string `json:"SyncUnitSet,omitnil,omitempty" name:"SyncUnitSet"`
 
-	// 组织单元属性
+	// <p>组织单元属性</p>
 	AttributeUnit *string `json:"AttributeUnit,omitnil,omitempty" name:"AttributeUnit"`
 
-	// 用户姓名属性
+	// <p>用户姓名属性</p>
 	AttributeRealName *string `json:"AttributeRealName,omitnil,omitempty" name:"AttributeRealName"`
 
-	// 手机号属性
+	// <p>手机号属性</p>
 	AttributePhone *string `json:"AttributePhone,omitnil,omitempty" name:"AttributePhone"`
 
-	// 邮箱属性
+	// <p>邮箱属性</p>
 	AttributeEmail *string `json:"AttributeEmail,omitnil,omitempty" name:"AttributeEmail"`
 
-	// 网络域Id
+	// <p>网络域Id</p>
 	DomainId *string `json:"DomainId,omitnil,omitempty" name:"DomainId"`
+
+	// <p>堡垒机实例ID</p>
+	ResourceId *string `json:"ResourceId,omitnil,omitempty" name:"ResourceId"`
 }
 
 func (r *ModifyLDAPSettingRequest) ToJsonString() string {
@@ -8132,6 +8563,7 @@ func (r *ModifyLDAPSettingRequest) FromJsonString(s string) error {
 	delete(f, "AttributePhone")
 	delete(f, "AttributeEmail")
 	delete(f, "DomainId")
+	delete(f, "ResourceId")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyLDAPSettingRequest has unknown keys!", "")
 	}
@@ -8443,59 +8875,77 @@ func (r *ModifyReconnectionSettingResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type ModifyResourceRequestParams struct {
-	// 需要开通服务的资源ID
+	// <p>需要开通服务的资源ID</p>
 	ResourceId *string `json:"ResourceId,omitnil,omitempty" name:"ResourceId"`
 
-	// 状态
+	// <p>状态</p>
 	//
 	// Deprecated: Status is deprecated.
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
 
-	// 实例版本
+	// <p>实例版本</p>
 	ResourceEdition *string `json:"ResourceEdition,omitnil,omitempty" name:"ResourceEdition"`
 
-	// 资源节点数
+	// <p>资源节点数</p>
 	ResourceNode *int64 `json:"ResourceNode,omitnil,omitempty" name:"ResourceNode"`
 
-	// 自动续费
+	// <p>自动续费</p>
 	AutoRenewFlag *int64 `json:"AutoRenewFlag,omitnil,omitempty" name:"AutoRenewFlag"`
 
-	// 带宽扩展包个数(4M)
+	// <p>带宽扩展包个数(4M)</p>
 	PackageBandwidth *int64 `json:"PackageBandwidth,omitnil,omitempty" name:"PackageBandwidth"`
 
-	// 授权点数扩展包个数(50点)
+	// <p>授权点数扩展包个数(50点)</p>
 	PackageNode *int64 `json:"PackageNode,omitnil,omitempty" name:"PackageNode"`
 
-	// 日志投递
+	// <p>日志投递</p>
 	LogDelivery *int64 `json:"LogDelivery,omitnil,omitempty" name:"LogDelivery"`
+
+	// <p>零信任堡垒机功能包</p><p>枚举值：</p><ul><li>0： 不开通</li><li>1： 付费版（含 20 用户 / 10Mbps 带宽）</li></ul><p>默认值：0</p>
+	IOAResource *uint64 `json:"IOAResource,omitnil,omitempty" name:"IOAResource"`
+
+	// <p>零信任用户扩展包，1 个 = 20 用户</p><p>取值范围：[0, 999]</p>
+	PackageIOAUserCount *uint64 `json:"PackageIOAUserCount,omitnil,omitempty" name:"PackageIOAUserCount"`
+
+	// <p>零信任带宽扩展包，1 个 = 4Mbps</p><p>取值范围：[0, 509]</p>
+	PackageIOABandwidth *uint64 `json:"PackageIOABandwidth,omitnil,omitempty" name:"PackageIOABandwidth"`
 }
 
 type ModifyResourceRequest struct {
 	*tchttp.BaseRequest
 	
-	// 需要开通服务的资源ID
+	// <p>需要开通服务的资源ID</p>
 	ResourceId *string `json:"ResourceId,omitnil,omitempty" name:"ResourceId"`
 
-	// 状态
+	// <p>状态</p>
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
 
-	// 实例版本
+	// <p>实例版本</p>
 	ResourceEdition *string `json:"ResourceEdition,omitnil,omitempty" name:"ResourceEdition"`
 
-	// 资源节点数
+	// <p>资源节点数</p>
 	ResourceNode *int64 `json:"ResourceNode,omitnil,omitempty" name:"ResourceNode"`
 
-	// 自动续费
+	// <p>自动续费</p>
 	AutoRenewFlag *int64 `json:"AutoRenewFlag,omitnil,omitempty" name:"AutoRenewFlag"`
 
-	// 带宽扩展包个数(4M)
+	// <p>带宽扩展包个数(4M)</p>
 	PackageBandwidth *int64 `json:"PackageBandwidth,omitnil,omitempty" name:"PackageBandwidth"`
 
-	// 授权点数扩展包个数(50点)
+	// <p>授权点数扩展包个数(50点)</p>
 	PackageNode *int64 `json:"PackageNode,omitnil,omitempty" name:"PackageNode"`
 
-	// 日志投递
+	// <p>日志投递</p>
 	LogDelivery *int64 `json:"LogDelivery,omitnil,omitempty" name:"LogDelivery"`
+
+	// <p>零信任堡垒机功能包</p><p>枚举值：</p><ul><li>0： 不开通</li><li>1： 付费版（含 20 用户 / 10Mbps 带宽）</li></ul><p>默认值：0</p>
+	IOAResource *uint64 `json:"IOAResource,omitnil,omitempty" name:"IOAResource"`
+
+	// <p>零信任用户扩展包，1 个 = 20 用户</p><p>取值范围：[0, 999]</p>
+	PackageIOAUserCount *uint64 `json:"PackageIOAUserCount,omitnil,omitempty" name:"PackageIOAUserCount"`
+
+	// <p>零信任带宽扩展包，1 个 = 4Mbps</p><p>取值范围：[0, 509]</p>
+	PackageIOABandwidth *uint64 `json:"PackageIOABandwidth,omitnil,omitempty" name:"PackageIOABandwidth"`
 }
 
 func (r *ModifyResourceRequest) ToJsonString() string {
@@ -8518,6 +8968,9 @@ func (r *ModifyResourceRequest) FromJsonString(s string) error {
 	delete(f, "PackageBandwidth")
 	delete(f, "PackageNode")
 	delete(f, "LogDelivery")
+	delete(f, "IOAResource")
+	delete(f, "PackageIOAUserCount")
+	delete(f, "PackageIOABandwidth")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyResourceRequest has unknown keys!", "")
 	}
@@ -9354,6 +9807,9 @@ type Resource struct {
 
 	// <p>堡垒机实例的可用区信息</p>
 	ResourceZoneSet []*ResourceDeployZone `json:"ResourceZoneSet,omitnil,omitempty" name:"ResourceZoneSet"`
+
+	// <p>多账号额度</p>
+	OrgAccountQuota *uint64 `json:"OrgAccountQuota,omitnil,omitempty" name:"OrgAccountQuota"`
 }
 
 type ResourceDeployZone struct {
@@ -9612,46 +10068,44 @@ func (r *SearchAuditLogResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type SearchCommandBySidRequestParams struct {
-	// 会话Id
+	// <p>会话Id</p>
 	Sid *string `json:"Sid,omitnil,omitempty" name:"Sid"`
 
-	// 命令，可模糊搜索
+	// <p>命令，可模糊搜索</p>
 	Cmd *string `json:"Cmd,omitnil,omitempty" name:"Cmd"`
 
-	// Cmd字段是前端传值是否进行base64.
-	// 0:否，1：是
+	// <p>Cmd字段是前端传值是否进行base64.<br>0:否，1：是</p>
 	Encoding *uint64 `json:"Encoding,omitnil,omitempty" name:"Encoding"`
 
-	// 偏移量
+	// <p>偏移量</p>
 	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 
-	// 每页容量，默认20，最大200
+	// <p>每页容量，默认20，最大200</p>
 	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 根据拦截状态进行过滤
+	// <p>根据拦截状态进行过滤，1-已放行，2-已阻断，3-复核</p>
 	AuditAction []*uint64 `json:"AuditAction,omitnil,omitempty" name:"AuditAction"`
 }
 
 type SearchCommandBySidRequest struct {
 	*tchttp.BaseRequest
 	
-	// 会话Id
+	// <p>会话Id</p>
 	Sid *string `json:"Sid,omitnil,omitempty" name:"Sid"`
 
-	// 命令，可模糊搜索
+	// <p>命令，可模糊搜索</p>
 	Cmd *string `json:"Cmd,omitnil,omitempty" name:"Cmd"`
 
-	// Cmd字段是前端传值是否进行base64.
-	// 0:否，1：是
+	// <p>Cmd字段是前端传值是否进行base64.<br>0:否，1：是</p>
 	Encoding *uint64 `json:"Encoding,omitnil,omitempty" name:"Encoding"`
 
-	// 偏移量
+	// <p>偏移量</p>
 	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 
-	// 每页容量，默认20，最大200
+	// <p>每页容量，默认20，最大200</p>
 	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 根据拦截状态进行过滤
+	// <p>根据拦截状态进行过滤，1-已放行，2-已阻断，3-复核</p>
 	AuditAction []*uint64 `json:"AuditAction,omitnil,omitempty" name:"AuditAction"`
 }
 
@@ -9681,10 +10135,10 @@ func (r *SearchCommandBySidRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type SearchCommandBySidResponseParams struct {
-	// 总记录数
+	// <p>总记录数</p>
 	TotalCount *uint64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
 
-	// 命令列表
+	// <p>命令列表</p>
 	CommandSet []*Command `json:"CommandSet,omitnil,omitempty" name:"CommandSet"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -9709,88 +10163,86 @@ func (r *SearchCommandBySidResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type SearchCommandRequestParams struct {
-	// 搜索区间的开始时间
+	// <p>搜索区间的开始时间</p>
 	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
 
-	// 搜索区间的结束时间，不填默认为开始时间到现在为止
+	// <p>搜索区间的结束时间，不填默认为开始时间到现在为止</p>
 	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
 
-	// 用户名
+	// <p>用户名</p>
 	UserName *string `json:"UserName,omitnil,omitempty" name:"UserName"`
 
-	// 姓名
+	// <p>姓名</p>
 	RealName *string `json:"RealName,omitnil,omitempty" name:"RealName"`
 
-	// 资产实例ID
+	// <p>资产实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 资产名称
+	// <p>资产名称</p>
 	DeviceName *string `json:"DeviceName,omitnil,omitempty" name:"DeviceName"`
 
-	// 资产的公网IP
+	// <p>资产的公网IP</p>
 	PublicIp *string `json:"PublicIp,omitnil,omitempty" name:"PublicIp"`
 
-	// 资产的内网IP
+	// <p>资产的内网IP</p>
 	PrivateIp *string `json:"PrivateIp,omitnil,omitempty" name:"PrivateIp"`
 
-	// 执行的命令
+	// <p>执行的命令</p>
 	Cmd *string `json:"Cmd,omitnil,omitempty" name:"Cmd"`
 
-	// Cmd字段是前端传值是否进行base64.
-	// 0:否，1：是
+	// <p>Cmd字段是前端传值是否进行base64.<br>0:否，1：是</p>
 	Encoding *uint64 `json:"Encoding,omitnil,omitempty" name:"Encoding"`
 
-	// 根据拦截状态进行过滤：1 - 已执行，2 - 被阻断
+	// <p>根据拦截状态进行过滤：1 - 已放行，2 - 已阻断</p>
 	AuditAction []*uint64 `json:"AuditAction,omitnil,omitempty" name:"AuditAction"`
 
-	// 每页容量，默认20，最大200
+	// <p>每页容量，默认20，最大200</p>
 	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 分页偏移位置，默认值为0
+	// <p>分页偏移位置，默认值为0</p>
 	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 }
 
 type SearchCommandRequest struct {
 	*tchttp.BaseRequest
 	
-	// 搜索区间的开始时间
+	// <p>搜索区间的开始时间</p>
 	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
 
-	// 搜索区间的结束时间，不填默认为开始时间到现在为止
+	// <p>搜索区间的结束时间，不填默认为开始时间到现在为止</p>
 	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
 
-	// 用户名
+	// <p>用户名</p>
 	UserName *string `json:"UserName,omitnil,omitempty" name:"UserName"`
 
-	// 姓名
+	// <p>姓名</p>
 	RealName *string `json:"RealName,omitnil,omitempty" name:"RealName"`
 
-	// 资产实例ID
+	// <p>资产实例ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 资产名称
+	// <p>资产名称</p>
 	DeviceName *string `json:"DeviceName,omitnil,omitempty" name:"DeviceName"`
 
-	// 资产的公网IP
+	// <p>资产的公网IP</p>
 	PublicIp *string `json:"PublicIp,omitnil,omitempty" name:"PublicIp"`
 
-	// 资产的内网IP
+	// <p>资产的内网IP</p>
 	PrivateIp *string `json:"PrivateIp,omitnil,omitempty" name:"PrivateIp"`
 
-	// 执行的命令
+	// <p>执行的命令</p>
 	Cmd *string `json:"Cmd,omitnil,omitempty" name:"Cmd"`
 
-	// Cmd字段是前端传值是否进行base64.
-	// 0:否，1：是
+	// <p>Cmd字段是前端传值是否进行base64.<br>0:否，1：是</p>
 	Encoding *uint64 `json:"Encoding,omitnil,omitempty" name:"Encoding"`
 
-	// 根据拦截状态进行过滤：1 - 已执行，2 - 被阻断
+	// <p>根据拦截状态进行过滤：1 - 已放行，2 - 已阻断</p>
 	AuditAction []*uint64 `json:"AuditAction,omitnil,omitempty" name:"AuditAction"`
 
-	// 每页容量，默认20，最大200
+	// <p>每页容量，默认20，最大200</p>
 	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 分页偏移位置，默认值为0
+	// <p>分页偏移位置，默认值为0</p>
 	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 }
 
@@ -9827,10 +10279,10 @@ func (r *SearchCommandRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type SearchCommandResponseParams struct {
-	// 总记录数
+	// <p>总记录数</p>
 	TotalCount *uint64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
 
-	// 命令列表
+	// <p>命令列表</p>
 	Commands []*SearchCommandResult `json:"Commands,omitnil,omitempty" name:"Commands"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -9854,128 +10306,128 @@ func (r *SearchCommandResponse) FromJsonString(s string) error {
 }
 
 type SearchCommandResult struct {
-	// 命令输入的时间
+	// <p>命令输入的时间</p>
 	Time *string `json:"Time,omitnil,omitempty" name:"Time"`
 
-	// 用户名
+	// <p>用户名</p>
 	UserName *string `json:"UserName,omitnil,omitempty" name:"UserName"`
 
-	// 姓名
+	// <p>姓名</p>
 	RealName *string `json:"RealName,omitnil,omitempty" name:"RealName"`
 
-	// 资产ID
+	// <p>资产ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 资产名称
+	// <p>资产名称</p>
 	DeviceName *string `json:"DeviceName,omitnil,omitempty" name:"DeviceName"`
 
-	// 资产公网IP
+	// <p>资产公网IP</p>
 	PublicIp *string `json:"PublicIp,omitnil,omitempty" name:"PublicIp"`
 
-	// 资产内网IP
+	// <p>资产内网IP</p>
 	PrivateIp *string `json:"PrivateIp,omitnil,omitempty" name:"PrivateIp"`
 
-	// 命令
+	// <p>命令</p>
 	Cmd *string `json:"Cmd,omitnil,omitempty" name:"Cmd"`
 
-	// 命令执行情况，1--允许，2--拒绝
+	// <p>命令执行情况，1--已放行，2--已阻断</p>
 	Action *uint64 `json:"Action,omitnil,omitempty" name:"Action"`
 
-	// 命令所属的会话ID
+	// <p>命令所属的会话ID</p>
 	Sid *string `json:"Sid,omitnil,omitempty" name:"Sid"`
 
-	// 命令执行时间相对于所属会话开始时间的偏移量，单位ms
+	// <p>命令执行时间相对于所属会话开始时间的偏移量，单位ms</p>
 	TimeOffset *uint64 `json:"TimeOffset,omitnil,omitempty" name:"TimeOffset"`
 
-	// 账号
+	// <p>账号</p>
 	Account *string `json:"Account,omitnil,omitempty" name:"Account"`
 
-	// source ip
+	// <p>source ip</p>
 	FromIp *string `json:"FromIp,omitnil,omitempty" name:"FromIp"`
 
-	// 该命令所属会话的会话开始时间
+	// <p>该命令所属会话的会话开始时间</p>
 	SessionTime *string `json:"SessionTime,omitnil,omitempty" name:"SessionTime"`
 
-	// 该命令所属会话的会话开始时间（使用SessionTime）
+	// <p>该命令所属会话的会话开始时间（使用SessionTime）</p>
 	SessTime *string `json:"SessTime,omitnil,omitempty" name:"SessTime"`
 
-	// 复核时间
+	// <p>复核时间</p>
 	ConfirmTime *string `json:"ConfirmTime,omitnil,omitempty" name:"ConfirmTime"`
 
-	// 部门id
+	// <p>部门id</p>
 	UserDepartmentId *string `json:"UserDepartmentId,omitnil,omitempty" name:"UserDepartmentId"`
 
-	// 用户部门名称
+	// <p>用户部门名称</p>
 	UserDepartmentName *string `json:"UserDepartmentName,omitnil,omitempty" name:"UserDepartmentName"`
 
-	// 设备部门id
+	// <p>设备部门id</p>
 	DeviceDepartmentId *string `json:"DeviceDepartmentId,omitnil,omitempty" name:"DeviceDepartmentId"`
 
-	// 设备部门名称
+	// <p>设备部门名称</p>
 	DeviceDepartmentName *string `json:"DeviceDepartmentName,omitnil,omitempty" name:"DeviceDepartmentName"`
 
-	// 会话大小
+	// <p>会话大小</p>
 	Size *uint64 `json:"Size,omitnil,omitempty" name:"Size"`
 
-	// 签名值
+	// <p>签名值</p>
 	SignValue *string `json:"SignValue,omitnil,omitempty" name:"SignValue"`
 
-	// 资产类型
+	// <p>资产类型</p>
 	DeviceKind *string `json:"DeviceKind,omitnil,omitempty" name:"DeviceKind"`
 }
 
 // Predefined struct for user
 type SearchFileBySidRequestParams struct {
-	// 若入参为Id，则其他入参字段不作为搜索依据，仅按照Id来搜索会话
+	// <p>若入参为Id，则其他入参字段不作为搜索依据，仅按照Id来搜索会话</p>
 	Sid *string `json:"Sid,omitnil,omitempty" name:"Sid"`
 
-	// 是否创建审计日志,通过查看按钮调用时为true,其他为false
+	// <p>是否创建审计日志,通过查看按钮调用时为true,其他为false</p>
 	AuditLog *bool `json:"AuditLog,omitnil,omitempty" name:"AuditLog"`
 
-	// 分页的页内记录数，默认为20，最大200
+	// <p>分页的页内记录数，默认为20，最大200</p>
 	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 可填写路径名或文件名
+	// <p>可填写路径名或文件名</p>
 	FileName *string `json:"FileName,omitnil,omitempty" name:"FileName"`
 
-	// 分页用偏移量
+	// <p>分页用偏移量</p>
 	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 
-	// 1-已执行，  2-被阻断
+	// <p>1-已放行，  2-已阻断</p>
 	AuditAction *int64 `json:"AuditAction,omitnil,omitempty" name:"AuditAction"`
 
-	// 1-已执行，  2-被阻断
+	// <p>1-已放行，  2-已阻断</p>
 	AuditActionSet []*int64 `json:"AuditActionSet,omitnil,omitempty" name:"AuditActionSet"`
 
-	// 以Protocol和Method为条件查询
+	// <p>以Protocol和Method为条件查询</p>
 	TypeFilters []*SearchFileTypeFilter `json:"TypeFilters,omitnil,omitempty" name:"TypeFilters"`
 }
 
 type SearchFileBySidRequest struct {
 	*tchttp.BaseRequest
 	
-	// 若入参为Id，则其他入参字段不作为搜索依据，仅按照Id来搜索会话
+	// <p>若入参为Id，则其他入参字段不作为搜索依据，仅按照Id来搜索会话</p>
 	Sid *string `json:"Sid,omitnil,omitempty" name:"Sid"`
 
-	// 是否创建审计日志,通过查看按钮调用时为true,其他为false
+	// <p>是否创建审计日志,通过查看按钮调用时为true,其他为false</p>
 	AuditLog *bool `json:"AuditLog,omitnil,omitempty" name:"AuditLog"`
 
-	// 分页的页内记录数，默认为20，最大200
+	// <p>分页的页内记录数，默认为20，最大200</p>
 	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 可填写路径名或文件名
+	// <p>可填写路径名或文件名</p>
 	FileName *string `json:"FileName,omitnil,omitempty" name:"FileName"`
 
-	// 分页用偏移量
+	// <p>分页用偏移量</p>
 	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 
-	// 1-已执行，  2-被阻断
+	// <p>1-已放行，  2-已阻断</p>
 	AuditAction *int64 `json:"AuditAction,omitnil,omitempty" name:"AuditAction"`
 
-	// 1-已执行，  2-被阻断
+	// <p>1-已放行，  2-已阻断</p>
 	AuditActionSet []*int64 `json:"AuditActionSet,omitnil,omitempty" name:"AuditActionSet"`
 
-	// 以Protocol和Method为条件查询
+	// <p>以Protocol和Method为条件查询</p>
 	TypeFilters []*SearchFileTypeFilter `json:"TypeFilters,omitnil,omitempty" name:"TypeFilters"`
 }
 
@@ -10007,10 +10459,10 @@ func (r *SearchFileBySidRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type SearchFileBySidResponseParams struct {
-	// 记录数
+	// <p>记录数</p>
 	TotalCount *uint64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
 
-	// 某会话的文件操作列表
+	// <p>某会话的文件操作列表</p>
 	SearchFileBySidResult []*SearchFileBySidResult `json:"SearchFileBySidResult,omitnil,omitempty" name:"SearchFileBySidResult"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -10034,143 +10486,143 @@ func (r *SearchFileBySidResponse) FromJsonString(s string) error {
 }
 
 type SearchFileBySidResult struct {
-	// 会话Id
+	// <p>会话Id</p>
 	Sid *string `json:"Sid,omitnil,omitempty" name:"Sid"`
 
-	// 用户名
+	// <p>用户名</p>
 	UserName *string `json:"UserName,omitnil,omitempty" name:"UserName"`
 
-	// 实例Id
+	// <p>实例Id</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 资产账号
+	// <p>资产账号</p>
 	Account *string `json:"Account,omitnil,omitempty" name:"Account"`
 
-	// 来源Ip
+	// <p>来源Ip</p>
 	FromIp *string `json:"FromIp,omitnil,omitempty" name:"FromIp"`
 
-	// 文件操作时间
+	// <p>文件操作时间</p>
 	Time *string `json:"Time,omitnil,omitempty" name:"Time"`
 
-	// 1-上传文件 2-下载文件 3-删除文件 4-移动文件 5-重命名文件 6-新建文件夹 7-移动文件夹 8-重命名文件夹 9-删除文件夹
+	// <p>1-上传文件 2-下载文件 3-删除文件 4-移动文件 5-重命名文件 6-新建文件夹 7-移动文件夹 8-重命名文件夹 9-删除文件夹</p>
 	Method *int64 `json:"Method,omitnil,omitempty" name:"Method"`
 
-	// 文件传输协议
+	// <p>文件传输协议</p>
 	Protocol *string `json:"Protocol,omitnil,omitempty" name:"Protocol"`
 
-	// method为上传、下载、删除时文件在服务器上的位置, 或重命名、移动文件前文件的位置
+	// <p>method为上传、下载、删除时文件在服务器上的位置, 或重命名、移动文件前文件的位置</p>
 	FileCurr *string `json:"FileCurr,omitnil,omitempty" name:"FileCurr"`
 
-	// method为重命名、移动文件时代表移动后的新位置.其他情况为null
+	// <p>method为重命名、移动文件时代表移动后的新位置.其他情况为null</p>
 	FileNew *string `json:"FileNew,omitnil,omitempty" name:"FileNew"`
 
-	// method为上传文件、下载文件、删除文件时显示文件大小。其他情况为null
+	// <p>method为上传文件、下载文件、删除文件时显示文件大小。其他情况为null</p>
 	Size *int64 `json:"Size,omitnil,omitempty" name:"Size"`
 
-	// 堡垒机拦截情况, 1-已执行，  2-被阻断
+	// <p>堡垒机拦截情况, 1-已放行，  2-已阻断</p>
 	Action *int64 `json:"Action,omitnil,omitempty" name:"Action"`
 
-	// 复核时间，当Action是3时，需有复核时间
+	// <p>复核时间，当Action是3时，需有复核时间</p>
 	ConfirmTime *string `json:"ConfirmTime,omitnil,omitempty" name:"ConfirmTime"`
 
-	// 用户部门Id
+	// <p>用户部门Id</p>
 	UserDepartmentId *string `json:"UserDepartmentId,omitnil,omitempty" name:"UserDepartmentId"`
 
-	// 用户部门name
+	// <p>用户部门name</p>
 	UserDepartmentName *string `json:"UserDepartmentName,omitnil,omitempty" name:"UserDepartmentName"`
 
-	// 设备部门id
+	// <p>设备部门id</p>
 	DeviceDepartmentId *string `json:"DeviceDepartmentId,omitnil,omitempty" name:"DeviceDepartmentId"`
 
-	// 设备部门name
+	// <p>设备部门name</p>
 	DeviceDepartmentName *string `json:"DeviceDepartmentName,omitnil,omitempty" name:"DeviceDepartmentName"`
 
-	// 签名值
+	// <p>签名值</p>
 	SignValue *string `json:"SignValue,omitnil,omitempty" name:"SignValue"`
 }
 
 // Predefined struct for user
 type SearchFileRequestParams struct {
-	// 查询开始时间
+	// <p>查询开始时间</p>
 	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
 
-	// 查询结束时间
+	// <p>查询结束时间</p>
 	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
 
-	// 用户名
+	// <p>用户名</p>
 	UserName *string `json:"UserName,omitnil,omitempty" name:"UserName"`
 
-	// 姓名
+	// <p>姓名</p>
 	RealName *string `json:"RealName,omitnil,omitempty" name:"RealName"`
 
-	// 资产ID
+	// <p>资产ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 资产名称
+	// <p>资产名称</p>
 	DeviceName *string `json:"DeviceName,omitnil,omitempty" name:"DeviceName"`
 
-	// 资产公网IP
+	// <p>资产公网IP</p>
 	PublicIp *string `json:"PublicIp,omitnil,omitempty" name:"PublicIp"`
 
-	// 资产内网IP
+	// <p>资产内网IP</p>
 	PrivateIp *string `json:"PrivateIp,omitnil,omitempty" name:"PrivateIp"`
 
-	// 操作类型：1 - 文件上传，2 - 文件下载，3 - 文件删除，4 - 文件(夹)移动，5 - 文件(夹)重命名，6 - 新建文件夹，9 - 删除文件夹
+	// <p>操作类型：1 - 文件上传，2 - 文件下载，3 - 文件删除，4 - 文件(夹)移动，5 - 文件(夹)重命名，6 - 新建文件夹，9 - 删除文件夹</p>
 	Method []*uint64 `json:"Method,omitnil,omitempty" name:"Method"`
 
-	// 可填写路径名或文件（夹）名
+	// <p>可填写路径名或文件（夹）名</p>
 	FileName *string `json:"FileName,omitnil,omitempty" name:"FileName"`
 
-	// 1-已执行，  2-被阻断
+	// <p>1-已放行，  2-已阻断</p>
 	AuditAction []*uint64 `json:"AuditAction,omitnil,omitempty" name:"AuditAction"`
 
-	// 分页的页内记录数，默认为20，最大200
+	// <p>分页的页内记录数，默认为20，最大200</p>
 	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 分页偏移位置，默认值为0
+	// <p>分页偏移位置，默认值为0</p>
 	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 }
 
 type SearchFileRequest struct {
 	*tchttp.BaseRequest
 	
-	// 查询开始时间
+	// <p>查询开始时间</p>
 	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
 
-	// 查询结束时间
+	// <p>查询结束时间</p>
 	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
 
-	// 用户名
+	// <p>用户名</p>
 	UserName *string `json:"UserName,omitnil,omitempty" name:"UserName"`
 
-	// 姓名
+	// <p>姓名</p>
 	RealName *string `json:"RealName,omitnil,omitempty" name:"RealName"`
 
-	// 资产ID
+	// <p>资产ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 资产名称
+	// <p>资产名称</p>
 	DeviceName *string `json:"DeviceName,omitnil,omitempty" name:"DeviceName"`
 
-	// 资产公网IP
+	// <p>资产公网IP</p>
 	PublicIp *string `json:"PublicIp,omitnil,omitempty" name:"PublicIp"`
 
-	// 资产内网IP
+	// <p>资产内网IP</p>
 	PrivateIp *string `json:"PrivateIp,omitnil,omitempty" name:"PrivateIp"`
 
-	// 操作类型：1 - 文件上传，2 - 文件下载，3 - 文件删除，4 - 文件(夹)移动，5 - 文件(夹)重命名，6 - 新建文件夹，9 - 删除文件夹
+	// <p>操作类型：1 - 文件上传，2 - 文件下载，3 - 文件删除，4 - 文件(夹)移动，5 - 文件(夹)重命名，6 - 新建文件夹，9 - 删除文件夹</p>
 	Method []*uint64 `json:"Method,omitnil,omitempty" name:"Method"`
 
-	// 可填写路径名或文件（夹）名
+	// <p>可填写路径名或文件（夹）名</p>
 	FileName *string `json:"FileName,omitnil,omitempty" name:"FileName"`
 
-	// 1-已执行，  2-被阻断
+	// <p>1-已放行，  2-已阻断</p>
 	AuditAction []*uint64 `json:"AuditAction,omitnil,omitempty" name:"AuditAction"`
 
-	// 分页的页内记录数，默认为20，最大200
+	// <p>分页的页内记录数，默认为20，最大200</p>
 	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 分页偏移位置，默认值为0
+	// <p>分页偏移位置，默认值为0</p>
 	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 }
 
@@ -10207,10 +10659,10 @@ func (r *SearchFileRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type SearchFileResponseParams struct {
-	// 记录数
+	// <p>记录数</p>
 	TotalCount *uint64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
 
-	// 文件操作列表
+	// <p>文件操作列表</p>
 	Files []*SearchFileResult `json:"Files,omitnil,omitempty" name:"Files"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -10234,70 +10686,70 @@ func (r *SearchFileResponse) FromJsonString(s string) error {
 }
 
 type SearchFileResult struct {
-	// 文件传输的时间
+	// <p>文件传输的时间</p>
 	Time *string `json:"Time,omitnil,omitempty" name:"Time"`
 
-	// 用户名
+	// <p>用户名</p>
 	UserName *string `json:"UserName,omitnil,omitempty" name:"UserName"`
 
-	// 姓名
+	// <p>姓名</p>
 	RealName *string `json:"RealName,omitnil,omitempty" name:"RealName"`
 
-	// 资产ID
+	// <p>资产ID</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// 资产名称
+	// <p>资产名称</p>
 	DeviceName *string `json:"DeviceName,omitnil,omitempty" name:"DeviceName"`
 
-	// 资产公网IP
+	// <p>资产公网IP</p>
 	PublicIp *string `json:"PublicIp,omitnil,omitempty" name:"PublicIp"`
 
-	// 资产内网IP
+	// <p>资产内网IP</p>
 	PrivateIp *string `json:"PrivateIp,omitnil,omitempty" name:"PrivateIp"`
 
-	// 操作结果：1 - 已执行，2 - 已阻断
+	// <p>操作结果：1 - 已放行，2 - 已阻断</p>
 	Action *uint64 `json:"Action,omitnil,omitempty" name:"Action"`
 
-	// 操作类型：1 - 文件上传，2 - 文件下载，3 - 文件删除，4 - 文件(夹)移动，5 - 文件(夹)重命名，6 - 新建文件夹，9 - 删除文件夹
+	// <p>操作类型：1 - 文件上传，2 - 文件下载，3 - 文件删除，4 - 文件(夹)移动，5 - 文件(夹)重命名，6 - 新建文件夹，9 - 删除文件夹</p>
 	Method *uint64 `json:"Method,omitnil,omitempty" name:"Method"`
 
-	// 下载的文件（夹）路径及名称
+	// <p>下载的文件（夹）路径及名称</p>
 	FileCurr *string `json:"FileCurr,omitnil,omitempty" name:"FileCurr"`
 
-	// 上传或新建文件（夹）路径及名称
+	// <p>上传或新建文件（夹）路径及名称</p>
 	FileNew *string `json:"FileNew,omitnil,omitempty" name:"FileNew"`
 
-	// 会话id
+	// <p>会话id</p>
 	Sid *string `json:"Sid,omitnil,omitempty" name:"Sid"`
 
-	// 账号
+	// <p>账号</p>
 	Account *string `json:"Account,omitnil,omitempty" name:"Account"`
 
-	// 来源id
+	// <p>来源id</p>
 	FromIp *string `json:"FromIp,omitnil,omitempty" name:"FromIp"`
 
-	// 协议
+	// <p>协议</p>
 	Protocol *string `json:"Protocol,omitnil,omitempty" name:"Protocol"`
 
-	// 文件大小
+	// <p>文件大小</p>
 	Size *uint64 `json:"Size,omitnil,omitempty" name:"Size"`
 
-	// 复核时间
+	// <p>复核时间</p>
 	ConfirmTime *string `json:"ConfirmTime,omitnil,omitempty" name:"ConfirmTime"`
 
-	// 用户部门id
+	// <p>用户部门id</p>
 	UserDepartmentId *string `json:"UserDepartmentId,omitnil,omitempty" name:"UserDepartmentId"`
 
-	// 用户部门name
+	// <p>用户部门name</p>
 	UserDepartmentName *string `json:"UserDepartmentName,omitnil,omitempty" name:"UserDepartmentName"`
 
-	// 设备部门id
+	// <p>设备部门id</p>
 	DeviceDepartmentId *string `json:"DeviceDepartmentId,omitnil,omitempty" name:"DeviceDepartmentId"`
 
-	// 设备部门name	
+	// <p>设备部门name</p>
 	DeviceDepartmentName *string `json:"DeviceDepartmentName,omitnil,omitempty" name:"DeviceDepartmentName"`
 
-	// 签名值
+	// <p>签名值</p>
 	SignValue *string `json:"SignValue,omitnil,omitempty" name:"SignValue"`
 }
 
@@ -10705,6 +11157,12 @@ type SearchTaskResultRequestParams struct {
 
 	// <p>分页的页内记录数，默认为20，最大200</p>
 	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+
+	// <p>任务类别</p><p>枚举值：</p><ul><li>0： Linux 类型任务</li><li>1： Windows 类型任务</li></ul>
+	Category []*int64 `json:"Category,omitnil,omitempty" name:"Category"`
+
+	// <p>任务状态</p><p>枚举值：</p><ul><li>1： 执行中</li><li>2： 成功</li><li>3： 失败</li><li>4： 部分成功</li></ul>
+	Status []*uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 }
 
 type SearchTaskResultRequest struct {
@@ -10736,6 +11194,12 @@ type SearchTaskResultRequest struct {
 
 	// <p>分页的页内记录数，默认为20，最大200</p>
 	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+
+	// <p>任务类别</p><p>枚举值：</p><ul><li>0： Linux 类型任务</li><li>1： Windows 类型任务</li></ul>
+	Category []*int64 `json:"Category,omitnil,omitempty" name:"Category"`
+
+	// <p>任务状态</p><p>枚举值：</p><ul><li>1： 执行中</li><li>2： 成功</li><li>3： 失败</li><li>4： 部分成功</li></ul>
+	Status []*uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 }
 
 func (r *SearchTaskResultRequest) ToJsonString() string {
@@ -10759,6 +11223,8 @@ func (r *SearchTaskResultRequest) FromJsonString(s string) error {
 	delete(f, "TaskType")
 	delete(f, "Offset")
 	delete(f, "Limit")
+	delete(f, "Category")
+	delete(f, "Status")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "SearchTaskResultRequest has unknown keys!", "")
 	}
@@ -11139,32 +11605,106 @@ type TagFilter struct {
 }
 
 type TaskResult struct {
-	// 运维任务结果日志ID
+	// <p>运维任务结果日志ID</p>
 	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
 
-	// 运维任务ID
+	// <p>运维任务ID</p>
 	OperationId *string `json:"OperationId,omitnil,omitempty" name:"OperationId"`
 
-	// 运维任务名称
+	// <p>运维任务名称</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 执行任务来源IP
+	// <p>执行任务来源IP</p>
 	FromIp *string `json:"FromIp,omitnil,omitempty" name:"FromIp"`
 
-	// 运维任务所属用户
+	// <p>运维任务所属用户</p>
 	UserName *string `json:"UserName,omitnil,omitempty" name:"UserName"`
 
-	// 运维任务所属用户的姓名
+	// <p>运维任务所属用户的姓名</p>
 	RealName *string `json:"RealName,omitnil,omitempty" name:"RealName"`
 
-	// 运维任务执行状态 1 - 执行中，2 - 成功，3 - 失败，4 - 部分失败
+	// <p>运维任务执行状态 1 - 执行中，2 - 成功，3 - 失败，4 - 部分失败</p>
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 
-	// 运维任务开始时间
+	// <p>运维任务开始时间</p>
 	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
 
-	// 运维任务结束时间
+	// <p>运维任务结束时间</p>
 	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
+
+	// <p>任务类别</p><p>枚举值：</p><ul><li>0： Linux 类型任务（默认类型）</li><li>1： Windows 类型任务</li></ul><p>默认值：0</p>
+	Category *int64 `json:"Category,omitnil,omitempty" name:"Category"`
+}
+
+type Ticket struct {
+	// <p>数据库主键</p>
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// <p>工单ID,id-s3ed4r5e</p>
+	TicketId *string `json:"TicketId,omitnil,omitempty" name:"TicketId"`
+
+	// <p>工单类型，0-运维访问工单，1-权限工单, 2-数据库变更工单,3-自动执行命令/脚本工单</p>
+	TicketType *uint64 `json:"TicketType,omitnil,omitempty" name:"TicketType"`
+
+	// <p>acl权限</p>
+	Acl *Acl `json:"Acl,omitnil,omitempty" name:"Acl"`
+
+	// <p>运维开始时间</p>
+	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
+
+	// <p>运维结束时间</p>
+	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
+
+	// <p>工单状态，0待提交(草稿)，1待审批，2批准，3已执行，4驳回,5删除，6过期</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>申请时间</p>
+	ApplyTime *string `json:"ApplyTime,omitnil,omitempty" name:"ApplyTime"`
+
+	// <p>申请人用户Id</p>
+	ApplyUser *uint64 `json:"ApplyUser,omitnil,omitempty" name:"ApplyUser"`
+
+	// <p>审批人uin</p>
+	ApproveUser *string `json:"ApproveUser,omitnil,omitempty" name:"ApproveUser"`
+
+	// <p>工单审批备注</p>
+	ApproveDesc *string `json:"ApproveDesc,omitnil,omitempty" name:"ApproveDesc"`
+
+	// <p>acl权限Id</p>
+	AclId *uint64 `json:"AclId,omitnil,omitempty" name:"AclId"`
+
+	// <p>待审批状态下，可以审批的人</p>
+	ApproveUserSet []*string `json:"ApproveUserSet,omitnil,omitempty" name:"ApproveUserSet"`
+
+	// <p>审批人信息</p>
+	ApproveUserInfoSet []*DepartmentManagerUser `json:"ApproveUserInfoSet,omitnil,omitempty" name:"ApproveUserInfoSet"`
+
+	// <p>更新时间</p>
+	UpdateTime *string `json:"UpdateTime,omitnil,omitempty" name:"UpdateTime"`
+
+	// <p>申请权限</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>审批时间</p>
+	ApproveTime *string `json:"ApproveTime,omitnil,omitempty" name:"ApproveTime"`
+
+	// <p>部门ID</p>
+	DepartmentId *string `json:"DepartmentId,omitnil,omitempty" name:"DepartmentId"`
+
+	// <p>部门名称</p>
+	DepartmentName *string `json:"DepartmentName,omitnil,omitempty" name:"DepartmentName"`
+
+	// <p>部门Sequence</p>
+	DepartmentSequence *uint64 `json:"DepartmentSequence,omitnil,omitempty" name:"DepartmentSequence"`
+
+	// <p>申请人用户名</p>
+	ApplyUserName *string `json:"ApplyUserName,omitnil,omitempty" name:"ApplyUserName"`
+
+	// <p>申请人真实姓名</p>
+	ApplyRealName *string `json:"ApplyRealName,omitnil,omitempty" name:"ApplyRealName"`
+
+	// <p>申请时间戳，微妙</p>
+	ApplyTimeVersion *int64 `json:"ApplyTimeVersion,omitnil,omitempty" name:"ApplyTimeVersion"`
 }
 
 // Predefined struct for user

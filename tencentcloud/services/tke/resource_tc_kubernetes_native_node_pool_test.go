@@ -301,6 +301,15 @@ resource "tencentcloud_kubernetes_native_node_pool" "native_node_pool_test" {
     key_ids = [tencentcloud_key_pair.key_pair1.id]
 
     custom_image = "img-xxxxxxxx"
+
+    registry {
+      mirrors {
+        registry      = "docker.io"
+        endpoints     = ["https://mirror.ccs.tencentyun.com"]
+        override_path = true
+      }
+      insecure_registries = ["harbor.example.com:8443"]
+    }
   }
 
   annotations {
@@ -390,6 +399,15 @@ resource "tencentcloud_kubernetes_native_node_pool" "native_node_pool_test" {
     key_ids = [local.ssh1, local.ssh2]
 
     custom_image = "img-yyyyyyyy"
+
+    registry {
+      mirrors {
+        registry      = "registry.k8s.io"
+        endpoints     = ["https://registry-mirrors.example.com"]
+        override_path = false
+      }
+      insecure_registries = ["harbor-update.example.com:8443"]
+    }
   }
 
   annotations {

@@ -1,0 +1,594 @@
+// TEMPLATE: framework CONFIG-resource skeleton — codegen subtype "config"
+// (configuration living on a parent resource, addressed by a locator input).
+// Golden source (SDKv2, same logic):
+// tencentcloud/services/sqlserver/resource_tc_sqlserver_wan_ip_config.go
+//
+// Location: tencentcloud/services/<product>/resource_tc_<name>.go
+// Factory naming: New<Product><Name>Resource.
+//
+// TEMPLATE: this skeleton demonstrates the CODING CONVENTIONS (naming,
+// structure, retry shape, diagnostics, formatting) — every concrete field
+// below is a PLACEHOLDER to be replaced by the real resource's analysis.
+//
+// TEMPLATE: schema hard rules (full text: conventions.md section 2, checked
+// mechanically by check_generated.py): no Required+Computed, no Default on any
+// attribute; schema attributes are snake_case conversions of write-request
+// field keys only; apply flatten must satisfy plan-equality. Plan modifiers
+// on a nested child only run while the parent object's plan is known and
+// non-null: a replace modifier for an object that cannot be modified as a
+// whole goes on the PARENT attribute; when only one child of a modifiable
+// object is not updatable, it goes on that child (conventions section 2
+// rule 9).
+//
+// TEMPLATE: FORM B (account-level / global singleton: the write request
+// carries no locator input) is NOT derived from this file — use
+// global_config_template.go.tmpl instead.
+//
+// Use this template when the codegen JSON has resource_type = "config".
+// The essence of config: the API REQUEST parameters carry BOTH the locator
+// of the parent resource (whatever its real name is — InstanceId,
+// ResourceId, DiskId, ... — the JSON resource_id names it) AND the
+// configuration values; the write APIs update the configuration of exactly
+// that locator, and the state id IS the locator input value — Create sets
+// the id straight from the locator (never a fixed constant; composite
+// locators join with fwHelper.IdFormat), Create and Update share ONE apply
+// path (write via the api.update API, then read back), and Delete only
+// removes the resource from state: the cloud-side config lives and dies
+// with its parent resource.
+
+// TEMPLATE: SCHEMA HARD RULES (mechanically enforced by check_generated.py):
+//   - Replace plan modifiers, chosen by attribute flags (project standard;
+//     only on attributes with no Update API coverage): Required ->
+//     RequiresReplace(); plain Optional -> RequiresReplace() (a changed OR
+//     REMOVED configuration replaces the resource); Optional+Computed ->
+//     RequiresReplaceIfConfigured() WITH UseStateForUnknown (only a
+//     USER-CONFIGURED change replaces); Computed -> none. A plain Optional
+//     attribute must never be refreshed by Read, otherwise every plan
+//     replaces the resource (conventions section 2 rule 6). SDKv2 mapping:
+//     Required+ForceNew and Optional+ForceNew -> RequiresReplace();
+//     Optional+Computed+ForceNew -> RequiresReplaceIfConfigured().
+//   - NEVER `Required: true` together with `Computed: true` — Terraform rejects
+//     the whole schema ("cannot set both Computed and Required"). "User sets it
+//     and the cloud echoes it" is Optional+Computed.
+//   - NEVER a `Default` / `DefaultValue` on any attribute, and no
+//     `resource/schema/*default` import: an API-side default ("defaults to X")
+//     is stated in Description ONLY, never set on the attribute.
+
+package demo
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+
+	demov20230101 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/demo/v20230101"
+
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/fw"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
+)
+
+// Compile-time interface assertions. The base resource.Resource interface is
+// checked implicitly by the factory return value.
+var (
+	_ resource.ResourceWithConfigure   = &DemoWidgetConfigResource{}
+	_ resource.ResourceWithImportState = &DemoWidgetConfigResource{}
+)
+
+// TEMPLATE: "confirmed absent" is signalled with the SHARED sentinel
+// fwHelper.ErrNotFound — the service method returns it when the describe
+// response carries no configuration object; NEVER declare a per-resource
+// errors.New sentinel for this.
+
+// NewDemoWidgetConfigResource is the factory referenced by
+// tencentcloud/framework/registry.go to register this resource.
+func NewDemoWidgetConfigResource() resource.Resource {
+	return &DemoWidgetConfigResource{}
+}
+
+// DemoWidgetConfigResource implements resource.Resource for
+// tencentcloud_demo_widget_config.
+type DemoWidgetConfigResource struct {
+	fw.ResourceWithConfigure
+	// TEMPLATE: fw.WithImportByID is right here because the state id IS
+	// the single locator value — `terraform import ... ins-12345`. A
+	// composite locator must instead DROP this embed and hand-write
+	// ImportState (split the id, set every segment attribute — see the
+	// attachment template); the two must never coexist.
+	fw.WithImportByID
+}
+
+// DemoWidgetConfigSettingsModel maps the settings nested attribute.
+type DemoWidgetConfigSettingsModel struct {
+	RetentionDays types.Int64  `tfsdk:"retention_days"`
+	Enabled       types.Bool   `tfsdk:"enabled"`
+	NotifyEmail   types.String `tfsdk:"notify_email"`
+}
+
+// DemoWidgetConfigResourceModel maps every top-level schema attribute; each
+// one appears here exactly once.
+type DemoWidgetConfigResourceModel struct {
+	Id         types.String `tfsdk:"id"`
+	InstanceId types.String `tfsdk:"instance_id"`
+	Settings   types.Object `tfsdk:"settings"`
+	UpdateTime types.String `tfsdk:"update_time"`
+	Modifier   types.String `tfsdk:"modifier"`
+}
+
+// DemoWidgetConfigSettingsAttrTypes returns the attribute types of the settings
+// object. It is shared by every conversion so the schema-facing shape never
+// drifts, and it is exported so the external test package can build the same
+// object value.
+func DemoWidgetConfigSettingsAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"retention_days": types.Int64Type,
+		"enabled":        types.BoolType,
+		"notify_email":   types.StringType,
+	}
+}
+
+// Metadata reports the Terraform type name.
+func (r *DemoWidgetConfigResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = "tencentcloud_demo_widget_config"
+}
+
+// Schema declares the widget configuration.
+func (r *DemoWidgetConfigResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	// TEMPLATE: every attribute Description below is a PLACEHOLDER — in
+	// generated code it is the faithful professional EN translation of the
+	// IACP CapiParam.Document field description (HTML stripped). NO
+	// embellishment, NO extra wording, NO fixing of metadata mistakes: stay
+	// consistent with the IACP metadata even when it is wrong (see
+	// conventions.md section 2).
+	resp.Schema = schema.Schema{
+		Description: "Provides a resource to manage the Demo widget configuration on an instance. " +
+			"Create and update both call the UpdateWidgetConfig API, read calls DescribeWidgetConfig. " +
+			"Destroying this resource only removes it from state; the cloud-side configuration lives and dies with its instance.",
+		Attributes: map[string]schema.Attribute{
+			// TEMPLATE: UseStateForUnknown is NOT used by default; it is used as
+			// needed on stable identifier attributes such as `id` / ARN (here
+			// the id is the locator and never changes). No other attribute
+			// carries UseStateForUnknown (the RequiresReplace on the locator
+			// below is unrelated), and a plan may show "(known after apply)"
+			// (decision table in conventions.md section 2).
+			"id": schema.StringAttribute{
+				Computed:    true,
+				Description: "ID of the widget configuration, same as the locator attribute.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			// TEMPLATE: the LOCATOR attribute named by the codegen JSON's
+			// resource_id (e.g. InstanceId) — Required + RequiresReplace:
+			// moving the configuration to another parent means a new
+			// resource. Composite locators (InstanceId#RoGroupId) declare
+			// one attribute per segment, all Required + RequiresReplace.
+			"instance_id": schema.StringAttribute{
+				Required:    true,
+				Description: "Instance ID the widget configuration belongs to.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
+			},
+			// TEMPLATE: model the configuration body as a SingleNestedAttribute;
+			// every leaf that the cloud echoes is Optional+Computed. NO plan
+			// modifier below: a nested Optional+Computed leaf whose config is
+			// null is NOT marked unknown (the framework skips paths inside an
+			// atomic attribute), so its plan keeps the prior state value and no
+			// anti-diff modifier is needed. The flatten semantics below are what
+			// keeps the apply plan-consistent.
+			// TEMPLATE: the configuration body comes from the update write request,
+			// so no attribute inside it carries a replace modifier — only the
+			// locator does (conventions section 2 rule 9).
+			"settings": schema.SingleNestedAttribute{
+				Required:    true,
+				Description: "Widget configuration settings.",
+				Attributes: map[string]schema.Attribute{
+					"retention_days": schema.Int64Attribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Log retention days.",
+					},
+					"enabled": schema.BoolAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Whether the widget feature is enabled.",
+					},
+					"notify_email": schema.StringAttribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Notification email.",
+					},
+				},
+			},
+			// TEMPLATE: HARD RULE — Computed MINIMALISM. Extra read-back
+			// metadata (update_time/modifier below) is added ONLY on explicit
+			// user request; async task ids are NEVER exposed as Computed
+			// attributes, and cloud-refreshed metadata deliberately carries NO
+			// UseStateForUnknown (it changes on EVERY write, so a modifier
+			// would make the plan keep the old value while apply writes the new
+			// one -> "inconsistent result after apply"). Exposing such a field
+			// costs a "(known after apply)" diff in every plan — that is the
+			// price of the flag, which is why it stays opt-in.
+			"update_time": schema.StringAttribute{
+				Computed:    true,
+				Description: "Last modification time of the configuration.",
+			},
+			"modifier": schema.StringAttribute{
+				Computed:    true,
+				Description: "Last modifier of the configuration.",
+			},
+		},
+	}
+}
+
+// Create writes the configuration for the first time. It shares the write
+// path with Update because the cloud API exposes a single write operation.
+func (r *DemoWidgetConfigResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan DemoWidgetConfigResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// TEMPLATE: the state id comes straight from the LOCATOR input —
+	// never from a fixed constant and never from a create response
+	// (golden source: sqlserver wan_ip_config). Composite locators join
+	// the segments parent-first with fwHelper.IdFormat.
+	instanceId := plan.InstanceId.ValueString()
+	plan.Id = types.StringValue(instanceId)
+
+	service := NewDemoService(r.Client())
+
+	// TEMPLATE: warn instead of error when the configuration looks like it
+	// is already managed outside of Terraform: two resource blocks with
+	// the same locator would silently overwrite each other. Use whatever
+	// signal the describe API exposes that a real modification happened
+	// (non-zero sentinel UpdateTime, non-empty Modifier, ...); when no
+	// such signal exists, drop this check entirely.
+	describeWidgetConfigRequest := demov20230101.NewDescribeWidgetConfigRequest()
+	describeWidgetConfigRequest.InstanceId = fwHelper.String(instanceId)
+	current, err := service.DescribeWidgetConfig(ctx, describeWidgetConfigRequest)
+	if err != nil && !errors.Is(err, fwHelper.ErrNotFound) {
+		resp.Diagnostics.AddError("Error reading Demo widget config before create", err.Error())
+
+		return
+	}
+
+	if err == nil && widgetConfigTouched(current) {
+		// TEMPLATE: nil-safe deref helpers (StringOrEmpty) and pointer
+		// conversions all live in tencentcloud/framework/helper — add a
+		// missing variant THERE (with unit tests), never locally.
+		resp.Diagnostics.AddWarning(
+			"Existing Demo widget config detected",
+			fmt.Sprintf("The Demo widget config on instance %s looks like it has already been modified (last modifier %q, last update time %q). "+
+				"Applying this configuration will overwrite it. Run `terraform import tencentcloud_demo_widget_config.example %s` "+
+				"and inspect the plan first if the existing values should be kept.",
+				instanceId, fwHelper.StringOrEmpty(current.Modifier), fwHelper.StringOrEmpty(current.UpdateTime), instanceId),
+		)
+	}
+
+	r.applyWidgetConfig(ctx, service, &plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// Read refreshes the configuration from the cloud.
+func (r *DemoWidgetConfigResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state DemoWidgetConfigResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// The state id IS the single locator value. A composite id is split
+	// with fwHelper.IdParseErr(state.Id.ValueString(), n), and every segment
+	// goes into the request.
+	instanceId := state.Id.ValueString()
+
+	service := NewDemoService(r.Client())
+
+	describeWidgetConfigRequest := demov20230101.NewDescribeWidgetConfigRequest()
+	describeWidgetConfigRequest.InstanceId = fwHelper.String(instanceId)
+	params, err := service.DescribeWidgetConfig(ctx, describeWidgetConfigRequest)
+	if err != nil {
+		// "Parent/ configuration gone" => drop from state so Terraform
+		// plans a recreation; transport errors still surface as errors.
+		if errors.Is(err, fwHelper.ErrNotFound) {
+			resp.Diagnostics.AddWarning(
+				"Resource not found",
+				fmt.Sprintf("Demo widget config %s not found, removing from state.", state.Id.ValueString()),
+			)
+
+			resp.State.RemoveResource(ctx)
+			return
+		}
+
+		resp.Diagnostics.AddError("Error reading Demo widget config", err.Error())
+
+		return
+	}
+
+	state.InstanceId = types.StringValue(instanceId)
+	state.UpdateTime = fwHelper.StringPointerValueOrNull(params.UpdateTime)
+	state.Modifier = fwHelper.StringPointerValueOrNull(params.Modifier)
+	// TEMPLATE: Read uses the REFRESH semantics (cloud truth, drift visible,
+	// import fills every leaf) — NEVER the apply-time flattenWidgetSettings,
+	// whose plan-equality merge would hide drift and leave an imported
+	// object all-null (conventions.md section 2: the two flatten semantics
+	// MUST stay separate).
+	state.Settings = refreshWidgetSettings(ctx, params.Settings, state.Settings, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+}
+
+// Update applies the planned configuration. Shares the write path with
+// Create.
+func (r *DemoWidgetConfigResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan DemoWidgetConfigResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var state DemoWidgetConfigResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// The locator is RequiresReplace, so the id can never change here.
+	plan.Id = state.Id
+
+	service := NewDemoService(r.Client())
+
+	r.applyWidgetConfig(ctx, service, &plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// Delete is required by the resource.Resource interface. The configuration
+// lives on its parent resource, so destroying the config resource only
+// removes it from state — the cloud-side configuration dies with its parent
+// (golden source: sqlserver wan_ip_config's no-op Delete).
+func (r *DemoWidgetConfigResource) Delete(_ context.Context, _ resource.DeleteRequest, _ *resource.DeleteResponse) {
+}
+
+// applyWidgetConfig writes the planned settings through the write API and
+// then reads the configuration back, so every Optional+Computed value is
+// known when the state is saved. The final state MUST satisfy the
+// plan-equality invariant: every KNOWN planned value is kept verbatim (see
+// flattenWidgetSettings); only leaves that were UNKNOWN in the plan adopt the
+// cloud-reported values (an omitted nested leaf is planned null, not
+// unknown — see conventions section 2).
+//
+// TEMPLATE: async write API — when the update entry carries a non-empty
+// async_info, the write returns a task id and the wait goes HERE, between
+// the write and the read-back, with the `timeouts` block's create/update
+// stage resolved exactly as in the general template (copy its
+// compile-verified Timeouts + Wait form; the block, the stage constants and
+// the Timeouts model field are then declared like there). TWO wait shapes —
+// task-id OR instance-status polling, see service_template.go.tmpl; the
+// task id field name follows the vendored SDK.
+func (r *DemoWidgetConfigResource) applyWidgetConfig(ctx context.Context, service DemoService, plan *DemoWidgetConfigResourceModel, diags *diag.Diagnostics) {
+	settings := expandWidgetSettings(ctx, plan.Settings, diags)
+	if diags.HasError() {
+		return
+	}
+
+	// TEMPLATE: update form — the resource file aggregates the settings
+	// into the SDK request; the service only receives (ctx, request).
+	// Requests are ALWAYS named after their API (never request1/2 or
+	// plain request). Every write/read request carries the locator.
+	updateWidgetConfigRequest := demov20230101.NewUpdateWidgetConfigRequest()
+	updateWidgetConfigRequest.InstanceId = fwHelper.String(plan.InstanceId.ValueString())
+	updateWidgetConfigRequest.Settings = settings
+	if err := service.UpdateWidgetConfig(ctx, updateWidgetConfigRequest); err != nil {
+		diags.AddError("Error updating Demo widget config", err.Error())
+		return
+	}
+
+	describeWidgetConfigRequest := demov20230101.NewDescribeWidgetConfigRequest()
+	describeWidgetConfigRequest.InstanceId = fwHelper.String(plan.InstanceId.ValueString())
+	params, err := service.DescribeWidgetConfig(ctx, describeWidgetConfigRequest)
+	if err != nil {
+		diags.AddError("Error reading Demo widget config after update", err.Error())
+		return
+	}
+
+	observed := flattenWidgetSettings(ctx, params.Settings, plan.Settings, diags)
+	if diags.HasError() {
+		return
+	}
+
+	// The id is the locator input — set once in Create, carried through
+	// Update from state; this apply helper never touches it.
+	plan.Settings = observed
+	plan.UpdateTime = fwHelper.StringPointerValueOrNull(params.UpdateTime)
+	plan.Modifier = fwHelper.StringPointerValueOrNull(params.Modifier)
+}
+
+// widgetConfigTouched reports whether the cloud-side config has ever been
+// modified, using the API's own signal (here: a real UpdateTime).
+// TEMPLATE: adapt the sentinel to the product's documented zero values.
+func widgetConfigTouched(params *demov20230101.DescribeWidgetConfigResponseParams) bool {
+	if params == nil {
+		return false
+	}
+
+	if params.UpdateTime == nil || *params.UpdateTime == "" || *params.UpdateTime == "0000-00-00 00:00:00" {
+		return false
+	}
+
+	return true
+}
+
+// expandWidgetSettings converts the settings object into the SDK request
+// struct. Fields left unset in the plan are omitted from the request, so the
+// cloud side keeps its current value for them.
+func expandWidgetSettings(ctx context.Context, value types.Object, diags *diag.Diagnostics) *demov20230101.WidgetSettings {
+	settings := &demov20230101.WidgetSettings{}
+	if value.IsNull() || value.IsUnknown() {
+		return settings
+	}
+
+	var model DemoWidgetConfigSettingsModel
+	diags.Append(value.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return nil
+	}
+
+	// TEMPLATE: write-direction conversions use the *PointerFromValue family
+	// (String/Int64/Uint64/Bool/Float64) and PointersFromList/Set[E] for
+	// collections: null/unknown yields nil ("do not send this field"), so
+	// the manual IsNull/IsUnknown guard is unnecessary.
+	settings.RetentionDays = fwHelper.Int64PointerFromValue(model.RetentionDays)
+	settings.Enabled = fwHelper.BoolPointerFromValue(model.Enabled)
+	settings.NotifyEmail = fwHelper.StringPointerFromValue(model.NotifyEmail)
+
+	return settings
+}
+
+// flattenWidgetSettings converts the cloud-side settings into the settings
+// object for the APPLY path. The leaves are Optional+Computed and the final
+// state MUST equal the planned value wherever the plan was known — the
+// three-step merge below encodes the full invariant (unknown -> adopt the
+// cloud value; null -> keep null; known -> keep the planned value verbatim).
+func flattenWidgetSettings(ctx context.Context, settings *demov20230101.WidgetSettings, prev types.Object, diags *diag.Diagnostics) types.Object {
+	previous, ok := previousWidgetSettings(ctx, prev, diags)
+	if !ok {
+		return types.ObjectNull(DemoWidgetConfigSettingsAttrTypes())
+	}
+
+	// The cloud may answer without a settings object at all: every field
+	// is then "omitted", so the previously configured values are kept. The
+	// nil guard MUST precede every settings.Xxx dereference below.
+	if settings == nil {
+		settings = &demov20230101.WidgetSettings{}
+	}
+
+	// TEMPLATE: three-step merge per leaf, in this exact order — it encodes
+	// the plan-equality invariant (after apply the final state MUST equal
+	// the plan wherever the plan was known):
+	//  1. previous UNKNOWN (defensive: the leaf was unknown in the plan — a
+	//     nested leaf is normally planned as null, see item 2) -> ADOPT the
+	//     cloud value (an unknown plan accepts any known result; persisting
+	//     the unknown itself trips "invalid result object after apply");
+	//  2. previous NULL (the ordinary "leaf not configured" shape: the
+	//     framework does NOT mark a nested Optional+Computed leaf as unknown)
+	//     -> keep NULL. The plan is null here, so adopting a cloud value
+	//     would trip "inconsistent result after apply"; Read records the
+	//     cloud value afterwards, and the next plan keeps it (the proposed
+	//     state of a computed null-config leaf is the prior state), so no
+	//     permanent diff appears;
+	//  3. previous KNOWN (user-set) -> keep the PLANNED value VERBATIM.
+	//     NEVER adopt a diverging cloud value into a known-planned leaf:
+	//     "the difference surfaces in the next plan" is a myth — adopting
+	//     trips "inconsistent result after apply" immediately. Cloud drift
+	//     surfaces through Read instead (Read has no plan-consistency
+	//     constraint and records the cloud truth freely).
+	merged := DemoWidgetConfigSettingsModel{}
+	if previous.RetentionDays.IsUnknown() {
+		merged.RetentionDays = fwHelper.Int64ValueOrNull(settings.RetentionDays)
+	} else if previous.RetentionDays.IsNull() {
+		merged.RetentionDays = types.Int64Null()
+	} else {
+		merged.RetentionDays = previous.RetentionDays
+	}
+	if previous.Enabled.IsUnknown() {
+		merged.Enabled = fwHelper.BoolValueOrNull(settings.Enabled)
+	} else if previous.Enabled.IsNull() {
+		merged.Enabled = types.BoolNull()
+	} else {
+		merged.Enabled = previous.Enabled
+	}
+	if previous.NotifyEmail.IsUnknown() {
+		merged.NotifyEmail = fwHelper.StringPointerValueOrNull(settings.NotifyEmail)
+	} else if previous.NotifyEmail.IsNull() {
+		merged.NotifyEmail = types.StringNull()
+	} else {
+		merged.NotifyEmail = previous.NotifyEmail
+	}
+
+	result, objectDiags := types.ObjectValueFrom(ctx, DemoWidgetConfigSettingsAttrTypes(), merged)
+	diags.Append(objectDiags...)
+
+	return result
+}
+
+// refreshWidgetSettings converts the cloud-side settings into the settings
+// object for READ (refresh and import). Read has NO plan-consistency
+// constraint, so the cloud truth is recorded: a leaf the cloud reports wins
+// (drift becomes visible in the next plan, and an imported object is filled
+// from the cloud), a leaf the cloud omits keeps the previous value (the
+// fwHelper *OrPrev family; an unknown or absent previous value becomes null).
+// Never call this from the apply path: adopting a diverging cloud value into
+// a known-planned leaf trips "inconsistent result after apply".
+func refreshWidgetSettings(ctx context.Context, settings *demov20230101.WidgetSettings, prev types.Object, diags *diag.Diagnostics) types.Object {
+	previous, ok := previousWidgetSettings(ctx, prev, diags)
+	if !ok {
+		return types.ObjectNull(DemoWidgetConfigSettingsAttrTypes())
+	}
+
+	// The nil guard MUST precede every settings.Xxx dereference below.
+	if settings == nil {
+		settings = &demov20230101.WidgetSettings{}
+	}
+
+	refreshed := DemoWidgetConfigSettingsModel{
+		RetentionDays: fwHelper.Int64ValueOrPrev(settings.RetentionDays, previous.RetentionDays),
+		Enabled:       fwHelper.BoolValueOrPrev(settings.Enabled, previous.Enabled),
+		NotifyEmail:   fwHelper.StringValueOrPrev(settings.NotifyEmail, previous.NotifyEmail),
+	}
+
+	result, objectDiags := types.ObjectValueFrom(ctx, DemoWidgetConfigSettingsAttrTypes(), refreshed)
+	diags.Append(objectDiags...)
+
+	return result
+}
+
+// previousWidgetSettings decodes the previous settings object shared by the
+// apply-time flatten and the Read-time refresh. A null object (import, a leaf
+// the practitioner never configured) yields all-null leaves; an unknown object
+// (the practitioner referenced a not-yet-known value) also yields all-null
+// leaves; ok is false when decoding failed (the diagnostics are already
+// appended).
+func previousWidgetSettings(ctx context.Context, prev types.Object, diags *diag.Diagnostics) (DemoWidgetConfigSettingsModel, bool) {
+	if prev.IsNull() || prev.IsUnknown() {
+		return DemoWidgetConfigSettingsModel{
+			RetentionDays: types.Int64Null(),
+			Enabled:       types.BoolNull(),
+			NotifyEmail:   types.StringNull(),
+		}, true
+	}
+
+	var previous DemoWidgetConfigSettingsModel
+	decodeDiags := prev.As(ctx, &previous, basetypes.ObjectAsOptions{})
+	diags.Append(decodeDiags...)
+
+	return previous, !decodeDiags.HasError()
+}
+
+// TEMPLATE: NO local conversion helpers in the resource file — pointer/null
+// conversions, OrPrev anti-diff merges, nil-safe derefs and the []*E <->
+// List/Set conversions (PointersFromList, ListFromPointersOrPrev, ...) all
+// come from tencentcloud/framework/helper (fwHelper). When a variant is
+// missing there, ADD it to framework/helper with unit tests — never
+// re-implement it locally.

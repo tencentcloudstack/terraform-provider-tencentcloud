@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	audit "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cloudaudit/v20190319"
+	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
@@ -35,6 +36,7 @@ func newCloudauditAuditReadRequest(t *testing.T, auditName string) datasource.Re
 	s := cloudauditAuditSchema(t)
 
 	attrTypes := map[string]tftypes.Type{
+		"id":                   tftypes.String,
 		"audit_name":           tftypes.String,
 		"is_enable_cmq_notify": tftypes.Number,
 		"read_write_attribute": tftypes.Number,
@@ -50,6 +52,7 @@ func newCloudauditAuditReadRequest(t *testing.T, auditName string) datasource.Re
 		"log_file_prefix":      tftypes.String,
 	}
 	rawValues := map[string]tftypes.Value{
+		"id":                   tftypes.NewValue(tftypes.String, nil),
 		"audit_name":           tftypes.NewValue(tftypes.String, auditName),
 		"is_enable_cmq_notify": tftypes.NewValue(tftypes.Number, nil),
 		"read_write_attribute": tftypes.NewValue(tftypes.Number, nil),
@@ -87,6 +90,10 @@ func TestCloudauditAuditDataSource_Metadata(t *testing.T) {
 	resp := &datasource.MetadataResponse{}
 	d.Metadata(context.Background(), datasource.MetadataRequest{}, resp)
 	assert.Equal(t, "tencentcloud_cloudaudit_audit", resp.TypeName)
+
+	sch := cloudauditAuditSchema(t)
+	assert.True(t, sch.Attributes["id"].(schema.StringAttribute).Computed)
+	assert.True(t, sch.Attributes["audit_name"].(schema.StringAttribute).Required)
 }
 
 // TestCloudauditAuditDataSource_Factory validates the registry factory.
@@ -108,7 +115,7 @@ func TestCloudauditAuditDataSource_Read_Success(t *testing.T) {
 
 	client := &connectivity.TencentCloudClient{}
 	auditClient := &audit.Client{}
-	patches.ApplyMethodReturn(client, "UseAuditClient", auditClient)
+	patches.ApplyMethodReturn(client, "UseCloudauditV20190319Client", auditClient)
 
 	var gotRequest *audit.DescribeAuditRequest
 	patches.ApplyMethodFunc(auditClient, "DescribeAuditWithContext", func(_ context.Context, request *audit.DescribeAuditRequest) (*audit.DescribeAuditResponse, error) {
@@ -138,6 +145,7 @@ func TestCloudauditAuditDataSource_Read_Success(t *testing.T) {
 
 	req := newCloudauditAuditReadRequest(t, "my-audit")
 	resp := &datasource.ReadResponse{}
+	resp.State.Schema = req.Config.Schema
 	d.Read(context.Background(), req, resp)
 
 	assert.False(t, resp.Diagnostics.HasError(), "expected no error diagnostics, got: %v", resp.Diagnostics)
@@ -148,6 +156,7 @@ func TestCloudauditAuditDataSource_Read_Success(t *testing.T) {
 	resp.Diagnostics.Append(resp.State.Get(context.Background(), &state)...)
 	assert.False(t, resp.Diagnostics.HasError(), "expected no error reading state")
 
+	assert.NotEmpty(t, state.Id.ValueString())
 	assert.Equal(t, "my-audit", state.AuditName.ValueString())
 	assert.Equal(t, int64(1), state.IsEnableCmqNotify.ValueInt64())
 	assert.Equal(t, int64(3), state.ReadWriteAttribute.ValueInt64())
@@ -170,7 +179,7 @@ func TestCloudauditAuditDataSource_Read_APIError(t *testing.T) {
 
 	client := &connectivity.TencentCloudClient{}
 	auditClient := &audit.Client{}
-	patches.ApplyMethodReturn(client, "UseAuditClient", auditClient)
+	patches.ApplyMethodReturn(client, "UseCloudauditV20190319Client", auditClient)
 	patches.ApplyMethodFunc(auditClient, "DescribeAuditWithContext", func(_ context.Context, request *audit.DescribeAuditRequest) (*audit.DescribeAuditResponse, error) {
 		return nil, fmt.Errorf("[TencentCloudSDKError] Code=InternalError.DescribeAuditError, Message=internal error")
 	})
@@ -187,16 +196,16 @@ func TestCloudauditAuditDataSource_Read_APIError(t *testing.T) {
 }
 
 // TestCloudauditAuditDataSource_Read_NotFound tests that a not-found error is
-// surfaced as an explicit diagnostic rather than a silent empty state.
+// treated as an empty result without failing the query.
 func TestCloudauditAuditDataSource_Read_NotFound(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
 	client := &connectivity.TencentCloudClient{}
 	auditClient := &audit.Client{}
-	patches.ApplyMethodReturn(client, "UseAuditClient", auditClient)
+	patches.ApplyMethodReturn(client, "UseCloudauditV20190319Client", auditClient)
 	patches.ApplyMethodFunc(auditClient, "DescribeAuditWithContext", func(_ context.Context, request *audit.DescribeAuditRequest) (*audit.DescribeAuditResponse, error) {
-		return nil, fmt.Errorf("[TencentCloudSDKError] Code=ResourceNotFound.AuditNotExist, Message=audit not exist")
+		return nil, sdkErrors.NewTencentCloudSDKError("ResourceNotFound.AuditNotExist", "audit not exist", "fake-request-id")
 	})
 
 	d := svcaudit.NewCloudauditAuditDataSource().(*svcaudit.CloudauditAuditDataSource)
@@ -204,10 +213,29 @@ func TestCloudauditAuditDataSource_Read_NotFound(t *testing.T) {
 
 	req := newCloudauditAuditReadRequest(t, "missing-audit")
 	resp := &datasource.ReadResponse{}
+	resp.State.Schema = req.Config.Schema
 	d.Read(context.Background(), req, resp)
 
-	assert.True(t, resp.Diagnostics.HasError())
-	assert.Contains(t, resp.Diagnostics.Errors()[0].Summary(), "not found")
+	assert.False(t, resp.Diagnostics.HasError(), "not-found error should be treated as an empty result, got: %v", resp.Diagnostics)
+
+	var state svcaudit.CloudauditAuditDataSourceModel
+	resp.Diagnostics.Append(resp.State.Get(context.Background(), &state)...)
+	assert.False(t, resp.Diagnostics.HasError())
+
+	assert.Equal(t, "missing-audit", state.AuditName.ValueString())
+	assert.NotEmpty(t, state.Id.ValueString())
+	assert.True(t, state.IsEnableCmqNotify.IsNull())
+	assert.True(t, state.ReadWriteAttribute.IsNull())
+	assert.True(t, state.KeyId.IsNull())
+	assert.True(t, state.AuditStatus.IsNull())
+	assert.True(t, state.CosRegion.IsNull())
+	assert.True(t, state.CmqQueueName.IsNull())
+	assert.True(t, state.KmsAlias.IsNull())
+	assert.True(t, state.KmsRegion.IsNull())
+	assert.True(t, state.IsEnableKmsEncry.IsNull())
+	assert.True(t, state.CosBucketName.IsNull())
+	assert.True(t, state.CmqRegion.IsNull())
+	assert.True(t, state.LogFilePrefix.IsNull())
 }
 
 // TestCloudauditAuditDataSource_Read_EmptyResponse tests that a nil response
@@ -218,7 +246,7 @@ func TestCloudauditAuditDataSource_Read_EmptyResponse(t *testing.T) {
 
 	client := &connectivity.TencentCloudClient{}
 	auditClient := &audit.Client{}
-	patches.ApplyMethodReturn(client, "UseAuditClient", auditClient)
+	patches.ApplyMethodReturn(client, "UseCloudauditV20190319Client", auditClient)
 	patches.ApplyMethodFunc(auditClient, "DescribeAuditWithContext", func(_ context.Context, request *audit.DescribeAuditRequest) (*audit.DescribeAuditResponse, error) {
 		return &audit.DescribeAuditResponse{}, nil
 	})
@@ -241,7 +269,7 @@ func TestCloudauditAuditDataSource_Read_MissingInput(t *testing.T) {
 
 	client := &connectivity.TencentCloudClient{}
 	auditClient := &audit.Client{}
-	patches.ApplyMethodReturn(client, "UseAuditClient", auditClient)
+	patches.ApplyMethodReturn(client, "UseCloudauditV20190319Client", auditClient)
 	apiCalled := false
 	patches.ApplyMethodFunc(auditClient, "DescribeAuditWithContext", func(_ context.Context, request *audit.DescribeAuditRequest) (*audit.DescribeAuditResponse, error) {
 		apiCalled = true

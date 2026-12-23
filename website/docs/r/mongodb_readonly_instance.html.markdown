@@ -116,6 +116,7 @@ The following arguments are supported:
 - MONGO_60_WT: version of the MongoDB 6.0 WiredTiger storage engine.
 - MONGO_70_WT: version of the MongoDB 7.0 WiredTiger storage engine.
 - MONGO_80_WT: version of the MongoDB 8.0 WiredTiger storage engine.
+- MONGO_83_WT: version of the MongoDB 8.3 WiredTiger storage engine.
 * `father_instance_id` - (Required, String, ForceNew) Indicates the main instance ID of readonly instances.
 * `father_instance_region` - (Required, String, ForceNew) Indicates the region of main instance.
 * `instance_name` - (Required, String) Name of the Mongodb instance.
@@ -142,9 +143,9 @@ Note: Adjusting the number of nodes and slices does not support changes within t
 * `project_id` - (Optional, Int) ID of the project which the instance belongs.
 * `security_groups` - (Optional, Set: [`String`]) ID of the security group.
 * `shard_quantity` - (Optional, Int, ForceNew) Number of sharding.
-* `subnet_id` - (Optional, String, ForceNew) ID of the subnet within this VPC. The value is required if `vpc_id` is set.
+* `subnet_id` - (Optional, String) ID of the subnet within this VPC. The value is required if `vpc_id` is set.
 * `tags` - (Optional, Map) The tags of the Mongodb. Key name `project` is system reserved and can't be used.
-* `vpc_id` - (Optional, String, ForceNew) ID of the VPC.
+* `vpc_id` - (Optional, String) ID of the VPC.
 
 ## Attributes Reference
 
@@ -172,7 +173,9 @@ This resource interacts with the following TencentCloud APIs:
   - [DescribeTransparentDataEncryptionStatus](https://www.tencentcloud.com/search/?wd=DescribeTransparentDataEncryptionStatus&type=document&lang=en)
 * Update:
   - [AssignProject](https://www.tencentcloud.com/document/api/240/34705)
+  - [DescribeAsyncRequestInfo](https://www.tencentcloud.com/document/api/240/37921)
   - [DescribeDBInstanceDeal](https://www.tencentcloud.com/document/api/240/37330)
+  - [ModifyDBInstanceNetworkAddress](https://www.tencentcloud.com/document/api/240/46544)
   - [ModifyDBInstanceSecurityGroup](https://www.tencentcloud.com/document/api/240/45894)
   - [ModifyDBInstanceSpec](https://www.tencentcloud.com/document/api/240/34699)
   - [ModifyResourceTags](https://www.tencentcloud.com/document/api/651/33012)

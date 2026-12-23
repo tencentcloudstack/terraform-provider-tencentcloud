@@ -15,7 +15,7 @@ Use this data source to query detailed information of a CloudAudit audit track s
 
 ```hcl
 data "tencentcloud_cloudaudit_audit" "audit" {
-  audit_name = "tf-audit"
+  audit_name = "tf_cloudaudit"
 }
 ```
 
@@ -34,6 +34,7 @@ In addition to all arguments above, the following attributes are exported:
 * `cmq_region` - Region of the CMQ queue.
 * `cos_bucket_name` - Name of the COS bucket.
 * `cos_region` - Region of the COS bucket.
+* `id` - ID of the data source, a random token.
 * `is_enable_cmq_notify` - Whether CMQ message notification is enabled. `1`: yes, `0`: no.
 * `is_enable_kms_encry` - Whether KMS encryption is enabled. `1`: yes, `0`: no. When KMS encryption is enabled, data is encrypted before being delivered to COS.
 * `key_id` - Global unique identifier of the CMK.

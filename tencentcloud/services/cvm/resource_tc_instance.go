@@ -2045,41 +2045,52 @@ func resourceTencentCloudInstanceUpdate(d *schema.ResourceData, meta interface{}
 
 	if d.HasChange("instance_charge_type_prepaid_period") && !periodSet {
 		chargeType := d.Get("instance_charge_type").(string)
-		period := d.Get("instance_charge_type_prepaid_period").(int)
-		renewFlag := ""
+		// Only prepaid-like charge types accept a prepaid period change. This
+		// also avoids a spurious ModifyInstancesChargeType call right after a
+		// PREPAID -> POSTPAID switch removed the period (block above already
+		// handled the charge type change itself).
+		if chargeType == CVM_CHARGE_TYPE_PREPAID || chargeType == CVM_CHARGE_TYPE_UNDERWRITE {
+			period := d.Get("instance_charge_type_prepaid_period").(int)
+			renewFlag := ""
 
-		if v, ok := d.GetOk("instance_charge_type_prepaid_renew_flag"); ok {
-			renewFlag = v.(string)
+			if v, ok := d.GetOk("instance_charge_type_prepaid_renew_flag"); ok {
+				renewFlag = v.(string)
+			}
+
+			err := cvmService.ModifyInstanceChargeType(ctx, instanceId, chargeType, period, renewFlag)
+			if err != nil {
+				return err
+			}
+
+			// query cvm status
+			err = waitForOperationFinished(d, meta, 5*tccommon.ReadRetryTimeout, CVM_LATEST_OPERATION_STATE_OPERATING, false)
+			if err != nil {
+				return err
+			}
+
+			renewFlagSet = true
 		}
-
-		err := cvmService.ModifyInstanceChargeType(ctx, instanceId, chargeType, period, renewFlag)
-		if err != nil {
-			return err
-		}
-
-		// query cvm status
-		err = waitForOperationFinished(d, meta, 5*tccommon.ReadRetryTimeout, CVM_LATEST_OPERATION_STATE_OPERATING, false)
-		if err != nil {
-			return err
-		}
-
-		renewFlagSet = true
 	}
 
 	if d.HasChange("instance_charge_type_prepaid_renew_flag") && !renewFlagSet {
-		//renew api
-		err := cvmService.ModifyRenewParam(ctx, instanceId, d.Get("instance_charge_type_prepaid_renew_flag").(string))
-		if err != nil {
-			return err
-		}
+		// The renew flag API is prepaid-only: skip it for other charge types
+		// instead of failing the whole apply on an unsupported call.
+		chargeType := d.Get("instance_charge_type").(string)
+		if chargeType == CVM_CHARGE_TYPE_PREPAID || chargeType == CVM_CHARGE_TYPE_UNDERWRITE {
+			//renew api
+			err := cvmService.ModifyRenewParam(ctx, instanceId, d.Get("instance_charge_type_prepaid_renew_flag").(string))
+			if err != nil {
+				return err
+			}
 
-		//check success
-		err = waitForOperationFinished(d, meta, 2*tccommon.ReadRetryTimeout, CVM_LATEST_OPERATION_STATE_OPERATING, false)
-		if err != nil {
-			return err
-		}
+			//check success
+			err = waitForOperationFinished(d, meta, 2*tccommon.ReadRetryTimeout, CVM_LATEST_OPERATION_STATE_OPERATING, false)
+			if err != nil {
+				return err
+			}
 
-		time.Sleep(tccommon.ReadRetryTimeout)
+			time.Sleep(tccommon.ReadRetryTimeout)
+		}
 	}
 
 	if d.HasChange("instance_name") {

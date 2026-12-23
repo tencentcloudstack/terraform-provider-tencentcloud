@@ -4,6 +4,6 @@ Example Usage
 
 ```hcl
 data "tencentcloud_cloudaudit_audit" "audit" {
-  audit_name = "tf-audit"
+  audit_name = "tf_cloudaudit"
 }
 ```

@@ -59,7 +59,7 @@ resource "tencentcloud_ccn_route_table" "example" {
 }
 
 # attachment instance
-resource "tencentcloud_ccn_attachment" "attachment" {
+resource "tencentcloud_ccn_attachment_v2" "attachment" {
   ccn_id          = tencentcloud_ccn.example.id
   instance_id     = tencentcloud_vpc.vpc.id
   instance_type   = "VPC"
@@ -121,7 +121,6 @@ This resource interacts with the following TencentCloud APIs:
 * Create: [ReplaceCcnRouteTableInputPolicys](https://www.tencentcloud.com/search/?wd=ReplaceCcnRouteTableInputPolicys&type=document&lang=en)
 * Read: [DescribeCcnRouteTableInputPolicys](https://www.tencentcloud.com/search/?wd=DescribeCcnRouteTableInputPolicys&type=document&lang=en)
 * Update: [ReplaceCcnRouteTableInputPolicys](https://www.tencentcloud.com/search/?wd=ReplaceCcnRouteTableInputPolicys&type=document&lang=en)
-* Delete: [Send](https://www.tencentcloud.com/search/?wd=Send&type=document&lang=en)
 
 ## Import
 
