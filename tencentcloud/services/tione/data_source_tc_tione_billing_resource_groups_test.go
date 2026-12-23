@@ -1,17 +1,21 @@
 package tione_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"testing"
 
-	"github.com/agiledragon/gomonkey/v2"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/stretchr/testify/assert"
 
+	common "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
 	tionev20211111 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tione/v20211111"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
@@ -259,6 +263,81 @@ func setTioneBillingResourceGroupsClient(d *svtione.TioneBillingResourceGroupsDa
 	d.Configure(context.Background(), configureReq, configureResp)
 }
 
+type tioneBillingResourceGroupsRoundTripperFunc func(*http.Request) (*http.Response, error)
+
+func (f tioneBillingResourceGroupsRoundTripperFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+// newTioneBillingResourceGroupsTestClient wires a real TencentCloudClient whose
+// TIONE SDK requests are answered by the fake HTTP transport. This keeps the
+// tests independent of gomonkey/monkey-patching build flags.
+func newTioneBillingResourceGroupsTestClient(t *testing.T, handler func(*tionev20211111.DescribeBillingResourceGroupsRequest) (*tionev20211111.DescribeBillingResourceGroupsResponse, error)) *connectivity.TencentCloudClient {
+	t.Helper()
+
+	oldTransport := http.DefaultTransport
+	http.DefaultTransport = tioneBillingResourceGroupsRoundTripperFunc(func(req *http.Request) (*http.Response, error) {
+		body, err := io.ReadAll(req.Body)
+		if err != nil {
+			return nil, err
+		}
+
+		var sdkRequest tionev20211111.DescribeBillingResourceGroupsRequest
+		if err := json.Unmarshal(body, &sdkRequest); err != nil {
+			return nil, fmt.Errorf("decode DescribeBillingResourceGroups request: %w", err)
+		}
+
+		response, err := handler(&sdkRequest)
+		if err != nil {
+			// Surface the handler failure as a non-retryable SDK error so the
+			// data source fails immediately instead of polling ReadRetryTimeout.
+			payload, marshalErr := json.Marshal(map[string]any{
+				"Response": map[string]any{
+					"Error": map[string]any{
+						"Code":    "InvalidParameterValue",
+						"Message": err.Error(),
+					},
+					"RequestId": "fake-request-id",
+				},
+			})
+			if marshalErr != nil {
+				return nil, marshalErr
+			}
+
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Status:     "200 OK",
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(bytes.NewReader(payload)),
+				Request:    req,
+			}, nil
+		}
+
+		payload, err := json.Marshal(struct {
+			Response *tionev20211111.DescribeBillingResourceGroupsResponseParams `json:"Response"`
+		}{Response: response.Response})
+		if err != nil {
+			return nil, err
+		}
+
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Status:     "200 OK",
+			Header:     http.Header{"Content-Type": []string{"application/json"}},
+			Body:       io.NopCloser(bytes.NewReader(payload)),
+			Request:    req,
+		}, nil
+	})
+	t.Cleanup(func() {
+		http.DefaultTransport = oldTransport
+	})
+
+	return &connectivity.TencentCloudClient{
+		Credential: common.NewCredential("test-secret-id", "test-secret-key"),
+		Region:     "ap-guangzhou",
+	}
+}
+
 func newTioneBillingResourceGroupsReadRequest(sch schema.Schema, raw tftypes.Value) datasource.ReadRequest {
 	req := datasource.ReadRequest{}
 	req.Config.Raw = raw
@@ -332,13 +411,7 @@ func TestTioneBillingResourceGroups_MetadataAndSchema(t *testing.T) {
 // TestTioneBillingResourceGroups_ReadBasic tests a successful read with query
 // inputs and asserts every leaf field is read back.
 func TestTioneBillingResourceGroups_ReadBasic(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
-
-	client := &connectivity.TencentCloudClient{}
-	tioneClient := &tionev20211111.Client{}
-	patches.ApplyMethodReturn(client, "UseTioneV20211111Client", tioneClient)
-	patches.ApplyMethodFunc(tioneClient, "DescribeBillingResourceGroups", func(request *tionev20211111.DescribeBillingResourceGroupsRequest) (*tionev20211111.DescribeBillingResourceGroupsResponse, error) {
+	client := newTioneBillingResourceGroupsTestClient(t, func(request *tionev20211111.DescribeBillingResourceGroupsRequest) (*tionev20211111.DescribeBillingResourceGroupsResponse, error) {
 		if request.TiProjectId == nil || *request.TiProjectId != "0" {
 			t.Errorf("expected ti_project_id to be passed to the API request, got %v", request.TiProjectId)
 		}
@@ -608,13 +681,7 @@ func TestTioneBillingResourceGroups_ReadBasic(t *testing.T) {
 // legitimate answer, not a failure — the data source must succeed with an
 // empty list.
 func TestTioneBillingResourceGroups_ReadEmpty(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
-
-	client := &connectivity.TencentCloudClient{}
-	tioneClient := &tionev20211111.Client{}
-	patches.ApplyMethodReturn(client, "UseTioneV20211111Client", tioneClient)
-	patches.ApplyMethodFunc(tioneClient, "DescribeBillingResourceGroups", func(request *tionev20211111.DescribeBillingResourceGroupsRequest) (*tionev20211111.DescribeBillingResourceGroupsResponse, error) {
+	client := newTioneBillingResourceGroupsTestClient(t, func(request *tionev20211111.DescribeBillingResourceGroupsRequest) (*tionev20211111.DescribeBillingResourceGroupsResponse, error) {
 		return &tionev20211111.DescribeBillingResourceGroupsResponse{Response: &tionev20211111.DescribeBillingResourceGroupsResponseParams{}}, nil
 	})
 
@@ -646,13 +713,7 @@ func TestTioneBillingResourceGroups_ReadEmpty(t *testing.T) {
 // the error must surface through diagnostics instead of silently persisting
 // empty state.
 func TestTioneBillingResourceGroups_ReadApiError(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
-
-	client := &connectivity.TencentCloudClient{}
-	tioneClient := &tionev20211111.Client{}
-	patches.ApplyMethodReturn(client, "UseTioneV20211111Client", tioneClient)
-	patches.ApplyMethodFunc(tioneClient, "DescribeBillingResourceGroups", func(request *tionev20211111.DescribeBillingResourceGroupsRequest) (*tionev20211111.DescribeBillingResourceGroupsResponse, error) {
+	client := newTioneBillingResourceGroupsTestClient(t, func(request *tionev20211111.DescribeBillingResourceGroupsRequest) (*tionev20211111.DescribeBillingResourceGroupsResponse, error) {
 		return nil, fmt.Errorf("mocked API error")
 	})
 
@@ -673,15 +734,8 @@ func TestTioneBillingResourceGroups_ReadApiError(t *testing.T) {
 // service layer loops through every page with the fixed page size and returns
 // the complete set (the total count stays internal).
 func TestTioneBillingResourceGroupsService_ReadAllPages(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
-
-	client := &connectivity.TencentCloudClient{}
-	tioneClient := &tionev20211111.Client{}
-	patches.ApplyMethodReturn(client, "UseTioneV20211111Client", tioneClient)
-
 	callCount := 0
-	patches.ApplyMethodFunc(tioneClient, "DescribeBillingResourceGroups", func(request *tionev20211111.DescribeBillingResourceGroupsRequest) (*tionev20211111.DescribeBillingResourceGroupsResponse, error) {
+	client := newTioneBillingResourceGroupsTestClient(t, func(request *tionev20211111.DescribeBillingResourceGroupsRequest) (*tionev20211111.DescribeBillingResourceGroupsResponse, error) {
 		callCount++
 		if request.Limit == nil || *request.Limit != 100 {
 			t.Errorf("expected Limit 100 on call %d, got %v", callCount, request.Limit)
