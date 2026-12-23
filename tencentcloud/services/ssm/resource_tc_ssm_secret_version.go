@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
+	ssm "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ssm/v20190923"
 )
 
 func ResourceTencentCloudSsmSecretVersion() *schema.Resource {
@@ -48,6 +49,12 @@ func ResourceTencentCloudSsmSecretVersion() *schema.Resource {
 				ExactlyOneOf: []string{"secret_binary"},
 				Description:  "Text-based credential information in plaintext (Base64 encoding is not required). You must set exactly one of SecretBinary or SecretString.",
 			},
+			"version_stage": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Sets a version tag for the new version. Only Stage_Current is supported, and it is case-sensitive. This API supports custom secrets only. Input limits: You must specify a non-empty value for either SecretString or SecretBinary, but not both.",
+			},
 		},
 	}
 }
@@ -72,6 +79,10 @@ func resourceTencentCloudSsmSecretVersionCreate(d *schema.ResourceData, meta int
 
 	if v, ok := d.GetOk("secret_string"); ok {
 		param["secret_string"] = v.(string)
+	}
+
+	if v, ok := d.GetOk("version_stage"); ok {
+		param["version_stage"] = v.(string)
 	}
 
 	outErr = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
@@ -122,9 +133,9 @@ func resourceTencentCloudSsmSecretVersionRead(d *schema.ResourceData, meta inter
 		return outErr
 	}
 
-	var versionIds []string
+	var versionInfos []*ssm.VersionInfo
 	outErr = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
-		versionIds, inErr = ssmService.DescribeSecretVersionIdsByName(ctx, secretName)
+		versionInfos, inErr = ssmService.DescribeSecretVersionInfosByName(ctx, secretName)
 		if inErr != nil {
 			return tccommon.RetryError(inErr)
 		}
@@ -137,9 +148,14 @@ func resourceTencentCloudSsmSecretVersionRead(d *schema.ResourceData, meta inter
 	}
 
 	var hasVersionId bool
-	for _, id := range versionIds {
-		if id == versionId {
+	var versionStages []*string
+	for _, versionInfo := range versionInfos {
+		if versionInfo == nil || versionInfo.VersionId == nil {
+			continue
+		}
+		if *versionInfo.VersionId == versionId {
 			hasVersionId = true
+			versionStages = versionInfo.VersionStages
 			break
 		}
 	}
@@ -148,6 +164,12 @@ func resourceTencentCloudSsmSecretVersionRead(d *schema.ResourceData, meta inter
 		d.SetId("")
 		return nil
 	}
+
+	versionStage := ""
+	if len(versionStages) > 0 && versionStages[0] != nil {
+		versionStage = *versionStages[0]
+	}
+	_ = d.Set("version_stage", versionStage)
 
 	if secretInfo.status == SSM_STATUS_ENABLED {
 		var secretVersionInfo *SecretVersionInfo
@@ -218,7 +240,11 @@ func resourceTencentCloudSsmSecretVersionUpdate(d *schema.ResourceData, meta int
 			param["secret_string"] = v.(string)
 		}
 
-		if d.HasChange("secret_binary") || d.HasChange("secret_string") {
+		if v, ok := d.GetOk("version_stage"); ok {
+			param["version_stage"] = v.(string)
+		}
+
+		if d.HasChange("secret_binary") || d.HasChange("secret_string") || d.HasChange("version_stage") {
 			err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
 				e := ssmService.UpdateSecret(ctx, param)
 				if e != nil {
