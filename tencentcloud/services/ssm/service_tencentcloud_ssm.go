@@ -255,6 +255,9 @@ func (me *SsmService) UpdateSecret(ctx context.Context, param map[string]interfa
 		if k == "secret_string" {
 			request.SecretString = helper.String(v.(string))
 		}
+		if k == "version_stage" {
+			request.VersionStage = helper.String(v.(string))
+		}
 	}
 	ratelimit.Check(request.GetAction())
 
@@ -315,6 +318,9 @@ func (me *SsmService) PutSecretValue(ctx context.Context, param map[string]inter
 		}
 		if k == "secret_string" {
 			request.SecretString = helper.String(v.(string))
+		}
+		if k == "version_stage" {
+			request.VersionStage = helper.String(v.(string))
 		}
 	}
 	ratelimit.Check(request.GetAction())

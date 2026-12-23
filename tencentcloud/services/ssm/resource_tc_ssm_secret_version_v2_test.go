@@ -48,6 +48,7 @@ func TestSsmSecretVersionV2Resource_Schema(t *testing.T) {
 		"secret_binary":    {optional: true, sensitive: true},
 		"secret_string":    {optional: true, sensitive: true},
 		"secret_string_wo": {optional: true, sensitive: true, writeOnly: true},
+		"version_stage":    {optional: true},
 	}
 
 	for name, want := range cases {
@@ -201,19 +202,19 @@ func TestSsmSecretVersionV2Resource_BuildSecretValueParam(t *testing.T) {
 
 	// none set -> error
 	if _, err := r.buildSecretValueParam("n", "v",
-		types.StringNull(), types.StringNull(), types.StringNull()); err == nil {
+		types.StringNull(), types.StringNull(), types.StringNull(), types.StringNull()); err == nil {
 		t.Error("expected error when no secret value field is set")
 	}
 
 	// two set -> error
 	if _, err := r.buildSecretValueParam("n", "v",
-		types.StringValue("b"), types.StringValue("s"), types.StringNull()); err == nil {
+		types.StringValue("b"), types.StringValue("s"), types.StringNull(), types.StringNull()); err == nil {
 		t.Error("expected error when two secret value fields are set")
 	}
 
 	// secret_binary only
 	p, err := r.buildSecretValueParam("n", "v",
-		types.StringValue("YmluCg=="), types.StringNull(), types.StringNull())
+		types.StringValue("YmluCg=="), types.StringNull(), types.StringNull(), types.StringNull())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -223,10 +224,13 @@ func TestSsmSecretVersionV2Resource_BuildSecretValueParam(t *testing.T) {
 	if _, ok := p["secret_string"]; ok {
 		t.Errorf("secret_string should not be present, got %+v", p)
 	}
+	if _, ok := p["version_stage"]; ok {
+		t.Errorf("version_stage should not be present when unset, got %+v", p)
+	}
 
 	// secret_string only
 	p, err = r.buildSecretValueParam("n", "v",
-		types.StringNull(), types.StringValue("plain"), types.StringNull())
+		types.StringNull(), types.StringValue("plain"), types.StringNull(), types.StringNull())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -236,7 +240,7 @@ func TestSsmSecretVersionV2Resource_BuildSecretValueParam(t *testing.T) {
 
 	// secret_string_wo only -> mapped onto secret_string on the wire
 	p, err = r.buildSecretValueParam("n", "v",
-		types.StringNull(), types.StringNull(), types.StringValue("wo"))
+		types.StringNull(), types.StringNull(), types.StringValue("wo"), types.StringNull())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -245,6 +249,45 @@ func TestSsmSecretVersionV2Resource_BuildSecretValueParam(t *testing.T) {
 	}
 	if _, ok := p["secret_string_wo"]; ok {
 		t.Errorf("secret_string_wo should not be in param, got %+v", p)
+	}
+
+	// version_stage is passed through on the wire when configured
+	p, err = r.buildSecretValueParam("n", "v",
+		types.StringNull(), types.StringValue("plain"), types.StringNull(), types.StringValue("Stage_Current"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if p["version_stage"] != "Stage_Current" {
+		t.Errorf("version_stage = %v, want Stage_Current (params: %+v)", p["version_stage"], p)
+	}
+	if p["secret_string"] != "plain" {
+		t.Errorf("secret_string param mismatch: %+v", p)
+	}
+}
+
+// TestSsmSecretVersionV2Resource_BuildVersionStageParam validates the params
+// used to migrate only the version stage without resending secret content.
+func TestSsmSecretVersionV2Resource_BuildVersionStageParam(t *testing.T) {
+	r := &SsmSecretVersionV2Resource{}
+
+	p := r.buildVersionStageParam("n", "v", types.StringValue("Stage_Current"))
+	if p["secret_name"] != "n" || p["version_id"] != "v" {
+		t.Errorf("locator params mismatch: %+v", p)
+	}
+	if p["version_stage"] != "Stage_Current" {
+		t.Errorf("version_stage = %v, want Stage_Current", p["version_stage"])
+	}
+	if _, ok := p["secret_string"]; ok {
+		t.Errorf("secret_string should not be present, got %+v", p)
+	}
+	if _, ok := p["secret_binary"]; ok {
+		t.Errorf("secret_binary should not be present, got %+v", p)
+	}
+
+	// Null version stage must not be sent.
+	p = r.buildVersionStageParam("n", "v", types.StringNull())
+	if _, ok := p["version_stage"]; ok {
+		t.Errorf("version_stage should be omitted when null, got %+v", p)
 	}
 }
 

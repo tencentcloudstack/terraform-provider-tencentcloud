@@ -49,6 +49,7 @@ type SsmSecretVersionV2ResourceModel struct {
 	SecretBinary   types.String `tfsdk:"secret_binary"`
 	SecretString   types.String `tfsdk:"secret_string"`
 	SecretStringWo types.String `tfsdk:"secret_string_wo"`
+	VersionStage   types.String `tfsdk:"version_stage"`
 }
 
 func (r *SsmSecretVersionV2Resource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -69,7 +70,8 @@ func (r *SsmSecretVersionV2Resource) Schema(_ context.Context, _ resource.Schema
 				},
 			},
 			"secret_name": schema.StringAttribute{
-				Required:    true,
+				Required: true,
+				// desc-override: pre-existing provider description wording for the create request field
 				Description: "Specifies the name of the credential to which the new version is to be added.",
 				PlanModifiers: []planmodifier.String{
 					stringRequiresReplace{},
@@ -77,6 +79,7 @@ func (r *SsmSecretVersionV2Resource) Schema(_ context.Context, _ resource.Schema
 			},
 			"version_id": schema.StringAttribute{
 				Required: true,
+				// desc-override: pre-existing provider description wording for the create request field
 				Description: "Specifies the version ID for the newly added version. It can be up to 64 bytes in length and " +
 					"must consist of a combination of letters, numbers, and the characters `-`, `_`, or `.`, " +
 					"starting with a letter or a number.",
@@ -85,13 +88,15 @@ func (r *SsmSecretVersionV2Resource) Schema(_ context.Context, _ resource.Schema
 				},
 			},
 			"secret_binary": schema.StringAttribute{
-				Optional:    true,
-				Sensitive:   true,
+				Optional:  true,
+				Sensitive: true,
+				// desc-override: pre-existing provider description also states the conflict with the write-only secret_string_wo
 				Description: "Binary credential information, encoded using Base64. Conflicts with secret_string and secret_string_wo.",
 			},
 			"secret_string": schema.StringAttribute{
-				Optional:    true,
-				Sensitive:   true,
+				Optional:  true,
+				Sensitive: true,
+				// desc-override: pre-existing provider description also states the conflict with the write-only secret_string_wo
 				Description: "Text-based credential information in plaintext (Base64 encoding is not required). Conflicts with secret_binary and secret_string_wo.",
 			},
 			"secret_string_wo": schema.StringAttribute{
@@ -99,6 +104,12 @@ func (r *SsmSecretVersionV2Resource) Schema(_ context.Context, _ resource.Schema
 				WriteOnly:   true,
 				Sensitive:   true,
 				Description: "Write-only text-based credential information. Its value is sent to the API but never persisted in Terraform plan or state. Conflicts with secret_binary and secret_string.",
+			},
+			"version_stage": schema.StringAttribute{
+				Optional: true,
+				Description: "Sets a version tag for the new version. Only Stage_Current is supported, and it is case-sensitive. " +
+					"This API supports custom secrets only. Input limits: You must specify a non-empty value for either " +
+					"SecretString or SecretBinary, but not both.",
 			},
 		},
 	}
@@ -122,7 +133,7 @@ func (r *SsmSecretVersionV2Resource) Create(ctx context.Context, req resource.Cr
 	secretName := plan.SecretName.ValueString()
 	versionId := plan.VersionId.ValueString()
 
-	param, err := r.buildSecretValueParam(secretName, versionId, plan.SecretBinary, plan.SecretString, configWo)
+	param, err := r.buildSecretValueParam(secretName, versionId, plan.SecretBinary, plan.SecretString, configWo, plan.VersionStage)
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid secret value combination", err.Error())
 		return
@@ -284,7 +295,7 @@ func (r *SsmSecretVersionV2Resource) Update(ctx context.Context, req resource.Up
 		woProvided := !configWo.IsNull() && !configWo.IsUnknown()
 
 		if binaryChanged || stringChanged || woProvided {
-			param, perr := r.buildSecretValueParam(secretName, versionId, plan.SecretBinary, plan.SecretString, configWo)
+			param, perr := r.buildSecretValueParam(secretName, versionId, plan.SecretBinary, plan.SecretString, configWo, plan.VersionStage)
 			if perr != nil {
 				resp.Diagnostics.AddError("Invalid secret value combination", perr.Error())
 				return
@@ -293,6 +304,17 @@ func (r *SsmSecretVersionV2Resource) Update(ctx context.Context, req resource.Up
 			if err := service.UpdateSecret(ctx, param); err != nil {
 				resp.Diagnostics.AddError(
 					"Error updating SSM secret version",
+					fmt.Sprintf("UpdateSecret failed for %q version %q: %v", secretName, versionId, err),
+				)
+				return
+			}
+		} else if !plan.VersionStage.Equal(state.VersionStage) {
+			// Only the version stage changed: migrate the label without
+			// resending the secret content.
+			param := r.buildVersionStageParam(secretName, versionId, plan.VersionStage)
+			if err := service.UpdateSecret(ctx, param); err != nil {
+				resp.Diagnostics.AddError(
+					"Error updating SSM secret version stage",
 					fmt.Sprintf("UpdateSecret failed for %q version %q: %v", secretName, versionId, err),
 				)
 				return
@@ -349,7 +371,7 @@ func (r *SsmSecretVersionV2Resource) ImportState(ctx context.Context, req resour
 // param map consumed by SsmService.PutSecretValue / UpdateSecret.
 func (r *SsmSecretVersionV2Resource) buildSecretValueParam(
 	secretName, versionId string,
-	secretBinary, secretString, secretStringWo types.String,
+	secretBinary, secretString, secretStringWo, versionStage types.String,
 ) (map[string]interface{}, error) {
 	param := map[string]interface{}{
 		"secret_name": secretName,
@@ -377,7 +399,26 @@ func (r *SsmSecretVersionV2Resource) buildSecretValueParam(
 			count,
 		)
 	}
+	if !versionStage.IsNull() && !versionStage.IsUnknown() {
+		param["version_stage"] = versionStage.ValueString()
+	}
 	return param, nil
+}
+
+// buildVersionStageParam builds the UpdateSecret params used when only the
+// version stage is migrated and the secret content is left untouched.
+func (r *SsmSecretVersionV2Resource) buildVersionStageParam(
+	secretName, versionId string,
+	versionStage types.String,
+) map[string]interface{} {
+	param := map[string]interface{}{
+		"secret_name": secretName,
+		"version_id":  versionId,
+	}
+	if !versionStage.IsNull() && !versionStage.IsUnknown() {
+		param["version_stage"] = versionStage.ValueString()
+	}
+	return param
 }
 
 // splitSsmVersionV2Id parses `<secret_name>#<version_id>`.

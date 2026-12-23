@@ -46,6 +46,7 @@ resource "tencentcloud_ssm_secret_version_v2" "v2" {
 Import
 
 SSM secret version (v2) can be imported using `secretName#versionId`, e.g.
+
 ```
-$ terraform import tencentcloud_ssm_secret_version_v2.v1 test#v1
+terraform import tencentcloud_ssm_secret_version_v2.v1 test#v1
 ```

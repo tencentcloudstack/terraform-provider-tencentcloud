@@ -63,6 +63,7 @@ The following arguments are supported:
 * `secret_binary` - (Optional, String) Binary credential information, encoded using Base64. Conflicts with secret_string and secret_string_wo.
 * `secret_string_wo` - (Optional, String) Write-only text-based credential information. Its value is sent to the API but never persisted in Terraform plan or state. Conflicts with secret_binary and secret_string.
 * `secret_string` - (Optional, String) Text-based credential information in plaintext (Base64 encoding is not required). Conflicts with secret_binary and secret_string_wo.
+* `version_stage` - (Optional, String) Sets a version tag for the new version. Only Stage_Current is supported, and it is case-sensitive. This API supports custom secrets only. Input limits: You must specify a non-empty value for either SecretString or SecretBinary, but not both.
 
 ## Attributes Reference
 
@@ -87,7 +88,8 @@ This resource interacts with the following TencentCloud APIs:
 ## Import
 
 SSM secret version (v2) can be imported using `secretName#versionId`, e.g.
+
 ```
-$ terraform import tencentcloud_ssm_secret_version_v2.v1 test#v1
+terraform import tencentcloud_ssm_secret_version_v2.v1 test#v1
 ```
 
