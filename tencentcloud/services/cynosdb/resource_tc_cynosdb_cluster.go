@@ -672,7 +672,11 @@ func resourceTencentCloudCynosdbClusterUpdate(d *schema.ResourceData, meta inter
 	if d.HasChange("instance_cpu_core") || d.HasChange("instance_memory_size") {
 		cpu := int64(d.Get("instance_cpu_core").(int))
 		memory := int64(d.Get("instance_memory_size").(int))
-		err := cynosdbService.UpgradeInstance(ctx, instanceId, cpu, memory)
+		var autoVoucher *int64
+		if v, ok := d.GetOkExists("auto_voucher"); ok {
+			autoVoucher = helper.IntInt64(v.(int))
+		}
+		err := cynosdbService.UpgradeInstanceWithAutoVoucher(ctx, instanceId, cpu, memory, autoVoucher)
 		if err != nil {
 			return err
 		}

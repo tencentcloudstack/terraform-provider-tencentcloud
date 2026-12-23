@@ -983,3 +983,73 @@ func TestUnitCynosdbCluster_AutoVoucherImmutableOnUpdate(t *testing.T) {
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "auto_voucher")
 }
+
+// go test ./tencentcloud/services/cynosdb/ -run "TestUnitCynosdbCluster_AutoVoucher" -v -count=1 -gcflags="all=-l"
+func TestUnitCynosdbCluster_AutoVoucherUpgradeRequest(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	meta := newMockMetaCynosdbCluster()
+	cynosdbClient := &cynosdb.Client{}
+	patches.ApplyMethodReturn(meta.client, "UseCynosdbClient", cynosdbClient)
+
+	var capturedRequest *cynosdb.UpgradeInstanceRequest
+	patches.ApplyMethodFunc(cynosdbClient, "UpgradeInstance", func(request *cynosdb.UpgradeInstanceRequest) (*cynosdb.UpgradeInstanceResponse, error) {
+		capturedRequest = request
+		return nil, sdkErrors.NewTencentCloudSDKError("InvalidParameterValue.AutoVoucherTest", "stop after capturing request", "fake-request-id")
+	})
+
+	res := svccynosdb.ResourceTencentCloudCynosdbCluster()
+
+	clusterId := "cynosdbmysql-abcdefgh"
+	state := &terraform.InstanceState{
+		ID: clusterId,
+		Attributes: map[string]string{
+			"id":                   clusterId,
+			"cluster_name":         "tf-cynosdb",
+			"available_zone":       "ap-guangzhou-4",
+			"vpc_id":               "vpc-m0d2dbnn",
+			"subnet_id":            "subnet-j10lsueq",
+			"db_type":              "MYSQL",
+			"db_version":           "5.7",
+			"db_mode":              "NORMAL",
+			"password":             "cynosDB@123",
+			"instance_count":       "1",
+			"instance_id":          "cynosdbmysql-ins-abcdefgh",
+			"instance_cpu_core":    "1",
+			"instance_memory_size": "2",
+			"auto_voucher":         "1",
+		},
+	}
+
+	rawConfig := terraform.NewResourceConfigRaw(map[string]interface{}{
+		"cluster_name":         "tf-cynosdb",
+		"available_zone":       "ap-guangzhou-4",
+		"vpc_id":               "vpc-m0d2dbnn",
+		"subnet_id":            "subnet-j10lsueq",
+		"db_type":              "MYSQL",
+		"db_version":           "5.7",
+		"db_mode":              "NORMAL",
+		"password":             "cynosDB@123",
+		"instance_count":       1,
+		"instance_id":          "cynosdbmysql-ins-abcdefgh",
+		"instance_cpu_core":    2,
+		"instance_memory_size": 4,
+		"auto_voucher":         1,
+	})
+
+	diff, err := res.Diff(nil, state, rawConfig, meta)
+	assert.NoError(t, err)
+	assert.NotNil(t, diff)
+
+	d, err := schema.InternalMap(res.Schema).Data(state, diff)
+	assert.NoError(t, err)
+
+	err = res.Update(d, meta)
+	assert.Error(t, err)
+	assert.NotNil(t, capturedRequest)
+	assert.NotNil(t, capturedRequest.AutoVoucher)
+	assert.Equal(t, int64(1), *capturedRequest.AutoVoucher)
+	assert.Equal(t, int64(2), *capturedRequest.Cpu)
+	assert.Equal(t, int64(4), *capturedRequest.Memory)
+}
