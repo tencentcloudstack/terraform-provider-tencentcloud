@@ -1435,6 +1435,82 @@ func TestAlbTargetGroupUpdateSuccess(t *testing.T) {
 // the state in the `timeouts` block alone calls NO write API: no attribute
 // the modify API covers changed, so the call would be a pointless no-change
 // request. The read-back still runs and the new timeouts are persisted.
+// TestAlbTargetGroupUpdateSendsConfiguredCookieWhenPlanCookieIsNull covers
+// D5: ModifyPlan clears the planned cookie on the import path (the prior
+// state has none because DescribeTargetGroups never echoes cookie back), so
+// Update must still send the cookie the configuration sets. Otherwise the
+// configured value would never reach the cloud and would be silently
+// ignored forever.
+func TestAlbTargetGroupUpdateSendsConfiguredCookieWhenPlanCookieIsNull(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbTargetGroupTestContext(t)
+	albClient := patchAlbTargetGroupSdkClient(patches, ctx.client)
+
+	var captured *albv20251030.ModifyTargetGroupAttributesRequest
+	patches.ApplyMethodFunc(albClient, "ModifyTargetGroupAttributesWithContext", func(_ context.Context, req *albv20251030.ModifyTargetGroupAttributesRequest) (*albv20251030.ModifyTargetGroupAttributesResponse, error) {
+		captured = req
+
+		return &albv20251030.ModifyTargetGroupAttributesResponse{Response: &albv20251030.ModifyTargetGroupAttributesResponseParams{
+			RequestId: albTargetGroupStr(albTargetGroupTestRequestId),
+		}}, nil
+	})
+	stubAlbTargetGroupJobStatus(patches, albClient, "Succeeded")
+	stubAlbTargetGroupDescribe(patches, albClient, []*albv20251030.TargetGroupOutput{albTargetGroupTestItem()})
+
+	// The state after an import: no cookie recorded in state.
+	stateModel := albTargetGroupTestModel()
+	stateModel.StickySessionConfig = types.ObjectValueMust(albTargetGroupTestStickySessionAttrTypes(), map[string]attr.Value{
+		"sticky_session_enabled": types.BoolValue(false),
+		"cookie":                 types.StringNull(),
+		"cookie_timeout":         types.Int64Value(1000),
+		"sticky_session_type":    types.StringValue("Insert"),
+	})
+
+	// The plan after ModifyPlan: the cookie was cleared to null, and another
+	// attribute (target_group_name) is the change that triggers the Update.
+	plannedModel := stateModel
+	plannedModel.TargetGroupName = types.StringValue(albTargetGroupTestRenamedName)
+	plannedModel.StickySessionConfig = types.ObjectValueMust(albTargetGroupTestStickySessionAttrTypes(), map[string]attr.Value{
+		"sticky_session_enabled": types.BoolValue(false),
+		"cookie":                 types.StringNull(),
+		"cookie_timeout":         types.Int64Value(1000),
+		"sticky_session_type":    types.StringValue("Insert"),
+	})
+
+	// The configuration sets the cookie the state could not learn.
+	configModel := plannedModel
+	configModel.StickySessionConfig = types.ObjectValueMust(albTargetGroupTestStickySessionAttrTypes(), map[string]attr.Value{
+		"sticky_session_enabled": types.BoolValue(false),
+		"cookie":                 types.StringValue(albTargetGroupTestCookie),
+		"cookie_timeout":         types.Int64Null(),
+		"sticky_session_type":    types.StringNull(),
+	})
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:   ctx.plan(t, plannedModel),
+			State:  ctx.state(t, stateModel),
+			Config: ctx.config(t, configModel),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("ModifyTargetGroupAttributes request is nil")
+	}
+	if captured.StickySessionConfig == nil {
+		t.Fatal("update request sticky_session_config is nil")
+	}
+	if captured.StickySessionConfig.Cookie == nil || *captured.StickySessionConfig.Cookie != albTargetGroupTestCookie {
+		t.Errorf("update request cookie = %v, want the configured %q", captured.StickySessionConfig.Cookie, albTargetGroupTestCookie)
+	}
+}
+
 func TestAlbTargetGroupUpdateTimeoutsOnly(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()

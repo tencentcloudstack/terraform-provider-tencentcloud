@@ -770,6 +770,17 @@ func (r *AlbTargetGroupResource) Update(ctx context.Context, req resource.Update
 		return
 	}
 
+	// The configuration is always supplied by Terraform; guard the zero value
+	// so a partially populated request (unit tests, direct callers) still
+	// works and simply falls back to the planned value.
+	var config AlbTargetGroupResourceModel
+	if req.Config.Schema != nil {
+		resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+	}
+
 	targetGroupId := state.Id.ValueString()
 
 	service := NewAlbService(r.Client())
@@ -796,7 +807,12 @@ func (r *AlbTargetGroupResource) Update(ctx context.Context, req resource.Update
 		modifyTargetGroupAttributesRequest.SchedulerAlgorithm = fwHelper.StringPointerFromValue(plan.SchedulerAlgorithm)
 		modifyTargetGroupAttributesRequest.KeepaliveEnabled = fwHelper.BoolPointerFromValue(plan.KeepaliveEnabled)
 		modifyTargetGroupAttributesRequest.HealthCheckConfig = expandAlbTargetGroupHealthCheckConfig(ctx, plan.HealthCheckConfig, &resp.Diagnostics)
-		modifyTargetGroupAttributesRequest.StickySessionConfig = expandAlbTargetGroupStickySessionConfig(ctx, plan.StickySessionConfig, &resp.Diagnostics)
+		// ModifyPlan clears the planned cookie for a resource whose prior
+		// state has none (the import path, where DescribeTargetGroups never
+		// echoes cookie back). The write must still send the configured
+		// cookie, otherwise a configured value would be silently dropped and
+		// never reach the cloud.
+		modifyTargetGroupAttributesRequest.StickySessionConfig = expandAlbTargetGroupStickySessionConfigWithCookie(ctx, plan.StickySessionConfig, config.StickySessionConfig, &resp.Diagnostics)
 		if resp.Diagnostics.HasError() {
 			return
 		}
@@ -1090,6 +1106,45 @@ func expandAlbTargetGroupStickySessionConfig(ctx context.Context, v types.Object
 	stickySessionConfig.StickySessionType = fwHelper.StringPointerFromValue(model.StickySessionType)
 
 	return stickySessionConfig
+}
+
+// expandAlbTargetGroupStickySessionConfigWithCookie is
+// expandAlbTargetGroupStickySessionConfig with the cookie the configuration
+// sets when the plan carries none.
+//
+// ModifyPlan suppresses the import-time cookie diff by clearing the planned
+// cookie when the prior state has none (DescribeTargetGroups never echoes
+// cookie back). Update reads the plan, so without this the configured cookie
+// would never be sent and would be silently ignored forever. The plan value
+// still wins whenever it is known, so a normal create / update / change is
+// unchanged.
+func expandAlbTargetGroupStickySessionConfigWithCookie(ctx context.Context, planVal, configVal types.Object, diags *diag.Diagnostics) *albv20251030.StickySessionConfig {
+	planCookie := types.StringNull()
+	if !planVal.IsNull() && !planVal.IsUnknown() {
+		if v, ok := planVal.Attributes()["cookie"].(types.String); ok {
+			planCookie = v
+		}
+	}
+
+	if planCookie.IsNull() || planCookie.IsUnknown() {
+		if !configVal.IsNull() && !configVal.IsUnknown() {
+			if v, ok := configVal.Attributes()["cookie"].(types.String); ok && !v.IsNull() && !v.IsUnknown() {
+				// Rebuild the planned object with the configured cookie so
+				// expandAlbTargetGroupStickySessionConfig forwards it.
+				planAttrs := planVal.Attributes()
+				planAttrs["cookie"] = v
+				value, d := types.ObjectValue(planVal.AttributeTypes(ctx), planAttrs)
+				diags.Append(d...)
+				if d.HasError() {
+					return nil
+				}
+
+				return expandAlbTargetGroupStickySessionConfig(ctx, value, diags)
+			}
+		}
+	}
+
+	return expandAlbTargetGroupStickySessionConfig(ctx, planVal, diags)
 }
 
 // expandAlbTargetGroupTags converts the tag set into the SDK request list.
