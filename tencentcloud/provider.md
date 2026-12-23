@@ -184,6 +184,7 @@ tencentcloud_audit_cos_regions
 tencentcloud_audit_key_alias
 tencentcloud_audits
 tencentcloud_audit_events
+tencentcloud_cloudaudit_audit
 
 Resource
 tencentcloud_audit_track
@@ -265,6 +266,7 @@ tencentcloud_ckafka_consumer_group
 tencentcloud_ckafka_consumer_group_modify_offset
 tencentcloud_ckafka_datahub_task
 tencentcloud_ckafka_route
+tencentcloud_ckafka_system_maintenance_time_config
 
 Cloud Access Management(CAM)
 Data Source
@@ -1761,6 +1763,7 @@ tencentcloud_teo_edge_kv_namespace
 tencentcloud_teo_dns_records_status
 tencentcloud_teo_application_proxy
 tencentcloud_teo_plan
+tencentcloud_teo_log_store
 
 Action
 tencentcloud_teo_apply_free_certificate
@@ -2111,10 +2114,13 @@ Data Source
 tencentcloud_tione_images
 tencentcloud_tione_training_tasks
 tencentcloud_tione_notebooks
+tencentcloud_tione_events
 tencentcloud_tione_logs
+tencentcloud_tione_billing_resource_group
 
 Resource
 tencentcloud_tione_model_service
+tencentcloud_tione_export
 
 TencentDB for DBbrain(dbbrain)
 Data Source
@@ -2529,6 +2535,7 @@ tencentcloud_waf_instance_qps_limit
 tencentcloud_waf_user_clb_regions
 tencentcloud_waf_owasp_rule_types
 tencentcloud_waf_owasp_rules
+tencentcloud_waf_custom_page_rule
 
 Resource
 tencentcloud_waf_custom_rule
@@ -2781,6 +2788,11 @@ Data Source
 tencentcloud_cetcd_available_versions
 tencentcloud_cetcd_quota
 tencentcloud_cetcd_regions
+tencentcloud_cetcd_instances
+tencentcloud_cetcd_rpc_method_list
+
+Ephemeral Resource
+tencentcloud_cetcd_credential
 
 CDWPG
 Data Source
@@ -2945,6 +2957,9 @@ tencentcloud_config_discovered_resources
 tencentcloud_config_resource_types
 tencentcloud_config_list_aggregators
 tencentcloud_config_list_aggregate_compliance_packs
+tencentcloud_config_aggregate_config_rules
+tencentcloud_config_aggregate_config_rule_evaluation_results
+tencentcloud_config_aggregate_config_rule_resource_evaluation_results
 
 Resource
 tencentcloud_config_compliance_pack
@@ -2958,6 +2973,7 @@ tencentcloud_config_aggregator
 tencentcloud_config_aggregate_compliance_pack
 tencentcloud_config_alarm_policy
 tencentcloud_config_rule
+tencentcloud_config_aggregate_config_rule
 
 GS
 Data Source
