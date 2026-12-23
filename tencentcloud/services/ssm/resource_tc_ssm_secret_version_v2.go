@@ -308,9 +308,10 @@ func (r *SsmSecretVersionV2Resource) Update(ctx context.Context, req resource.Up
 				)
 				return
 			}
-		} else if !plan.VersionStage.Equal(state.VersionStage) {
+		} else if !plan.VersionStage.Equal(state.VersionStage) && !plan.VersionStage.IsNull() && !plan.VersionStage.IsUnknown() {
 			// Only the version stage changed: migrate the label without
-			// resending the secret content.
+			// resending the secret content. UpdateSecret has no operation to
+			// unset a stage label, so a null version_stage is skipped.
 			param := r.buildVersionStageParam(secretName, versionId, plan.VersionStage)
 			if err := service.UpdateSecret(ctx, param); err != nil {
 				resp.Diagnostics.AddError(
