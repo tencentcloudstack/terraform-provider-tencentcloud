@@ -10,6 +10,7 @@ import (
 	csip "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip/v20221121"
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
 
@@ -195,6 +196,70 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 	}
 
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	return
+}
+
+// DescribeLogAnalysisAccessAutoSyncConfig queries the account-level log
+// analysis access auto sync config. It is a singleton describe: a response
+// carrying no configuration object is reported with the shared
+// fwHelper.ErrNotFound sentinel so the caller can distinguish "confirmed
+// absent" from transport failures.
+func (me *CsipService) DescribeLogAnalysisAccessAutoSyncConfig(ctx context.Context, request *csip.DescribeLogAnalysisAccessAutoSyncConfigRequest) (autoSyncConfig *csip.DescribeLogAnalysisAccessAutoSyncConfigResponseParams, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+
+		result, e := me.client.UseCsipV20221121Client().DescribeLogAnalysisAccessAutoSyncConfig(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fwHelper.ErrNotFound)
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		autoSyncConfig = result.Response
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		return nil, errRet
+	}
+
+	return
+}
+
+// ModifyLogAnalysisAccessAutoSyncConfig writes the account-level log analysis
+// access auto sync config. The caller builds the modify request; this method
+// only performs the retried call.
+func (me *CsipService) ModifyLogAnalysisAccessAutoSyncConfig(ctx context.Context, request *csip.ModifyLogAnalysisAccessAutoSyncConfigRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+
+		result, e := me.client.UseCsipV20221121Client().ModifyLogAnalysisAccessAutoSyncConfig(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify log analysis access auto sync config failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+	}
 
 	return
 }
