@@ -29,6 +29,15 @@ func ResourceTencentCloudWafClbInstance() *schema.Resource {
 				ValidateFunc: tccommon.ValidateAllowedStringValue(WAF_CATEGORY_CLB),
 				Description:  "Billing order parameters. support: premium_clb, enterprise_clb, ultimate_clb.",
 			},
+			"label_types": {
+				Optional: true,
+				Type:     schema.TypeList,
+				Elem: &schema.Schema{
+					Type:         schema.TypeString,
+					ValidateFunc: tccommon.ValidateAllowedStringValue(LABEL_TYPES_CLB_VALUES),
+				},
+				Description: "Billing detail label array. If not set, it is derived from `goods_category`. support: sv_wsm_waf_package_premium_clb, sv_wsm_waf_package_enterprise_clb, sv_wsm_waf_package_ultimate_clb, sv_wsm_waf_package_premium_clb_intl, sv_wsm_waf_package_enterprise_clb_intl, sv_wsm_waf_package_ultimate_clb_intl, sv_wsm_waf_qps_ep_clb, sv_wsm_waf_domain_clb.",
+			},
 			"time_span": {
 				Optional:     true,
 				Type:         schema.TypeInt,
@@ -161,14 +170,28 @@ func resourceTencentCloudWafClbInstanceCreate(d *schema.ResourceData, meta inter
 		goodsCategory = v.(string)
 		goodsCategoryId := int64(WAF_CATEGORY_ID_CLB[goodsCategory])
 		subProductCode := SUB_PRODUCT_CODE_CLB[goodsCategory]
-		labelTypes := LABEL_TYPES_CLB[goodsCategory]
 		pid := int64(PID_CLB[goodsCategory])
-		labelCounts := int64(1)
 
 		instanceGood.GoodsCategoryId = &goodsCategoryId
 		instanceGoodDetail.SubProductCode = &subProductCode
 		instanceGoodDetail.Pid = &pid
-		instanceGoodDetail.LabelTypes = helper.Strings([]string{labelTypes})
+	}
+
+	// label types, one label count per label type
+	if v, ok := d.GetOk("label_types"); ok {
+		labelTypes := helper.InterfacesStrings(v.([]interface{}))
+		// TODO(human): `LabelCounts` is derived as 1 per label type here; if extension
+		// package labels (qps / domain) need an explicit package count, a dedicated
+		// count argument must be added.
+		labelCounts := make([]*int64, 0, len(labelTypes))
+		for range labelTypes {
+			labelCounts = append(labelCounts, helper.IntInt64(1))
+		}
+		instanceGoodDetail.LabelTypes = helper.Strings(labelTypes)
+		instanceGoodDetail.LabelCounts = labelCounts
+	} else if goodsCategory != "" {
+		labelCounts := int64(1)
+		instanceGoodDetail.LabelTypes = helper.Strings([]string{LABEL_TYPES_CLB[goodsCategory]})
 		instanceGoodDetail.LabelCounts = []*int64{&labelCounts}
 	}
 
@@ -484,7 +507,7 @@ func resourceTencentCloudWafClbInstanceUpdate(d *schema.ResourceData, meta inter
 		elasticMode                    int
 	)
 
-	immutableArgs := []string{"goods_category", "time_span", "time_unit", "domain_pkg_count", "qps_pkg_count", "bot_management", "api_security"}
+	immutableArgs := []string{"goods_category", "label_types", "time_span", "time_unit", "domain_pkg_count", "qps_pkg_count", "bot_management", "api_security"}
 
 	for _, v := range immutableArgs {
 		if d.HasChange(v) {

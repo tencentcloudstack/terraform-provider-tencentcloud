@@ -55,6 +55,19 @@ resource "tencentcloud_waf_clb_instance" "example" {
 }
 ```
 
+### Create a waf premium clb instance with billing detail labels
+
+```hcl
+resource "tencentcloud_waf_clb_instance" "example" {
+  goods_category = "premium_clb"
+  instance_name  = "tf-example-clb-waf"
+  label_types = [
+    "sv_wsm_waf_package_premium_clb",
+    "sv_wsm_waf_domain_clb",
+  ]
+}
+```
+
 ## Argument Reference
 
 The following arguments are supported:
@@ -65,6 +78,7 @@ The following arguments are supported:
 * `bot_management` - (Optional, Int) Whether to purchase Bot management, 1: yes, 0: no. Default is 0.
 * `elastic_mode` - (Optional, Int) Is elastic billing enabled, 1: enable, 0: disable.
 * `instance_name` - (Optional, String) Waf instance name.
+* `label_types` - (Optional, List: [`String`]) Billing detail label array. If not set, it is derived from `goods_category`. support: sv_wsm_waf_package_premium_clb, sv_wsm_waf_package_enterprise_clb, sv_wsm_waf_package_ultimate_clb, sv_wsm_waf_package_premium_clb_intl, sv_wsm_waf_package_enterprise_clb_intl, sv_wsm_waf_package_ultimate_clb_intl, sv_wsm_waf_qps_ep_clb, sv_wsm_waf_domain_clb.
 * `qps_limit` - (Optional, Int) QPS Limit, Minimum setting 10000. Only `elastic_mode` is 1, can be set.
 * `time_span` - (Optional, Int) Time interval.
 * `time_unit` - (Optional, String) Time unit, support d, m, y. d: day, m: month, y: year.
