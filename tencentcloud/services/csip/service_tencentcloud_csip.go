@@ -10,6 +10,7 @@ import (
 	csip "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip/v20221121"
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
 
@@ -195,6 +196,92 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 	}
 
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	return
+}
+
+// DescribeLogAnalysisStoreRegion reads the account-level log analysis store
+// region configuration. Singleton describe shape: an answer without a stored
+// region is turned into the shared fwHelper.ErrNotFound sentinel (never an
+// error-code special case), and the caller drops the resource from state.
+func (me *CsipService) DescribeLogAnalysisStoreRegion(ctx context.Context, request *csip.DescribeLogAnalysisStoreRegionRequest) (ret *csip.DescribeLogAnalysisStoreRegionResponseParams, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	var response *csip.DescribeLogAnalysisStoreRegionResponse
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().DescribeLogAnalysisStoreRegion(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Describe csip log analysis store region failed, Response is nil."))
+		}
+
+		response = result
+
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	// TODO(human): confirm with the product team what the API reports when no
+	// store region has ever been configured; an empty StoreRegion is assumed
+	// to mean "no configuration" and maps to the shared not-found sentinel.
+	if response.Response.StoreRegion == nil || *response.Response.StoreRegion == "" {
+		errRet = fwHelper.ErrNotFound
+		return
+	}
+
+	ret = response.Response
+
+	return
+}
+
+// ModifyLogAnalysisStoreRegion writes the account-level log analysis store
+// region configuration. Synchronous write: no task id is returned, the caller
+// reads the configuration back through DescribeLogAnalysisStoreRegion.
+func (me *CsipService) ModifyLogAnalysisStoreRegion(ctx context.Context, request *csip.ModifyLogAnalysisStoreRegionRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyLogAnalysisStoreRegion(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Modify csip log analysis store region failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+	}
 
 	return
 }
