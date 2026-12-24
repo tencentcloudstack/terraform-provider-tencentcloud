@@ -64,12 +64,12 @@ func albSystemSecurityPoliciesTagType() tftypes.Object {
 func albSystemSecurityPoliciesItemType() tftypes.Object {
 	return tftypes.Object{
 		AttributeTypes: map[string]tftypes.Type{
-			"ciphers":              tftypes.List{ElementType: tftypes.String},
+			"ciphers":              tftypes.Set{ElementType: tftypes.String},
 			"create_time":          tftypes.String,
 			"security_policy_id":   tftypes.String,
 			"security_policy_name": tftypes.String,
 			"status":               tftypes.String,
-			"tls_versions":         tftypes.List{ElementType: tftypes.String},
+			"tls_versions":         tftypes.Set{ElementType: tftypes.String},
 			"tags":                 tftypes.List{ElementType: albSystemSecurityPoliciesTagType()},
 		},
 	}
@@ -140,12 +140,12 @@ func TestAlbSystemSecurityPolicies_MetadataAndSchema(t *testing.T) {
 	assert.True(t, policiesAttr.Computed)
 
 	leaf := policiesAttr.NestedObject.Attributes
-	assert.True(t, leaf["ciphers"].(schema.ListAttribute).Computed)
+	assert.True(t, leaf["ciphers"].(schema.SetAttribute).Computed)
 	assert.True(t, leaf["create_time"].(schema.StringAttribute).Computed)
 	assert.True(t, leaf["security_policy_id"].(schema.StringAttribute).Computed)
 	assert.True(t, leaf["security_policy_name"].(schema.StringAttribute).Computed)
 	assert.True(t, leaf["status"].(schema.StringAttribute).Computed)
-	assert.True(t, leaf["tls_versions"].(schema.ListAttribute).Computed)
+	assert.True(t, leaf["tls_versions"].(schema.SetAttribute).Computed)
 
 	tagsAttr, ok := leaf["tags"].(schema.ListNestedAttribute)
 	assert.True(t, ok)

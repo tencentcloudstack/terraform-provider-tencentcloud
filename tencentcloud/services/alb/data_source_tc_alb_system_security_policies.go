@@ -37,12 +37,12 @@ type AlbSystemSecurityPoliciesDataSourceModel struct {
 
 // AlbSystemSecurityPoliciesItemModel is the element type of security_policies.
 type AlbSystemSecurityPoliciesItemModel struct {
-	Ciphers            types.List   `tfsdk:"ciphers"`
+	Ciphers            types.Set    `tfsdk:"ciphers"`
 	CreateTime         types.String `tfsdk:"create_time"`
 	SecurityPolicyId   types.String `tfsdk:"security_policy_id"`
 	SecurityPolicyName types.String `tfsdk:"security_policy_name"`
 	Status             types.String `tfsdk:"status"`
-	TlsVersions        types.List   `tfsdk:"tls_versions"`
+	TlsVersions        types.Set    `tfsdk:"tls_versions"`
 	Tags               types.List   `tfsdk:"tags"`
 }
 
@@ -61,12 +61,12 @@ var AlbSystemSecurityPolicyTagAttrTypes = map[string]attr.Type{
 // AlbSystemSecurityPoliciesItemAttrTypes is the object type of the
 // security_policies elements.
 var AlbSystemSecurityPoliciesItemAttrTypes = map[string]attr.Type{
-	"ciphers":              types.ListType{ElemType: types.StringType},
+	"ciphers":              types.SetType{ElemType: types.StringType},
 	"create_time":          types.StringType,
 	"security_policy_id":   types.StringType,
 	"security_policy_name": types.StringType,
 	"status":               types.StringType,
-	"tls_versions":         types.ListType{ElemType: types.StringType},
+	"tls_versions":         types.SetType{ElemType: types.StringType},
 	"tags":                 types.ListType{ElemType: types.ObjectType{AttrTypes: AlbSystemSecurityPolicyTagAttrTypes}},
 }
 
@@ -87,10 +87,10 @@ func (d *AlbSystemSecurityPoliciesDataSource) Schema(_ context.Context, _ dataso
 				Description: "List of system security policies.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						"ciphers": schema.ListAttribute{
+						"ciphers": schema.SetAttribute{
 							Computed:    true,
 							ElementType: types.StringType,
-							Description: "List of supported cipher suites. Supported encryption suite, which depends on the TLSVersions value. Cipher only needs to be supported by any passed-in TLSVersions. Description: If TLSv1.3 is selected, the Cipher list must contain ciphers supported by TLSv1.3. Call the DescribeSecurityPolicyCapabilities API to get the supported encryption suite list.",
+							Description: "Set of supported cipher suites. Supported encryption suite, which depends on the TLSVersions value. Cipher only needs to be supported by any passed-in TLSVersions. Description: If TLSv1.3 is selected, the Cipher list must contain ciphers supported by TLSv1.3. Call the DescribeSecurityPolicyCapabilities API to get the supported encryption suite list. The order of the returned cipher suites is not significant.",
 						},
 						"create_time": schema.StringAttribute{
 							Computed:    true,
@@ -108,10 +108,10 @@ func (d *AlbSystemSecurityPoliciesDataSource) Schema(_ context.Context, _ dataso
 							Computed:    true,
 							Description: "Security policy status. The current API most often returns Active, which means the security policy is in available status.",
 						},
-						"tls_versions": schema.ListAttribute{
+						"tls_versions": schema.SetAttribute{
 							Computed:    true,
 							ElementType: types.StringType,
-							Description: "List of supported TLS protocol versions. Optional values include: TLSv1.0, TLSv1.1, TLSv1.2, TLSv1.3.",
+							Description: "Set of supported TLS protocol versions. Optional values include: TLSv1.0, TLSv1.1, TLSv1.2, TLSv1.3. The order of the returned versions is not significant.",
 						},
 						"tags": schema.ListNestedAttribute{
 							Computed:    true,
@@ -184,12 +184,12 @@ func (d *AlbSystemSecurityPoliciesDataSource) Read(ctx context.Context, req data
 		}
 
 		items = append(items, AlbSystemSecurityPoliciesItemModel{
-			Ciphers:            fwHelper.ListFromPointers[string](ctx, types.StringType, item.Ciphers, &resp.Diagnostics),
+			Ciphers:            fwHelper.SetFromPointers[string](ctx, types.StringType, item.Ciphers, &resp.Diagnostics),
 			CreateTime:         fwHelper.StringPointerValueOrNull(item.CreateTime),
 			SecurityPolicyId:   fwHelper.StringPointerValueOrNull(item.SecurityPolicyId),
 			SecurityPolicyName: fwHelper.StringPointerValueOrNull(item.SecurityPolicyName),
 			Status:             fwHelper.StringPointerValueOrNull(item.Status),
-			TlsVersions:        fwHelper.ListFromPointers[string](ctx, types.StringType, item.TLSVersions, &resp.Diagnostics),
+			TlsVersions:        fwHelper.SetFromPointers[string](ctx, types.StringType, item.TLSVersions, &resp.Diagnostics),
 			Tags:               tagList,
 		})
 		if resp.Diagnostics.HasError() {
