@@ -42,11 +42,11 @@ In addition to all arguments above, the following attributes are exported:
 This resource interacts with the following TencentCloud APIs:
 
 * Create:
-  - [CreateSystemMaintenanceTime](https://www.tencentcloud.com/search/?wd=CreateSystemMaintenanceTime&type=document&lang=en)
+  - [CreateSystemMaintenanceTime](https://www.tencentcloud.com/document/api/597/87298)
   - [DescribeInstanceAttributes](https://www.tencentcloud.com/document/api/597/35358)
 * Read: [DescribeInstanceAttributes](https://www.tencentcloud.com/document/api/597/35358)
 * Update:
-  - [CreateSystemMaintenanceTime](https://www.tencentcloud.com/search/?wd=CreateSystemMaintenanceTime&type=document&lang=en)
+  - [CreateSystemMaintenanceTime](https://www.tencentcloud.com/document/api/597/87298)
   - [DescribeInstanceAttributes](https://www.tencentcloud.com/document/api/597/35358)
 
 ## Import
