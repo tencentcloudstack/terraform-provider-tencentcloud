@@ -140,6 +140,30 @@ func albListenerTestDefaultActions() types.List {
 	})
 }
 
+// albListenerTestDefaultActionsWithStickySession builds the default_actions
+// list value with an explicitly configured target_group_sticky_session,
+// mirroring a configuration that the DescribeListenerDetail API does not
+// echo back.
+func albListenerTestDefaultActionsWithStickySession() types.List {
+	return types.ListValueMust(types.ObjectType{AttrTypes: albListenerTestDefaultActionAttrTypes()}, []attr.Value{
+		types.ObjectValueMust(albListenerTestDefaultActionAttrTypes(), map[string]attr.Value{
+			"target_group_config": types.ObjectValueMust(albListenerTestTargetGroupConfigAttrTypes(), map[string]attr.Value{
+				"target_groups": types.ListValueMust(types.ObjectType{AttrTypes: albListenerTestTargetGroupTupleAttrTypes()}, []attr.Value{
+					types.ObjectValueMust(albListenerTestTargetGroupTupleAttrTypes(), map[string]attr.Value{
+						"target_group_id": types.StringValue(albListenerTestTargetGroupId),
+						"weight":          types.Int64Value(albListenerTestWeight),
+					}),
+				}),
+				"target_group_sticky_session": types.ObjectValueMust(albListenerTestStickySessionAttrTypes(), map[string]attr.Value{
+					"enabled": types.BoolValue(true),
+					"timeout": types.Int64Value(1200),
+				}),
+			}),
+			"type": types.StringValue(albListenerTestActionType),
+		}),
+	})
+}
+
 // albListenerTestTags builds the tags set value.
 func albListenerTestTags() types.Set {
 	return types.SetValueMust(types.ObjectType{AttrTypes: albListenerTestTagAttrTypes()}, []attr.Value{
@@ -584,6 +608,79 @@ func TestAlbListenerReadSuccess(t *testing.T) {
 	// value so the next plan reports the drift.
 	if got.ListenerName.ValueString() != albListenerTestNormalized {
 		t.Errorf("listener_name = %q, want the cloud value %q", got.ListenerName.ValueString(), albListenerTestNormalized)
+	}
+}
+
+// TestAlbListenerReadPreservesStickySession verifies that Read retains the
+// previous target_group_sticky_session when DescribeListenerDetail omits the
+// object, while an unconfigured sticky session stays null.
+func TestAlbListenerReadPreservesStickySession(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbListenerTestContext(t)
+	albClient := patchAlbListenerSdkClient(patches, ctx.client)
+	stubAlbListenerDetail(patches, albClient, albListenerTestDetail())
+
+	// A configured sticky session is kept even though the cloud answer does
+	// not carry the object.
+	configured := albListenerTestModel()
+	configured.DefaultActions = albListenerTestDefaultActionsWithStickySession()
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, configured)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, configured)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svallb.AlbListenerResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	var actions []svallb.AlbListenerDefaultActionModel
+	if diags := got.DefaultActions.ElementsAs(context.Background(), &actions, false); diags.HasError() {
+		t.Fatalf("default_actions: %v", diags.Errors())
+	}
+	if len(actions) != 1 {
+		t.Fatalf("default_actions has %d element(s), want 1", len(actions))
+	}
+	sticky := actions[0].TargetGroupConfig.TargetGroupStickySession
+	if sticky.IsNull() || sticky.IsUnknown() {
+		t.Fatalf("target_group_sticky_session = %v, want the previous value preserved", sticky)
+	}
+	stickyAttrs := sticky.Attributes()
+	if enabled, ok := stickyAttrs["enabled"].(types.Bool); !ok || !enabled.ValueBool() {
+		t.Errorf("target_group_sticky_session.enabled = %v, want true", stickyAttrs["enabled"])
+	}
+	if timeout, ok := stickyAttrs["timeout"].(types.Int64); !ok || timeout.ValueInt64() != 1200 {
+		t.Errorf("target_group_sticky_session.timeout = %v, want 1200", stickyAttrs["timeout"])
+	}
+
+	// An unconfigured sticky session stays null, so no drift is reported.
+	unconfigured := albListenerTestModel()
+
+	var unconfiguredResp resource.ReadResponse
+	unconfiguredResp.State = ctx.state(t, unconfigured)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, unconfigured)}, &unconfiguredResp)
+	if unconfiguredResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", unconfiguredResp.Diagnostics.Errors())
+	}
+
+	var unconfiguredGot svallb.AlbListenerResourceModel
+	if diags := unconfiguredResp.State.Get(context.Background(), &unconfiguredGot); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	var unconfiguredActions []svallb.AlbListenerDefaultActionModel
+	if diags := unconfiguredGot.DefaultActions.ElementsAs(context.Background(), &unconfiguredActions, false); diags.HasError() {
+		t.Fatalf("default_actions: %v", diags.Errors())
+	}
+	if len(unconfiguredActions) != 1 {
+		t.Fatalf("default_actions has %d element(s), want 1", len(unconfiguredActions))
+	}
+	if sticky := unconfiguredActions[0].TargetGroupConfig.TargetGroupStickySession; !sticky.IsNull() {
+		t.Errorf("target_group_sticky_session = %v, want null for an unconfigured sticky session", sticky)
 	}
 }
 

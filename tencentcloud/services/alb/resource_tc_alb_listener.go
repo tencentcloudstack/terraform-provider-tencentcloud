@@ -1187,8 +1187,19 @@ func flattenAlbListenerDefaultActions(ctx context.Context, cloud []*albv20251030
 		return prev
 	}
 
+	// The API does not return TargetGroupStickySession in the listener
+	// detail response, so the previous entries are kept by position to
+	// preserve a configured sticky session across refreshes.
+	var prevModels []AlbListenerDefaultActionModel
+	if !prev.IsNull() && !prev.IsUnknown() {
+		diags.Append(prev.ElementsAs(ctx, &prevModels, false)...)
+		if diags.HasError() {
+			return prev
+		}
+	}
+
 	models := make([]AlbListenerDefaultActionModel, 0, len(cloud))
-	for _, item := range cloud {
+	for i, item := range cloud {
 		if item == nil {
 			continue
 		}
@@ -1229,6 +1240,11 @@ func flattenAlbListenerDefaultActions(ctx context.Context, cloud []*albv20251030
 				stickySession = flattenAlbListenerStickySession(item.TargetGroupConfig.TargetGroupStickySession, diags)
 				if diags.HasError() {
 					return prev
+				}
+			} else if i < len(prevModels) {
+				priorStickySession := prevModels[i].TargetGroupConfig.TargetGroupStickySession
+				if !priorStickySession.IsNull() && !priorStickySession.IsUnknown() {
+					stickySession = priorStickySession
 				}
 			}
 
