@@ -11,6 +11,8 @@ description: |-
 
 Provides a resource to create a Config aggregate (account group) compliance pack.
 
+~> **Note:** `account_group_id` is immutable: changing it forces resource replacement. The `managed_rule_identifier` and per-rule `compliance_pack_id` fields are not echoed back by the Describe API, so drift detection for those fields is limited; their values are preserved from the Terraform configuration on read.
+
 ## Example Usage
 
 ```hcl
@@ -111,6 +113,4 @@ Config aggregate compliance pack can be imported using the composite id, e.g. `a
 ```
 terraform import tencentcloud_config_aggregate_compliance_pack.example ca-Zp9EiU7Pa4Vy0lFFm8XM#cp-VNsYhja10ewnInqtc0qp
 ```
-
--> `account_group_id` is immutable: changing it forces resource replacement. The `managed_rule_identifier` and per-rule `compliance_pack_id` fields are not echoed back by the Describe API, so drift detection for those fields is limited; their values are preserved from the Terraform configuration on read.
 
