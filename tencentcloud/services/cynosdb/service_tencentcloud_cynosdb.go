@@ -158,10 +158,6 @@ func (me *CynosdbService) DescribeClusterById(ctx context.Context, clusterId str
 }
 
 func (me *CynosdbService) UpgradeInstance(ctx context.Context, instanceId string, cpu, mem int64) (errRet error) {
-	return me.UpgradeInstanceWithAutoVoucher(ctx, instanceId, cpu, mem, nil)
-}
-
-func (me *CynosdbService) UpgradeInstanceWithAutoVoucher(ctx context.Context, instanceId string, cpu, mem int64, autoVoucher *int64) (errRet error) {
 	logId := tccommon.GetLogId(ctx)
 	request := cynosdb.NewUpgradeInstanceRequest()
 
@@ -169,9 +165,6 @@ func (me *CynosdbService) UpgradeInstanceWithAutoVoucher(ctx context.Context, in
 	request.Cpu = &cpu
 	request.Memory = &mem
 	request.UpgradeType = helper.String(CYNOSDB_UPGRADE_IMMEDIATE)
-	if autoVoucher != nil {
-		request.AutoVoucher = autoVoucher
-	}
 
 	errRet = resource.Retry(tccommon.WriteRetryTimeout*2, func() *resource.RetryError {
 		ratelimit.Check(request.GetAction())

@@ -1,3 +1,0 @@
-```release-note:enhancement
-resource/tencentcloud_cynosdb_cluster: add auto_voucher param
-```

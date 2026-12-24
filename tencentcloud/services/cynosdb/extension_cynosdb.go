@@ -31,7 +31,7 @@ const (
 	CYNOSDB_INSGRP_RO       = "ro"
 	CYNOSDB_INSGRP_SINGLERO = "singleRo"
 
-	// 0: successful, 1: failed, 2: processing
+	// 0-成功，1-失败，2-处理中
 	CYNOSDB_FLOW_STATUS_SUCCESSFUL = "0"
 	CYNOSDB_FLOW_STATUS_FAILED     = "1"
 	CYNOSDB_FLOW_STATUS_PROCESSING = "2"
@@ -215,11 +215,6 @@ func TencentCynosdbClusterBaseInfo() map[string]*schema.Schema {
 			Optional:    true,
 			Default:     0,
 			Description: "Auto renew flag. Valid values are `0`(MANUAL_RENEW), `1`(AUTO_RENEW). Default value is `0`. Only works for PREPAID cluster.",
-		},
-		"auto_voucher": {
-			Type:        schema.TypeInt,
-			Optional:    true,
-			Description: "Whether to automatically select a voucher. 1: Yes; 0: No. Default is 0. Enumeration values: 1: Yes; 0: No Default value: 0.",
 		},
 		"force_delete": {
 			Type:        schema.TypeBool,
