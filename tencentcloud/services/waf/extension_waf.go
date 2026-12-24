@@ -632,6 +632,7 @@ var EDITION_TYPE = []string{
 const (
 	REGION_GZ = "ap-guangzhou"
 	REGION_KR = "ap-seoul"
+	REGION_SG = "ap-singapore"
 )
 
 const (
