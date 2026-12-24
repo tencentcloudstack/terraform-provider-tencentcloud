@@ -1,6 +1,6 @@
 {
   "source": "https://www.tencentcloud.com",
-  "saved": "2026-12-21T12:00:40Z",
+  "saved": "2026-12-22T09:58:46Z",
   "entries": {
     "advisor.API Category": "https://www.tencentcloud.com/document/api/1079/63094",
     "advisor.Common Params": "https://www.tencentcloud.com/document/api/1079/63097",
@@ -8491,6 +8491,7 @@
     "tdsqlb.DescribeInstanceDataReservedSpace": "https://www.tencentcloud.com/document/api/1292/83608",
     "tdsqlb.DescribeInstanceSSLStatus": "https://www.tencentcloud.com/document/api/1292/80898",
     "tdsqlb.DescribeMaintenanceWindow": "https://www.tencentcloud.com/document/api/1292/80895",
+    "tdsqlb.DescribePasswordComplexity": "https://www.tencentcloud.com/document/api/1292/87292",
     "tdsqlb.DescribeSaleInfo": "https://www.tencentcloud.com/document/api/1292/80108",
     "tdsqlb.DescribeSlowLogs": "https://www.tencentcloud.com/document/api/1292/80891",
     "tdsqlb.DescribeSpecs": "https://www.tencentcloud.com/document/api/1292/80107",
@@ -8515,6 +8516,7 @@
     "tdsqlb.ModifyInstanceNetwork": "https://www.tencentcloud.com/document/api/1292/80893",
     "tdsqlb.ModifyInstanceSSLStatus": "https://www.tencentcloud.com/document/api/1292/80897",
     "tdsqlb.ModifyMaintenanceWindow": "https://www.tencentcloud.com/document/api/1292/80892",
+    "tdsqlb.ModifyPasswordComplexity": "https://www.tencentcloud.com/document/api/1292/87291",
     "tdsqlb.ModifyUserPrivileges": "https://www.tencentcloud.com/document/api/1292/80104",
     "tdsqlb.Request Structure": "https://www.tencentcloud.com/document/api/1292/78246",
     "tdsqlb.ResetDbaAdminPrivileges": "https://www.tencentcloud.com/document/api/1292/83613",
