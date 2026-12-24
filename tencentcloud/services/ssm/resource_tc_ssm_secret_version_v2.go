@@ -70,8 +70,7 @@ func (r *SsmSecretVersionV2Resource) Schema(_ context.Context, _ resource.Schema
 				},
 			},
 			"secret_name": schema.StringAttribute{
-				Required: true,
-				// desc-override: pre-existing provider description wording for the create request field
+				Required:    true,
 				Description: "Specifies the name of the credential to which the new version is to be added.",
 				PlanModifiers: []planmodifier.String{
 					stringRequiresReplace{},
@@ -79,7 +78,6 @@ func (r *SsmSecretVersionV2Resource) Schema(_ context.Context, _ resource.Schema
 			},
 			"version_id": schema.StringAttribute{
 				Required: true,
-				// desc-override: pre-existing provider description wording for the create request field
 				Description: "Specifies the version ID for the newly added version. It can be up to 64 bytes in length and " +
 					"must consist of a combination of letters, numbers, and the characters `-`, `_`, or `.`, " +
 					"starting with a letter or a number.",
@@ -88,15 +86,13 @@ func (r *SsmSecretVersionV2Resource) Schema(_ context.Context, _ resource.Schema
 				},
 			},
 			"secret_binary": schema.StringAttribute{
-				Optional:  true,
-				Sensitive: true,
-				// desc-override: pre-existing provider description also states the conflict with the write-only secret_string_wo
+				Optional:    true,
+				Sensitive:   true,
 				Description: "Binary credential information, encoded using Base64. Conflicts with secret_string and secret_string_wo.",
 			},
 			"secret_string": schema.StringAttribute{
-				Optional:  true,
-				Sensitive: true,
-				// desc-override: pre-existing provider description also states the conflict with the write-only secret_string_wo
+				Optional:    true,
+				Sensitive:   true,
 				Description: "Text-based credential information in plaintext (Base64 encoding is not required). Conflicts with secret_binary and secret_string_wo.",
 			},
 			"secret_string_wo": schema.StringAttribute{
