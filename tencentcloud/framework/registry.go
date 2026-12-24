@@ -68,6 +68,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_ags_sandbox_tool":                      ags.NewAgsSandboxToolResource,
 	"tencentcloud_alb_load_balancer":                     alb.NewAlbLoadBalancerResource,
 	"tencentcloud_alb_listener":                          alb.NewAlbListenerResource,
+	"tencentcloud_alb_target_group":                      alb.NewAlbTargetGroupResource,
 	"tencentcloud_alb_target_group_target":               alb.NewAlbTargetGroupTargetResource,
 	"tencentcloud_antiddos_protection":                   antiddos.NewAntiddosProtectionResource,
 	"tencentcloud_antiddos_protection_policy":            antiddos.NewAntiddosProtectionPolicyResource,
@@ -111,6 +112,8 @@ var resourcesMap = map[string]func() resource.Resource{
 
 // dataSourcesMap maps every framework data source type name to its factory.
 var dataSourcesMap = map[string]func() datasource.DataSource{
+	"tencentcloud_alb_zones":                                                alb.NewAlbZonesDataSource,
+	"tencentcloud_alb_system_security_policies":                             alb.NewAlbSystemSecurityPoliciesDataSource,
 	"tencentcloud_cetcd_available_versions":                                 cetcd.NewCetcdAvailableVersionsDataSource,
 	"tencentcloud_cetcd_quota":                                              cetcd.NewCetcdQuotaDataSource,
 	"tencentcloud_cetcd_rpc_method_list":                                    cetcd.NewCetcdRpcMethodListDataSource,
@@ -138,8 +141,10 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_tione_notebooks":                                          tione.NewTioneNotebooksDataSource,
 	"tencentcloud_tione_events":                                             tione.NewTioneEventsDataSource,
 	"tencentcloud_tione_logs":                                               tione.NewTioneLogsDataSource,
+	"tencentcloud_tione_billing_resource_groups":                            tione.NewTioneBillingResourceGroupsDataSource,
 	"tencentcloud_tione_billing_resource_group":                             tione.NewTioneBillingResourceGroupDataSource,
 	"tencentcloud_waf_custom_page_rule":                                     waf.NewWafCustomPageRuleDataSource,
+	"tencentcloud_alb_security_policy_capabilities":                         alb.NewAlbSecurityPolicyCapabilitiesDataSource,
 }
 
 // functionsMap maps every framework function name to its factory. Function
