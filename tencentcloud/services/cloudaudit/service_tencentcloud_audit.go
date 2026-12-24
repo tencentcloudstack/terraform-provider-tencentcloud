@@ -2,6 +2,7 @@ package cloudaudit
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"strings"
 
@@ -71,6 +72,38 @@ func (me *AuditService) DescribeAuditById(ctx context.Context, name string) (aud
 		has = true
 		auditInfo = response
 	}
+	return
+}
+
+// DescribeAudit returns the detailed information of the given audit track set.
+func (me *AuditService) DescribeAudit(ctx context.Context, request *audit.DescribeAuditRequest) (response *audit.DescribeAuditResponse, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCloudauditV20190319Client().DescribeAuditWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe audit failed, Response is nil"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+
 	return
 }
 
