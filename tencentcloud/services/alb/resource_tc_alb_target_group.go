@@ -8,6 +8,7 @@ import (
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -206,7 +207,22 @@ func (r *AlbTargetGroupResource) Metadata(_ context.Context, _ resource.Metadata
 // only a real configuration change produces a diff. Unknown configuration
 // values (interpolated expressions) and the create path (no prior state) are
 // left untouched, as is the destroy path (null plan).
+//
+// The `timeouts` block is reconciled by the shared fw.TimeoutsModifyPlan
+// helper, so equivalent duration spellings (`15m` vs `15m0s` vs `900s`)
+// never diff either.
 func (r *AlbTargetGroupResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	// The shared helper first: it keeps the state spelling of a `timeouts`
+	// stage whose configured duration equals the recorded one (`15m` vs
+	// `15m0s`), so the attribute restoration below never has to look at the
+	// block. It appends nothing when the block is absent or null, and it
+	// covers the create (no prior state) and destroy (null plan) no-ops by
+	// itself.
+	resp.Diagnostics.Append(fw.TimeoutsModifyPlan(ctx, req, resp)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// Create (no prior state) and destroy (null plan): nothing to restore.
 	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
 		return
@@ -220,6 +236,14 @@ func (r *AlbTargetGroupResource) ModifyPlan(ctx context.Context, req resource.Mo
 
 	var plan AlbTargetGroupResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// The helper above already rewrote the plan's `timeouts` block; read it
+	// back into the model so the final resp.Plan.Set below persists the
+	// reconciled spelling instead of overwriting it with req.Plan's literal.
+	resp.Diagnostics.Append(resp.Plan.GetAttribute(ctx, path.Root("timeouts"), &plan.Timeouts)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}

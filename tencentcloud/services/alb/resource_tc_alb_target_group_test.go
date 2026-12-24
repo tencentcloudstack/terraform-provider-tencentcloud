@@ -1128,6 +1128,112 @@ func TestAlbTargetGroupModifyPlanKeepsUnsetAttributes(t *testing.T) {
 	}
 }
 
+// TestAlbTargetGroupModifyPlanReconcilesTimeoutsSpelling verifies the shared
+// fw.TimeoutsModifyPlan helper is wired into this resource's ModifyPlan: a
+// `timeouts` stage whose configured duration equals the recorded one but is
+// spelled differently (`15m` config vs `15m0s` state) keeps the state spelling,
+// so the plan reports no change, while a genuinely different duration and a
+// stage absent from state keep the normal plan.
+func TestAlbTargetGroupModifyPlanReconcilesTimeoutsSpelling(t *testing.T) {
+	ctxT := newAlbTargetGroupTestContext(t)
+
+	base := svalb.AlbTargetGroupResourceModel{
+		Id:                 types.StringValue(albTargetGroupTestId),
+		TargetType:         types.StringValue(albTargetGroupTestTargetType),
+		VpcId:              types.StringValue(albTargetGroupTestVpcId),
+		Protocol:           types.StringValue(albTargetGroupTestProtocol),
+		TargetGroupName:    types.StringValue(albTargetGroupTestName),
+		SchedulerAlgorithm: types.StringValue(albTargetGroupTestScheduler),
+		KeepaliveEnabled:   types.BoolValue(false),
+		HealthCheckConfig:  types.ObjectNull(albTargetGroupTestHealthCheckAttrTypes()),
+		StickySessionConfig: types.ObjectValueMust(albTargetGroupTestStickySessionAttrTypes(), map[string]attr.Value{
+			"sticky_session_enabled": types.BoolValue(false),
+			"cookie":                 types.StringNull(),
+			"cookie_timeout":         types.Int64Value(1000),
+			"sticky_session_type":    types.StringValue("Insert"),
+		}),
+		Tags: types.SetNull(types.ObjectType{AttrTypes: albTargetGroupTestTagAttrTypes()}),
+		Timeouts: resourcetimeouts.Value{Object: types.ObjectValueMust(albTargetGroupTestTimeoutsAttrTypes(), map[string]attr.Value{
+			"create": types.StringValue("15m0s"),
+			"update": types.StringValue("15m0s"),
+			"delete": types.StringNull(),
+		})},
+	}
+
+	// The user re-spelled the same duration in the config (`15m`); Terraform
+	// proposes the config spelling for create/update, and a `+ delete` line
+	// for the stage state does not know.
+	config := base
+	config.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(albTargetGroupTestTimeoutsAttrTypes(), map[string]attr.Value{
+		"create": types.StringValue("15m"),
+		"update": types.StringValue("15m"),
+		"delete": types.StringValue("15m"),
+	})}
+	plan := base
+	plan.Timeouts = config.Timeouts
+
+	modifyResp := &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctxT.plan(t, plan)
+	svalb.NewAlbTargetGroupResource().(resource.ResourceWithModifyPlan).ModifyPlan(
+		context.Background(),
+		resource.ModifyPlanRequest{
+			Config: ctxT.config(t, config),
+			Plan:   ctxT.plan(t, plan),
+			State:  ctxT.state(t, base),
+		},
+		modifyResp,
+	)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svalb.AlbTargetGroupResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back the modified plan: %v", diags.Errors())
+	}
+	if got.Timeouts.Object.Attributes()["create"].(types.String).ValueString() != "15m0s" {
+		t.Errorf("timeouts.create = %v, want the state spelling 15m0s (same duration)", got.Timeouts.Object.Attributes()["create"])
+	}
+	if got.Timeouts.Object.Attributes()["update"].(types.String).ValueString() != "15m0s" {
+		t.Errorf("timeouts.update = %v, want the state spelling 15m0s (same duration)", got.Timeouts.Object.Attributes()["update"])
+	}
+	// The delete stage is absent from state: nothing to reconcile.
+	if !got.Timeouts.Object.Attributes()["delete"].(types.String).Equal(types.StringValue("15m")) {
+		t.Errorf("timeouts.delete = %v, want the configured 15m (no state value)", got.Timeouts.Object.Attributes()["delete"])
+	}
+
+	// A genuinely different duration still produces the normal diff.
+	changed := config
+	changed.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(albTargetGroupTestTimeoutsAttrTypes(), map[string]attr.Value{
+		"create": types.StringValue("20m"),
+		"update": types.StringValue("15m"),
+		"delete": types.StringValue("15m"),
+	})}
+	changedPlan := plan
+	changedPlan.Timeouts = changed.Timeouts
+
+	modifyResp = &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctxT.plan(t, changedPlan)
+	svalb.NewAlbTargetGroupResource().(resource.ResourceWithModifyPlan).ModifyPlan(
+		context.Background(),
+		resource.ModifyPlanRequest{
+			Config: ctxT.config(t, changed),
+			Plan:   ctxT.plan(t, changedPlan),
+			State:  ctxT.state(t, base),
+		},
+		modifyResp,
+	)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back the modified plan: %v", diags.Errors())
+	}
+	if got.Timeouts.Object.Attributes()["create"].(types.String).ValueString() != "20m" {
+		t.Errorf("timeouts.create = %v, want the configured 20m (genuinely different duration)", got.Timeouts.Object.Attributes()["create"])
+	}
+}
+
 // TestAlbTargetGroupModifyPlanDropsUnrestorableCookie verifies the D2 import
 // fix: DescribeTargetGroups never echoes cookie back, so after an import the
 // prior state holds no cookie while the configuration sets one. ModifyPlan
