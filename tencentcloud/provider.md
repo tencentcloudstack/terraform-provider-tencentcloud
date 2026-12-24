@@ -65,6 +65,8 @@ tencentcloud_ags_sandbox_instance
 Application Load Balancer(ALB)
 Data Source
 tencentcloud_alb_zones
+tencentcloud_alb_security_policy_capabilities
+tencentcloud_alb_system_security_policies
 
 Resource
 tencentcloud_alb_load_balancer

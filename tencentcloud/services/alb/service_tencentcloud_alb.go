@@ -152,6 +152,46 @@ func (me *AlbService) DescribeLoadBalancerDetail(ctx context.Context, request *a
 	return
 }
 
+// DescribeSystemSecurityPolicies returns every ALB system security policy.
+// The system security policies are a fixed catalog: the request carries no
+// filter and no paging knob, so a single call returns the complete list.
+func (me *AlbService) DescribeSystemSecurityPolicies(ctx context.Context, request *albv20251030.DescribeSystemSecurityPoliciesRequest) (policies []*albv20251030.SecurityPolicyInfo, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.DescribeSystemSecurityPoliciesResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().DescribeSystemSecurityPoliciesWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeSystemSecurityPolicies returned an empty response"))
+		}
+
+		response = result
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	policies = response.Response.SecurityPolicies
+	return
+}
+
 // isAlbResourceNotFoundError reports whether the SDK error means "the
 // addressed resource does not exist". The ALB API documents the generic
 // `ResourceNotFound` code together with its resource-specific sub-codes
@@ -243,6 +283,47 @@ func (me *AlbService) doLoadBalancerWriteAction(ctx context.Context, request alb
 	}
 
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s]\n", logId, request.GetAction(), request.ToJsonString())
+	return
+}
+
+// DescribeSecurityPolicyCapabilities queries the TLS versions and cipher
+// suites supported by ALB security policies in the current region. The API
+// takes no request parameter and returns the full capability list in one
+// answer, so no paging loop is needed.
+func (me *AlbService) DescribeSecurityPolicyCapabilities(ctx context.Context, request *albv20251030.DescribeSecurityPolicyCapabilitiesRequest) (capabilities []*albv20251030.SecurityPolicyCapability, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.DescribeSecurityPolicyCapabilitiesResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().DescribeSecurityPolicyCapabilitiesWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeSecurityPolicyCapabilities returned an empty response"))
+		}
+
+		response = result
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	capabilities = response.Response.SecurityPolicyCapabilities
 	return
 }
 

@@ -111,6 +111,7 @@ var resourcesMap = map[string]func() resource.Resource{
 // dataSourcesMap maps every framework data source type name to its factory.
 var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_alb_zones":                                                alb.NewAlbZonesDataSource,
+	"tencentcloud_alb_system_security_policies":                             alb.NewAlbSystemSecurityPoliciesDataSource,
 	"tencentcloud_cetcd_available_versions":                                 cetcd.NewCetcdAvailableVersionsDataSource,
 	"tencentcloud_cetcd_quota":                                              cetcd.NewCetcdQuotaDataSource,
 	"tencentcloud_cetcd_rpc_method_list":                                    cetcd.NewCetcdRpcMethodListDataSource,
@@ -140,6 +141,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_tione_logs":                                               tione.NewTioneLogsDataSource,
 	"tencentcloud_tione_billing_resource_group":                             tione.NewTioneBillingResourceGroupDataSource,
 	"tencentcloud_waf_custom_page_rule":                                     waf.NewWafCustomPageRuleDataSource,
+	"tencentcloud_alb_security_policy_capabilities":                         alb.NewAlbSecurityPolicyCapabilitiesDataSource,
 }
 
 // functionsMap maps every framework function name to its factory. Function
