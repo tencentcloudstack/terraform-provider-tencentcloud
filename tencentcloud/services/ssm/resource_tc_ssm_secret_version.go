@@ -124,9 +124,15 @@ func resourceTencentCloudSsmSecretVersionRead(d *schema.ResourceData, meta inter
 
 	var versionIds []string
 	outErr = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
-		versionIds, inErr = ssmService.DescribeSecretVersionIdsByName(ctx, secretName)
+		versionInfos, inErr := ssmService.DescribeSecretVersionIdsByName(ctx, secretName)
 		if inErr != nil {
 			return tccommon.RetryError(inErr)
+		}
+		versionIds = make([]string, 0, len(versionInfos))
+		for _, versionInfo := range versionInfos {
+			if versionInfo != nil && versionInfo.VersionId != nil {
+				versionIds = append(versionIds, *versionInfo.VersionId)
+			}
 		}
 
 		return nil
