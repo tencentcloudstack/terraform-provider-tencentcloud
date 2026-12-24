@@ -69,6 +69,7 @@ tencentcloud_alb_system_security_policies
 
 Resource
 tencentcloud_alb_load_balancer
+tencentcloud_alb_target_group
 tencentcloud_alb_target_group_target
 
 Anti-DDoS(antiddos)
