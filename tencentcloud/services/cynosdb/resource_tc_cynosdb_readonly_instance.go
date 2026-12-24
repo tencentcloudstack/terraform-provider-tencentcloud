@@ -29,6 +29,11 @@ func ResourceTencentCloudCynosdbReadonlyInstance() *schema.Resource {
 			Required:    true,
 			Description: "Instance name.",
 		},
+		"auto_voucher": {
+			Type:        schema.TypeInt,
+			Optional:    true,
+			Description: "Whether to automatically select a voucher. 1: Yes; 0: No. Default is 0.",
+		},
 		"force_delete": {
 			Type:        schema.TypeBool,
 			Optional:    true,
@@ -87,6 +92,9 @@ func resourceTencentCloudCynosdbReadonlyInstanceCreate(d *schema.ResourceData, m
 	request.Cpu = helper.IntInt64(d.Get("instance_cpu_core").(int))
 	request.Memory = helper.IntInt64(d.Get("instance_memory_size").(int))
 	request.ReadOnlyCount = helper.Int64(1)
+	if v, ok := d.GetOkExists("auto_voucher"); ok {
+		request.AutoVoucher = helper.IntInt64(v.(int))
+	}
 
 	// vpc
 	if v, ok := d.GetOk("vpc_id"); ok {
@@ -222,6 +230,10 @@ func resourceTencentCloudCynosdbReadonlyInstanceUpdate(d *schema.ResourceData, m
 
 	d.Partial(true)
 
+	if d.HasChange("auto_voucher") {
+		return fmt.Errorf("argument auto_voucher cannot be modified")
+	}
+
 	if d.HasChange("instance_name") {
 		instanceName := d.Get("instance_name").(string)
 		err := cynosdbService.ModifyInstanceName(ctx, instanceId, instanceName)
@@ -233,7 +245,11 @@ func resourceTencentCloudCynosdbReadonlyInstanceUpdate(d *schema.ResourceData, m
 	if d.HasChange("instance_cpu_core") || d.HasChange("instance_memory_size") {
 		cpu := int64(d.Get("instance_cpu_core").(int))
 		memory := int64(d.Get("instance_memory_size").(int))
-		err := cynosdbService.UpgradeInstance(ctx, instanceId, cpu, memory)
+		var autoVoucher *int64
+		if v, ok := d.GetOkExists("auto_voucher"); ok {
+			autoVoucher = helper.IntInt64(v.(int))
+		}
+		err := cynosdbService.UpgradeInstanceWithAutoVoucher(ctx, instanceId, cpu, memory, autoVoucher)
 		if err != nil {
 			return err
 		}
