@@ -127,7 +127,7 @@ func (r *AlbHealthCheckTemplateResource) Schema(_ context.Context, _ resource.Sc
 			"health_check_host": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "Health check domain name. Length limit: **1-255** characters. It can contain lowercase letters, digits, dashes (-), and half-width periods (.). > This parameter takes effect only when **HealthCheckProtocol** is set to **HTTP/HTTPS/GRPC/GRPCS**.",
+				Description: "Health check domain name. Use 1-255 lowercase letters, digits, hyphens, or periods. This field applies to **HTTP**, **HTTPS**, **GRPC**, and **GRPCS**. When creating a template with the default **HTTP** protocol, set `health_check_host` explicitly. Otherwise, the API returns `MissingParameter` for `HealthCheckHost`.",
 			},
 			"health_check_http_version": schema.StringAttribute{
 				Optional:    true,
