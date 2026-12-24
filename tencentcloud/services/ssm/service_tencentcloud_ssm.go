@@ -133,19 +133,7 @@ func (me *SsmService) DescribeSecretByName(ctx context.Context, secretName strin
 	return
 }
 
-func (me *SsmService) DescribeSecretVersionIdsByName(ctx context.Context, secretName string) (versionIds []string, errRet error) {
-	versionInfos, errRet := me.DescribeSecretVersionInfosByName(ctx, secretName)
-	if errRet != nil {
-		return
-	}
-	versionIds = make([]string, 0, len(versionInfos))
-	for _, versionInfo := range versionInfos {
-		versionIds = append(versionIds, *versionInfo.VersionId)
-	}
-	return
-}
-
-func (me *SsmService) DescribeSecretVersionInfosByName(ctx context.Context, secretName string) (versionInfos []*ssm.VersionInfo, errRet error) {
+func (me *SsmService) DescribeSecretVersionIdsByName(ctx context.Context, secretName string) (versionInfos []*ssm.VersionInfo, errRet error) {
 	logId := tccommon.GetLogId(ctx)
 	request := ssm.NewListSecretVersionIdsRequest()
 	request.SecretName = helper.String(secretName)

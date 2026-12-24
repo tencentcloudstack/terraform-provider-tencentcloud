@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"time"
 
@@ -245,6 +246,47 @@ func (me *AlbService) doLoadBalancerWriteAction(ctx context.Context, request alb
 	return
 }
 
+// DescribeSecurityPolicyCapabilities queries the TLS versions and cipher
+// suites supported by ALB security policies in the current region. The API
+// takes no request parameter and returns the full capability list in one
+// answer, so no paging loop is needed.
+func (me *AlbService) DescribeSecurityPolicyCapabilities(ctx context.Context, request *albv20251030.DescribeSecurityPolicyCapabilitiesRequest) (capabilities []*albv20251030.SecurityPolicyCapability, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.DescribeSecurityPolicyCapabilitiesResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().DescribeSecurityPolicyCapabilitiesWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeSecurityPolicyCapabilities returned an empty response"))
+		}
+
+		response = result
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	capabilities = response.Response.SecurityPolicyCapabilities
+	return
+}
+
 // WaitLoadBalancerActive polls DescribeLoadBalancerDetail until the instance
 // reports the Active status. A confirmed missing instance is an error here:
 // the instance must exist right after a create or update write.
@@ -322,6 +364,288 @@ func (me *AlbService) WaitLoadBalancerDeleted(ctx context.Context, loadBalancerI
 	if _, err := stateConf.WaitForStateContext(ctx); err != nil {
 		errRet = err
 		log.Printf("[CRITAL]%s wait load balancer %s deleted failed, reason[%s]\n", logId, loadBalancerId, err.Error())
+	}
+
+	return
+}
+
+// Async job statuses documented by DescribeAsyncJobs.
+const (
+	albAsyncJobStatusProcessing = "Processing"
+	albAsyncJobStatusSucceeded  = "Succeeded"
+	albAsyncJobStatusFailed     = "Failed"
+
+	// albTargetGroupTargetsMaxResults is the page size of the
+	// DescribeTargetGroupTargets pagination loop (the documented maximum).
+	albTargetGroupTargetsMaxResults = uint64(100)
+)
+
+// AddTargetsToTargetGroup binds one backend service to a target group. The
+// API is asynchronous and answers with its RequestId only: that id is returned
+// here so the caller can poll the job through WaitAlbAsyncJobResult.
+func (me *AlbService) AddTargetsToTargetGroup(ctx context.Context, request *albv20251030.AddTargetsToTargetGroupRequest) (requestId string, errRet error) {
+	return me.doTargetGroupTargetWriteAction(ctx, request, func() (string, error) {
+		result, e := me.client.UseAlbV20251030Client().AddTargetsToTargetGroupWithContext(ctx, request)
+		if e != nil {
+			return "", e
+		}
+
+		if result == nil || result.Response == nil || result.Response.RequestId == nil || *result.Response.RequestId == "" {
+			return "", fmt.Errorf("AddTargetsToTargetGroup returned an empty request id")
+		}
+
+		return *result.Response.RequestId, nil
+	})
+}
+
+// ModifyTargetsInTargetGroup updates the weight of a bound backend service.
+// The API is asynchronous and answers with its RequestId only: that id is
+// returned here so the caller can poll the job through WaitAlbAsyncJobResult.
+func (me *AlbService) ModifyTargetsInTargetGroup(ctx context.Context, request *albv20251030.ModifyTargetsInTargetGroupRequest) (requestId string, errRet error) {
+	return me.doTargetGroupTargetWriteAction(ctx, request, func() (string, error) {
+		result, e := me.client.UseAlbV20251030Client().ModifyTargetsInTargetGroupWithContext(ctx, request)
+		if e != nil {
+			return "", e
+		}
+
+		if result == nil || result.Response == nil || result.Response.RequestId == nil || *result.Response.RequestId == "" {
+			return "", fmt.Errorf("ModifyTargetsInTargetGroup returned an empty request id")
+		}
+
+		return *result.Response.RequestId, nil
+	})
+}
+
+// RemoveTargetsFromTargetGroup unbinds a backend service from a target group.
+// The API is asynchronous and answers with its RequestId only: that id is
+// returned here so the caller can poll the job through WaitAlbAsyncJobResult.
+func (me *AlbService) RemoveTargetsFromTargetGroup(ctx context.Context, request *albv20251030.RemoveTargetsFromTargetGroupRequest) (requestId string, errRet error) {
+	return me.doTargetGroupTargetWriteAction(ctx, request, func() (string, error) {
+		result, e := me.client.UseAlbV20251030Client().RemoveTargetsFromTargetGroupWithContext(ctx, request)
+		if e != nil {
+			return "", e
+		}
+
+		if result == nil || result.Response == nil || result.Response.RequestId == nil || *result.Response.RequestId == "" {
+			return "", fmt.Errorf("RemoveTargetsFromTargetGroup returned an empty request id")
+		}
+
+		return *result.Response.RequestId, nil
+	})
+}
+
+// doTargetGroupTargetWriteAction runs one retried target group target write
+// call and returns the RequestId the asynchronous job is polled with. Every
+// target write API answers with an empty response body (only a RequestId), so
+// the retry closure is reduced to "perform the call and report the id".
+func (me *AlbService) doTargetGroupTargetWriteAction(ctx context.Context, request albWriteRequest, call func() (string, error)) (requestId string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		id, e := call()
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if id == "" {
+			return resource.NonRetryableError(fmt.Errorf("api %s returned an empty request id, the asynchronous task cannot be tracked", request.GetAction()))
+		}
+
+		requestId = id
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], async request id[%s]\n", logId, request.GetAction(), request.ToJsonString(), requestId)
+
+	return
+}
+
+// DescribeTargetGroupTargets lists the backend services bound to a target
+// group. The describe API pages with MaxResults/NextToken, so the loop is
+// built into this method: a single-group lookup terminates after the first
+// page that no longer answers a NextToken.
+func (me *AlbService) DescribeTargetGroupTargets(ctx context.Context, request *albv20251030.DescribeTargetGroupTargetsRequest) (targets []*albv20251030.TargetOutput, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *albv20251030.DescribeTargetGroupTargetsResponse
+	)
+
+	targets = make([]*albv20251030.TargetOutput, 0)
+
+	for {
+		request.MaxResults = fwHelper.Uint64(albTargetGroupTargetsMaxResults)
+
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseAlbV20251030Client().DescribeTargetGroupTargetsWithContext(ctx, request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("DescribeTargetGroupTargets returned an empty response"))
+			}
+
+			response = result
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			return nil
+		})
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+			return nil, errRet
+		}
+
+		if len(response.Response.Targets) < 1 {
+			break
+		}
+
+		targets = append(targets, response.Response.Targets...)
+
+		if response.Response.NextToken == nil || *response.Response.NextToken == "" {
+			break
+		}
+
+		request.NextToken = response.Response.NextToken
+	}
+
+	return
+}
+
+// albTargetGroupTargetJobCheck describes the effect a target group target
+// write call must have produced on the cloud side. It is used when
+// DescribeAsyncJobs reports the asynchronous job as Failed: the cloud job
+// state machine is not reliable (a Failed job frequently follows a change that
+// actually took effect), so the describe API is the source of truth.
+type albTargetGroupTargetJobCheck struct {
+	TargetGroupId string
+	TargetKey     string
+	Port          uint64
+	// ExpectExists is true for Add/Modify (the target must be present) and
+	// false for Remove (the target must be gone).
+	ExpectExists bool
+	// ExpectWeight, when set, requires the described target to carry exactly
+	// this weight (the effect of a Modify call).
+	ExpectWeight *uint64
+}
+
+// checkAlbTargetGroupTargetJobApplied reads back the target group targets and
+// reports whether the expected effect of the asynchronous write is visible.
+func (me *AlbService) checkAlbTargetGroupTargetJobApplied(ctx context.Context, check *albTargetGroupTargetJobCheck) (bool, error) {
+	request := albv20251030.NewDescribeTargetGroupTargetsRequest()
+	request.TargetGroupId = fwHelper.String(check.TargetGroupId)
+
+	targets, err := me.DescribeTargetGroupTargets(ctx, request)
+	if err != nil {
+		return false, err
+	}
+
+	item := findAlbTargetGroupTarget(targets, check.TargetKey, strconv.FormatUint(check.Port, 10))
+
+	if !check.ExpectExists {
+		return item == nil, nil
+	}
+
+	if item == nil {
+		return false, nil
+	}
+
+	if check.ExpectWeight != nil {
+		if item.Weight == nil {
+			return false, nil
+		}
+
+		return *item.Weight == *check.ExpectWeight, nil
+	}
+
+	return true, nil
+}
+
+// WaitAlbAsyncJobResult polls DescribeAsyncJobs until the asynchronous job
+// started by an ALB write call (keyed by the RequestId that call answered)
+// reaches its terminal state. The polling request construction lives here
+// because the request id comes from the previous write call, not the schema.
+//
+// A Failed job is not taken at face value: the cloud job state machine
+// frequently reports Failed for a change that actually took effect, so the
+// effect is verified against DescribeTargetGroupTargets through `check` (may
+// be nil for callers that have no describe-side check to run). The job's
+// ApiName is included in the error so a failure can be attributed to the
+// Add/Modify/Remove API that produced it.
+func (me *AlbService) WaitAlbAsyncJobResult(ctx context.Context, requestId string, timeout time.Duration, check *albTargetGroupTargetJobCheck) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = albv20251030.NewDescribeAsyncJobsRequest()
+	)
+
+	request.RequestIds = []*string{fwHelper.String(requestId)}
+	request.MaxResults = fwHelper.Uint64(albTargetGroupTargetsMaxResults)
+
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseAlbV20251030Client().DescribeAsyncJobsWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeAsyncJobs returned an empty response"))
+		}
+
+		for _, job := range response.Response.Jobs {
+			if job == nil || job.RequestId == nil || *job.RequestId != requestId || job.Status == nil {
+				continue
+			}
+
+			switch *job.Status {
+			case albAsyncJobStatusSucceeded:
+				return nil
+			case albAsyncJobStatusFailed:
+				apiName := ""
+				if job.ApiName != nil {
+					apiName = *job.ApiName
+				}
+
+				if check != nil {
+					applied, verifyErr := me.checkAlbTargetGroupTargetJobApplied(ctx, check)
+					if verifyErr != nil {
+						log.Printf("[WARN]%s api[%s] job %s failed, describe-side verification failed: %s\n", logId, request.GetAction(), requestId, verifyErr.Error())
+					} else if applied {
+						log.Printf("[WARN]%s api[%s] job %s (%s) reported Failed but the target change is already applied on the cloud side, treating as success\n", logId, request.GetAction(), requestId, apiName)
+
+						return nil
+					}
+				}
+
+				return resource.NonRetryableError(fmt.Errorf("asynchronous job %s (%s) failed", requestId, apiName))
+			case albAsyncJobStatusProcessing:
+				return resource.RetryableError(fmt.Errorf("asynchronous job %s is %s", requestId, albAsyncJobStatusProcessing))
+			default:
+				return resource.RetryableError(fmt.Errorf("asynchronous job %s status is %s", requestId, *job.Status))
+			}
+		}
+
+		// The job registry is eventually consistent: a write that just settled
+		// may not be listed on the first poll.
+		return resource.RetryableError(fmt.Errorf("asynchronous job %s is not listed yet", requestId))
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, request id[%s], reason[%s]\n", logId, request.GetAction(), requestId, err.Error())
 	}
 
 	return

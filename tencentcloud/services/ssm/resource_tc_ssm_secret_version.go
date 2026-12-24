@@ -135,7 +135,7 @@ func resourceTencentCloudSsmSecretVersionRead(d *schema.ResourceData, meta inter
 
 	var versionInfos []*ssm.VersionInfo
 	outErr = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
-		versionInfos, inErr = ssmService.DescribeSecretVersionInfosByName(ctx, secretName)
+		versionInfos, inErr = ssmService.DescribeSecretVersionIdsByName(ctx, secretName)
 		if inErr != nil {
 			return tccommon.RetryError(inErr)
 		}
@@ -165,11 +165,18 @@ func resourceTencentCloudSsmSecretVersionRead(d *schema.ResourceData, meta inter
 		return nil
 	}
 
-	versionStage := ""
-	if len(versionStages) > 0 && versionStages[0] != nil {
-		versionStage = *versionStages[0]
+	// A nil VersionStages slice means the cloud omitted the field, so keep
+	// the previous value; an empty slice means this version holds no stage.
+	if versionStages != nil {
+		versionStage := ""
+		for _, stage := range versionStages {
+			if stage != nil && *stage == "Stage_Current" {
+				versionStage = *stage
+				break
+			}
+		}
+		_ = d.Set("version_stage", versionStage)
 	}
-	_ = d.Set("version_stage", versionStage)
 
 	if secretInfo.status == SSM_STATUS_ENABLED {
 		var secretVersionInfo *SecretVersionInfo
