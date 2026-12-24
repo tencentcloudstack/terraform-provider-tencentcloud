@@ -956,6 +956,229 @@ func TestAlbListenerModifyPlanTimeoutsDifferentDuration(t *testing.T) {
 	}
 }
 
+// runAlbListenerModifyPlan invokes ModifyPlan with the given state, config and
+// plan models and returns the resulting plan model.
+func runAlbListenerModifyPlan(t *testing.T, ctx *albListenerTestContext, stateModel, configModel, planModel svallb.AlbListenerResourceModel) (svallb.AlbListenerResourceModel, resource.ModifyPlanResponse) {
+	t.Helper()
+
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatalf("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	configPlan := ctx.plan(t, configModel)
+	modifyResp := resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctx.plan(t, planModel)
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: configPlan.Raw},
+		State:  ctx.state(t, stateModel),
+		Plan:   ctx.plan(t, planModel),
+	}, &modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svallb.AlbListenerResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back plan: %v", diags.Errors())
+	}
+
+	return got, modifyResp
+}
+
+// TestAlbListenerModifyPlanKeepsUnsetAttributes verifies the D002 fix: after
+// `terraform import` the framework marks every config-null Optional+Computed
+// attribute unknown whenever the proposed plan differs from the prior state
+// (the one-off sticky session update). ModifyPlan restores the prior state
+// value for every attribute the configuration omits, while a configured
+// value still produces a real diff.
+func TestAlbListenerModifyPlanKeepsUnsetAttributes(t *testing.T) {
+	ctx := newAlbListenerTestContext(t)
+
+	xff := func() types.Object {
+		return types.ObjectValueMust(albListenerTestXForwardedForConfigAttrTypes(), map[string]attr.Value{
+			"x_forwarded_for_alb_id_enabled":          types.BoolValue(true),
+			"x_forwarded_for_client_src_port_enabled": types.BoolValue(false),
+			"x_forwarded_for_host_enabled":            types.BoolValue(false),
+			"x_forwarded_for_mode":                    types.StringValue(albListenerTestXffMode),
+			"x_forwarded_for_port_enabled":            types.BoolValue(true),
+			"x_forwarded_for_proto_enabled":           types.BoolValue(false),
+			"x_tencent_client_idn_enabled":            types.BoolValue(false),
+			"x_tencent_client_sdn_enabled":            types.BoolValue(false),
+			"x_tencent_client_serial_enabled":         types.BoolValue(false),
+			"x_tencent_client_verify_enabled":         types.BoolValue(false),
+		})
+	}
+
+	// Prior state as refreshed right after ImportState: the cloud-populated
+	// values are known, and `timeouts` / ca_certificate_ids are still null.
+	state := albListenerTestModel()
+	state.Timeouts = resourcetimeouts.Value{Object: types.ObjectNull(albListenerTestTimeoutsAttrTypes())}
+	state.CaCertificateIds = types.ListNull(types.StringType)
+	state.CaEnabled = types.BoolValue(false)
+	state.CertificateIds = types.ListValueMust(types.StringType, []attr.Value{types.StringValue(albListenerTestCertificateId)})
+	state.GzipEnabled = types.BoolValue(true)
+	state.Http2Enabled = types.BoolValue(false)
+	state.IdleTimeout = types.Int64Value(15)
+	state.ListenerName = types.StringValue(albListenerTestName)
+	state.RequestTimeout = types.Int64Value(60)
+	state.SecurityPolicyId = types.StringValue("tls-12345678")
+	state.XForwardedForConfig = xff()
+
+	// Configuration leaves every top-level Optional+Computed attribute unset.
+	config := albListenerTestModel()
+	config.CaCertificateIds = types.ListNull(types.StringType)
+	config.CaEnabled = types.BoolNull()
+	config.CertificateIds = types.ListNull(types.StringType)
+	config.GzipEnabled = types.BoolNull()
+	config.Http2Enabled = types.BoolNull()
+	config.IdleTimeout = types.Int64Null()
+	config.ListenerName = types.StringNull()
+	config.RequestTimeout = types.Int64Null()
+	config.SecurityPolicyId = types.StringNull()
+	config.XForwardedForConfig = types.ObjectNull(albListenerTestXForwardedForConfigAttrTypes())
+
+	// The proposed plan after MarkComputedNilsAsUnknown: every config-null
+	// Optional+Computed attribute is unknown.
+	plan := config
+	plan.CaCertificateIds = types.ListUnknown(types.StringType)
+	plan.CaEnabled = types.BoolUnknown()
+	plan.CertificateIds = types.ListUnknown(types.StringType)
+	plan.GzipEnabled = types.BoolUnknown()
+	plan.Http2Enabled = types.BoolUnknown()
+	plan.IdleTimeout = types.Int64Unknown()
+	plan.ListenerName = types.StringUnknown()
+	plan.RequestTimeout = types.Int64Unknown()
+	plan.SecurityPolicyId = types.StringUnknown()
+	plan.XForwardedForConfig = types.ObjectUnknown(albListenerTestXForwardedForConfigAttrTypes())
+
+	got, _ := runAlbListenerModifyPlan(t, ctx, state, config, plan)
+
+	asserts := []struct {
+		name string
+		got  attr.Value
+		want attr.Value
+	}{
+		{"ca_certificate_ids", got.CaCertificateIds, state.CaCertificateIds},
+		{"ca_enabled", got.CaEnabled, state.CaEnabled},
+		{"certificate_ids", got.CertificateIds, state.CertificateIds},
+		{"gzip_enabled", got.GzipEnabled, state.GzipEnabled},
+		{"http2_enabled", got.Http2Enabled, state.Http2Enabled},
+		{"idle_timeout", got.IdleTimeout, state.IdleTimeout},
+		{"listener_name", got.ListenerName, state.ListenerName},
+		{"request_timeout", got.RequestTimeout, state.RequestTimeout},
+		{"security_policy_id", got.SecurityPolicyId, state.SecurityPolicyId},
+		{"x_forwarded_for_config", got.XForwardedForConfig, state.XForwardedForConfig},
+	}
+	for _, tc := range asserts {
+		if !tc.got.Equal(tc.want) {
+			t.Errorf("%s = %v, want the prior state value %v", tc.name, tc.got, tc.want)
+		}
+	}
+
+	// A configured value still produces a real diff: the plan value wins.
+	changedConfig := config
+	changedConfig.Http2Enabled = types.BoolValue(true)
+	changedConfig.SecurityPolicyId = types.StringValue("tls-abcdefgh")
+	changedPlan := plan
+	changedPlan.Http2Enabled = types.BoolValue(true)
+	changedPlan.SecurityPolicyId = types.StringValue("tls-abcdefgh")
+
+	got, _ = runAlbListenerModifyPlan(t, ctx, state, changedConfig, changedPlan)
+	if !got.Http2Enabled.Equal(types.BoolValue(true)) {
+		t.Errorf("http2_enabled = %v, want the configured true", got.Http2Enabled)
+	}
+	if !got.SecurityPolicyId.Equal(types.StringValue("tls-abcdefgh")) {
+		t.Errorf("security_policy_id = %v, want the configured tls-abcdefgh", got.SecurityPolicyId)
+	}
+	// The attributes the configuration still omits keep the prior state value.
+	if !got.GzipEnabled.Equal(state.GzipEnabled) {
+		t.Errorf("gzip_enabled = %v, want the prior state value %v", got.GzipEnabled, state.GzipEnabled)
+	}
+	if !got.XForwardedForConfig.Equal(state.XForwardedForConfig) {
+		t.Errorf("x_forwarded_for_config = %v, want the prior state value %v", got.XForwardedForConfig, state.XForwardedForConfig)
+	}
+
+	// A partially configured nested object keeps the configured leaf and
+	// restores the omitted ones from state.
+	partialConfig := config
+	partialConfig.XForwardedForConfig = types.ObjectValueMust(albListenerTestXForwardedForConfigAttrTypes(), map[string]attr.Value{
+		"x_forwarded_for_alb_id_enabled":          types.BoolNull(),
+		"x_forwarded_for_client_src_port_enabled": types.BoolNull(),
+		"x_forwarded_for_host_enabled":            types.BoolNull(),
+		"x_forwarded_for_mode":                    types.StringValue("passthrough"),
+		"x_forwarded_for_port_enabled":            types.BoolNull(),
+		"x_forwarded_for_proto_enabled":           types.BoolNull(),
+		"x_tencent_client_idn_enabled":            types.BoolNull(),
+		"x_tencent_client_sdn_enabled":            types.BoolNull(),
+		"x_tencent_client_serial_enabled":         types.BoolNull(),
+		"x_tencent_client_verify_enabled":         types.BoolNull(),
+	})
+	partialPlan := plan
+	partialPlan.XForwardedForConfig = types.ObjectValueMust(albListenerTestXForwardedForConfigAttrTypes(), map[string]attr.Value{
+		"x_forwarded_for_alb_id_enabled":          types.BoolUnknown(),
+		"x_forwarded_for_client_src_port_enabled": types.BoolUnknown(),
+		"x_forwarded_for_host_enabled":            types.BoolUnknown(),
+		"x_forwarded_for_mode":                    types.StringValue("passthrough"),
+		"x_forwarded_for_port_enabled":            types.BoolUnknown(),
+		"x_forwarded_for_proto_enabled":           types.BoolUnknown(),
+		"x_tencent_client_idn_enabled":            types.BoolUnknown(),
+		"x_tencent_client_sdn_enabled":            types.BoolUnknown(),
+		"x_tencent_client_serial_enabled":         types.BoolUnknown(),
+		"x_tencent_client_verify_enabled":         types.BoolUnknown(),
+	})
+
+	got, _ = runAlbListenerModifyPlan(t, ctx, state, partialConfig, partialPlan)
+	gotXffAttrs := got.XForwardedForConfig.Attributes()
+	if mode, ok := gotXffAttrs["x_forwarded_for_mode"].(types.String); !ok || mode.ValueString() != "passthrough" {
+		t.Errorf("x_forwarded_for_mode = %v, want the configured passthrough", gotXffAttrs["x_forwarded_for_mode"])
+	}
+	if idEnabled, ok := gotXffAttrs["x_forwarded_for_alb_id_enabled"].(types.Bool); !ok || !idEnabled.ValueBool() {
+		t.Errorf("x_forwarded_for_alb_id_enabled = %v, want the prior state value true", gotXffAttrs["x_forwarded_for_alb_id_enabled"])
+	}
+	if portEnabled, ok := gotXffAttrs["x_forwarded_for_port_enabled"].(types.Bool); !ok || !portEnabled.ValueBool() {
+		t.Errorf("x_forwarded_for_port_enabled = %v, want the prior state value true", gotXffAttrs["x_forwarded_for_port_enabled"])
+	}
+}
+
+// TestAlbListenerModifyPlanCreateDestroyNoPanic verifies that ModifyPlan is a
+// no-op on the create (null prior state) and destroy (null plan) paths.
+func TestAlbListenerModifyPlanCreateDestroyNoPanic(t *testing.T) {
+	ctx := newAlbListenerTestContext(t)
+
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatalf("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	model := albListenerTestModel()
+
+	// Destroy: null proposed plan.
+	var destroyResp resource.ModifyPlanResponse
+	modifyPlan := ctx.plan(t, model)
+	destroyResp.Plan = modifyPlan
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: modifyPlan.Raw},
+		State:  ctx.state(t, model),
+		Plan:   tfsdk.Plan{Schema: ctx.schema},
+	}, &destroyResp)
+	if destroyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed on destroy: %v", destroyResp.Diagnostics.Errors())
+	}
+
+	// Create: null prior state.
+	var createResp resource.ModifyPlanResponse
+	createResp.Plan = modifyPlan
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: modifyPlan.Raw},
+		State:  tfsdk.State{Schema: ctx.schema},
+		Plan:   modifyPlan,
+	}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed on create: %v", createResp.Diagnostics.Errors())
+	}
+}
+
 // TestAlbListenerDeleteSuccess verifies that Delete sends the delete request
 // and waits for the async job.
 func TestAlbListenerDeleteSuccess(t *testing.T) {

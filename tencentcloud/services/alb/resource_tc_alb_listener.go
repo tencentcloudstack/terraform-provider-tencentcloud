@@ -380,8 +380,150 @@ func albListenerTimeoutsBlock(ctx context.Context) schema.Block {
 // state never diff, while a genuinely different duration - or a `timeouts`
 // value absent from state (right after `terraform import`) - keeps the normal
 // plan.
+//
+// It also restores the prior state value for every top-level
+// Optional+Computed attribute the configuration leaves unset. The framework
+// marks every config-null Computed attribute unknown whenever the proposed
+// plan differs from the prior state (MarkComputedNilsAsUnknown). Right after
+// `terraform import` the state has no prior `target_group_sticky_session` and
+// the proposed plan differs from the prior state (the configured sticky
+// session is planned), so every config-null Optional+Computed attribute -
+// ca_enabled, gzip_enabled, http2_enabled, idle_timeout, listener_name,
+// request_timeout, security_policy_id, ca_certificate_ids, certificate_ids
+// and x_forwarded_for_config - is planned `-> (known after apply)` on every
+// run. Restoring the state value when the configuration omits the attribute
+// gives it plain Computed semantics: the cloud-populated value stays in
+// state, and only a real configuration change produces a diff. Configured
+// values (including partially configured nested objects) are left untouched,
+// as are the create path (no prior state) and the destroy path (null plan).
 func (r *AlbListenerResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	resp.Diagnostics.Append(fw.TimeoutsModifyPlan(ctx, req, resp)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Create (no prior state) and destroy (null plan): nothing to restore.
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+
+	var config AlbListenerResourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Read the plan from resp.Plan so the `timeouts` reconciliation done above
+	// is preserved when the model is written back.
+	var plan AlbListenerResourceModel
+	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var state AlbListenerResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if config.CaCertificateIds.IsNull() && plan.CaCertificateIds.IsUnknown() && !state.CaCertificateIds.IsUnknown() {
+		plan.CaCertificateIds = state.CaCertificateIds
+	}
+	if config.CaEnabled.IsNull() && plan.CaEnabled.IsUnknown() && !state.CaEnabled.IsUnknown() {
+		plan.CaEnabled = state.CaEnabled
+	}
+	if config.CertificateIds.IsNull() && plan.CertificateIds.IsUnknown() && !state.CertificateIds.IsUnknown() {
+		plan.CertificateIds = state.CertificateIds
+	}
+	if config.GzipEnabled.IsNull() && plan.GzipEnabled.IsUnknown() && !state.GzipEnabled.IsUnknown() {
+		plan.GzipEnabled = state.GzipEnabled
+	}
+	if config.Http2Enabled.IsNull() && plan.Http2Enabled.IsUnknown() && !state.Http2Enabled.IsUnknown() {
+		plan.Http2Enabled = state.Http2Enabled
+	}
+	if config.IdleTimeout.IsNull() && plan.IdleTimeout.IsUnknown() && !state.IdleTimeout.IsUnknown() {
+		plan.IdleTimeout = state.IdleTimeout
+	}
+	if config.ListenerName.IsNull() && plan.ListenerName.IsUnknown() && !state.ListenerName.IsUnknown() {
+		plan.ListenerName = state.ListenerName
+	}
+	if config.RequestTimeout.IsNull() && plan.RequestTimeout.IsUnknown() && !state.RequestTimeout.IsUnknown() {
+		plan.RequestTimeout = state.RequestTimeout
+	}
+	if config.SecurityPolicyId.IsNull() && plan.SecurityPolicyId.IsUnknown() && !state.SecurityPolicyId.IsUnknown() {
+		plan.SecurityPolicyId = state.SecurityPolicyId
+	}
+
+	plan.XForwardedForConfig = albListenerKeepPriorObject(ctx, plan.XForwardedForConfig, state.XForwardedForConfig, config.XForwardedForConfig, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+}
+
+// albListenerKeepPriorObject restores prior state values into a planned nested
+// object when the configuration omits the object or one of its leaves. An
+// omitted object takes the whole prior state object; a configured object
+// restores only the leaves the configuration leaves unset. Unknown
+// configuration values and a null/unknown prior state are left untouched.
+func albListenerKeepPriorObject(ctx context.Context, planVal, stateVal, configVal types.Object, diags *diag.Diagnostics) types.Object {
+	if planVal.IsNull() {
+		return planVal
+	}
+
+	if configVal.IsNull() {
+		if planVal.IsUnknown() && !stateVal.IsUnknown() {
+			return stateVal
+		}
+
+		return planVal
+	}
+
+	if configVal.IsUnknown() || planVal.IsUnknown() {
+		return planVal
+	}
+
+	if stateVal.IsNull() || stateVal.IsUnknown() {
+		return planVal
+	}
+
+	planAttrs := planVal.Attributes()
+	stateAttrs := stateVal.Attributes()
+	configAttrs := configVal.Attributes()
+
+	changed := false
+	for name, planAttr := range planAttrs {
+		if !planAttr.IsUnknown() {
+			continue
+		}
+
+		configAttr, ok := configAttrs[name]
+		if !ok || !configAttr.IsNull() {
+			continue
+		}
+
+		stateAttr, ok := stateAttrs[name]
+		if !ok || stateAttr.IsUnknown() {
+			continue
+		}
+
+		planAttrs[name] = stateAttr
+		changed = true
+	}
+
+	if !changed {
+		return planVal
+	}
+
+	value, d := types.ObjectValue(planVal.AttributeTypes(ctx), planAttrs)
+	diags.Append(d...)
+	if d.HasError() {
+		return planVal
+	}
+
+	return value
 }
 
 // Create handles `terraform apply` for new resources.
