@@ -103,6 +103,7 @@ func (r *SsmSecretVersionV2Resource) Schema(_ context.Context, _ resource.Schema
 			},
 			"version_stage": schema.StringAttribute{
 				Optional: true,
+				Computed: true,
 				Description: "Sets a version tag for the new version. Only Stage_Current is supported, and it is case-sensitive. " +
 					"This API supports custom secrets only. Input limits: You must specify a non-empty value for either " +
 					"SecretString or SecretBinary, but not both.",
@@ -147,6 +148,12 @@ func (r *SsmSecretVersionV2Resource) Create(ctx context.Context, req resource.Cr
 
 	plan.Id = types.StringValue(strings.Join([]string{gotName, gotVersion}, tccommon.FILED_SP))
 
+	// version_stage is Optional+Computed: when omitted from config it is
+	// planned unknown. The new version does not get a stage in that case.
+	if plan.VersionStage.IsUnknown() {
+		plan.VersionStage = types.StringNull()
+	}
+
 	// Persist plan; a write-only attribute is automatically null-ified in state.
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -189,7 +196,7 @@ func (r *SsmSecretVersionV2Resource) Read(ctx context.Context, req resource.Read
 		return
 	}
 
-	versionIds, err := service.DescribeSecretVersionIdsByName(ctx, secretName)
+	versionInfos, err := service.DescribeSecretVersionIdsByName(ctx, secretName)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error listing SSM secret versions",
@@ -198,20 +205,36 @@ func (r *SsmSecretVersionV2Resource) Read(ctx context.Context, req resource.Read
 		return
 	}
 
-	hasVersion := false
-	for _, id := range versionIds {
-		if id == versionId {
-			hasVersion = true
+	foundVersion := false
+	var matchedVersionStages []*string
+	for _, versionInfo := range versionInfos {
+		if versionInfo != nil && versionInfo.VersionId != nil && *versionInfo.VersionId == versionId {
+			foundVersion = true
+			matchedVersionStages = versionInfo.VersionStages
 			break
 		}
 	}
-	if !hasVersion {
+	if !foundVersion {
 		resp.State.RemoveResource(ctx)
 		return
 	}
 
 	state.SecretName = types.StringValue(secretName)
 	state.VersionId = types.StringValue(versionId)
+
+	// ListSecretVersionIds returns VersionStages (Stage_Current only), so the
+	// version_stage can be refreshed from the query result. A nil slice means
+	// the cloud omitted the field and the previous value is kept; an empty
+	// slice means the version currently holds no stage.
+	if matchedVersionStages != nil {
+		state.VersionStage = types.StringNull()
+		for _, stage := range matchedVersionStages {
+			if stage != nil && *stage == "Stage_Current" {
+				state.VersionStage = types.StringValue("Stage_Current")
+				break
+			}
+		}
+	}
 
 	if secretInfo.Status() == SSM_STATUS_ENABLED {
 		secretVersion, err := service.DescribeSecretVersion(ctx, secretName, versionId)
@@ -321,6 +344,11 @@ func (r *SsmSecretVersionV2Resource) Update(ctx context.Context, req resource.Up
 
 	plan.Id = state.Id
 	plan.SecretStringWo = types.StringNull()
+	// When version_stage is omitted from config it is planned unknown on an
+	// update; the stage was not changed, so keep the prior known value.
+	if plan.VersionStage.IsUnknown() {
+		plan.VersionStage = state.VersionStage
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 

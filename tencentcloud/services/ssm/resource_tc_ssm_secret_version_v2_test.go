@@ -48,7 +48,7 @@ func TestSsmSecretVersionV2Resource_Schema(t *testing.T) {
 		"secret_binary":    {optional: true, sensitive: true},
 		"secret_string":    {optional: true, sensitive: true},
 		"secret_string_wo": {optional: true, sensitive: true, writeOnly: true},
-		"version_stage":    {optional: true},
+		"version_stage":    {optional: true, computed: true},
 	}
 
 	for name, want := range cases {
