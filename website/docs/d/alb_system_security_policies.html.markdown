@@ -32,7 +32,7 @@ In addition to all arguments above, the following attributes are exported:
     * `tag_value` - Tag value.
   * `ciphers` - List of supported cipher suites. Supported encryption suite, which depends on the TLSVersions value. Cipher only needs to be supported by any passed-in TLSVersions. Description: If TLSv1.3 is selected, the Cipher list must contain ciphers supported by TLSv1.3. Call the DescribeSecurityPolicyCapabilities API to get the supported encryption suite list.
   * `create_time` - Creation time.
-  * `security_policy_id` - Security policy ID, format: tls- followed by 8 alphanumeric characters.
+  * `security_policy_id` - Security policy ID. System security policies use fixed names such as tls-cipher-policy(default); the tls- followed by 8 alphanumeric characters format only applies to custom security policies.
   * `security_policy_name` - Security policy name. It must be 2-128 English or Chinese characters, starting with letters or Chinese characters. It can consist of digits, half-width periods (.), underscores (_), and dashes (-).
   * `status` - Security policy status. The current API most often returns Active, which means the security policy is in available status.
   * `tags` - Tag information.

@@ -98,7 +98,7 @@ func (d *AlbSystemSecurityPoliciesDataSource) Schema(_ context.Context, _ dataso
 						},
 						"security_policy_id": schema.StringAttribute{
 							Computed:    true,
-							Description: "Security policy ID, format: tls- followed by 8 alphanumeric characters.",
+							Description: "Security policy ID. System security policies use fixed names such as tls-cipher-policy(default); the tls- followed by 8 alphanumeric characters format only applies to custom security policies.",
 						},
 						"security_policy_name": schema.StringAttribute{
 							Computed:    true,
