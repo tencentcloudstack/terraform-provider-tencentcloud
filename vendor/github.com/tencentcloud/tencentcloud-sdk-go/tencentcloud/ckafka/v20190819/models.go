@@ -361,7 +361,7 @@ func (r *BatchCreateAclResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type BatchModifyGroupOffsetsRequestParams struct {
-	// <p>消费分组名称</p>
+	// <p>消费分组名称</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40840">DescribeGroup</a></p>
 	GroupName *string `json:"GroupName,omitnil,omitempty" name:"GroupName"`
 
 	// <p>ckafka集群实例Id</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40835">DescribeInstances</a></p>
@@ -370,14 +370,14 @@ type BatchModifyGroupOffsetsRequestParams struct {
 	// <p>partition信息</p>
 	Partitions []*Partitions `json:"Partitions,omitnil,omitempty" name:"Partitions"`
 
-	// <p>指定topic，默认所有topic</p>
+	// <p>指定topic，默认所有topic</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40847">DescribeTopic</a></p>
 	TopicName []*string `json:"TopicName,omitnil,omitempty" name:"TopicName"`
 }
 
 type BatchModifyGroupOffsetsRequest struct {
 	*tchttp.BaseRequest
 	
-	// <p>消费分组名称</p>
+	// <p>消费分组名称</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40840">DescribeGroup</a></p>
 	GroupName *string `json:"GroupName,omitnil,omitempty" name:"GroupName"`
 
 	// <p>ckafka集群实例Id</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40835">DescribeInstances</a></p>
@@ -386,7 +386,7 @@ type BatchModifyGroupOffsetsRequest struct {
 	// <p>partition信息</p>
 	Partitions []*Partitions `json:"Partitions,omitnil,omitempty" name:"Partitions"`
 
-	// <p>指定topic，默认所有topic</p>
+	// <p>指定topic，默认所有topic</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40847">DescribeTopic</a></p>
 	TopicName []*string `json:"TopicName,omitnil,omitempty" name:"TopicName"`
 }
 
@@ -1032,6 +1032,12 @@ type CosParam struct {
 
 	// <p>根据strptime 时间格式化的分区格式</p>
 	DirectoryTimeFormat *string `json:"DirectoryTimeFormat,omitnil,omitempty" name:"DirectoryTimeFormat"`
+
+	// <p>时间时区, 默认 UTC+08:00</p><p>参数格式：UTC+08:00</p>
+	Timezone *string `json:"Timezone,omitnil,omitempty" name:"Timezone"`
+
+	// <p>源数据解析格式</p><p>枚举值：</p><ul><li>JSON： JSON格式</li><li>Debezium： Debezium格式</li></ul>
+	SourceDataFormat *string `json:"SourceDataFormat,omitnil,omitempty" name:"SourceDataFormat"`
 }
 
 // Predefined struct for user
@@ -1731,7 +1737,7 @@ func (r *CreateDatahubTaskResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type CreateDatahubTopicRequestParams struct {
-	// <p>名称，是一个不超过 128 个字符的字符串，必须以“AppId-”为首字符，剩余部分可以包含字母、数字和横划线(-)，可通过接口DescribeAppInfo获取。</p>
+	// <p>名称，字符串长度不超过 128 个字符。必须以当前用户的实际 AppId 和连字符（-）开头，其余部分仅支持字母、数字和连字符（-）。AppId 可通过 GetUserAppId 接口获取。</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
 	// <p>Partition个数，最大值为500，大于0</p>
@@ -1750,7 +1756,7 @@ type CreateDatahubTopicRequestParams struct {
 type CreateDatahubTopicRequest struct {
 	*tchttp.BaseRequest
 	
-	// <p>名称，是一个不超过 128 个字符的字符串，必须以“AppId-”为首字符，剩余部分可以包含字母、数字和横划线(-)，可通过接口DescribeAppInfo获取。</p>
+	// <p>名称，字符串长度不超过 128 个字符。必须以当前用户的实际 AppId 和连字符（-）开头，其余部分仅支持字母、数字和连字符（-）。AppId 可通过 GetUserAppId 接口获取。</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
 	// <p>Partition个数，最大值为500，大于0</p>
@@ -1888,7 +1894,7 @@ type CreateInstancePreRequestParams struct {
 	// <p>预付费自动续费标记，0表示默认状态(用户未设置，即初始状态)， 1表示自动续费，2表示明确不自动续费(用户设置)</p>
 	RenewFlag *int64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 
-	// <p>CKafka版本号[2.4.1, 2.4.2, 2.8.1, 3.2.3], 默认取值是2.4.1。2.4.1 与 2.4.2 属于同一个版本，传任意一个均可。</p>
+	// <p>CKafka版本号[2.4.1, 2.4.2, 2.8.1, 3.2.3, 3.9.2], 默认取值是2.4.1。2.4.1 与 2.4.2 属于同一个版本，传任意一个均可。</p>
 	KafkaVersion *string `json:"KafkaVersion,omitnil,omitempty" name:"KafkaVersion"`
 
 	// <p>实例类型: [标准版实例]填写 &quot;standard&quot; (默认), [专业版实例]填写 &quot;profession&quot;,[高级版实例]填写&quot;premium&quot;</p>
@@ -1964,7 +1970,7 @@ type CreateInstancePreRequest struct {
 	// <p>预付费自动续费标记，0表示默认状态(用户未设置，即初始状态)， 1表示自动续费，2表示明确不自动续费(用户设置)</p>
 	RenewFlag *int64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 
-	// <p>CKafka版本号[2.4.1, 2.4.2, 2.8.1, 3.2.3], 默认取值是2.4.1。2.4.1 与 2.4.2 属于同一个版本，传任意一个均可。</p>
+	// <p>CKafka版本号[2.4.1, 2.4.2, 2.8.1, 3.2.3, 3.9.2], 默认取值是2.4.1。2.4.1 与 2.4.2 属于同一个版本，传任意一个均可。</p>
 	KafkaVersion *string `json:"KafkaVersion,omitnil,omitempty" name:"KafkaVersion"`
 
 	// <p>实例类型: [标准版实例]填写 &quot;standard&quot; (默认), [专业版实例]填写 &quot;profession&quot;,[高级版实例]填写&quot;premium&quot;</p>
@@ -2510,7 +2516,7 @@ type CreatePostPaidInstanceRequestParams struct {
 	// <p>创建实例时可以选择集群Id, 该入参表示集群Id。不指定实例所在集群则不传入该参数</p>
 	ClusterId *int64 `json:"ClusterId,omitnil,omitempty" name:"ClusterId"`
 
-	// <p>实例版本。目前支持当前支持&quot;2.4.1&quot;, &quot;2.4.2&quot;,&quot;2.8.1&quot;, &quot;3.2.3&quot;，默认取值&quot;2.4.1&quot;。&quot;2.4.1&quot; 与 &quot;2.4.2&quot; 属于同一个版本，传任意一个均可。</p>
+	// <p>实例版本。目前支持当前支持&quot;2.4.1&quot;, &quot;2.4.2&quot;,&quot;2.8.1&quot;, &quot;3.2.3&quot;, &quot;3.9.2&quot;，默认取值&quot;2.4.1&quot;。&quot;2.4.1&quot; 与 &quot;2.4.2&quot; 属于同一个版本，传任意一个均可。</p>
 	KafkaVersion *string `json:"KafkaVersion,omitnil,omitempty" name:"KafkaVersion"`
 
 	// <p>实例类型。&quot;standard&quot;：标准版，&quot;profession&quot;：专业版。  (标准版仅国际站支持，国内站目前支持专业版)</p>
@@ -2580,7 +2586,7 @@ type CreatePostPaidInstanceRequest struct {
 	// <p>创建实例时可以选择集群Id, 该入参表示集群Id。不指定实例所在集群则不传入该参数</p>
 	ClusterId *int64 `json:"ClusterId,omitnil,omitempty" name:"ClusterId"`
 
-	// <p>实例版本。目前支持当前支持&quot;2.4.1&quot;, &quot;2.4.2&quot;,&quot;2.8.1&quot;, &quot;3.2.3&quot;，默认取值&quot;2.4.1&quot;。&quot;2.4.1&quot; 与 &quot;2.4.2&quot; 属于同一个版本，传任意一个均可。</p>
+	// <p>实例版本。目前支持当前支持&quot;2.4.1&quot;, &quot;2.4.2&quot;,&quot;2.8.1&quot;, &quot;3.2.3&quot;, &quot;3.9.2&quot;，默认取值&quot;2.4.1&quot;。&quot;2.4.1&quot; 与 &quot;2.4.2&quot; 属于同一个版本，传任意一个均可。</p>
 	KafkaVersion *string `json:"KafkaVersion,omitnil,omitempty" name:"KafkaVersion"`
 
 	// <p>实例类型。&quot;standard&quot;：标准版，&quot;profession&quot;：专业版。  (标准版仅国际站支持，国内站目前支持专业版)</p>
@@ -2896,6 +2902,84 @@ func (r *CreateRouteResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *CreateRouteResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateSystemMaintenanceTimeRequestParams struct {
+	// <p>ckafka集群实例Id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>持续维护时长，1-24小时</p>
+	Duration *int64 `json:"Duration,omitnil,omitempty" name:"Duration"`
+
+	// <p>维护时长，第一位表示周一，0表示不维护，1表示维护</p>
+	Week []*int64 `json:"Week,omitnil,omitempty" name:"Week"`
+
+	// <p>每天维护窗口打开时间</p>
+	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
+}
+
+type CreateSystemMaintenanceTimeRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>ckafka集群实例Id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>持续维护时长，1-24小时</p>
+	Duration *int64 `json:"Duration,omitnil,omitempty" name:"Duration"`
+
+	// <p>维护时长，第一位表示周一，0表示不维护，1表示维护</p>
+	Week []*int64 `json:"Week,omitnil,omitempty" name:"Week"`
+
+	// <p>每天维护窗口打开时间</p>
+	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
+}
+
+func (r *CreateSystemMaintenanceTimeRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateSystemMaintenanceTimeRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "InstanceId")
+	delete(f, "Duration")
+	delete(f, "Week")
+	delete(f, "StartTime")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateSystemMaintenanceTimeRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateSystemMaintenanceTimeResponseParams struct {
+	// <p>返回结果集</p>
+	Result *JgwOperateResponse `json:"Result,omitnil,omitempty" name:"Result"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type CreateSystemMaintenanceTimeResponse struct {
+	*tchttp.BaseResponse
+	Response *CreateSystemMaintenanceTimeResponseParams `json:"Response"`
+}
+
+func (r *CreateSystemMaintenanceTimeResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateSystemMaintenanceTimeResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -4427,20 +4511,20 @@ func (r *DeleteThrottleRuleResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteTopicRequestParams struct {
-	// ckafka 实例Id
+	// <p>ckafka 实例Id</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40835">DescribeInstances</a></p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// ckafka 主题名称
+	// <p>ckafka 主题名称</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40847">DescribeTopic</a></p>
 	TopicName *string `json:"TopicName,omitnil,omitempty" name:"TopicName"`
 }
 
 type DeleteTopicRequest struct {
 	*tchttp.BaseRequest
 	
-	// ckafka 实例Id
+	// <p>ckafka 实例Id</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40835">DescribeInstances</a></p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// ckafka 主题名称
+	// <p>ckafka 主题名称</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40847">DescribeTopic</a></p>
 	TopicName *string `json:"TopicName,omitnil,omitempty" name:"TopicName"`
 }
 
@@ -4466,7 +4550,7 @@ func (r *DeleteTopicRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteTopicResponseParams struct {
-	// 返回的结果集
+	// <p>返回的结果集</p>
 	Result *JgwOperateResponse `json:"Result,omitnil,omitempty" name:"Result"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -4554,10 +4638,10 @@ func (r *DeleteUserResponse) FromJsonString(s string) error {
 }
 
 type DescModifyType struct {
-	// 变配类型
+	// <p>变配类型</p>
 	ModifyType *int64 `json:"ModifyType,omitnil,omitempty" name:"ModifyType"`
 
-	// 是否迁移标志
+	// <p>是否迁移标志</p>
 	MigrateFlag *bool `json:"MigrateFlag,omitnil,omitempty" name:"MigrateFlag"`
 }
 
@@ -5898,10 +5982,10 @@ func (r *DescribeDatahubTopicsResponse) FromJsonString(s string) error {
 }
 
 type DescribeGroup struct {
-	// 消费分组名称
+	// <p>消费分组名称</p>
 	Group *string `json:"Group,omitnil,omitempty" name:"Group"`
 
-	// 该 group 使用的协议。
+	// <p>该 group 使用的协议。</p>
 	Protocol *string `json:"Protocol,omitnil,omitempty" name:"Protocol"`
 }
 
@@ -9580,39 +9664,42 @@ type KVParam struct {
 }
 
 type KafkaConnectParam struct {
-	// Kafka连接源的实例资源, 非自建时必填，NetworkType=VPC时传clb实例id
+	// <p>Kafka连接源的实例资源, 非自建时必填，NetworkType=VPC时传clb实例id</p>
 	Resource *string `json:"Resource,omitnil,omitempty" name:"Resource"`
 
-	// 是否为自建集群
+	// <p>是否为自建集群</p>
 	SelfBuilt *bool `json:"SelfBuilt,omitnil,omitempty" name:"SelfBuilt"`
 
-	// 是否更新到关联的Dip任务
+	// <p>是否更新到关联的Dip任务</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	IsUpdate *bool `json:"IsUpdate,omitnil,omitempty" name:"IsUpdate"`
 
-	// Kafka连接的broker地址, NetworkType=PUBLIC公网时必填
+	// <p>Kafka连接的broker地址, NetworkType=PUBLIC公网时必填</p>
 	BrokerAddress *string `json:"BrokerAddress,omitnil,omitempty" name:"BrokerAddress"`
 
-	// CKafka连接源的实例资源地域, 跨地域时必填
+	// <p>CKafka连接源的实例资源地域, 跨地域时必填</p>
 	Region *string `json:"Region,omitnil,omitempty" name:"Region"`
 
-	// 网络类型：PUBLIC公网；VPC
+	// <p>网络类型：PUBLIC公网；VPC</p>
 	NetworkType *string `json:"NetworkType,omitnil,omitempty" name:"NetworkType"`
 
-	// vpcId，NetworkType=VPC时必传
+	// <p>vpcId，NetworkType=VPC时必传</p>
 	UniqVpcId *string `json:"UniqVpcId,omitnil,omitempty" name:"UniqVpcId"`
 
-	// vip，NetworkType=VPC时必传
+	// <p>vip，NetworkType=VPC时必传</p>
 	ServiceVip *string `json:"ServiceVip,omitnil,omitempty" name:"ServiceVip"`
 
-	// 端口，NetworkType=VPC时必传
+	// <p>端口，NetworkType=VPC时必传</p>
 	Port *int64 `json:"Port,omitnil,omitempty" name:"Port"`
 
-	// 跨云同步下需要客户传递唯一Id标志一组资源
+	// <p>跨云同步下需要客户传递唯一Id标志一组资源</p>
 	CrossNetResourceUniqueId *string `json:"CrossNetResourceUniqueId,omitnil,omitempty" name:"CrossNetResourceUniqueId"`
 
-	// 跨云子网ID
+	// <p>跨云子网ID</p>
 	CrossNetVpcSubNetId *string `json:"CrossNetVpcSubNetId,omitnil,omitempty" name:"CrossNetVpcSubNetId"`
+
+	// <p>用户输入原始broker接入点地址</p>
+	OriginalBrokerAddresses *string `json:"OriginalBrokerAddresses,omitnil,omitempty" name:"OriginalBrokerAddresses"`
 }
 
 type KafkaParam struct {
@@ -9876,7 +9963,7 @@ type ModifyAclRuleRequestParams struct {
 	// <p>ckafka集群实例Id</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40835">DescribeInstances</a></p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// <p>ACL规则名</p>
+	// <p>ACL规则名</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/89217">DescribeAclRule</a></p>
 	RuleName *string `json:"RuleName,omitnil,omitempty" name:"RuleName"`
 
 	// <p>修改预设规则时传入,是否应用到新增的Topic</p><p>枚举值：</p><ul><li>0： 不允许应用到新增的topic</li><li>1： 允许应用到新增的topic</li></ul><p>默认值：0</p>
@@ -9889,7 +9976,7 @@ type ModifyAclRuleRequest struct {
 	// <p>ckafka集群实例Id</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40835">DescribeInstances</a></p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// <p>ACL规则名</p>
+	// <p>ACL规则名</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/89217">DescribeAclRule</a></p>
 	RuleName *string `json:"RuleName,omitnil,omitempty" name:"RuleName"`
 
 	// <p>修改预设规则时传入,是否应用到新增的Topic</p><p>枚举值：</p><ul><li>0： 不允许应用到新增的topic</li><li>1： 允许应用到新增的topic</li></ul><p>默认值：0</p>
@@ -10388,13 +10475,13 @@ func (r *ModifyGroupOffsetsResponse) FromJsonString(s string) error {
 }
 
 type ModifyInstanceAttributesConfig struct {
-	// 自动创建 true 表示开启，false 表示不开启
+	// <p>自动创建 true 表示开启，false 表示不开启</p>
 	AutoCreateTopicEnable *bool `json:"AutoCreateTopicEnable,omitnil,omitempty" name:"AutoCreateTopicEnable"`
 
-	// 新创建主题的默认分区数,如果AutoCreateTopicEnable设置为true没有设置该值时，默认设置为3
+	// <p>新创建主题的默认分区数,如果AutoCreateTopicEnable设置为true没有设置该值时，默认设置为3</p>
 	DefaultNumPartitions *int64 `json:"DefaultNumPartitions,omitnil,omitempty" name:"DefaultNumPartitions"`
 
-	// 新创建主题的默认副本数,如果AutoCreateTopicEnable设置为true没有指定该值时默认设置为2
+	// <p>新创建主题的默认副本数</p><p>如果AutoCreateTopicEnable设置为true时，该值必须大于0</p>
 	DefaultReplicationFactor *int64 `json:"DefaultReplicationFactor,omitnil,omitempty" name:"DefaultReplicationFactor"`
 }
 
@@ -10973,7 +11060,7 @@ type ModifyTopicAttributesRequestParams struct {
 	// <p>ckafka集群实例Id</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40835">DescribeInstances</a></p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// <p>主题名</p>
+	// <p>主题名</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40847">DescribeTopic</a></p>
 	TopicName *string `json:"TopicName,omitnil,omitempty" name:"TopicName"`
 
 	// <p>主题备注</p><p>入参限制：不超过64个字符</p><p>默认值：&quot;&quot;</p>
@@ -10988,7 +11075,7 @@ type ModifyTopicAttributesRequestParams struct {
 	// <p>是否允许未同步的副本选为leader</p><p>枚举值：</p><ul><li>0： 不允许</li><li>1： 允许</li></ul><p>默认值：0</p>
 	UncleanLeaderElectionEnable *int64 `json:"UncleanLeaderElectionEnable,omitnil,omitempty" name:"UncleanLeaderElectionEnable"`
 
-	// <p>Segment分片滚动的时长</p><p>单位：毫秒</p><p>默认值：86400000</p><p>最小值为86400000ms（1天）</p>
+	// <p>Segment分片滚动的时长</p><p>取值范围：[86400000, 31536000000]</p><p>单位：毫秒</p><p>默认值：86400000</p><p>最小值为86400000ms（1天）</p>
 	RetentionMs *int64 `json:"RetentionMs,omitnil,omitempty" name:"RetentionMs"`
 
 	// <p>主题消息最大值</p><p>取值范围：[1024, 12582912]</p><p>单位：Bytes</p>
@@ -10997,7 +11084,7 @@ type ModifyTopicAttributesRequestParams struct {
 	// <p>Segment 分片滚动的时长</p><p>单位：毫秒</p><p>最小值为86400000ms（1天）</p>
 	SegmentMs *int64 `json:"SegmentMs,omitnil,omitempty" name:"SegmentMs"`
 
-	// <p>消息删除策略，可以选择delete 或者compact</p>
+	// <p>消息删除策略，可以选择delete 或者compact</p><p>枚举值：</p><ul><li>delete： 按保留时间/大小删除旧消息</li><li>compact： 日志压缩，按 Key 保留最新值</li></ul>
 	CleanUpPolicy *string `json:"CleanUpPolicy,omitnil,omitempty" name:"CleanUpPolicy"`
 
 	// <p>Ip白名单列表，配额限制，enableWhileList=1时必选</p>
@@ -11009,7 +11096,7 @@ type ModifyTopicAttributesRequestParams struct {
 	// <p>ACL规则名</p>
 	AclRuleName *string `json:"AclRuleName,omitnil,omitempty" name:"AclRuleName"`
 
-	// <p>可选, 保留文件大小</p><p>取值范围：[1073741824, 1099511627776]</p><p>单位：Bytes</p><p>默认值：-1</p><p>特殊值：-1表示无限制</p>
+	// <p>可选, 保留文件大小</p><p>取值范围：[1073741824, 1099511627776]</p><p>单位：Bytes</p><p>特殊值：-1表示无限制</p>
 	RetentionBytes *int64 `json:"RetentionBytes,omitnil,omitempty" name:"RetentionBytes"`
 
 	// <p>标签列表</p>
@@ -11034,7 +11121,7 @@ type ModifyTopicAttributesRequest struct {
 	// <p>ckafka集群实例Id</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40835">DescribeInstances</a></p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 
-	// <p>主题名</p>
+	// <p>主题名</p><p>取值参考：<a href="https://cloud.tencent.com/document/api/597/40847">DescribeTopic</a></p>
 	TopicName *string `json:"TopicName,omitnil,omitempty" name:"TopicName"`
 
 	// <p>主题备注</p><p>入参限制：不超过64个字符</p><p>默认值：&quot;&quot;</p>
@@ -11049,7 +11136,7 @@ type ModifyTopicAttributesRequest struct {
 	// <p>是否允许未同步的副本选为leader</p><p>枚举值：</p><ul><li>0： 不允许</li><li>1： 允许</li></ul><p>默认值：0</p>
 	UncleanLeaderElectionEnable *int64 `json:"UncleanLeaderElectionEnable,omitnil,omitempty" name:"UncleanLeaderElectionEnable"`
 
-	// <p>Segment分片滚动的时长</p><p>单位：毫秒</p><p>默认值：86400000</p><p>最小值为86400000ms（1天）</p>
+	// <p>Segment分片滚动的时长</p><p>取值范围：[86400000, 31536000000]</p><p>单位：毫秒</p><p>默认值：86400000</p><p>最小值为86400000ms（1天）</p>
 	RetentionMs *int64 `json:"RetentionMs,omitnil,omitempty" name:"RetentionMs"`
 
 	// <p>主题消息最大值</p><p>取值范围：[1024, 12582912]</p><p>单位：Bytes</p>
@@ -11058,7 +11145,7 @@ type ModifyTopicAttributesRequest struct {
 	// <p>Segment 分片滚动的时长</p><p>单位：毫秒</p><p>最小值为86400000ms（1天）</p>
 	SegmentMs *int64 `json:"SegmentMs,omitnil,omitempty" name:"SegmentMs"`
 
-	// <p>消息删除策略，可以选择delete 或者compact</p>
+	// <p>消息删除策略，可以选择delete 或者compact</p><p>枚举值：</p><ul><li>delete： 按保留时间/大小删除旧消息</li><li>compact： 日志压缩，按 Key 保留最新值</li></ul>
 	CleanUpPolicy *string `json:"CleanUpPolicy,omitnil,omitempty" name:"CleanUpPolicy"`
 
 	// <p>Ip白名单列表，配额限制，enableWhileList=1时必选</p>
@@ -11070,7 +11157,7 @@ type ModifyTopicAttributesRequest struct {
 	// <p>ACL规则名</p>
 	AclRuleName *string `json:"AclRuleName,omitnil,omitempty" name:"AclRuleName"`
 
-	// <p>可选, 保留文件大小</p><p>取值范围：[1073741824, 1099511627776]</p><p>单位：Bytes</p><p>默认值：-1</p><p>特殊值：-1表示无限制</p>
+	// <p>可选, 保留文件大小</p><p>取值范围：[1073741824, 1099511627776]</p><p>单位：Bytes</p><p>特殊值：-1表示无限制</p>
 	RetentionBytes *int64 `json:"RetentionBytes,omitnil,omitempty" name:"RetentionBytes"`
 
 	// <p>标签列表</p>
@@ -12124,7 +12211,7 @@ type SaleInfo struct {
 	// <p>手动设置的flag标志，true表示售罄，false表示可售。</p>
 	Flag *bool `json:"Flag,omitnil,omitempty" name:"Flag"`
 
-	// <p>ckafka版本号(1.1.1/2.4.2/0.10.2)</p>
+	// <p>ckafka版本号(1.1.1/2.4.2/0.10.2/3.9.2)</p>
 	Version *string `json:"Version,omitnil,omitempty" name:"Version"`
 
 	// <p>专业版、标准版标志</p>

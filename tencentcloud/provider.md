@@ -63,8 +63,13 @@ tencentcloud_ags_sandbox_tool
 tencentcloud_ags_sandbox_instance
 
 Application Load Balancer(ALB)
+Data Source
+tencentcloud_alb_security_policy_capabilities
+tencentcloud_alb_system_security_policies
+
 Resource
 tencentcloud_alb_load_balancer
+tencentcloud_alb_target_group_target
 
 Anti-DDoS(antiddos)
 Data Source
@@ -183,6 +188,7 @@ tencentcloud_audit_cos_regions
 tencentcloud_audit_key_alias
 tencentcloud_audits
 tencentcloud_audit_events
+tencentcloud_cloudaudit_audit
 
 Resource
 tencentcloud_audit_track
@@ -264,6 +270,7 @@ tencentcloud_ckafka_consumer_group
 tencentcloud_ckafka_consumer_group_modify_offset
 tencentcloud_ckafka_datahub_task
 tencentcloud_ckafka_route
+tencentcloud_ckafka_system_maintenance_time_config
 
 Cloud Access Management(CAM)
 Data Source
@@ -2954,7 +2961,9 @@ tencentcloud_config_discovered_resources
 tencentcloud_config_resource_types
 tencentcloud_config_list_aggregators
 tencentcloud_config_list_aggregate_compliance_packs
+tencentcloud_config_aggregate_config_rules
 tencentcloud_config_aggregate_config_rule_evaluation_results
+tencentcloud_config_aggregate_config_rule_resource_evaluation_results
 
 Resource
 tencentcloud_config_compliance_pack
