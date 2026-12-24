@@ -411,10 +411,25 @@ var LABEL_TYPES_SAAS = map[string]string{
 	WAF_ULTIMATE_SAAS:   "sv_wsm_waf_package_ultimate",
 }
 
+const (
+	LABEL_TYPE_CLB_PREMIUM         = "sv_wsm_waf_package_premium_clb"
+	LABEL_TYPE_CLB_ENTERPRISE      = "sv_wsm_waf_package_enterprise_clb"
+	LABEL_TYPE_CLB_ULTIMATE        = "sv_wsm_waf_package_ultimate_clb"
+	LABEL_TYPE_CLB_PREMIUM_INTL    = "sv_wsm_waf_package_premium_clb_intl"
+	LABEL_TYPE_CLB_ENTERPRISE_INTL = "sv_wsm_waf_package_enterprise_clb_intl"
+	LABEL_TYPE_CLB_ULTIMATE_INTL   = "sv_wsm_waf_package_ultimate_clb_intl"
+)
+
 var LABEL_TYPES_CLB = map[string]string{
-	WAF_PREMIUM_CLB:    "sv_wsm_waf_package_premium_clb",
-	WAF_ENTERPRISE_CLB: "sv_wsm_waf_package_enterprise_clb",
-	WAF_ULTIMATE_CLB:   "sv_wsm_waf_package_ultimate_clb",
+	WAF_PREMIUM_CLB:    LABEL_TYPE_CLB_PREMIUM,
+	WAF_ENTERPRISE_CLB: LABEL_TYPE_CLB_ENTERPRISE,
+	WAF_ULTIMATE_CLB:   LABEL_TYPE_CLB_ULTIMATE,
+}
+
+var LABEL_TYPES_CLB_INTL = map[string]string{
+	WAF_PREMIUM_CLB:    LABEL_TYPE_CLB_PREMIUM_INTL,
+	WAF_ENTERPRISE_CLB: LABEL_TYPE_CLB_ENTERPRISE_INTL,
+	WAF_ULTIMATE_CLB:   LABEL_TYPE_CLB_ULTIMATE_INTL,
 }
 
 var BOT_MANAGEMENT_LABEL_TYPES_CLB = map[int]string{
@@ -617,6 +632,7 @@ var EDITION_TYPE = []string{
 const (
 	REGION_GZ = "ap-guangzhou"
 	REGION_KR = "ap-seoul"
+	REGION_SG = "ap-singapore"
 )
 
 const (
