@@ -14,12 +14,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	albv20251030 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
-
-	"github.com/hashicorp/terraform-plugin-framework-validators/helpers/validatordiag"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/fw"
 	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
@@ -30,92 +27,6 @@ var (
 	_ resource.ResourceWithImportState = &AlbTargetGroupResource{}
 	_ resource.ResourceWithModifyPlan  = &AlbTargetGroupResource{}
 )
-
-// albTargetGroupHealthCheckHostRequired is the local version of the cloud
-// validation that the ALB CreateTargetGroup / ModifyTargetGroupAttributes
-// APIs enforce but never documented: with `health_check_enabled = true` the
-// request MUST carry `health_check_host`, otherwise the asynchronous job is
-// rejected with `MissingParameter: Lack of parameter HealthCheckHost` AFTER
-// the target group itself has been created (a half-created resource that only
-// a manual `terraform destroy` cleans up). Surfacing the rule as a config
-// validator fails the plan before any write happens.
-//
-// Three shapes are handled:
-//   - the whole `health_check_config` object omitted (null): the cloud default
-//     creates the target group with health checks ENABLED and no host, which is
-//     exactly the rejected request, so omitting the object is an error too —
-//     the user must state `health_check_enabled = false` or pass a complete
-//     block with `health_check_host`;
-//   - `health_check_enabled = true` with `health_check_protocol = "TCP"`: the
-//     cloud accepts it without a host (a TCP probe carries no HTTP Host
-//     header), so the validator lets it through;
-//   - `health_check_enabled = true` with any other protocol (the default HTTP
-//     included) needs `health_check_host`.
-//
-// Unknown values (interpolated configuration) are deferred as usual: the
-// validator cannot know the value yet and must not reject a valid config.
-func NewAlbTargetGroupHealthCheckHostRequired() validator.Object {
-	return albTargetGroupHealthCheckHostRequired{}
-}
-
-type albTargetGroupHealthCheckHostRequired struct{}
-
-var _ validator.Object = albTargetGroupHealthCheckHostRequired{}
-
-func (v albTargetGroupHealthCheckHostRequired) Description(_ context.Context) string {
-	return "health_check_config must be set explicitly (health_check_enabled = false, or health_check_enabled = true with health_check_host unless health_check_protocol is TCP): the ALB API rejects an enabled health check without a health check domain."
-}
-
-func (v albTargetGroupHealthCheckHostRequired) MarkdownDescription(ctx context.Context) string {
-	return v.Description(ctx)
-}
-
-func (v albTargetGroupHealthCheckHostRequired) ValidateObject(_ context.Context, req validator.ObjectRequest, resp *validator.ObjectResponse) {
-	// An unknown object comes from an interpolated configuration: defer.
-	if req.ConfigValue.IsUnknown() {
-		return
-	}
-
-	// An omitted object leaves the cloud default in charge, and that default
-	// enables the health check with no host: the create succeeds while the
-	// async job is rejected afterwards. Fail the plan instead of leaking a
-	// half-created target group.
-	if req.ConfigValue.IsNull() {
-		resp.Diagnostics.Append(validatordiag.InvalidAttributeCombinationDiagnostic(
-			req.Path,
-			fmt.Sprintf("health_check_config must be set explicitly: the ALB API creates the target group with health checks enabled by default, and an enabled health check without health_check_host is rejected asynchronously (MissingParameter: Lack of parameter HealthCheckHost) after the target group has already been created. Add a health_check_config block with health_check_enabled = false, or with health_check_enabled = true and health_check_host = \"example.com\" (health_check_protocol = \"TCP\" needs no host)"),
-		))
-
-		return
-	}
-
-	var config AlbTargetGroupHealthCheckConfigModel
-	resp.Diagnostics.Append(req.ConfigValue.As(context.Background(), &config, basetypes.ObjectAsOptions{})...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if config.HealthCheckEnabled.IsUnknown() || !config.HealthCheckEnabled.ValueBool() {
-		return
-	}
-
-	// The cloud accepts an enabled health check without a host when the health
-	// check protocol is TCP: there is no HTTP Host header to send. An unknown
-	// protocol is deferred (it may still resolve to TCP).
-	if config.HealthCheckProtocol.IsUnknown() {
-		return
-	}
-	if !config.HealthCheckProtocol.IsNull() && config.HealthCheckProtocol.ValueString() == "TCP" {
-		return
-	}
-
-	if config.HealthCheckHost.IsNull() || config.HealthCheckHost.IsUnknown() {
-		resp.Diagnostics.Append(validatordiag.InvalidAttributeCombinationDiagnostic(
-			req.Path,
-			fmt.Sprintf("health_check_host must be set when health_check_enabled is true: the ALB API rejects an enabled health check without a health check domain (MissingParameter: Lack of parameter HealthCheckHost); set %s.health_check_host in the configuration, or use health_check_protocol = \"TCP\" which needs no host", req.Path),
-		))
-	}
-}
 
 // defaultAlbTargetGroupAsyncTimeout is the built-in maximum duration to wait
 // for an asynchronous target group task when the user does not override it
@@ -486,10 +397,7 @@ func (r *AlbTargetGroupResource) Schema(ctx context.Context, _ resource.SchemaRe
 			"health_check_config": schema.SingleNestedAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "Health check configuration. When `health_check_enabled` is set to `true` and the health check protocol is not `TCP`, `health_check_host` MUST also be set: the ALB API rejects an enabled health check without a health check domain, and a request missing it fails asynchronously AFTER the target group itself was created (MissingParameter: Lack of parameter HealthCheckHost). The whole object must be set explicitly: omitting it makes the cloud create the target group with health checks enabled by default, which is the same rejected request, so an omitted block fails the plan. Set `health_check_enabled = false` to turn health checks off, or pass a complete block with `health_check_host` (or `health_check_protocol = \"TCP\"`, which needs no host).",
-				Validators: []validator.Object{
-					albTargetGroupHealthCheckHostRequired{},
-				},
+				Description: "Health check configuration. `health_check_enabled` is required when the block is set; the remaining parameters are optional and default to the values documented by the ALB API. Parameter validation is performed by the API and its error is returned verbatim.",
 				Attributes: map[string]schema.Attribute{
 					"health_check_enabled": schema.BoolAttribute{
 						Required:    true,

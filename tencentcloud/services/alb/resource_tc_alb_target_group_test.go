@@ -3,15 +3,12 @@ package alb_test
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/agiledragon/gomonkey/v2"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
@@ -593,167 +590,6 @@ func TestAlbTargetGroupCreateOmittedStickySessionAdoptsDefaults(t *testing.T) {
 	}
 	if stickySession.StickySessionType.ValueString() != "Insert" {
 		t.Errorf("sticky_session_type = %q, want the API default \"Insert\" (planned unknown, cloud omitted)", stickySession.StickySessionType.ValueString())
-	}
-}
-
-// TestAlbTargetGroupHealthCheckHostValidator verifies the local guard for the
-// undocumented cloud rule: with health_check_enabled = true a missing
-// health_check_host is a config-time error (the cloud would reject the async
-// job with MissingParameter: Lack of parameter HealthCheckHost only AFTER the
-// target group was created), a disabled health check needs no host, an omitted
-// object is an error too (the cloud default enables the check with no host),
-// and a TCP health check needs no host (the cloud accepts it).
-func TestAlbTargetGroupHealthCheckHostValidator(t *testing.T) {
-	ctx := newAlbTargetGroupTestContext(t)
-
-	base := albTargetGroupTestModel()
-	enabledNoHost := base
-	enabledNoHost.HealthCheckConfig = types.ObjectValueMust(albTargetGroupTestHealthCheckAttrTypes(), map[string]attr.Value{
-		"health_check_enabled":             types.BoolValue(true),
-		"health_check_codes":               types.SetNull(types.StringType),
-		"health_check_healthy_threshold":   types.Int64Null(),
-		"health_check_host":                types.StringNull(),
-		"health_check_http_version":        types.StringNull(),
-		"health_check_interval":            types.Int64Null(),
-		"health_check_method":              types.StringNull(),
-		"health_check_path":                types.StringNull(),
-		"health_check_port":                types.Int64Null(),
-		"health_check_protocol":            types.StringNull(),
-		"health_check_timeout":             types.Int64Null(),
-		"health_check_unhealthy_threshold": types.Int64Null(),
-	})
-
-	config := ctx.config(t, enabledNoHost)
-	validateReq := validator.ObjectRequest{
-		Config:      config,
-		ConfigValue: enabledNoHost.HealthCheckConfig,
-		Path:        path.Root("health_check_config"),
-	}
-	validateResp := &validator.ObjectResponse{}
-	svalb.NewAlbTargetGroupHealthCheckHostRequired().ValidateObject(context.Background(), validateReq, validateResp)
-	if !validateResp.Diagnostics.HasError() {
-		t.Fatal("an enabled health check without health_check_host must fail config validation")
-	}
-	found := false
-	for _, d := range validateResp.Diagnostics.Errors() {
-		if strings.Contains(d.Summary(), "Invalid Attribute Combination") || strings.Contains(d.Detail(), "MissingParameter: Lack of parameter HealthCheckHost") {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Errorf("diagnostics = %v, want the MissingParameter: Lack of parameter HealthCheckHost combination error", validateResp.Diagnostics.Errors())
-	}
-
-	// disabledNoHost: health_check_enabled = false needs no host.
-	disabledNoHost := enabledNoHost
-	disabledNoHost.HealthCheckConfig = types.ObjectValueMust(albTargetGroupTestHealthCheckAttrTypes(), map[string]attr.Value{
-		"health_check_enabled":             types.BoolValue(false),
-		"health_check_codes":               types.SetNull(types.StringType),
-		"health_check_healthy_threshold":   types.Int64Null(),
-		"health_check_host":                types.StringNull(),
-		"health_check_http_version":        types.StringNull(),
-		"health_check_interval":            types.Int64Null(),
-		"health_check_method":              types.StringNull(),
-		"health_check_path":                types.StringNull(),
-		"health_check_port":                types.Int64Null(),
-		"health_check_protocol":            types.StringNull(),
-		"health_check_timeout":             types.Int64Null(),
-		"health_check_unhealthy_threshold": types.Int64Null(),
-	})
-
-	validateResp = &validator.ObjectResponse{}
-	validateReq.ConfigValue = disabledNoHost.HealthCheckConfig
-	svalb.NewAlbTargetGroupHealthCheckHostRequired().ValidateObject(context.Background(), validateReq, validateResp)
-	if validateResp.Diagnostics.HasError() {
-		t.Errorf("a disabled health check without health_check_host must validate cleanly: %v", validateResp.Diagnostics.Errors())
-	}
-
-	// A null object is rejected too: the cloud default creates the target group
-	// with health checks enabled and no host, which is the same rejected request.
-	validateResp = &validator.ObjectResponse{}
-	validateReq.ConfigValue = types.ObjectNull(albTargetGroupTestHealthCheckAttrTypes())
-	svalb.NewAlbTargetGroupHealthCheckHostRequired().ValidateObject(context.Background(), validateReq, validateResp)
-	if !validateResp.Diagnostics.HasError() {
-		t.Fatal("an omitted health_check_config must fail config validation: the cloud default enables health checks without a host")
-	}
-	if !strings.Contains(validateResp.Diagnostics.Errors()[0].Detail(), "health_check_enabled = false") {
-		t.Errorf("diagnostics = %v, want a hint to set health_check_enabled = false explicitly", validateResp.Diagnostics.Errors())
-	}
-
-	// An unknown object is deferred, never failed.
-	validateResp = &validator.ObjectResponse{}
-	validateReq.ConfigValue = types.ObjectUnknown(albTargetGroupTestHealthCheckAttrTypes())
-	svalb.NewAlbTargetGroupHealthCheckHostRequired().ValidateObject(context.Background(), validateReq, validateResp)
-	if validateResp.Diagnostics.HasError() {
-		t.Errorf("an unknown health_check_config must be deferred: %v", validateResp.Diagnostics.Errors())
-	}
-
-	// TCP needs no host: the cloud accepts an enabled TCP health check without
-	// health_check_host (a TCP probe carries no HTTP Host header).
-	tcpNoHost := types.ObjectValueMust(albTargetGroupTestHealthCheckAttrTypes(), map[string]attr.Value{
-		"health_check_enabled":             types.BoolValue(true),
-		"health_check_codes":               types.SetNull(types.StringType),
-		"health_check_healthy_threshold":   types.Int64Null(),
-		"health_check_host":                types.StringNull(),
-		"health_check_http_version":        types.StringNull(),
-		"health_check_interval":            types.Int64Null(),
-		"health_check_method":              types.StringNull(),
-		"health_check_path":                types.StringNull(),
-		"health_check_port":                types.Int64Null(),
-		"health_check_protocol":            types.StringValue("TCP"),
-		"health_check_timeout":             types.Int64Null(),
-		"health_check_unhealthy_threshold": types.Int64Null(),
-	})
-	validateResp = &validator.ObjectResponse{}
-	validateReq.ConfigValue = tcpNoHost
-	svalb.NewAlbTargetGroupHealthCheckHostRequired().ValidateObject(context.Background(), validateReq, validateResp)
-	if validateResp.Diagnostics.HasError() {
-		t.Errorf("a TCP health check without health_check_host must validate cleanly: %v", validateResp.Diagnostics.Errors())
-	}
-
-	// An unknown protocol is deferred: it may still resolve to TCP.
-	unknownProtocol := types.ObjectValueMust(albTargetGroupTestHealthCheckAttrTypes(), map[string]attr.Value{
-		"health_check_enabled":             types.BoolValue(true),
-		"health_check_codes":               types.SetNull(types.StringType),
-		"health_check_healthy_threshold":   types.Int64Null(),
-		"health_check_host":                types.StringNull(),
-		"health_check_http_version":        types.StringNull(),
-		"health_check_interval":            types.Int64Null(),
-		"health_check_method":              types.StringNull(),
-		"health_check_path":                types.StringNull(),
-		"health_check_port":                types.Int64Null(),
-		"health_check_protocol":            types.StringUnknown(),
-		"health_check_timeout":             types.Int64Null(),
-		"health_check_unhealthy_threshold": types.Int64Null(),
-	})
-	validateResp = &validator.ObjectResponse{}
-	validateReq.ConfigValue = unknownProtocol
-	svalb.NewAlbTargetGroupHealthCheckHostRequired().ValidateObject(context.Background(), validateReq, validateResp)
-	if validateResp.Diagnostics.HasError() {
-		t.Errorf("an unknown health_check_protocol must be deferred: %v", validateResp.Diagnostics.Errors())
-	}
-
-	// HTTP (or the cloud default, an omitted protocol) still needs a host.
-	httpNoHost := types.ObjectValueMust(albTargetGroupTestHealthCheckAttrTypes(), map[string]attr.Value{
-		"health_check_enabled":             types.BoolValue(true),
-		"health_check_codes":               types.SetNull(types.StringType),
-		"health_check_healthy_threshold":   types.Int64Null(),
-		"health_check_host":                types.StringNull(),
-		"health_check_http_version":        types.StringNull(),
-		"health_check_interval":            types.Int64Null(),
-		"health_check_method":              types.StringNull(),
-		"health_check_path":                types.StringNull(),
-		"health_check_port":                types.Int64Null(),
-		"health_check_protocol":            types.StringValue("HTTP"),
-		"health_check_timeout":             types.Int64Null(),
-		"health_check_unhealthy_threshold": types.Int64Null(),
-	})
-	validateResp = &validator.ObjectResponse{}
-	validateReq.ConfigValue = httpNoHost
-	svalb.NewAlbTargetGroupHealthCheckHostRequired().ValidateObject(context.Background(), validateReq, validateResp)
-	if !validateResp.Diagnostics.HasError() {
-		t.Fatal("an HTTP health check without health_check_host must fail config validation")
 	}
 }
 
