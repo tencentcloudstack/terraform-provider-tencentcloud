@@ -27,6 +27,7 @@ import (
 var (
 	_ resource.ResourceWithConfigure   = &AlbListenerResource{}
 	_ resource.ResourceWithImportState = &AlbListenerResource{}
+	_ resource.ResourceWithModifyPlan  = &AlbListenerResource{}
 )
 
 // defaultAlbListenerAsyncTimeout is the built-in maximum duration to wait
@@ -372,6 +373,15 @@ func albListenerTimeoutsBlock(ctx context.Context) schema.Block {
 	}
 
 	return block
+}
+
+// ModifyPlan reconciles the `timeouts` plan by duration semantics (see
+// fw.TimeoutsModifyPlan): `15m` / `15m0s` / `900s` against the same duration in
+// state never diff, while a genuinely different duration - or a `timeouts`
+// value absent from state (right after `terraform import`) - keeps the normal
+// plan.
+func (r *AlbListenerResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	resp.Diagnostics.Append(fw.TimeoutsModifyPlan(ctx, req, resp)...)
 }
 
 // Create handles `terraform apply` for new resources.

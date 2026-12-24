@@ -23,7 +23,7 @@ resource "tencentcloud_alb_listener" "example" {
           timeout = 1000
         }
       }
-      type = "Forward"
+      type = "TargetGroup"
     },
   ]
 

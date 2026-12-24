@@ -843,6 +843,119 @@ func TestAlbListenerUpdateTimeoutsOnly(t *testing.T) {
 	}
 }
 
+// TestAlbListenerModifyPlanTimeoutsEquivalentDuration verifies that
+// ModifyPlan reconciles the `timeouts` block by duration semantics: the same
+// wait budget spelled differently in config (`900s` vs the `15m` in state)
+// keeps the state spelling instead of planning a cosmetic in-place diff.
+func TestAlbListenerModifyPlanTimeoutsEquivalentDuration(t *testing.T) {
+	ctx := newAlbListenerTestContext(t)
+
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatalf("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	stateModel := albListenerTestModel()
+	stateModel.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(
+		albListenerTestTimeoutsAttrTypes(),
+		map[string]attr.Value{
+			"create": types.StringValue("15m"),
+			"update": types.StringValue("5s"),
+			"delete": types.StringValue("5s"),
+		},
+	)}
+
+	configModel := albListenerTestModel()
+	configModel.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(
+		albListenerTestTimeoutsAttrTypes(),
+		map[string]attr.Value{
+			"create": types.StringValue("900s"),
+			"update": types.StringValue("5s"),
+			"delete": types.StringValue("5s"),
+		},
+	)}
+
+	plannedModel := albListenerTestModel()
+	plannedModel.Timeouts = configModel.Timeouts
+
+	configPlan := ctx.plan(t, configModel)
+	var modifyResp resource.ModifyPlanResponse
+	modifyResp.Plan = ctx.plan(t, plannedModel)
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: configPlan.Raw},
+		State:  ctx.state(t, stateModel),
+		Plan:   ctx.plan(t, plannedModel),
+	}, &modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svallb.AlbListenerResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back plan: %v", diags.Errors())
+	}
+	create := got.Timeouts.Attributes()["create"].(types.String)
+	if create.ValueString() != "15m" {
+		t.Errorf("planned timeouts.create = %q, want the state spelling %q (no cosmetic diff)", create.ValueString(), "15m")
+	}
+}
+
+// TestAlbListenerModifyPlanTimeoutsDifferentDuration verifies that a genuinely
+// different duration in config is left untouched by ModifyPlan so Terraform
+// still plans the in-place timeouts update.
+func TestAlbListenerModifyPlanTimeoutsDifferentDuration(t *testing.T) {
+	ctx := newAlbListenerTestContext(t)
+
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatalf("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	stateModel := albListenerTestModel()
+	stateModel.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(
+		albListenerTestTimeoutsAttrTypes(),
+		map[string]attr.Value{
+			"create": types.StringValue("15m"),
+			"update": types.StringValue("5s"),
+			"delete": types.StringValue("5s"),
+		},
+	)}
+
+	configModel := albListenerTestModel()
+	configModel.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(
+		albListenerTestTimeoutsAttrTypes(),
+		map[string]attr.Value{
+			"create": types.StringValue("20m"),
+			"update": types.StringValue("5s"),
+			"delete": types.StringValue("5s"),
+		},
+	)}
+
+	plannedModel := albListenerTestModel()
+	plannedModel.Timeouts = configModel.Timeouts
+
+	configPlan := ctx.plan(t, configModel)
+	var modifyResp resource.ModifyPlanResponse
+	modifyResp.Plan = ctx.plan(t, plannedModel)
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: configPlan.Raw},
+		State:  ctx.state(t, stateModel),
+		Plan:   ctx.plan(t, plannedModel),
+	}, &modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svallb.AlbListenerResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back plan: %v", diags.Errors())
+	}
+	create := got.Timeouts.Attributes()["create"].(types.String)
+	if create.ValueString() != "20m" {
+		t.Errorf("planned timeouts.create = %q, want the configured %q (diff preserved)", create.ValueString(), "20m")
+	}
+}
+
 // TestAlbListenerDeleteSuccess verifies that Delete sends the delete request
 // and waits for the async job.
 func TestAlbListenerDeleteSuccess(t *testing.T) {
