@@ -1,11 +1,16 @@
 package waf_test
 
 import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 
-	"github.com/agiledragon/gomonkey/v2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/stretchr/testify/assert"
+	sdkCommon "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
 	wafv20180125 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/waf/v20180125"
 
 	tcacctest "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/acctest"
@@ -86,51 +91,64 @@ func (m *mockMetaWafClbInstance) GetAPIV3Conn() *connectivity.TencentCloudClient
 var _ tccommon.ProviderMeta = &mockMetaWafClbInstance{}
 
 func newMockMetaWafClbInstance(region string) *mockMetaWafClbInstance {
-	return &mockMetaWafClbInstance{client: &connectivity.TencentCloudClient{Region: region}}
+	return &mockMetaWafClbInstance{client: &connectivity.TencentCloudClient{
+		Credential: sdkCommon.NewCredential("test-secret-id", "test-secret-key"),
+		Region:     region,
+	}}
 }
 
-func ptrStringWCI(s string) *string { return &s }
-func ptrInt64WCI(i int64) *int64    { return &i }
-func ptrUint64WCI(i uint64) *uint64 { return &i }
-
-// patchWafClbInstanceSdk stubs the WAF SDK client accessor and registers the
-// mock responses used by the create flow (pay + read back).
+// patchWafClbInstanceSdk replaces the default HTTP transport with an in-memory
+// mock of the WAF APIs used by the create flow (pay + read back). It avoids
+// method patching so the tests do not depend on compiler inlining flags.
 func patchWafClbInstanceSdk(
-	patches *gomonkey.Patches,
-	meta *mockMetaWafClbInstance,
-	captured **wafv20180125.GenerateDealsAndPayNewRequest,
-) {
-	wafClient := &wafv20180125.Client{}
-	patches.ApplyMethodFunc(meta.client, "UseWafClient", func(_ ...connectivity.IacExtInfo) *wafv20180125.Client {
-		return wafClient
+	t *testing.T,
+	captured **wafv20180125.GenerateDealsAndPayNewRequestParams,
+) func() {
+	t.Helper()
+
+	oldTransport := http.DefaultTransport
+	http.DefaultTransport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		action := req.Header.Get("X-Tc-Action")
+		body, err := io.ReadAll(req.Body)
+		if err != nil {
+			return nil, err
+		}
+
+		var payload string
+		switch action {
+		case "GenerateDealsAndPayNew":
+			if captured != nil {
+				params := &wafv20180125.GenerateDealsAndPayNewRequestParams{}
+				if err := json.Unmarshal(body, params); err != nil {
+					return nil, fmt.Errorf("unmarshal GenerateDealsAndPayNew request: %w", err)
+				}
+				*captured = params
+			}
+			payload = `{"Response":{"Status":1,"InstanceId":"waf_2kxtlbky11b4wcrb","RequestId":"test-request-id"}}`
+		case "DescribeInstances":
+			payload = `{"Response":{"Total":1,"Instances":[{"InstanceId":"waf_2kxtlbky11b4wcrb","InstanceName":"tf-example-clb-waf","Edition":"clb-waf"}],"RequestId":"test-request-id"}}`
+		default:
+			return nil, fmt.Errorf("unexpected WAF API action: %s", action)
+		}
+
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Status:     "200 OK",
+			Header:     http.Header{"Content-Type": []string{"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(payload)),
+			Request:    req,
+		}, nil
 	})
 
-	patches.ApplyMethodFunc(wafClient, "GenerateDealsAndPayNew", func(req *wafv20180125.GenerateDealsAndPayNewRequest) (*wafv20180125.GenerateDealsAndPayNewResponse, error) {
-		if captured != nil {
-			*captured = req
-		}
-		resp := wafv20180125.NewGenerateDealsAndPayNewResponse()
-		resp.Response = &wafv20180125.GenerateDealsAndPayNewResponseParams{
-			Status:     ptrInt64WCI(1),
-			InstanceId: ptrStringWCI("waf_2kxtlbky11b4wcrb"),
-		}
-		return resp, nil
-	})
+	return func() {
+		http.DefaultTransport = oldTransport
+	}
+}
 
-	patches.ApplyMethodFunc(wafClient, "DescribeInstances", func(req *wafv20180125.DescribeInstancesRequest) (*wafv20180125.DescribeInstancesResponse, error) {
-		resp := wafv20180125.NewDescribeInstancesResponse()
-		resp.Response = &wafv20180125.DescribeInstancesResponseParams{
-			Total: ptrUint64WCI(1),
-			Instances: []*wafv20180125.InstanceInfo{
-				{
-					InstanceId:   ptrStringWCI("waf_2kxtlbky11b4wcrb"),
-					InstanceName: ptrStringWCI("tf-example-clb-waf"),
-					Edition:      ptrStringWCI("clb-waf"),
-				},
-			},
-		}
-		return resp, nil
-	})
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
 }
 
 // TestWafClbInstanceLabelTypesEnums verifies the CLB billing detail label
@@ -153,12 +171,10 @@ func TestWafClbInstanceLabelTypesEnums(t *testing.T) {
 // TestWafClbInstanceCreateLabelTypes verifies the mainland label type is sent
 // to the billing API.
 func TestWafClbInstanceCreateLabelTypes(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
-
 	meta := newMockMetaWafClbInstance("ap-guangzhou")
-	var captured *wafv20180125.GenerateDealsAndPayNewRequest
-	patchWafClbInstanceSdk(patches, meta, &captured)
+	var captured *wafv20180125.GenerateDealsAndPayNewRequestParams
+	restore := patchWafClbInstanceSdk(t, &captured)
+	defer restore()
 
 	res := waf.ResourceTencentCloudWafClbInstance()
 	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
@@ -168,8 +184,12 @@ func TestWafClbInstanceCreateLabelTypes(t *testing.T) {
 
 	assert.NoError(t, res.Create(d, meta))
 	assert.Equal(t, "waf_2kxtlbky11b4wcrb", d.Id())
-	assert.NotNil(t, captured)
-	assert.Len(t, captured.Goods, 1)
+	if !assert.NotNil(t, captured) {
+		return
+	}
+	if !assert.Len(t, captured.Goods, 1) {
+		return
+	}
 
 	detail := captured.Goods[0].GoodsDetail
 	assert.Equal(t, []string{"sv_wsm_waf_package_premium_clb"}, helper.PStrings(detail.LabelTypes))
@@ -179,12 +199,10 @@ func TestWafClbInstanceCreateLabelTypes(t *testing.T) {
 // TestWafClbInstanceCreateLabelTypesIntl verifies the non-mainland label type
 // is sent to the billing API.
 func TestWafClbInstanceCreateLabelTypesIntl(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
-
 	meta := newMockMetaWafClbInstance("ap-seoul")
-	var captured *wafv20180125.GenerateDealsAndPayNewRequest
-	patchWafClbInstanceSdk(patches, meta, &captured)
+	var captured *wafv20180125.GenerateDealsAndPayNewRequestParams
+	restore := patchWafClbInstanceSdk(t, &captured)
+	defer restore()
 
 	res := waf.ResourceTencentCloudWafClbInstance()
 	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
@@ -193,7 +211,12 @@ func TestWafClbInstanceCreateLabelTypesIntl(t *testing.T) {
 	})
 
 	assert.NoError(t, res.Create(d, meta))
-	assert.NotNil(t, captured)
+	if !assert.NotNil(t, captured) {
+		return
+	}
+	if !assert.Len(t, captured.Goods, 1) {
+		return
+	}
 	detail := captured.Goods[0].GoodsDetail
 	assert.Equal(t, []string{"sv_wsm_waf_package_enterprise_clb_intl"}, helper.PStrings(detail.LabelTypes))
 	assert.Equal(t, []int64{1}, pInt64sWCI(detail.LabelCounts))
