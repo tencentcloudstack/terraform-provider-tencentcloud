@@ -799,6 +799,205 @@ func TestAlbListenerUpdateAttributes(t *testing.T) {
 	}
 }
 
+// TestAlbListenerUpdateSendsOnlyChangedAttributes verifies D003: an omitted
+// Optional+Computed attribute restored to its prior state value by ModifyPlan
+// is not echoed back on update. Only the attributes whose plan differs from
+// state are sent, so protocol-incompatible fields such as CaEnabled on an HTTP
+// listener never reach ModifyListenerAttributes.
+func TestAlbListenerUpdateSendsOnlyChangedAttributes(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbListenerTestContext(t)
+	albClient := patchAlbListenerSdkClient(patches, ctx.client)
+
+	var captured *albv20251030.ModifyListenerAttributesRequest
+	patches.ApplyMethodFunc(albClient, "ModifyListenerAttributesWithContext", func(_ context.Context, req *albv20251030.ModifyListenerAttributesRequest) (*albv20251030.ModifyListenerAttributesResponse, error) {
+		captured = req
+
+		return &albv20251030.ModifyListenerAttributesResponse{Response: &albv20251030.ModifyListenerAttributesResponseParams{
+			RequestId: albListenerStr(albListenerTestRequest),
+		}}, nil
+	})
+
+	stubAlbListenerAsyncJob(patches, albClient, "Succeeded")
+	stubAlbListenerDetail(patches, albClient, albListenerTestDetail())
+
+	knownXff := func() types.Object {
+		return types.ObjectValueMust(albListenerTestXForwardedForConfigAttrTypes(), map[string]attr.Value{
+			"x_forwarded_for_alb_id_enabled":          types.BoolValue(false),
+			"x_forwarded_for_client_src_port_enabled": types.BoolValue(false),
+			"x_forwarded_for_host_enabled":            types.BoolValue(false),
+			"x_forwarded_for_mode":                    types.StringValue(albListenerTestXffMode),
+			"x_forwarded_for_port_enabled":            types.BoolValue(false),
+			"x_forwarded_for_proto_enabled":           types.BoolValue(false),
+			"x_tencent_client_idn_enabled":            types.BoolValue(false),
+			"x_tencent_client_sdn_enabled":            types.BoolValue(false),
+			"x_tencent_client_serial_enabled":         types.BoolValue(false),
+			"x_tencent_client_verify_enabled":         types.BoolValue(false),
+		})
+	}
+
+	stateModel := albListenerTestModel()
+	stateModel.CaCertificateIds = types.ListNull(types.StringType)
+	stateModel.CaEnabled = types.BoolValue(false)
+	stateModel.GzipEnabled = types.BoolValue(true)
+	stateModel.Http2Enabled = types.BoolValue(false)
+	stateModel.IdleTimeout = types.Int64Value(15)
+	stateModel.RequestTimeout = types.Int64Value(60)
+	stateModel.SecurityPolicyId = types.StringNull()
+	stateModel.XForwardedForConfig = knownXff()
+
+	plannedModel := stateModel
+	plannedModel.ListenerName = types.StringValue(albListenerTestRenamedName)
+	plannedModel.IdleTimeout = types.Int64Value(30)
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, stateModel),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("ModifyListenerAttributes request is nil")
+	}
+	if captured.ListenerName == nil || *captured.ListenerName != albListenerTestRenamedName {
+		t.Errorf("update request listener_name = %v, want the changed %q", captured.ListenerName, albListenerTestRenamedName)
+	}
+	if captured.IdleTimeout == nil || *captured.IdleTimeout != 30 {
+		t.Errorf("update request idle_timeout = %v, want the changed 30", captured.IdleTimeout)
+	}
+	if len(captured.DefaultActions) == 0 {
+		t.Error("update request default_actions must always be sent")
+	}
+	if captured.CaEnabled != nil {
+		t.Errorf("update request ca_enabled = %v, want nil for an unchanged prior value", *captured.CaEnabled)
+	}
+	if captured.Http2Enabled != nil {
+		t.Errorf("update request http2_enabled = %v, want nil for an unchanged prior value", *captured.Http2Enabled)
+	}
+	if captured.GzipEnabled != nil {
+		t.Errorf("update request gzip_enabled = %v, want nil for an unchanged prior value", *captured.GzipEnabled)
+	}
+	if captured.SecurityPolicyId != nil {
+		t.Errorf("update request security_policy_id = %v, want nil for an unchanged null", *captured.SecurityPolicyId)
+	}
+	if captured.CaCertificateIds != nil {
+		t.Errorf("update request ca_certificate_ids = %v, want nil for an unchanged null", captured.CaCertificateIds)
+	}
+	if captured.CertificateIds != nil {
+		t.Errorf("update request certificate_ids = %v, want nil for an unchanged prior value", captured.CertificateIds)
+	}
+	if captured.RequestTimeout != nil {
+		t.Errorf("update request request_timeout = %v, want nil for an unchanged prior value", *captured.RequestTimeout)
+	}
+	if captured.XForwardedForConfig != nil {
+		t.Errorf("update request x_forwarded_for_config = %v, want nil for an unchanged prior value", captured.XForwardedForConfig)
+	}
+}
+
+// TestAlbListenerUpdateSendsChangedOptionalAttributes verifies that genuinely
+// changed Optional+Computed attributes are still sent on update, including
+// boolean, string and nested object fields.
+func TestAlbListenerUpdateSendsChangedOptionalAttributes(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbListenerTestContext(t)
+	albClient := patchAlbListenerSdkClient(patches, ctx.client)
+
+	var captured *albv20251030.ModifyListenerAttributesRequest
+	patches.ApplyMethodFunc(albClient, "ModifyListenerAttributesWithContext", func(_ context.Context, req *albv20251030.ModifyListenerAttributesRequest) (*albv20251030.ModifyListenerAttributesResponse, error) {
+		captured = req
+
+		return &albv20251030.ModifyListenerAttributesResponse{Response: &albv20251030.ModifyListenerAttributesResponseParams{
+			RequestId: albListenerStr(albListenerTestRequest),
+		}}, nil
+	})
+
+	stubAlbListenerAsyncJob(patches, albClient, "Succeeded")
+	stubAlbListenerDetail(patches, albClient, albListenerTestDetail())
+
+	stateXff := types.ObjectValueMust(albListenerTestXForwardedForConfigAttrTypes(), map[string]attr.Value{
+		"x_forwarded_for_alb_id_enabled":          types.BoolValue(false),
+		"x_forwarded_for_client_src_port_enabled": types.BoolValue(false),
+		"x_forwarded_for_host_enabled":            types.BoolValue(false),
+		"x_forwarded_for_mode":                    types.StringValue(albListenerTestXffMode),
+		"x_forwarded_for_port_enabled":            types.BoolValue(false),
+		"x_forwarded_for_proto_enabled":           types.BoolValue(false),
+		"x_tencent_client_idn_enabled":            types.BoolValue(false),
+		"x_tencent_client_sdn_enabled":            types.BoolValue(false),
+		"x_tencent_client_serial_enabled":         types.BoolValue(false),
+		"x_tencent_client_verify_enabled":         types.BoolValue(false),
+	})
+	planXff := types.ObjectValueMust(albListenerTestXForwardedForConfigAttrTypes(), map[string]attr.Value{
+		"x_forwarded_for_alb_id_enabled":          types.BoolValue(false),
+		"x_forwarded_for_client_src_port_enabled": types.BoolValue(false),
+		"x_forwarded_for_host_enabled":            types.BoolValue(false),
+		"x_forwarded_for_mode":                    types.StringValue("passthrough"),
+		"x_forwarded_for_port_enabled":            types.BoolValue(false),
+		"x_forwarded_for_proto_enabled":           types.BoolValue(false),
+		"x_tencent_client_idn_enabled":            types.BoolValue(false),
+		"x_tencent_client_sdn_enabled":            types.BoolValue(false),
+		"x_tencent_client_serial_enabled":         types.BoolValue(false),
+		"x_tencent_client_verify_enabled":         types.BoolValue(false),
+	})
+
+	stateModel := albListenerTestModel()
+	stateModel.CaEnabled = types.BoolValue(false)
+	stateModel.Http2Enabled = types.BoolValue(false)
+	stateModel.ListenerName = types.StringValue(albListenerTestName)
+	stateModel.SecurityPolicyId = types.StringNull()
+	stateModel.XForwardedForConfig = stateXff
+
+	plannedModel := stateModel
+	plannedModel.CaEnabled = types.BoolValue(true)
+	plannedModel.Http2Enabled = types.BoolValue(true)
+	plannedModel.SecurityPolicyId = types.StringValue("tls-abcdefgh")
+	plannedModel.XForwardedForConfig = planXff
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, stateModel),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("ModifyListenerAttributes request is nil")
+	}
+	if captured.CaEnabled == nil || !*captured.CaEnabled {
+		t.Errorf("update request ca_enabled = %v, want the changed true", captured.CaEnabled)
+	}
+	if captured.Http2Enabled == nil || !*captured.Http2Enabled {
+		t.Errorf("update request http2_enabled = %v, want the changed true", captured.Http2Enabled)
+	}
+	if captured.SecurityPolicyId == nil || *captured.SecurityPolicyId != "tls-abcdefgh" {
+		t.Errorf("update request security_policy_id = %v, want the changed tls-abcdefgh", captured.SecurityPolicyId)
+	}
+	if captured.XForwardedForConfig == nil || captured.XForwardedForConfig.XForwardedForMode == nil || *captured.XForwardedForConfig.XForwardedForMode != "passthrough" {
+		t.Errorf("update request x_forwarded_for_config mode = %v, want the changed passthrough", captured.XForwardedForConfig)
+	}
+	if captured.ListenerName != nil {
+		t.Errorf("update request listener_name = %v, want nil for an unchanged prior value", *captured.ListenerName)
+	}
+	if captured.IdleTimeout != nil {
+		t.Errorf("update request idle_timeout = %v, want nil for an unchanged prior value", *captured.IdleTimeout)
+	}
+	if captured.RequestTimeout != nil {
+		t.Errorf("update request request_timeout = %v, want nil for an unchanged prior value", *captured.RequestTimeout)
+	}
+}
+
 // TestAlbListenerUpdateTimeoutsOnly verifies that a plan differing from the
 // state in the `timeouts` block alone calls no write API.
 func TestAlbListenerUpdateTimeoutsOnly(t *testing.T) {

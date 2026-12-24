@@ -704,17 +704,22 @@ func (r *AlbListenerResource) Update(ctx context.Context, req resource.UpdateReq
 
 	service := NewAlbService(r.Client())
 
+	caCertificateIdsChanged := !plan.CaCertificateIds.IsUnknown() && !plan.CaCertificateIds.Equal(state.CaCertificateIds)
+	caEnabledChanged := !plan.CaEnabled.IsUnknown() && !plan.CaEnabled.Equal(state.CaEnabled)
+	certificateIdsChanged := !plan.CertificateIds.IsUnknown() && !plan.CertificateIds.Equal(state.CertificateIds)
+	gzipEnabledChanged := !plan.GzipEnabled.IsUnknown() && !plan.GzipEnabled.Equal(state.GzipEnabled)
+	http2EnabledChanged := !plan.Http2Enabled.IsUnknown() && !plan.Http2Enabled.Equal(state.Http2Enabled)
+	idleTimeoutChanged := !plan.IdleTimeout.IsUnknown() && !plan.IdleTimeout.Equal(state.IdleTimeout)
+	listenerNameChanged := !plan.ListenerName.IsUnknown() && !plan.ListenerName.Equal(state.ListenerName)
+	requestTimeoutChanged := !plan.RequestTimeout.IsUnknown() && !plan.RequestTimeout.Equal(state.RequestTimeout)
+	securityPolicyIdChanged := !plan.SecurityPolicyId.IsUnknown() && !plan.SecurityPolicyId.Equal(state.SecurityPolicyId)
+	xForwardedForConfigChanged := !plan.XForwardedForConfig.IsUnknown() && !plan.XForwardedForConfig.Equal(state.XForwardedForConfig)
+
 	attributesChanged := !plan.DefaultActions.Equal(state.DefaultActions) ||
-		(!plan.CaCertificateIds.IsUnknown() && !plan.CaCertificateIds.Equal(state.CaCertificateIds)) ||
-		(!plan.CaEnabled.IsUnknown() && !plan.CaEnabled.Equal(state.CaEnabled)) ||
-		(!plan.CertificateIds.IsUnknown() && !plan.CertificateIds.Equal(state.CertificateIds)) ||
-		(!plan.GzipEnabled.IsUnknown() && !plan.GzipEnabled.Equal(state.GzipEnabled)) ||
-		(!plan.Http2Enabled.IsUnknown() && !plan.Http2Enabled.Equal(state.Http2Enabled)) ||
-		(!plan.IdleTimeout.IsUnknown() && !plan.IdleTimeout.Equal(state.IdleTimeout)) ||
-		(!plan.ListenerName.IsUnknown() && !plan.ListenerName.Equal(state.ListenerName)) ||
-		(!plan.RequestTimeout.IsUnknown() && !plan.RequestTimeout.Equal(state.RequestTimeout)) ||
-		(!plan.SecurityPolicyId.IsUnknown() && !plan.SecurityPolicyId.Equal(state.SecurityPolicyId)) ||
-		(!plan.XForwardedForConfig.IsUnknown() && !plan.XForwardedForConfig.Equal(state.XForwardedForConfig))
+		caCertificateIdsChanged || caEnabledChanged || certificateIdsChanged ||
+		gzipEnabledChanged || http2EnabledChanged || idleTimeoutChanged ||
+		listenerNameChanged || requestTimeoutChanged || securityPolicyIdChanged ||
+		xForwardedForConfigChanged
 	if attributesChanged {
 		timeout, timeoutDiags := plan.Timeouts.Update(ctx, defaultAlbListenerAsyncTimeout)
 		resp.Diagnostics.Append(timeoutDiags...)
@@ -730,16 +735,40 @@ func (r *AlbListenerResource) Update(ctx context.Context, req resource.UpdateReq
 			return
 		}
 
-		modifyListenerAttributesRequest.CaCertificateIds = fwHelper.PointersFromList[string](ctx, plan.CaCertificateIds, &resp.Diagnostics)
-		modifyListenerAttributesRequest.CertificateIds = fwHelper.PointersFromList[string](ctx, plan.CertificateIds, &resp.Diagnostics)
-		modifyListenerAttributesRequest.CaEnabled = fwHelper.BoolPointerFromValue(plan.CaEnabled)
-		modifyListenerAttributesRequest.GzipEnabled = fwHelper.BoolPointerFromValue(plan.GzipEnabled)
-		modifyListenerAttributesRequest.Http2Enabled = fwHelper.BoolPointerFromValue(plan.Http2Enabled)
-		modifyListenerAttributesRequest.IdleTimeout = fwHelper.Uint64PointerFromValue(plan.IdleTimeout)
-		modifyListenerAttributesRequest.ListenerName = fwHelper.StringPointerFromValue(plan.ListenerName)
-		modifyListenerAttributesRequest.RequestTimeout = fwHelper.Uint64PointerFromValue(plan.RequestTimeout)
-		modifyListenerAttributesRequest.SecurityPolicyId = fwHelper.StringPointerFromValue(plan.SecurityPolicyId)
-		modifyListenerAttributesRequest.XForwardedForConfig = expandAlbListenerXForwardedForConfig(ctx, plan.XForwardedForConfig, &resp.Diagnostics)
+		// Only send the attributes that actually changed: an explicitly omitted
+		// Optional+Computed attribute keeps its prior state value in the plan
+		// (see ModifyPlan), and echoing it back unconditionally makes the API
+		// reject protocol-incompatible fields (for example CaEnabled on HTTP).
+		if caCertificateIdsChanged {
+			modifyListenerAttributesRequest.CaCertificateIds = fwHelper.PointersFromList[string](ctx, plan.CaCertificateIds, &resp.Diagnostics)
+		}
+		if certificateIdsChanged {
+			modifyListenerAttributesRequest.CertificateIds = fwHelper.PointersFromList[string](ctx, plan.CertificateIds, &resp.Diagnostics)
+		}
+		if caEnabledChanged {
+			modifyListenerAttributesRequest.CaEnabled = fwHelper.BoolPointerFromValue(plan.CaEnabled)
+		}
+		if gzipEnabledChanged {
+			modifyListenerAttributesRequest.GzipEnabled = fwHelper.BoolPointerFromValue(plan.GzipEnabled)
+		}
+		if http2EnabledChanged {
+			modifyListenerAttributesRequest.Http2Enabled = fwHelper.BoolPointerFromValue(plan.Http2Enabled)
+		}
+		if idleTimeoutChanged {
+			modifyListenerAttributesRequest.IdleTimeout = fwHelper.Uint64PointerFromValue(plan.IdleTimeout)
+		}
+		if listenerNameChanged {
+			modifyListenerAttributesRequest.ListenerName = fwHelper.StringPointerFromValue(plan.ListenerName)
+		}
+		if requestTimeoutChanged {
+			modifyListenerAttributesRequest.RequestTimeout = fwHelper.Uint64PointerFromValue(plan.RequestTimeout)
+		}
+		if securityPolicyIdChanged {
+			modifyListenerAttributesRequest.SecurityPolicyId = fwHelper.StringPointerFromValue(plan.SecurityPolicyId)
+		}
+		if xForwardedForConfigChanged {
+			modifyListenerAttributesRequest.XForwardedForConfig = expandAlbListenerXForwardedForConfig(ctx, plan.XForwardedForConfig, &resp.Diagnostics)
+		}
 		if resp.Diagnostics.HasError() {
 			return
 		}
