@@ -71,6 +71,7 @@ tencentcloud_alb_system_security_policies
 Resource
 tencentcloud_alb_listener
 tencentcloud_alb_load_balancer
+tencentcloud_alb_listener_additional_certificate_attachment
 tencentcloud_alb_target_group
 tencentcloud_alb_target_group_target
 
