@@ -39,6 +39,7 @@ import (
 	cam "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cam/v20190116"
 	cat "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cat/v20180409"
 	cbs "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cbs/v20170312"
+	cbsv20170312 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cbs/v20170312"
 	cdb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdb/v20170320"
 	cdc "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdc/v20201214"
 	cdn "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdn/v20180606"
@@ -163,6 +164,7 @@ type TencentCloudClient struct {
 	asConn                *as.Client
 	vpcConn               *vpc.Client
 	cbsConn               *cbs.Client
+	cbsv20170312Conn      *cbsv20170312.Client
 	cvmv20170312Conn      *cvmv20170312.Client
 	cvmIntlConn           *cvmintl.Client
 	clbConn               *clb.Client
@@ -631,6 +633,18 @@ func (me *TencentCloudClient) UseCbsClient(iacExtInfo ...IacExtInfo) *cbs.Client
 	me.cbsConn.WithHttpTransport(&logRoundTripper)
 
 	return me.cbsConn
+}
+
+// UseCbsV20170312Client returns cbs client for service
+func (me *TencentCloudClient) UseCbsV20170312Client() *cbsv20170312.Client {
+	if me.cbsv20170312Conn != nil {
+		return me.cbsv20170312Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.cbsv20170312Conn, _ = cbsv20170312.NewClient(me.Credential, me.Region, cpf)
+	me.cbsv20170312Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.cbsv20170312Conn
 }
 
 // UseDcClient returns dc client for service
