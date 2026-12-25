@@ -198,3 +198,72 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 
 	return
 }
+
+// DescribeOrganizationAutoShareConfig queries the account-level organization
+// automatic sharing configuration. The cloud holds exactly one copy of this
+// configuration and reports the saved values (defaults when nothing has been
+// saved yet), so there is no not-found state to translate into a sentinel: the
+// response itself carries the configuration.
+func (me *CsipService) DescribeOrganizationAutoShareConfig(ctx context.Context, request *csip.DescribeOrganizationAutoShareConfigRequest) (
+	params *csip.DescribeOrganizationAutoShareConfigResponseParams, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *csip.DescribeOrganizationAutoShareConfigResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().DescribeOrganizationAutoShareConfig(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeOrganizationAutoShareConfig returned an empty response"))
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	params = response.Response
+	return
+}
+
+// ModifyOrganizationAutoShareConfig writes the account-level organization
+// automatic sharing configuration (the API is synchronous).
+func (me *CsipService) ModifyOrganizationAutoShareConfig(ctx context.Context, request *csip.ModifyOrganizationAutoShareConfigRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyOrganizationAutoShareConfig(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("ModifyOrganizationAutoShareConfig returned an empty response"))
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	return
+}
