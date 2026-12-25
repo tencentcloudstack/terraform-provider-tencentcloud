@@ -3,6 +3,7 @@ package alb_test
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"testing"
 
 	"github.com/agiledragon/gomonkey/v2"
@@ -37,7 +38,7 @@ const (
 	albRuleTestRuleName        = "tf-example-rule"
 	albRuleTestRequestId       = "req-12345"
 	albRuleTestTargetGroupId   = "lbtg-12345"
-	albRuleTestActionType      = "Forward"
+	albRuleTestActionType      = "TargetGroup"
 	albRuleTestActionOrder     = 1
 	albRuleTestWeight          = 10
 	albRuleTestTagKey          = "team"
@@ -500,6 +501,9 @@ func TestAlbRuleCreateSuccess(t *testing.T) {
 	}
 	if captured.ListenerId == nil || *captured.ListenerId != albRuleTestListenerId {
 		t.Errorf("create request listener_id = %v, want %q", captured.ListenerId, albRuleTestListenerId)
+	}
+	if captured.ClientToken == nil || *captured.ClientToken == "" {
+		t.Error("create request client_token should be generated internally")
 	}
 	if len(captured.Rules) != 1 {
 		t.Fatalf("create request rules = %v, want exactly one rule", captured.Rules)
@@ -1247,6 +1251,137 @@ func TestAlbRuleModifyPlanClearsRemovedTags(t *testing.T) {
 	if modifyResp.RequiresReplace.Contains(path.Root("tags")) {
 		t.Errorf("RequiresReplace = %v, want none when the prior tags are already empty", modifyResp.RequiresReplace)
 	}
+}
+
+// TestAlbRuleModifyPlanImportTagsNoReplace verifies the import fix: an
+// imported rule whose tags were read back from the cloud must NOT be replaced
+// when the configuration never configured `tags`. The import marker carried in
+// private state exempts the omitted tags from the remove-tags replacement, and
+// the prior tags stay in the plan.
+func TestAlbRuleModifyPlanImportTagsNoReplace(t *testing.T) {
+	ctx := newAlbRuleTestContext(t)
+
+	state := albRuleTestModel()
+	state.Tags = albRuleTestTags()
+
+	config := albRuleTestModel()
+	config.Tags = types.SetNull(types.ObjectType{AttrTypes: albRuleTestTagAttrTypes()})
+
+	plan := albRuleTestModel()
+	plan.Tags = albRuleTestTags()
+
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	modifyReq := resource.ModifyPlanRequest{
+		Config: ctx.config(t, config),
+		Plan:   ctx.plan(t, plan),
+		State:  ctx.state(t, state),
+	}
+	albRuleTestSetPrivateData(t, &modifyReq, "Private", map[string][]byte{"imported_without_config": []byte("true")})
+
+	modifyResp := &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctx.plan(t, plan)
+	albRuleTestSetPrivateData(t, &modifyResp, "Private", map[string][]byte{"imported_without_config": []byte("true")})
+	modifier.ModifyPlan(context.Background(), modifyReq, modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svalb.AlbRuleResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back the modified plan: %v", diags.Errors())
+	}
+
+	if modifyResp.RequiresReplace.Contains(path.Root("tags")) {
+		t.Errorf("RequiresReplace = %v, want no tags replacement for an imported rule without configured tags", modifyResp.RequiresReplace)
+	}
+	if !got.Tags.Equal(state.Tags) {
+		t.Errorf("tags = %v, want the prior state tags %v kept in the plan", got.Tags, state.Tags)
+	}
+
+	// Once the configuration writes tags, the marker is cleared and a later
+	// removal triggers replacement.
+	withTags := config
+	withTags.Tags = albRuleTestTags()
+	clearReq := resource.ModifyPlanRequest{
+		Config: ctx.config(t, withTags),
+		Plan:   ctx.plan(t, plan),
+		State:  ctx.state(t, state),
+	}
+	albRuleTestSetPrivateData(t, &clearReq, "Private", map[string][]byte{"imported_without_config": []byte("true")})
+	clearResp := &resource.ModifyPlanResponse{}
+	clearResp.Plan = ctx.plan(t, plan)
+	albRuleTestSetPrivateData(t, &clearResp, "Private", map[string][]byte{"imported_without_config": []byte("true")})
+	modifier.ModifyPlan(context.Background(), clearReq, clearResp)
+	if clearResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", clearResp.Diagnostics.Errors())
+	}
+	if marker := albRuleTestPrivateDataValue(t, clearResp, "Private", "imported_without_config"); marker != nil {
+		t.Errorf("import marker = %q, want cleared once the configuration writes tags", marker)
+	}
+}
+
+// albRuleTestSetPrivateData fills a request/response Private field with an
+// initialized ProviderData populated with the given keys. The concrete type
+// lives in a terraform-plugin-framework internal package, so it is built via
+// reflection without naming the type.
+func albRuleTestSetPrivateData(t *testing.T, target any, field string, keys map[string][]byte) {
+	t.Helper()
+
+	targetValue := reflect.ValueOf(target)
+	if targetValue.Kind() != reflect.Ptr || targetValue.Elem().Kind() != reflect.Struct {
+		t.Fatalf("target must be a pointer to a struct")
+	}
+
+	fieldValue := targetValue.Elem().FieldByName(field)
+	if !fieldValue.IsValid() || !fieldValue.CanSet() {
+		t.Fatalf("field %s is not settable", field)
+	}
+
+	privateData := reflect.New(fieldValue.Type().Elem())
+	setKey := privateData.MethodByName("SetKey")
+	for k, v := range keys {
+		out := setKey.Call([]reflect.Value{
+			reflect.ValueOf(context.Background()),
+			reflect.ValueOf(k),
+			reflect.ValueOf(v),
+		})
+		if len(out) > 0 && !out[len(out)-1].IsNil() && out[len(out)-1].Len() > 0 {
+			t.Fatalf("SetKey(%q) returned diagnostics", k)
+		}
+	}
+
+	fieldValue.Set(privateData)
+}
+
+// albRuleTestPrivateDataValue reads a key out of the Private field of a
+// resource response.
+func albRuleTestPrivateDataValue(t *testing.T, target any, field, key string) []byte {
+	t.Helper()
+
+	fieldValue := reflect.ValueOf(target).Elem().FieldByName(field)
+	if !fieldValue.IsValid() || fieldValue.IsNil() {
+		return nil
+	}
+
+	out := fieldValue.MethodByName("GetKey").Call([]reflect.Value{
+		reflect.ValueOf(context.Background()),
+		reflect.ValueOf(key),
+	})
+	if len(out) != 2 {
+		t.Fatalf("GetKey returned %d values, want 2", len(out))
+	}
+	if !out[1].IsNil() && out[1].Len() > 0 {
+		t.Fatalf("GetKey(%q) returned diagnostics", key)
+	}
+	if out[0].IsNil() {
+		return nil
+	}
+
+	return out[0].Bytes()
 }
 
 // TestAlbRuleImportState verifies `terraform import` accepts the composite id

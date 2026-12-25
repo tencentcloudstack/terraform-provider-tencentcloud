@@ -35,6 +35,12 @@ var (
 // through the `timeouts` block, e.g. `timeouts { create = "15m" }`.
 const defaultAlbRuleAsyncTimeout = 15 * time.Minute
 
+// albRuleImportedPrivateKey marks a resource whose state was seeded by
+// `terraform import`. The cloud tags read during the post-import refresh are
+// not managed by the configuration yet, so ModifyPlan must not treat the
+// omitted `tags` block as a removed configuration and force replacement.
+const albRuleImportedPrivateKey = "imported_without_config"
+
 // NewAlbRuleResource is the factory referenced by
 // tencentcloud/framework/registry.go to register this resource.
 func NewAlbRuleResource() resource.Resource {
@@ -592,18 +598,61 @@ func (r *AlbRuleResource) ModifyPlan(ctx context.Context, req resource.ModifyPla
 		return
 	}
 
+	// The private-state marker set by ImportState tells apart an imported rule
+	// whose configuration never managed tags (tags only exist in state from
+	// the cloud) from a rule where the user configured tags and then removed
+	// them (which must still replace, see D002). Once the configuration writes
+	// tags, the marker is cleared so a later removal triggers replacement.
+	importedWithoutConfig := false
+	if req.Private != nil {
+		marker, markerDiags := req.Private.GetKey(ctx, albRuleImportedPrivateKey)
+		resp.Diagnostics.Append(markerDiags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		importedWithoutConfig = string(marker) == "true"
+	}
+
+	if !config.Tags.IsNull() && req.Private != nil && resp.Private != nil {
+		resp.Diagnostics.Append(resp.Private.SetKey(ctx, albRuleImportedPrivateKey, nil)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+	}
+
 	// Removing the tags configuration: RequiresReplaceIfConfigured ignores a
 	// null config and UseStateForUnknown keeps the prior tags in the plan,
 	// so without this block an omitted `tags` would be a no-op that silently
 	// keeps the old cloud tags. Clear the planned set and require replacement
 	// so the removed configuration reaches the cloud as a fresh tag-less
-	// rule.
-	if config.Tags.IsNull() && !state.Tags.IsNull() && !state.Tags.IsUnknown() && len(state.Tags.Elements()) > 0 {
+	// rule. An imported rule whose tags were never configured keeps the prior
+	// tags in the plan instead of replacing the live rule.
+	if albRuleTagsRemovalShouldReplace(config.Tags, state.Tags, importedWithoutConfig) {
 		plan.Tags = types.SetNull(types.ObjectType{AttrTypes: albRuleTagAttrTypes()})
 		resp.RequiresReplace.Append(path.Root("tags"))
+	} else if importedWithoutConfig && config.Tags.IsNull() &&
+		!state.Tags.IsNull() && !state.Tags.IsUnknown() && len(state.Tags.Elements()) > 0 {
+		plan.Tags = state.Tags
 	}
 
 	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+}
+
+// albRuleTagsRemovalShouldReplace reports whether a null `tags` configuration
+// over a non-empty prior state must clear the planned tags and replace the
+// rule. An imported rule that never had tags configured (importedWithoutConfig)
+// is exempt: the prior tags came from the cloud and are not a removed config.
+func albRuleTagsRemovalShouldReplace(configTags, stateTags types.Set, importedWithoutConfig bool) bool {
+	if !configTags.IsNull() {
+		return false
+	}
+
+	if stateTags.IsNull() || stateTags.IsUnknown() || len(stateTags.Elements()) == 0 {
+		return false
+	}
+
+	return !importedWithoutConfig
 }
 
 // Create handles `terraform apply` for new resources.
@@ -631,6 +680,11 @@ func (r *AlbRuleResource) Create(ctx context.Context, req resource.CreateRequest
 	if resp.Diagnostics.HasError() {
 		return
 	}
+
+	// The idempotency token is generated internally: it is fixed once per
+	// apply, so a retried CreateRules call inside the retry loop cannot create
+	// the same rule twice.
+	createRulesRequest.ClientToken = fwHelper.String(fwHelper.BuildUUID())
 
 	service := NewAlbService(r.Client())
 
@@ -924,6 +978,12 @@ func (r *AlbRuleResource) ImportState(ctx context.Context, req resource.ImportSt
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("load_balancer_id"), parts[0])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("listener_id"), parts[1])...)
+
+	// Mark the freshly imported state so the first plan does not mistake the
+	// cloud tags read back into state for a tags block removed from config.
+	if resp.Private != nil {
+		resp.Diagnostics.Append(resp.Private.SetKey(ctx, albRuleImportedPrivateKey, []byte("true"))...)
+	}
 }
 
 // albRuleParseId splits the composite state id into the load balancer id,

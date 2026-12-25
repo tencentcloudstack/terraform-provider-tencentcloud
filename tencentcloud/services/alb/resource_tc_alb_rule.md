@@ -9,7 +9,7 @@ resource "tencentcloud_alb_rule" "example" {
   actions = [
     {
       order = 1
-      type  = "Forward"
+      type  = "TargetGroup"
       target_group_config = {
         target_groups = [
           {
