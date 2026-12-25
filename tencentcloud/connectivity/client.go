@@ -2025,6 +2025,19 @@ func (me *TencentCloudClient) UseCsipClient() *csip.Client {
 	return me.csipConn
 }
 
+// UseCsipV20221121Client returns csip client for service with version 20221121
+func (me *TencentCloudClient) UseCsipV20221121Client() *csip.Client {
+	if me.csipConn != nil {
+		return me.csipConn
+	}
+
+	cpf := me.NewClientProfile(300)
+	me.csipConn, _ = csip.NewClient(me.Credential, me.Region, cpf)
+	me.csipConn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.csipConn
+}
+
 // UseRegionClient returns region client for service
 func (me *TencentCloudClient) UseRegionClient() *region.Client {
 	if me.regionConn != nil {
