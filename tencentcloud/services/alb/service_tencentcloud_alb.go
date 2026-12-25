@@ -1419,6 +1419,10 @@ func (me *AlbService) DescribeAsyncJobs(ctx context.Context, request *albv202510
 	return jobs, nil
 }
 
+// DescribeZones queries the availability zones available to application load
+// balancers. The describe API takes no request parameters and returns the
+// full list in a single call (no pagination fields), so the retry closure
+// above is not wrapped in a loop.
 func (me *AlbService) DescribeZones(ctx context.Context, request *albv20251030.DescribeZonesRequest) (zones []*albv20251030.Zone, errRet error) {
 	logId := tccommon.GetLogId(ctx)
 
@@ -1453,6 +1457,96 @@ func (me *AlbService) DescribeZones(ctx context.Context, request *albv20251030.D
 		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
 
 	zones = response.Response.Zones
+	return
+}
+
+// AssociateBandwidthPackageWithLoadBalancer binds a bandwidth package to a
+// load balancer. The API is asynchronous and answers with an empty response
+// body: the job is tracked by the request id of this call, so the request id
+// is returned for the async wait.
+func (me *AlbService) AssociateBandwidthPackageWithLoadBalancer(ctx context.Context, request *albv20251030.AssociateBandwidthPackageWithLoadBalancerRequest) (requestId string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.AssociateBandwidthPackageWithLoadBalancerResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().AssociateBandwidthPackageWithLoadBalancerWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("AssociateBandwidthPackageWithLoadBalancer returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response.Response.RequestId == nil || *response.Response.RequestId == "" {
+		errRet = fmt.Errorf("AssociateBandwidthPackageWithLoadBalancer returned an empty request id")
+		return
+	}
+
+	requestId = *response.Response.RequestId
+	return
+}
+
+// DisassociateBandwidthPackageFromLoadBalancer unbinds a bandwidth package
+// from a load balancer. The API is asynchronous and answers with an empty
+// response body: the job is tracked by the request id of this call, so the
+// request id is returned for the async wait.
+func (me *AlbService) DisassociateBandwidthPackageFromLoadBalancer(ctx context.Context, request *albv20251030.DisassociateBandwidthPackageFromLoadBalancerRequest) (requestId string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.DisassociateBandwidthPackageFromLoadBalancerResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().DisassociateBandwidthPackageFromLoadBalancerWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DisassociateBandwidthPackageFromLoadBalancer returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response.Response.RequestId == nil || *response.Response.RequestId == "" {
+		errRet = fmt.Errorf("DisassociateBandwidthPackageFromLoadBalancer returned an empty request id")
+		return
+	}
+
+	requestId = *response.Response.RequestId
 	return
 }
 
