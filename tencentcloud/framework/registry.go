@@ -143,6 +143,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_tione_logs":                                               tione.NewTioneLogsDataSource,
 	"tencentcloud_tione_billing_resource_groups":                            tione.NewTioneBillingResourceGroupsDataSource,
 	"tencentcloud_tione_billing_resource_group":                             tione.NewTioneBillingResourceGroupDataSource,
+	"tencentcloud_tione_billing_resource_group_attached_workspaces":         tione.NewTioneBillingResourceGroupAttachedWorkspacesDataSource,
 	"tencentcloud_waf_custom_page_rule":                                     waf.NewWafCustomPageRuleDataSource,
 	"tencentcloud_alb_security_policy_capabilities":                         alb.NewAlbSecurityPolicyCapabilitiesDataSource,
 }
