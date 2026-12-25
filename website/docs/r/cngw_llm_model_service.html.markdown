@@ -126,13 +126,13 @@ In addition to all arguments above, the following attributes are exported:
 This resource interacts with the following TencentCloud APIs:
 
 * Create:
-  - [CreateCloudNativeAPIGatewayLLMModelService](https://www.tencentcloud.com/search/?wd=CreateCloudNativeAPIGatewayLLMModelService&type=document&lang=en)
-  - [DescribeCloudNativeAPIGatewayLLMModelService](https://www.tencentcloud.com/search/?wd=DescribeCloudNativeAPIGatewayLLMModelService&type=document&lang=en)
-* Read: [DescribeCloudNativeAPIGatewayLLMModelService](https://www.tencentcloud.com/search/?wd=DescribeCloudNativeAPIGatewayLLMModelService&type=document&lang=en)
+  - [CreateCloudNativeAPIGatewayLLMModelService](https://www.tencentcloud.com/document/api/1310/87398)
+  - [DescribeCloudNativeAPIGatewayLLMModelService](https://www.tencentcloud.com/document/api/1310/87396)
+* Read: [DescribeCloudNativeAPIGatewayLLMModelService](https://www.tencentcloud.com/document/api/1310/87396)
 * Update:
-  - [DescribeCloudNativeAPIGatewayLLMModelService](https://www.tencentcloud.com/search/?wd=DescribeCloudNativeAPIGatewayLLMModelService&type=document&lang=en)
-  - [ModifyCloudNativeAPIGatewayLLMModelService](https://www.tencentcloud.com/search/?wd=ModifyCloudNativeAPIGatewayLLMModelService&type=document&lang=en)
-* Delete: [DeleteCloudNativeAPIGatewayLLMModelService](https://www.tencentcloud.com/search/?wd=DeleteCloudNativeAPIGatewayLLMModelService&type=document&lang=en)
+  - [DescribeCloudNativeAPIGatewayLLMModelService](https://www.tencentcloud.com/document/api/1310/87396)
+  - [ModifyCloudNativeAPIGatewayLLMModelService](https://www.tencentcloud.com/document/api/1310/87394)
+* Delete: [DeleteCloudNativeAPIGatewayLLMModelService](https://www.tencentcloud.com/document/api/1310/87397)
 
 ## Import
 

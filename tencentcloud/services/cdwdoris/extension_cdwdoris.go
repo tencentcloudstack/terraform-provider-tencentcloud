@@ -33,3 +33,18 @@ const (
 	DISABLE_SSC_PREFIX = "cdwdoris"
 	ENABLE_SSC_PREFIX  = "tchd"
 )
+
+const (
+	NODE_TYPE_FE = "FE"
+	NODE_TYPE_BE = "BE"
+)
+
+const (
+	SCALE_TYPE_MASTER = "MASTER" // FE
+	SCALE_TYPE_CORE   = "CORE"   // BE
+)
+
+const (
+	NODE_ROLE_DATA = "data"
+	FE_ROLE_MASTER = "MASTER"
+)
