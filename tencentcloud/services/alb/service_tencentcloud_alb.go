@@ -1212,6 +1212,11 @@ func (me *AlbService) WaitAlbAsyncJobResult(ctx context.Context, requestId strin
 	return
 }
 
+// DescribeZones queries the availability zones available to application load
+// balancers. The describe API takes no request parameters and returns the
+// full list in a single call (no pagination fields), so the retry closure
+// above is not wrapped in a loop.
+
 func (me *AlbService) DescribeZones(ctx context.Context, request *albv20251030.DescribeZonesRequest) (zones []*albv20251030.Zone, errRet error) {
 	logId := tccommon.GetLogId(ctx)
 
