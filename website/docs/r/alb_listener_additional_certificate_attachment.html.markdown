@@ -49,9 +49,11 @@ This resource interacts with the following TencentCloud APIs:
   - [AssociateListenerAdditionalCertificates](https://www.tencentcloud.com/document/api/1311/84263)
   - [DescribeAsyncJobs](https://www.tencentcloud.com/document/api/1311/84253)
   - [DescribeListenerCertificates](https://www.tencentcloud.com/document/api/1311/84260)
+  - [DescribeTargetGroupTargets](https://www.tencentcloud.com/document/api/1311/84231)
 * Read: [DescribeListenerCertificates](https://www.tencentcloud.com/document/api/1311/84260)
 * Delete:
   - [DescribeAsyncJobs](https://www.tencentcloud.com/document/api/1311/84253)
+  - [DescribeTargetGroupTargets](https://www.tencentcloud.com/document/api/1311/84231)
   - [DisassociateListenerAdditionalCertificates](https://www.tencentcloud.com/document/api/1311/84256)
 
 ## Import
