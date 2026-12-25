@@ -75,6 +75,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_cam_update_password_rule_config":       cam.NewCamUpdatePasswordRuleConfigResource,
 	"tencentcloud_cam_user_wo":                           cam.NewCamUserWoResource,
 	"tencentcloud_ckafka_system_maintenance_time_config": ckafka.NewCkafkaSystemMaintenanceTimeConfigResource,
+	"tencentcloud_csip_organization_auto_share_config":   csip.NewCsipOrganizationAutoShareConfigResource,
 	"tencentcloud_config_aggregate_compliance_pack":      config.NewConfigAggregateCompliancePackResource,
 	"tencentcloud_config_aggregate_config_rule":          config.NewConfigAggregateConfigRuleResource,
 	"tencentcloud_cos_vector_bucket":                     cos.NewCosVectorBucketResource,

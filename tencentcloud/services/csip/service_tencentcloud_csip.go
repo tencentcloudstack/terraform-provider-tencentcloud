@@ -10,6 +10,7 @@ import (
 	csip "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip/v20221121"
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
 
@@ -195,6 +196,77 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 	}
 
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	return
+}
+
+// DescribeOrganizationAutoShareConfig is the parameterless singleton describe
+// of the organization auto share configuration. While no configuration has
+// ever been saved, the cloud answers with the untouched default shape
+// (ModuleList nil and the owner signals at their default values); that shape
+// is translated into the shared fwHelper.ErrNotFound sentinel so callers can
+// distinguish "no configuration yet" from a transport error.
+func (me *CsipService) DescribeOrganizationAutoShareConfig(ctx context.Context, request *csip.DescribeOrganizationAutoShareConfigRequest) (*csip.DescribeOrganizationAutoShareConfigResponseParams, error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *csip.DescribeOrganizationAutoShareConfigResponse
+		errRet   error
+	)
+
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().DescribeOrganizationAutoShareConfig(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe organization auto share config failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s describe organization auto share config failed, reason:%+v", logId, errRet)
+		return nil, errRet
+	}
+
+	params := response.Response
+	if params.ModuleList == nil && params.OwnerAppID == nil && params.AccountScope == nil && params.OwnerInvalidReason == nil && params.OwnerManageAllMembers == nil {
+		return nil, fmt.Errorf("%w: organization auto share config not saved yet", fwHelper.ErrNotFound)
+	}
+
+	return params, nil
+}
+
+// ModifyOrganizationAutoShareConfig saves the organization auto share
+// configuration. The write API is synchronous and returns no task id.
+func (me *CsipService) ModifyOrganizationAutoShareConfig(ctx context.Context, request *csip.ModifyOrganizationAutoShareConfigRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyOrganizationAutoShareConfig(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify organization auto share config failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s modify organization auto share config failed, reason:%+v", logId, errRet)
+	}
 
 	return
 }
