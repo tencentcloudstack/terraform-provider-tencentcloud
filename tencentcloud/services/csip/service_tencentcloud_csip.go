@@ -10,6 +10,7 @@ import (
 	csip "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip/v20221121"
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
 
@@ -166,6 +167,109 @@ func (me *CsipService) StopCsipRiskCenterById(ctx context.Context, taskId string
 	}
 
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	return
+}
+
+const csipUserSecurityLakeInfoPageSize = int64(100)
+
+// DescribeUserSecurityLakeInfoList reads the security lake information of the
+// accounts through DescribeUserSecurityLakeInfoList. The API pages with
+// Filter.Offset / Filter.Limit, so this method carries the paging loop
+// internally and returns the complete list. A response without any item is
+// reported as the shared fwHelper.ErrNotFound sentinel.
+func (me *CsipService) DescribeUserSecurityLakeInfoList(ctx context.Context, request *csip.DescribeUserSecurityLakeInfoListRequest) (infos []*csip.UserSecurityLakeInfo, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var (
+		offset = int64(0)
+		limit  = csipUserSecurityLakeInfoPageSize
+	)
+
+	infos = make([]*csip.UserSecurityLakeInfo, 0)
+
+	for {
+		if request.Filter == nil {
+			request.Filter = &csip.Filter{}
+		}
+		request.Filter.Offset = &offset
+		request.Filter.Limit = &limit
+
+		var response *csip.DescribeUserSecurityLakeInfoListResponse
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseCsipV20221121Client().DescribeUserSecurityLakeInfoList(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("DescribeUserSecurityLakeInfoList returned an empty response."))
+			}
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			response = result
+			return nil
+		})
+		if err != nil {
+			errRet = err
+			return
+		}
+
+		page := response.Response.List
+		if len(page) < 1 {
+			break
+		}
+
+		infos = append(infos, page...)
+
+		if len(page) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	if len(infos) < 1 {
+		errRet = fwHelper.ErrNotFound
+		return
+	}
+
+	return
+}
+
+// ModifyEnableShareSecurityLake enables the security lake sharing for the
+// given accounts through ModifyEnableShareSecurityLake. Synchronous write: no
+// task id is returned, the caller reads the configuration back through
+// DescribeUserSecurityLakeInfoList.
+func (me *CsipService) ModifyEnableShareSecurityLake(ctx context.Context, request *csip.ModifyEnableShareSecurityLakeRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyEnableShareSecurityLake(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("ModifyEnableShareSecurityLake returned an empty response."))
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		return nil
+	})
+	if err != nil {
+		errRet = err
+	}
 
 	return
 }
