@@ -297,6 +297,7 @@ type TencentCloudClient struct {
 	tdmysqlv20211122Conn        *tdmysqlv20211122.Client
 	databuddyv20260715Conn      *databuddyv20260715.Client
 	ckafkav20190819Conn         *ckafka.Client
+	csipv20221121Conn           *csip.Client
 }
 
 // NewClientProfile returns a new ClientProfile
@@ -2571,4 +2572,16 @@ func (me *TencentCloudClient) UseCkafkaV20190819Client() *ckafka.Client {
 	me.ckafkav20190819Conn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.ckafkav20190819Conn
+}
+
+// UseCsipV20221121Client return CSIP client for service
+func (me *TencentCloudClient) UseCsipV20221121Client() *csip.Client {
+	if me.csipv20221121Conn != nil {
+		return me.csipv20221121Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.csipv20221121Conn, _ = csip.NewClient(me.Credential, me.Region, cpf)
+	me.csipv20221121Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.csipv20221121Conn
 }
