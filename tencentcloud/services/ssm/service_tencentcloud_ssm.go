@@ -144,6 +144,10 @@ func (me *SsmService) DescribeSecretVersionIdsByName(ctx context.Context, secret
 		errRet = err
 		return
 	}
+	if response == nil || response.Response == nil {
+		versionInfos = make([]*ssm.VersionInfo, 0)
+		return
+	}
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
 		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
 
