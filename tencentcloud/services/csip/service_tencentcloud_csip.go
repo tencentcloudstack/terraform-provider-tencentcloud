@@ -103,6 +103,46 @@ func (me *CsipService) DescribeCheckViewRisks(ctx context.Context, request *csip
 	return
 }
 
+// DescribeLogAnalysisCategoryTree queries the log analysis category tree.
+func (me *CsipService) DescribeLogAnalysisCategoryTree(ctx context.Context, request *csip.DescribeLogAnalysisCategoryTreeRequest) (categoryList []*csip.LogAnalysisProductCategory, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *csip.DescribeLogAnalysisCategoryTreeResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().DescribeLogAnalysisCategoryTree(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe log analysis category tree failed, Response is nil"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	categoryList = make([]*csip.LogAnalysisProductCategory, 0, len(response.Response.CategoryList))
+	categoryList = append(categoryList, response.Response.CategoryList...)
+
+	return
+}
+
 func (me *CsipService) DescribeCsipRiskCenterById(ctx context.Context, taskId string) (riskCenter *csip.ScanTaskInfoList, errRet error) {
 	logId := tccommon.GetLogId(ctx)
 
