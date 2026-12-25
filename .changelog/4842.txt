@@ -1,0 +1,3 @@
+```release-note:new-data-source
+tencentcloud_tione_billing_resource_groups
+```
