@@ -34,6 +34,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/alb"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/antiddos"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/bdrc"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/billing"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cam"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cetcd"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ckafka"
@@ -114,6 +115,7 @@ var resourcesMap = map[string]func() resource.Resource{
 var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_alb_zones":                                                alb.NewAlbZonesDataSource,
 	"tencentcloud_alb_system_security_policies":                             alb.NewAlbSystemSecurityPoliciesDataSource,
+	"tencentcloud_billing_cost_explorer_summary":                            billing.NewBillingCostExplorerSummaryDataSource,
 	"tencentcloud_cetcd_available_versions":                                 cetcd.NewCetcdAvailableVersionsDataSource,
 	"tencentcloud_cetcd_quota":                                              cetcd.NewCetcdQuotaDataSource,
 	"tencentcloud_cetcd_rpc_method_list":                                    cetcd.NewCetcdRpcMethodListDataSource,
