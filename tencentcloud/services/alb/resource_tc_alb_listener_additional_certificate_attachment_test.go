@@ -138,6 +138,17 @@ func (c *albListenerCertAttachmentTestContext) state(t *testing.T, m svallb.AlbL
 	return state
 }
 
+func (c *albListenerCertAttachmentTestContext) config(t *testing.T, m svallb.AlbListenerAdditionalCertificateAttachmentResourceModel) tfsdk.Config {
+	t.Helper()
+
+	plan := tfsdk.Plan{Schema: c.schema}
+	if diags := plan.Set(context.Background(), m); diags.HasError() {
+		t.Fatalf("failed to build config: %v", diags.Errors())
+	}
+
+	return tfsdk.Config{Schema: c.schema, Raw: plan.Raw}
+}
+
 // patchAlbListenerCertAttachmentSdkClient stubs the versioned client accessor
 // and returns the mock SDK client whose methods the test patches next.
 func patchAlbListenerCertAttachmentSdkClient(patches *gomonkey.Patches, client *connectivity.TencentCloudClient) *albv20251030.Client {
@@ -441,5 +452,130 @@ func TestAlbListenerAdditionalCertificateAttachmentImportStateInvalidId(t *testi
 	importer.ImportState(context.Background(), resource.ImportStateRequest{ID: "only-one-segment"}, &resp)
 	if !resp.Diagnostics.HasError() {
 		t.Fatal("ImportState should reject an id without all three segments")
+	}
+}
+
+// albListenerCertAttachmentTestTimeoutsValue builds a timeouts value from the
+// create/delete stage spellings.
+func albListenerCertAttachmentTestTimeoutsValue(create, delete string) resourcetimeouts.Value {
+	return resourcetimeouts.Value{Object: types.ObjectValueMust(
+		albListenerCertAttachmentTestTimeoutsAttrTypes(),
+		map[string]attr.Value{
+			"create": types.StringValue(create),
+			"delete": types.StringValue(delete),
+		},
+	)}
+}
+
+// runAlbListenerCertAttachmentModifyPlan invokes ModifyPlan with the given
+// state, config and plan models and returns the reconciled plan model.
+func runAlbListenerCertAttachmentModifyPlan(t *testing.T, ctx *albListenerCertAttachmentTestContext, stateModel, configModel, planModel svallb.AlbListenerAdditionalCertificateAttachmentResourceModel) svallb.AlbListenerAdditionalCertificateAttachmentResourceModel {
+	t.Helper()
+
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatalf("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	modifyResp := resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctx.plan(t, planModel)
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: ctx.config(t, configModel),
+		State:  ctx.state(t, stateModel),
+		Plan:   ctx.plan(t, planModel),
+	}, &modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svallb.AlbListenerAdditionalCertificateAttachmentResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back plan: %v", diags.Errors())
+	}
+
+	return got
+}
+
+// TestAlbListenerAdditionalCertificateAttachmentModifyPlanTimeoutsEquivalentDuration
+// verifies that ModifyPlan reconciles the `timeouts` block by duration
+// semantics: the same wait budget spelled differently in config (`900s` or
+// `15m0s` vs the `15m` in state) keeps the state spelling instead of planning
+// a cosmetic in-place diff.
+func TestAlbListenerAdditionalCertificateAttachmentModifyPlanTimeoutsEquivalentDuration(t *testing.T) {
+	ctx := newAlbListenerCertAttachmentTestContext(t)
+
+	stateModel := albListenerCertAttachmentTestModel()
+	stateModel.Timeouts = albListenerCertAttachmentTestTimeoutsValue("15m", "15m")
+
+	for _, spelling := range []string{"900s", "15m0s"} {
+		t.Run(spelling, func(t *testing.T) {
+			configModel := albListenerCertAttachmentTestModel()
+			configModel.Timeouts = albListenerCertAttachmentTestTimeoutsValue(spelling, spelling)
+
+			plannedModel := albListenerCertAttachmentTestModel()
+			plannedModel.Timeouts = configModel.Timeouts
+
+			got := runAlbListenerCertAttachmentModifyPlan(t, ctx, stateModel, configModel, plannedModel)
+
+			for _, stage := range []string{"create", "delete"} {
+				value := got.Timeouts.Attributes()[stage].(types.String)
+				if value.ValueString() != "15m" {
+					t.Errorf("planned timeouts.%s = %q, want the state spelling %q (no cosmetic diff)", stage, value.ValueString(), "15m")
+				}
+			}
+		})
+	}
+}
+
+// TestAlbListenerAdditionalCertificateAttachmentModifyPlanTimeoutsDifferentDuration
+// verifies that a genuinely different duration in config is left untouched by
+// ModifyPlan so Terraform still plans the in-place timeouts update.
+func TestAlbListenerAdditionalCertificateAttachmentModifyPlanTimeoutsDifferentDuration(t *testing.T) {
+	ctx := newAlbListenerCertAttachmentTestContext(t)
+
+	stateModel := albListenerCertAttachmentTestModel()
+	stateModel.Timeouts = albListenerCertAttachmentTestTimeoutsValue("15m", "15m")
+
+	configModel := albListenerCertAttachmentTestModel()
+	configModel.Timeouts = albListenerCertAttachmentTestTimeoutsValue("20m", "5s")
+
+	plannedModel := albListenerCertAttachmentTestModel()
+	plannedModel.Timeouts = configModel.Timeouts
+
+	got := runAlbListenerCertAttachmentModifyPlan(t, ctx, stateModel, configModel, plannedModel)
+
+	create := got.Timeouts.Attributes()["create"].(types.String)
+	if create.ValueString() != "20m" {
+		t.Errorf("planned timeouts.create = %q, want the configured %q (diff preserved)", create.ValueString(), "20m")
+	}
+	deleted := got.Timeouts.Attributes()["delete"].(types.String)
+	if deleted.ValueString() != "5s" {
+		t.Errorf("planned timeouts.delete = %q, want the configured %q (diff preserved)", deleted.ValueString(), "5s")
+	}
+}
+
+// TestAlbListenerAdditionalCertificateAttachmentModifyPlanImportedStateNoTimeouts
+// verifies that a prior state without the `timeouts` block (right after
+// `terraform import`) is left untouched by the helper: the plan keeps the
+// configured timeouts as-is without error diagnostics.
+func TestAlbListenerAdditionalCertificateAttachmentModifyPlanImportedStateNoTimeouts(t *testing.T) {
+	ctx := newAlbListenerCertAttachmentTestContext(t)
+
+	stateModel := albListenerCertAttachmentTestModel()
+	stateModel.Timeouts = resourcetimeouts.Value{Object: types.ObjectNull(albListenerCertAttachmentTestTimeoutsAttrTypes())}
+
+	configModel := albListenerCertAttachmentTestModel()
+	configModel.Timeouts = albListenerCertAttachmentTestTimeoutsValue("20m", "20m")
+
+	plannedModel := albListenerCertAttachmentTestModel()
+	plannedModel.Timeouts = configModel.Timeouts
+
+	got := runAlbListenerCertAttachmentModifyPlan(t, ctx, stateModel, configModel, plannedModel)
+
+	for _, stage := range []string{"create", "delete"} {
+		value := got.Timeouts.Attributes()[stage].(types.String)
+		if value.ValueString() != "20m" {
+			t.Errorf("planned timeouts.%s = %q, want the configured %q (imported state unchanged)", stage, value.ValueString(), "20m")
+		}
 	}
 }

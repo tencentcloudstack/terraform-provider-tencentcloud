@@ -37,6 +37,7 @@ const defaultAlbListenerAdditionalCertificateAsyncTimeout = 15 * time.Minute
 var (
 	_ resource.ResourceWithConfigure   = &AlbListenerAdditionalCertificateAttachmentResource{}
 	_ resource.ResourceWithImportState = &AlbListenerAdditionalCertificateAttachmentResource{}
+	_ resource.ResourceWithModifyPlan  = &AlbListenerAdditionalCertificateAttachmentResource{}
 )
 
 // NewAlbListenerAdditionalCertificateAttachmentResource is the factory
@@ -126,6 +127,15 @@ func albListenerAdditionalCertificateTimeoutsBlock(ctx context.Context) schema.B
 	}
 
 	return block
+}
+
+// ModifyPlan reconciles the `timeouts` plan by duration semantics (see
+// fw.TimeoutsModifyPlan): `15m` / `15m0s` / `900s` against the same duration in
+// state never diff, while a genuinely different duration - or a `timeouts`
+// value absent from state (right after `terraform import`) - keeps the normal
+// plan.
+func (r *AlbListenerAdditionalCertificateAttachmentResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	resp.Diagnostics.Append(fw.TimeoutsModifyPlan(ctx, req, resp)...)
 }
 
 // Create binds the additional certificate to the listener.
