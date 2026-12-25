@@ -26,6 +26,11 @@ const (
 	albLoadBalancerStatusConfiguring  = "Configuring"
 	albLoadBalancerStatusDeleting     = "Deleting"
 
+	// albListenerJobStatus* are the async job statuses documented by
+	// DescribeAsyncJobs.
+	albListenerJobStatusSucceeded = "Succeeded"
+	albListenerJobStatusFailed    = "Failed"
+
 	// albLoadBalancerPollMinTimeout is the smallest interval between two
 	// status polls. The first poll runs immediately (no Delay) so a write that
 	// already settled is reported without waiting a full interval.
@@ -596,6 +601,248 @@ func (me *AlbService) DescribeSecurityPolicyCapabilities(ctx context.Context, re
 	return
 }
 
+// CreateListener creates a listener and returns the id assigned by the
+// cloud side together with the request id that keys the asynchronous job
+// (the create API is asynchronous and returns no task id; the completion is
+// awaited by polling DescribeAsyncJobs with the request id).
+func (me *AlbService) CreateListener(ctx context.Context, request *albv20251030.CreateListenerRequest) (listenerId string, requestId string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.CreateListenerResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().CreateListenerWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("CreateListener returned an empty response"))
+		}
+
+		response = result
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	if response.Response.ListenerId == nil || *response.Response.ListenerId == "" {
+		errRet = fmt.Errorf("CreateListener returned an empty listener id")
+		return
+	}
+
+	if response.Response.RequestId == nil || *response.Response.RequestId == "" {
+		errRet = fmt.Errorf("CreateListener returned an empty request id, the asynchronous job cannot be tracked")
+		return
+	}
+
+	listenerId = *response.Response.ListenerId
+	requestId = *response.Response.RequestId
+	return
+}
+
+// DescribeListenerDetail queries a single listener. The describe API is an
+// exact lookup keyed by the listener id and the load balancer id, so the
+// answer is used as-is; the shared ErrNotFound sentinel lets the caller
+// distinguish "confirmed absent" from a failed request.
+func (me *AlbService) DescribeListenerDetail(ctx context.Context, request *albv20251030.DescribeListenerDetailRequest) (detail *albv20251030.DescribeListenerDetailResponseParams, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil && !errors.Is(errRet, fwHelper.ErrNotFound) {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.DescribeListenerDetailResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().DescribeListenerDetailWithContext(ctx, request)
+		if e != nil {
+			// "The listener does not exist" is reported by the cloud as an API
+			// error (ResourceNotFound / ResourceNotFound.Listener), exactly like
+			// the load balancer describe API of the same product. It is translated
+			// into the shared ErrNotFound sentinel so Read can drop the resource
+			// from state; every other error keeps its normal retry classification.
+			if isAlbResourceNotFoundError(e) {
+				return resource.NonRetryableError(fwHelper.ErrNotFound)
+			}
+
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeListenerDetail returned an empty response"))
+		}
+
+		response = result
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	detail = response.Response
+	return
+}
+
+// ModifyListenerAttributes updates the mutable listener attributes. The API
+// is asynchronous and returns no task id, so the request id that keys the
+// asynchronous job is returned for the caller to poll.
+func (me *AlbService) ModifyListenerAttributes(ctx context.Context, request *albv20251030.ModifyListenerAttributesRequest) (requestId string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.ModifyListenerAttributesResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().ModifyListenerAttributesWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("ModifyListenerAttributes returned an empty response"))
+		}
+
+		response = result
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	if response.Response.RequestId == nil || *response.Response.RequestId == "" {
+		errRet = fmt.Errorf("ModifyListenerAttributes returned an empty request id, the asynchronous job cannot be tracked")
+		return
+	}
+
+	requestId = *response.Response.RequestId
+	return
+}
+
+// DeleteListener deletes the given listeners. The API is asynchronous and
+// returns no task id, so the request id that keys the asynchronous job is
+// returned for the caller to poll.
+func (me *AlbService) DeleteListener(ctx context.Context, request *albv20251030.DeleteListenerRequest) (requestId string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.DeleteListenerResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().DeleteListenerWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DeleteListener returned an empty response"))
+		}
+
+		response = result
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	if response.Response.RequestId == nil || *response.Response.RequestId == "" {
+		errRet = fmt.Errorf("DeleteListener returned an empty request id, the asynchronous job cannot be tracked")
+		return
+	}
+
+	requestId = *response.Response.RequestId
+	return
+}
+
+// WaitListenerAsyncResult polls DescribeAsyncJobs with the request id of an
+// asynchronous listener write until the job reports a terminal status
+// (Succeeded / Failed). A job that is not visible yet is treated as pending:
+// the cloud registers the job shortly after the write answer.
+func (me *AlbService) WaitListenerAsyncResult(ctx context.Context, requestId string, timeout time.Duration) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	request := albv20251030.NewDescribeAsyncJobsRequest()
+	request.RequestIds = []*string{&requestId}
+
+	errRet = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseAlbV20251030Client().DescribeAsyncJobsWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeAsyncJobs returned an empty response"))
+		}
+
+		var job *albv20251030.Job
+		for _, item := range response.Response.Jobs {
+			if item != nil && item.RequestId != nil && *item.RequestId == requestId {
+				job = item
+				break
+			}
+		}
+
+		if job == nil || job.Status == nil {
+			return resource.RetryableError(fmt.Errorf("the async job of request %s is not visible yet", requestId))
+		}
+
+		switch *job.Status {
+		case albListenerJobStatusSucceeded:
+			return nil
+		case albListenerJobStatusFailed:
+			return resource.NonRetryableError(fmt.Errorf("the async job of request %s failed", requestId))
+		default:
+			return resource.RetryableError(fmt.Errorf("the async job of request %s status is %s", requestId, *job.Status))
+		}
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, request[%s], reason[%s]\n", logId, request.GetAction(), requestId, errRet.Error())
+	}
+
+	return
+}
+
 // WaitLoadBalancerActive polls DescribeLoadBalancerDetail until the instance
 // reports the Active status. A confirmed missing instance is an error here:
 // the instance must exist right after a create or update write.
@@ -957,5 +1204,47 @@ func (me *AlbService) WaitAlbAsyncJobResult(ctx context.Context, requestId strin
 		log.Printf("[CRITAL]%s api[%s] fail, request id[%s], reason[%s]\n", logId, request.GetAction(), requestId, err.Error())
 	}
 
+	return
+}
+
+// DescribeZones queries the availability zones available to application load
+// balancers. The describe API takes no request parameters and returns the
+// full list in a single call (no pagination fields), so the retry closure
+// above is not wrapped in a loop.
+
+func (me *AlbService) DescribeZones(ctx context.Context, request *albv20251030.DescribeZonesRequest) (zones []*albv20251030.Zone, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.DescribeZonesResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().DescribeZones(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeZones returned an empty response"))
+		}
+
+		response = result
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	zones = response.Response.Zones
 	return
 }

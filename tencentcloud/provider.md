@@ -64,10 +64,12 @@ tencentcloud_ags_sandbox_instance
 
 Application Load Balancer(ALB)
 Data Source
+tencentcloud_alb_zones
 tencentcloud_alb_security_policy_capabilities
 tencentcloud_alb_system_security_policies
 
 Resource
+tencentcloud_alb_listener
 tencentcloud_alb_load_balancer
 tencentcloud_alb_target_group
 tencentcloud_alb_target_group_target
@@ -2121,7 +2123,9 @@ tencentcloud_tione_training_tasks
 tencentcloud_tione_notebooks
 tencentcloud_tione_events
 tencentcloud_tione_logs
+tencentcloud_tione_billing_resource_groups
 tencentcloud_tione_billing_resource_group
+tencentcloud_tione_billing_resource_group_attached_workspaces
 
 Resource
 tencentcloud_tione_model_service
