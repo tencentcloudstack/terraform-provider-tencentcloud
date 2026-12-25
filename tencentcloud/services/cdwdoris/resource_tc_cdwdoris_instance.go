@@ -36,18 +36,24 @@ func ResourceTencentCloudCdwdorisInstance() *schema.Resource {
 				Type:        schema.TypeList,
 				Required:    true,
 				MaxItems:    1,
-				Description: "FE specifications.",
+				Description: "FE specifications. Note: `spec_name` and `count` are mutable after creation. Changing `spec_name` calls `ScaleUpInstance` (product docs 102606) to modify the node specification; when `count` increases, `ScaleOutInstance` (product docs 102607) is called with `InstanceId`, `Type=FE`, `NodeCount` and `HaType`; when `count` decreases, `ReduceInstance` (product docs 109429) is called for scale-in. The `del_hosts` field is only valid on scale-in: if `del_hosts` is set, the specified node IPs are removed directly; otherwise `DescribeInstanceNodes` (product docs 102616) is called to fetch node IPs and the nodes exceeding the new `count` are removed.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
+						"del_hosts": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							Elem:        &schema.Schema{Type: schema.TypeString},
+							Description: "Node IP list to delete on scale-in, only valid when `count` decreases. If set, the specified nodes are removed directly by `ReduceInstance`; if not set, `DescribeInstanceNodes` is called to fetch node IPs and the nodes exceeding the new `count` are removed. Note: This field may return null, indicating that no valid values can be obtained.",
+						},
 						"spec_name": {
 							Type:        schema.TypeString,
 							Required:    true,
-							Description: "Specification name.",
+							Description: "Specification name. Mutable after creation, modified by `ScaleUpInstance` (product docs 102606).",
 						},
 						"count": {
 							Type:        schema.TypeInt,
 							Required:    true,
-							Description: "Quantities.",
+							Description: "Quantities. Mutable after creation: increase triggers `ScaleOutInstance`, decrease triggers `ReduceInstance` scale-in.",
 						},
 						"disk_size": {
 							Type:        schema.TypeInt,
@@ -61,18 +67,24 @@ func ResourceTencentCloudCdwdorisInstance() *schema.Resource {
 				Type:        schema.TypeList,
 				Required:    true,
 				MaxItems:    1,
-				Description: "BE specifications.",
+				Description: "BE specifications. Note: `spec_name` and `count` are mutable after creation. Changing `spec_name` calls `ScaleUpInstance` (product docs 102606) to modify the node specification; when `count` increases, `ScaleOutInstance` (product docs 102607) is called with `InstanceId`, `Type=BE`, `NodeCount` and `HaType`; when `count` decreases, `ReduceInstance` (product docs 109429) is called for scale-in. The `del_hosts` field is only valid on scale-in: if `del_hosts` is set, the specified node IPs are removed directly; otherwise `DescribeInstanceNodes` (product docs 102616) is called to fetch node IPs and the nodes exceeding the new `count` are removed.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
+						"del_hosts": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							Elem:        &schema.Schema{Type: schema.TypeString},
+							Description: "Node IP list to delete on scale-in, only valid when `count` decreases. If set, the specified nodes are removed directly by `ReduceInstance`; if not set, `DescribeInstanceNodes` is called to fetch node IPs and the nodes exceeding the new `count` are removed. Note: This field may return null, indicating that no valid values can be obtained.",
+						},
 						"spec_name": {
 							Type:        schema.TypeString,
 							Required:    true,
-							Description: "Specification name.",
+							Description: "Specification name. Mutable after creation, modified by `ScaleUpInstance` (product docs 102606).",
 						},
 						"count": {
 							Type:        schema.TypeInt,
 							Required:    true,
-							Description: "Quantities.",
+							Description: "Quantities. Mutable after creation: increase triggers `ScaleOutInstance`, decrease triggers `ReduceInstance` scale-in.",
 						},
 						"disk_size": {
 							Type:        schema.TypeInt,
@@ -216,6 +228,12 @@ func ResourceTencentCloudCdwdorisInstance() *schema.Resource {
 				ForceNew:    true,
 				Computed:    true,
 				Description: "Disk encryption. Immutable after creation. `0` - disable, `1` - enable. Default is `0`.",
+			},
+			"eip": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Elastic network interface address. Note: This field may return null, indicating that no valid values can be obtained.",
 			},
 			"security_group_ids": {
 				Type:        schema.TypeList,
@@ -614,6 +632,10 @@ func resourceTencentCloudCdwdorisInstanceRead(d *schema.ResourceData, meta inter
 		_ = d.Set("disk_encrypt", diskEncrypt)
 	}
 
+	if respData.Eip != nil {
+		_ = d.Set("eip", respData.Eip)
+	}
+
 	if respData.HA != nil {
 		if *respData.HA == "true" {
 			_ = d.Set("ha_flag", true)
@@ -688,7 +710,7 @@ func resourceTencentCloudCdwdorisInstanceUpdate(d *schema.ResourceData, meta int
 		instanceId = d.Id()
 	)
 
-	immutableArgs := []string{"zone", "fe_spec", "be_spec", "ha_flag", "user_vpc_id", "user_subnet_id", "product_version", "charge_type", "charge_properties", "doris_user_pwd", "tags", "case_sensitive", "enable_multi_zones", "user_multi_zone_infos", "is_ssc", "disk_encrypt"}
+	immutableArgs := []string{"zone", "ha_flag", "user_vpc_id", "user_subnet_id", "product_version", "charge_type", "charge_properties", "doris_user_pwd", "tags", "case_sensitive", "enable_multi_zones", "user_multi_zone_infos", "is_ssc", "disk_encrypt"}
 	for _, v := range immutableArgs {
 		if d.HasChange(v) {
 			return fmt.Errorf("argument `%s` cannot be changed", v)
@@ -715,6 +737,20 @@ func resourceTencentCloudCdwdorisInstanceUpdate(d *schema.ResourceData, meta int
 
 		if err != nil {
 			log.Printf("[CRITAL]%s update cdwdoris instance instance_name failed, reason:%+v", logId, err)
+			return err
+		}
+	}
+
+	if d.HasChange("fe_spec") {
+		if err := modifyCdwdorisInstanceSpec(ctx, d, meta, instanceId, SCALE_TYPE_MASTER, "fe_spec"); err != nil {
+			log.Printf("[CRITAL]%s update cdwdoris instance fe_spec failed, reason:%+v", logId, err)
+			return err
+		}
+	}
+
+	if d.HasChange("be_spec") {
+		if err := modifyCdwdorisInstanceSpec(ctx, d, meta, instanceId, SCALE_TYPE_CORE, "be_spec"); err != nil {
+			log.Printf("[CRITAL]%s update cdwdoris instance be_spec failed, reason:%+v", logId, err)
 			return err
 		}
 	}
@@ -777,39 +813,238 @@ func resourceTencentCloudCdwdorisInstanceUpdate(d *schema.ResourceData, meta int
 			return err
 		}
 
-		// wait
-		waitRequest := cdwdorisv20211228.NewDescribeInstanceStateRequest()
-		waitRequest.InstanceId = &instanceId
-		err = resource.Retry(d.Timeout(schema.TimeoutUpdate), func() *resource.RetryError {
-			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseCdwdorisV20211228Client().DescribeInstanceStateWithContext(ctx, waitRequest)
-			if e != nil {
-				return tccommon.RetryError(e)
-			} else {
-				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s] ", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
-			}
-
-			if result == nil || result.Response == nil {
-				return resource.NonRetryableError(fmt.Errorf("Describe cdwdoris instance state failed, Response is nil"))
-			}
-
-			if result.Response.InstanceState == nil {
-				return resource.NonRetryableError(fmt.Errorf("Describe cdwdoris instance state failed, InstanceState is nil"))
-			}
-
-			if *result.Response.InstanceState != INSTANCE_STATE_SERVING {
-				return resource.RetryableError(fmt.Errorf("instance status is %s, retry...", *result.Response.InstanceState))
-			}
-
-			return nil
-		})
-
-		if err != nil {
+		// the change API is asynchronous: wait for it to finish
+		if err := waitCdwdorisInstanceServing(ctx, d, meta, instanceId); err != nil {
 			log.Printf("[CRITAL]%s modify cdwdoris instance workload group status failed, reason:%+v", logId, err)
 			return err
 		}
 	}
 
 	return resourceTencentCloudCdwdorisInstanceRead(d, meta)
+}
+
+func modifyCdwdorisInstanceSpec(ctx context.Context, d *schema.ResourceData, meta interface{}, instanceId, nodeType, specKey string) error {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		service = CdwdorisService{client: meta.(tccommon.ProviderMeta).GetAPIV3Conn()}
+	)
+
+	oldList, newList := d.GetChange(specKey)
+	oldSpec, newSpec := map[string]interface{}{}, map[string]interface{}{}
+	if oldItems := oldList.([]interface{}); len(oldItems) > 0 {
+		oldSpec = oldItems[0].(map[string]interface{})
+	}
+	if newItems := newList.([]interface{}); len(newItems) > 0 {
+		newSpec = newItems[0].(map[string]interface{})
+	}
+
+	oldSpecName, _ := oldSpec["spec_name"].(string)
+	newSpecName, _ := newSpec["spec_name"].(string)
+	var oldCount, newCount int
+	if v, ok := oldSpec["count"]; ok {
+		oldCount = v.(int)
+	}
+	if v, ok := newSpec["count"]; ok {
+		newCount = v.(int)
+	}
+
+	var haType int64
+	if v, ok := d.GetOkExists("ha_type"); ok {
+		haType = int64(v.(int))
+	}
+
+	// disk_size cannot be adjusted by any cdwdoris API, so fail fast instead of
+	// ignoring the change: otherwise the update succeeds silently and the read
+	// right after it restores the old disk size, leaving a permanent diff.
+	oldDiskSize, _ := oldSpec["disk_size"].(int)
+	newDiskSize, _ := newSpec["disk_size"].(int)
+	if oldDiskSize > 0 && newDiskSize > 0 && oldDiskSize != newDiskSize {
+		return fmt.Errorf("argument `%s.0.disk_size` cannot be changed, %d -> %d", specKey, oldDiskSize, newDiskSize)
+	}
+
+	// spec name changed, adjust node specification
+	if newSpecName != oldSpecName && newSpecName != "" {
+		request := cdwdorisv20211228.NewScaleUpInstanceRequest()
+		request.InstanceId = &instanceId
+		request.SpecName = &newSpecName
+		request.Type = &nodeType
+		request.CheckAuth = helper.Bool(false)
+		err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseCdwdorisV20211228Client().ScaleUpInstanceWithContext(ctx, request)
+			if e != nil || (result != nil && result.Response != nil && result.Response.ErrorMsg != nil && *result.Response.ErrorMsg != "") {
+				err := fmt.Errorf("scale up cdwdoris instance %s nodes failed, reason:%+v, ErrorMsg: %s", specKey, e, *result.Response.ErrorMsg)
+				return tccommon.RetryError(err)
+			}
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s] ", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			return nil
+		})
+		if err != nil {
+			return fmt.Errorf("modify cdwdoris instance %s node name failed, reason:%+v", specKey, err)
+		}
+
+		// the change APIs are asynchronous: wait for this one before the next one
+		if err := waitCdwdorisInstanceServing(ctx, d, meta, instanceId); err != nil {
+			return err
+		}
+	}
+
+	var delHosts []*string
+	if v, ok := newSpec["del_hosts"]; ok {
+		for _, item := range v.([]interface{}) {
+			delHosts = append(delHosts, helper.String(item.(string)))
+		}
+	}
+
+	// scale out: new count is greater than old count
+	if oldCount > 0 && newCount > oldCount {
+		request := cdwdorisv20211228.NewScaleOutInstanceRequest()
+		request.InstanceId = &instanceId
+		request.Type = &nodeType
+		request.NodeCount = helper.IntUint64(newCount)
+		request.HaType = &haType
+		err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseCdwdorisV20211228Client().ScaleOutInstanceWithContext(ctx, request)
+			if e != nil || (result != nil && result.Response != nil && result.Response.ErrorMsg != nil && *result.Response.ErrorMsg != "") {
+				err := fmt.Errorf("scale out cdwdoris instance %s nodes failed, reason:%+v, ErrorMsg: %s", specKey, e, *result.Response.ErrorMsg)
+				return tccommon.RetryError(err)
+			}
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s] ", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			return nil
+		})
+		if err != nil {
+			return fmt.Errorf("scale out cdwdoris instance %s nodes failed, reason:%+v", specKey, err)
+		}
+
+		// the change APIs are asynchronous: wait for this one before the next one
+		if err := waitCdwdorisInstanceServing(ctx, d, meta, instanceId); err != nil {
+			return err
+		}
+	}
+
+	// scale in: new count is less than old count
+	if oldCount > 0 && newCount < oldCount {
+		if len(delHosts) == 0 {
+			// no del_hosts specified, fetch node IPs by DescribeInstanceNodes and remove the nodes exceeding the new count
+			param := map[string]interface{}{
+				"InstanceId": &instanceId,
+				"NodeRole":   helper.String(NODE_ROLE_DATA),
+			}
+			nodes, _, err := service.DescribeCdwdorisInstanceNodesByFilter(ctx, param)
+			if err != nil {
+				return fmt.Errorf("describe cdwdoris instance nodes for scale-in failed, reason:%+v", err)
+			}
+
+			ips := make([]string, 0, len(nodes))
+			for _, node := range nodes {
+				if node.Ip == nil {
+					continue
+				}
+				// skip FE master node, it cannot be removed
+				if nodeType == NODE_TYPE_FE && node.FeRole != nil && *node.FeRole == FE_ROLE_MASTER {
+					continue
+				}
+				ips = append(ips, *node.Ip)
+			}
+
+			removeCount := oldCount - newCount
+			if len(ips) == 0 {
+				// The role filter may match no node at all (for example an
+				// instance that has no data node yet): fall back to every node of
+				// the instance, so the last existing ip is removed by default.
+				fallbackParam := map[string]interface{}{
+					"InstanceId": &instanceId,
+				}
+				fallbackNodes, _, fallbackErr := service.DescribeCdwdorisInstanceNodesByFilter(ctx, fallbackParam)
+				if fallbackErr != nil {
+					return fmt.Errorf("describe cdwdoris instance nodes for scale-in failed, reason:%+v", fallbackErr)
+				}
+				for _, node := range fallbackNodes {
+					if node.Ip == nil {
+						continue
+					}
+					ips = append(ips, *node.Ip)
+				}
+			}
+
+			if removeCount > len(ips) {
+				return fmt.Errorf("scale-in %s node count %d is greater than available nodes %d, please set del_hosts manually", specKey, removeCount, len(ips))
+			}
+
+			for _, ip := range ips[len(ips)-removeCount:] {
+				delHosts = append(delHosts, helper.String(ip))
+			}
+		}
+
+		request := cdwdorisv20211228.NewReduceInstanceRequest()
+		request.InstanceId = &instanceId
+		request.DelHosts = delHosts
+		request.Type = &nodeType
+		request.HaType = &haType
+		err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseCdwdorisV20211228Client().ReduceInstanceWithContext(ctx, request)
+			if e != nil || (result != nil && result.Response != nil && result.Response.ErrorMsg != nil && *result.Response.ErrorMsg != "") {
+				err := fmt.Errorf("reduce cdwdoris instance %s nodes failed, reason:%+v, ErrorMsg: %s", specKey, e, *result.Response.ErrorMsg)
+				return tccommon.RetryError(err)
+			}
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s] ", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			return nil
+		})
+		if err != nil {
+			return fmt.Errorf("scale in cdwdoris instance %s nodes failed, reason:%+v", specKey, err)
+		}
+
+		// the change APIs are asynchronous: wait for this one before the next one
+		if err := waitCdwdorisInstanceServing(ctx, d, meta, instanceId); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// waitCdwdorisInstanceServing blocks until the instance is back to the serving
+// state.
+//
+// The change APIs (ScaleUpInstance, ScaleOutInstance, ReduceInstance,
+// ModifyWorkloadGroupStatus) are asynchronous and the cloud side only accepts
+// the next change once the previous one has finished, so every caller waits
+// right after its own change instead of once for the whole update. This also
+// keeps a change that already succeeded visible, instead of hiding it behind a
+// failure of the next one.
+func waitCdwdorisInstanceServing(ctx context.Context, d *schema.ResourceData, meta interface{}, instanceId string) error {
+	var logId = tccommon.GetLogId(ctx)
+
+	// give the cloud side a moment to switch the instance out of serving
+	time.Sleep(5 * time.Second)
+
+	waitRequest := cdwdorisv20211228.NewDescribeInstanceStateRequest()
+	waitRequest.InstanceId = &instanceId
+	err := resource.Retry(d.Timeout(schema.TimeoutUpdate), func() *resource.RetryError {
+		result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseCdwdorisV20211228Client().DescribeInstanceStateWithContext(ctx, waitRequest)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s] ", logId, waitRequest.GetAction(), waitRequest.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Describe cdwdoris instance state failed, Response is nil"))
+		}
+
+		if result.Response.InstanceState == nil {
+			return resource.NonRetryableError(fmt.Errorf("Describe cdwdoris instance state failed, InstanceState is nil"))
+		}
+
+		if *result.Response.InstanceState != INSTANCE_STATE_SERVING {
+			return resource.RetryableError(fmt.Errorf("instance status is %s, retry...", *result.Response.InstanceState))
+		}
+
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("wait for cdwdoris instance %s back to serving failed, reason:%+v", instanceId, err)
+	}
+
+	return nil
 }
 
 func resourceTencentCloudCdwdorisInstanceDelete(d *schema.ResourceData, meta interface{}) error {
@@ -910,8 +1145,9 @@ func resourceTencentCloudCdwdorisInstanceDelete(d *schema.ResourceData, meta int
 		if chargeType == CHARGE_TYPE_PREPAID {
 			err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
 				result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseCdwdorisV20211228Client().DestroyInstanceWithContext(ctx, request)
-				if e != nil {
-					return tccommon.RetryError(e)
+				if e != nil || (result != nil && result.Response != nil && result.Response.ErrorMsg != nil && *result.Response.ErrorMsg != "") {
+					err := fmt.Errorf("delete cdwdoris instance failed, reason:%+v, ErrorMsg: %s", e, *result.Response.ErrorMsg)
+					return tccommon.RetryError(err)
 				} else {
 					log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s] ", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
 				}
