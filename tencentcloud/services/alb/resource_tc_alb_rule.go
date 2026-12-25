@@ -25,8 +25,9 @@ import (
 )
 
 var (
-	_ resource.ResourceWithConfigure  = &AlbRuleResource{}
-	_ resource.ResourceWithModifyPlan = &AlbRuleResource{}
+	_ resource.ResourceWithConfigure   = &AlbRuleResource{}
+	_ resource.ResourceWithImportState = &AlbRuleResource{}
+	_ resource.ResourceWithModifyPlan  = &AlbRuleResource{}
 )
 
 // defaultAlbRuleAsyncTimeout is the built-in maximum duration to wait for an
@@ -44,10 +45,10 @@ func NewAlbRuleResource() resource.Resource {
 //
 // Every forwarding rule write API (create / modify / delete) is asynchronous
 // and returns no dedicated task id: the RequestId of the write call is the
-// handle the async job poll (DescribeAsyncJobs) consumes. The rule cannot be
-// addressed by its id alone (every API also needs the load balancer and the
-// listener), so the resource carries those two ids in state and supports no
-// import: a rule id alone cannot reconstruct them.
+// handle the async job poll (DescribeAsyncJobs) consumes. Every rule API
+// addresses a rule by the load balancer, the listener and the rule id, so
+// the state id is the composite `load_balancer_id#listener_id#rule_id`
+// (parent first) and supports `terraform import`.
 type AlbRuleResource struct {
 	fw.ResourceWithConfigure
 }
@@ -184,9 +185,12 @@ func (r *AlbRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 	resp.Schema = schema.Schema{
 		Description: "Provides a resource to manage an ALB forwarding rule.",
 		Attributes: map[string]schema.Attribute{
+			// desc-override: composite id of the rule, its parent listener and
+			// its parent load balancer, required because every rule API
+			// addresses a rule by all three ids.
 			"id": schema.StringAttribute{
 				Computed:    true,
-				Description: "Forwarding rule ID in the format of `rule-` followed by 8 alphanumeric characters.",
+				Description: "ID of the resource, in the format of `load_balancer_id#listener_id#rule_id`.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
@@ -657,7 +661,14 @@ func (r *AlbRuleResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
-	plan.Id = types.StringValue(ruleId)
+	// Every rule API addresses a rule by the load balancer, the listener and
+	// the rule id, so the state id is the composite
+	// `load_balancer_id#listener_id#rule_id` (parent first).
+	plan.Id = types.StringValue(fwHelper.IdFormat(
+		plan.LoadBalancerId.ValueString(),
+		plan.ListenerId.ValueString(),
+		ruleId,
+	))
 
 	// `plan` is normalized (unknown -> null) and persisted below ONLY to
 	// leave a destroyable resource in state on a partial failure; the final
@@ -714,11 +725,15 @@ func (r *AlbRuleResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 
-	ruleId := state.Id.ValueString()
+	loadBalancerId, listenerId, ruleId, err := albRuleParseId(state.Id.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading ALB forwarding rule", err.Error())
+		return
+	}
 
 	describeRulesRequest := albv20251030.NewDescribeRulesRequest()
-	describeRulesRequest.LoadBalancerId = fwHelper.StringPointerFromValue(state.LoadBalancerId)
-	describeRulesRequest.ListenerId = fwHelper.StringPointerFromValue(state.ListenerId)
+	describeRulesRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+	describeRulesRequest.ListenerId = fwHelper.String(listenerId)
 	describeRulesRequest.RuleIds = []*string{fwHelper.String(ruleId)}
 
 	service := NewAlbService(r.Client())
@@ -762,7 +777,11 @@ func (r *AlbRuleResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 
-	ruleId := state.Id.ValueString()
+	loadBalancerId, listenerId, ruleId, err := albRuleParseId(state.Id.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("Error updating ALB forwarding rule", err.Error())
+		return
+	}
 
 	service := NewAlbService(r.Client())
 
@@ -784,8 +803,8 @@ func (r *AlbRuleResource) Update(ctx context.Context, req resource.UpdateRequest
 		}
 
 		modifyRulesAttributesRequest := albv20251030.NewModifyRulesAttributesRequest()
-		modifyRulesAttributesRequest.LoadBalancerId = fwHelper.StringPointerFromValue(plan.LoadBalancerId)
-		modifyRulesAttributesRequest.ListenerId = fwHelper.StringPointerFromValue(plan.ListenerId)
+		modifyRulesAttributesRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+		modifyRulesAttributesRequest.ListenerId = fwHelper.String(listenerId)
 		modifyRulesAttributesRequest.Rules = []*albv20251030.RuleModify{{
 			RuleId:     fwHelper.String(ruleId),
 			Actions:    expandAlbRuleActions(ctx, plan.Actions, &resp.Diagnostics),
@@ -818,8 +837,8 @@ func (r *AlbRuleResource) Update(ctx context.Context, req resource.UpdateRequest
 	}
 
 	describeRulesRequest := albv20251030.NewDescribeRulesRequest()
-	describeRulesRequest.LoadBalancerId = fwHelper.StringPointerFromValue(plan.LoadBalancerId)
-	describeRulesRequest.ListenerId = fwHelper.StringPointerFromValue(plan.ListenerId)
+	describeRulesRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+	describeRulesRequest.ListenerId = fwHelper.String(listenerId)
 	describeRulesRequest.RuleIds = []*string{fwHelper.String(ruleId)}
 	rules, err := service.DescribeRules(ctx, describeRulesRequest)
 	if err != nil {
@@ -831,7 +850,7 @@ func (r *AlbRuleResource) Update(ctx context.Context, req resource.UpdateRequest
 	if item == nil {
 		resp.Diagnostics.AddError(
 			"ALB forwarding rule not readable after update",
-			fmt.Sprintf("rule %s was updated but cannot be read back", state.Id.ValueString()),
+			fmt.Sprintf("rule %s was updated but cannot be read back", ruleId),
 		)
 
 		return
@@ -850,11 +869,15 @@ func (r *AlbRuleResource) Delete(ctx context.Context, req resource.DeleteRequest
 		return
 	}
 
-	ruleId := state.Id.ValueString()
+	loadBalancerId, listenerId, ruleId, err := albRuleParseId(state.Id.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("Error deleting ALB forwarding rule", err.Error())
+		return
+	}
 
 	deleteRulesRequest := albv20251030.NewDeleteRulesRequest()
-	deleteRulesRequest.LoadBalancerId = fwHelper.StringPointerFromValue(state.LoadBalancerId)
-	deleteRulesRequest.ListenerId = fwHelper.StringPointerFromValue(state.ListenerId)
+	deleteRulesRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+	deleteRulesRequest.ListenerId = fwHelper.String(listenerId)
 	deleteRulesRequest.RuleIds = []*string{fwHelper.String(ruleId)}
 
 	service := NewAlbService(r.Client())
@@ -883,6 +906,36 @@ func (r *AlbRuleResource) Delete(ctx context.Context, req resource.DeleteRequest
 
 		return
 	}
+}
+
+// ImportState supports `terraform import` with the composite id
+// `load_balancer_id#listener_id#rule_id`.
+func (r *AlbRuleResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	parts, err := fwHelper.IdParseErr(req.ID, 3)
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Invalid resource id",
+			fmt.Sprintf("ALB rule id must be in the format `load_balancer_id#listener_id#rule_id`: %v", err),
+		)
+
+		return
+	}
+
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("load_balancer_id"), parts[0])...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("listener_id"), parts[1])...)
+}
+
+// albRuleParseId splits the composite state id into the load balancer id,
+// the listener id and the rule id.
+func albRuleParseId(id string) (loadBalancerId string, listenerId string, ruleId string, err error) {
+	parts, parseErr := fwHelper.IdParseErr(id, 3)
+	if parseErr != nil {
+		err = fmt.Errorf("invalid ALB rule id %q: %w", id, parseErr)
+		return
+	}
+
+	return parts[0], parts[1], parts[2], nil
 }
 
 // refreshAlbRuleModel copies cloud-owned fields into the model for READ

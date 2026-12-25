@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 
@@ -24,9 +25,13 @@ import (
 )
 
 const (
-	albRuleTestId              = "rule-12345"
-	albRuleTestLoadBalancerId  = "alb-12345"
-	albRuleTestListenerId      = "lst-12345"
+	albRuleTestId             = "rule-12345"
+	albRuleTestLoadBalancerId = "alb-12345"
+	albRuleTestListenerId     = "lst-12345"
+	// albRuleTestCompositeId is the state id: the rule API addresses a rule by
+	// the load balancer, the listener and the rule id, so the id is parent
+	// first and import takes the same shape.
+	albRuleTestCompositeId     = "alb-12345#lst-12345#rule-12345"
 	albRuleTestPriority        = 100
 	albRuleTestRenamedPriority = 50
 	albRuleTestRuleName        = "tf-example-rule"
@@ -249,7 +254,7 @@ func albRuleTestTags() types.Set {
 // albRuleTestModel builds the terraform model used for plan/state.
 func albRuleTestModel() svalb.AlbRuleResourceModel {
 	return svalb.AlbRuleResourceModel{
-		Id:             types.StringValue(albRuleTestId),
+		Id:             types.StringValue(albRuleTestCompositeId),
 		LoadBalancerId: types.StringValue(albRuleTestLoadBalancerId),
 		ListenerId:     types.StringValue(albRuleTestListenerId),
 		Actions:        albRuleTestActions(),
@@ -302,8 +307,8 @@ func albRuleTestItem() *albv20251030.RuleOutput {
 func assertAlbRuleModel(t *testing.T, m svalb.AlbRuleResourceModel) {
 	t.Helper()
 
-	if m.Id.ValueString() != albRuleTestId {
-		t.Errorf("id = %q, want %q", m.Id.ValueString(), albRuleTestId)
+	if m.Id.ValueString() != albRuleTestCompositeId {
+		t.Errorf("id = %q, want %q", m.Id.ValueString(), albRuleTestCompositeId)
 	}
 	if m.LoadBalancerId.ValueString() != albRuleTestLoadBalancerId {
 		t.Errorf("load_balancer_id = %q, want %q", m.LoadBalancerId.ValueString(), albRuleTestLoadBalancerId)
@@ -671,12 +676,18 @@ func TestAlbRuleReadSuccess(t *testing.T) {
 	ctx := newAlbRuleTestContext(t)
 	albClient := patchAlbRuleSdkClient(patches, ctx.client)
 
-	var gotRuleId string
+	var gotLoadBalancerId, gotListenerId, gotRuleId string
 	patches.ApplyMethodFunc(albClient, "DescribeRulesWithContext", func(_ context.Context, req *albv20251030.DescribeRulesRequest) (*albv20251030.DescribeRulesResponse, error) {
 		if len(req.RuleIds) != 1 || req.RuleIds[0] == nil {
 			t.Errorf("expected the rule id filter to be passed")
 		} else {
 			gotRuleId = *req.RuleIds[0]
+		}
+		if req.LoadBalancerId != nil {
+			gotLoadBalancerId = *req.LoadBalancerId
+		}
+		if req.ListenerId != nil {
+			gotListenerId = *req.ListenerId
 		}
 
 		return &albv20251030.DescribeRulesResponse{Response: &albv20251030.DescribeRulesResponseParams{
@@ -692,6 +703,10 @@ func TestAlbRuleReadSuccess(t *testing.T) {
 		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
 	}
 
+	// The parent addressing segments come from the composite id.
+	if gotLoadBalancerId != albRuleTestLoadBalancerId || gotListenerId != albRuleTestListenerId {
+		t.Errorf("DescribeRules called with %s/%s, want %s/%s", gotLoadBalancerId, gotListenerId, albRuleTestLoadBalancerId, albRuleTestListenerId)
+	}
 	if gotRuleId != albRuleTestId {
 		t.Errorf("DescribeRules called with rule id %q, want %q", gotRuleId, albRuleTestId)
 	}
@@ -831,6 +846,12 @@ func TestAlbRuleUpdateSuccess(t *testing.T) {
 	if captured == nil {
 		t.Fatal("ModifyRulesAttributes request is nil")
 	}
+	if captured.LoadBalancerId == nil || *captured.LoadBalancerId != albRuleTestLoadBalancerId {
+		t.Errorf("update request load_balancer_id = %v, want %q", captured.LoadBalancerId, albRuleTestLoadBalancerId)
+	}
+	if captured.ListenerId == nil || *captured.ListenerId != albRuleTestListenerId {
+		t.Errorf("update request listener_id = %v, want %q", captured.ListenerId, albRuleTestListenerId)
+	}
 	if len(captured.Rules) != 1 {
 		t.Fatalf("update request rules = %v, want exactly one rule", captured.Rules)
 	}
@@ -855,8 +876,8 @@ func TestAlbRuleUpdateSuccess(t *testing.T) {
 	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	if got.Id.ValueString() != albRuleTestId {
-		t.Errorf("id = %q, want the unchanged %q", got.Id.ValueString(), albRuleTestId)
+	if got.Id.ValueString() != albRuleTestCompositeId {
+		t.Errorf("id = %q, want the unchanged %q", got.Id.ValueString(), albRuleTestCompositeId)
 	}
 	if got.Priority.ValueInt64() != albRuleTestRenamedPriority {
 		t.Errorf("priority = %d, want the planned %d", got.Priority.ValueInt64(), albRuleTestRenamedPriority)
@@ -1225,5 +1246,64 @@ func TestAlbRuleModifyPlanClearsRemovedTags(t *testing.T) {
 	}
 	if modifyResp.RequiresReplace.Contains(path.Root("tags")) {
 		t.Errorf("RequiresReplace = %v, want none when the prior tags are already empty", modifyResp.RequiresReplace)
+	}
+}
+
+// TestAlbRuleImportState verifies `terraform import` accepts the composite id
+// `load_balancer_id#listener_id#rule_id`, seeds the id and both addressing
+// segments, and rejects a malformed id (wrong segment count or empty segment).
+func TestAlbRuleImportState(t *testing.T) {
+	ctx := newAlbRuleTestContext(t)
+
+	importer, ok := ctx.resource.(resource.ResourceWithImportState)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithImportState")
+	}
+
+	var importResp resource.ImportStateResponse
+	importResp.State.Schema = ctx.schema
+	// The framework server initializes the import state raw value to a fully
+	// null object of the schema type before ImportState runs; mirror that so
+	// SetAttribute can store into it.
+	importResp.State.Raw = tftypes.NewValue(ctx.schema.Type().TerraformType(context.Background()), nil)
+	importer.ImportState(context.Background(), resource.ImportStateRequest{ID: albRuleTestCompositeId}, &importResp)
+	if importResp.Diagnostics.HasError() {
+		t.Fatalf("ImportState failed: %v", importResp.Diagnostics.Errors())
+	}
+
+	var got svalb.AlbRuleResourceModel
+	if diags := importResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back imported state: %v", diags.Errors())
+	}
+	if got.Id.ValueString() != albRuleTestCompositeId {
+		t.Errorf("id = %q, want %q", got.Id.ValueString(), albRuleTestCompositeId)
+	}
+	if got.LoadBalancerId.ValueString() != albRuleTestLoadBalancerId {
+		t.Errorf("load_balancer_id = %q, want the id segment %q", got.LoadBalancerId.ValueString(), albRuleTestLoadBalancerId)
+	}
+	if got.ListenerId.ValueString() != albRuleTestListenerId {
+		t.Errorf("listener_id = %q, want the id segment %q", got.ListenerId.ValueString(), albRuleTestListenerId)
+	}
+	// The rule id segment is part of the composite id; every other attribute
+	// stays null for the post-import Read to populate.
+	if !got.Priority.IsNull() {
+		t.Errorf("priority = %v, want null before the first Read", got.Priority)
+	}
+
+	for _, invalidId := range []string{
+		"rule-12345",
+		"alb-12345#lst-12345",
+		"alb-12345#lst-12345#rule-12345#extra",
+		"#lst-12345#rule-12345",
+		"alb-12345##rule-12345",
+		"alb-12345#lst-12345#",
+	} {
+		var invalidResp resource.ImportStateResponse
+		invalidResp.State.Schema = ctx.schema
+		invalidResp.State.Raw = tftypes.NewValue(ctx.schema.Type().TerraformType(context.Background()), nil)
+		importer.ImportState(context.Background(), resource.ImportStateRequest{ID: invalidId}, &invalidResp)
+		if !invalidResp.Diagnostics.HasError() {
+			t.Errorf("ImportState(%q) should fail on a malformed composite id", invalidId)
+		}
 	}
 }

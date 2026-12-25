@@ -35,3 +35,11 @@ resource "tencentcloud_alb_rule" "example" {
   }
 }
 ```
+
+Import
+
+ALB rule can be imported using the composite id load_balancer_id#listener_id#rule_id, e.g.
+
+```
+terraform import tencentcloud_alb_rule.example alb-12345678#lst-12345678#rule-12345678
+```

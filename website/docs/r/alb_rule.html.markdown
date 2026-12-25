@@ -153,7 +153,7 @@ The `tags` object supports the following:
 
 In addition to all arguments above, the following attributes are exported:
 
-* `id` - Forwarding rule ID in the format of `rule-` followed by 8 alphanumeric characters.
+* `id` - ID of the resource, in the format of `load_balancer_id#listener_id#rule_id`.
 
 ## API Reference
 
@@ -171,4 +171,12 @@ This resource interacts with the following TencentCloud APIs:
 * Delete:
   - [DeleteRules](https://www.tencentcloud.com/document/api/1311/84276)
   - [DescribeAsyncJobs](https://www.tencentcloud.com/document/api/1311/84253)
+
+## Import
+
+ALB rule can be imported using the composite id load_balancer_id#listener_id#rule_id, e.g.
+
+```
+terraform import tencentcloud_alb_rule.example alb-12345678#lst-12345678#rule-12345678
+```
 
