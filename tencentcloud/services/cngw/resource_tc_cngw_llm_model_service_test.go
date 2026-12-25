@@ -67,10 +67,11 @@ func cngwLlmModelServiceTestBool(v bool) *bool       { return &v }
 // Every unset attribute carries an explicit typed null value.
 func cngwLlmModelServiceTestModel() svcngw.CngwLlmModelServiceResourceModel {
 	return svcngw.CngwLlmModelServiceResourceModel{
-		Id:          types.StringValue(cngwLlmModelServiceTestId),
-		GatewayId:   types.StringValue(cngwLlmModelServiceTestGatewayId),
-		Name:        types.StringValue(cngwLlmModelServiceTestName),
-		ServiceType: types.StringValue("LLMService"),
+		Id:             types.StringValue(cngwLlmModelServiceTestId),
+		ModelServiceId: types.StringValue(cngwLlmModelServiceTestModelServiceId),
+		GatewayId:      types.StringValue(cngwLlmModelServiceTestGatewayId),
+		Name:           types.StringValue(cngwLlmModelServiceTestName),
+		ServiceType:    types.StringValue("LLMService"),
 
 		ModelProvider: types.StringValue("OpenAI"),
 		ModelProtocol: types.StringValue(cngwLlmModelServiceTestProtocol),

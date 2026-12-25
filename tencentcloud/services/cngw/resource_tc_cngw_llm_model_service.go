@@ -90,6 +90,7 @@ type CngwLlmModelServiceLengthLimitConfigModel struct {
 // appears exactly once.
 type CngwLlmModelServiceResourceModel struct {
 	Id                    types.String `tfsdk:"id"`
+	ModelServiceId        types.String `tfsdk:"model_service_id"`
 	GatewayId             types.String `tfsdk:"gateway_id"`
 	Name                  types.String `tfsdk:"name"`
 	ServiceType           types.String `tfsdk:"service_type"`
@@ -141,6 +142,13 @@ func (r *CngwLlmModelServiceResource) Schema(_ context.Context, _ resource.Schem
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "ID of the resource, in the format of `<GatewayId>#<ModelServiceId>`.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"model_service_id": schema.StringAttribute{
+				Computed:    true,
+				Description: "ID of the model service.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
@@ -597,6 +605,7 @@ func (r *CngwLlmModelServiceResource) Create(ctx context.Context, req resource.C
 	// gateway id is a Required attribute, so the plan always holds a known
 	// value here.
 	plan.Id = types.StringValue(cngwLlmModelServiceIdFormat(plan.GatewayId.ValueString(), modelServiceId))
+	plan.ModelServiceId = types.StringValue(modelServiceId)
 
 	planned := plan
 	normalizeCngwLlmModelServiceComputedUnknowns(&plan)
@@ -675,6 +684,7 @@ func (r *CngwLlmModelServiceResource) Read(ctx context.Context, req resource.Rea
 	}
 
 	state.GatewayId = types.StringValue(gatewayId)
+	state.ModelServiceId = types.StringValue(modelServiceId)
 	resp.Diagnostics.Append(refreshCngwLlmModelServiceModel(ctx, &state, item)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
@@ -774,6 +784,7 @@ func (r *CngwLlmModelServiceResource) Update(ctx context.Context, req resource.U
 	}
 
 	plan.Id = state.Id
+	plan.ModelServiceId = types.StringValue(modelServiceId)
 	applyCngwLlmModelServiceReadBack(ctx, &plan, item, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
@@ -842,7 +853,7 @@ func cngwLlmModelServiceIdParse(id string) (gatewayId string, modelServiceId str
 // ImportState supports `terraform import` with the composite id
 // `gateway_id#model_service_id`, setting both segments.
 func (r *CngwLlmModelServiceResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	gatewayId, _, err := cngwLlmModelServiceIdParse(req.ID)
+	gatewayId, modelServiceId, err := cngwLlmModelServiceIdParse(req.ID)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Invalid CNGW LLM model service id",
@@ -854,6 +865,7 @@ func (r *CngwLlmModelServiceResource) ImportState(ctx context.Context, req resou
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("gateway_id"), gatewayId)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("model_service_id"), modelServiceId)...)
 }
 
 // cngwLlmModelServiceChanged reports whether any attribute the modify API
