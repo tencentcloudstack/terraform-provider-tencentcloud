@@ -10,6 +10,7 @@ import (
 	csip "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip/v20221121"
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
 
@@ -197,4 +198,100 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
 
 	return
+}
+
+// DescribeLogAnalysisKafkaDelivery queries the account-level log analysis
+// Kafka delivery configuration. The API has no pagination fields, so a
+// single retried call is enough. A response without a KafkaConfig object
+// means the account holds no delivery configuration yet: the shared
+// fwHelper.ErrNotFound sentinel is returned and the caller decides how to
+// surface it.
+func (me *CsipService) DescribeLogAnalysisKafkaDelivery(ctx context.Context, request *csip.DescribeLogAnalysisKafkaDeliveryRequest) (*csip.DescribeLogAnalysisKafkaDeliveryResponseParams, error) {
+	logId := tccommon.GetLogId(ctx)
+	var response *csip.DescribeLogAnalysisKafkaDeliveryResponse
+
+	errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().DescribeLogAnalysisKafkaDelivery(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		response = result
+		return nil
+	})
+	if errRet != nil {
+		log.Printf("[CRITAL]%s describe log analysis kafka delivery failed, reason:%+v", logId, errRet)
+		return nil, errRet
+	}
+	if response == nil || response.Response == nil {
+		errRet = fmt.Errorf("describe log analysis kafka delivery failed, Response is nil.")
+		return nil, errRet
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	if response.Response.KafkaConfig == nil && len(response.Response.DeliveryCategories) < 1 {
+		return nil, fmt.Errorf("%w: log analysis kafka delivery is not configured", fwHelper.ErrNotFound)
+	}
+
+	return response.Response, nil
+}
+
+// ModifyLogAnalysisKafkaDeliveryConfig writes the Kafka access configuration
+// of the log analysis delivery (the account-level singleton, one instance
+// per account). The API is synchronous and returns no task id.
+func (me *CsipService) ModifyLogAnalysisKafkaDeliveryConfig(ctx context.Context, request *csip.ModifyLogAnalysisKafkaDeliveryConfigRequest) error {
+	logId := tccommon.GetLogId(ctx)
+
+	errRet := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyLogAnalysisKafkaDeliveryConfig(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify log analysis kafka delivery config failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s modify log analysis kafka delivery config failed, reason:%+v", logId, errRet)
+	}
+
+	return errRet
+}
+
+// ModifyLogAnalysisKafkaDeliveryDetail writes the per-category delivery
+// detail (rule groups). The request is the complete set: rule groups that
+// exist in the database but are not submitted this time are deleted by the
+// cloud side. The API is synchronous and returns no task id.
+func (me *CsipService) ModifyLogAnalysisKafkaDeliveryDetail(ctx context.Context, request *csip.ModifyLogAnalysisKafkaDeliveryDetailRequest) error {
+	logId := tccommon.GetLogId(ctx)
+
+	errRet := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyLogAnalysisKafkaDeliveryDetail(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify log analysis kafka delivery detail failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s modify log analysis kafka delivery detail failed, reason:%+v", logId, errRet)
+	}
+
+	return errRet
 }
