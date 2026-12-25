@@ -1455,3 +1455,131 @@ func (me *AlbService) DescribeZones(ctx context.Context, request *albv20251030.D
 	zones = response.Response.Zones
 	return
 }
+
+// CreateHealthCheckTemplate creates a health check template and returns the
+// id assigned by the cloud side. The create API is synchronous.
+func (me *AlbService) CreateHealthCheckTemplate(ctx context.Context, request *albv20251030.CreateHealthCheckTemplateRequest) (healthCheckTemplateId string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.CreateHealthCheckTemplateResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().CreateHealthCheckTemplateWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("CreateHealthCheckTemplate returned an empty response"))
+		}
+
+		response = result
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	if response.Response.HealthCheckTemplateId == nil || *response.Response.HealthCheckTemplateId == "" {
+		errRet = fmt.Errorf("CreateHealthCheckTemplate returned an empty health check template id")
+		return
+	}
+
+	healthCheckTemplateId = *response.Response.HealthCheckTemplateId
+	return
+}
+
+// albHealthCheckTemplatePageSize is the page size used by the built-in
+// pagination of DescribeHealthCheckTemplates (the documented maximum of
+// MaxResults is 100).
+const albHealthCheckTemplatePageSize = 100
+
+// DescribeHealthCheckTemplates queries health check templates. The describe
+// API pages with NextToken/MaxResults, so the paging loop is built into this
+// method: a unique-id filter naturally terminates after the first round, a
+// full query keeps following the NextToken until the last page.
+func (me *AlbService) DescribeHealthCheckTemplates(ctx context.Context, request *albv20251030.DescribeHealthCheckTemplatesRequest) (healthCheckTemplates []*albv20251030.HealthCheckTemplate, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.DescribeHealthCheckTemplatesResponse
+	maxResults := fmt.Sprintf("%d", albHealthCheckTemplatePageSize)
+
+	healthCheckTemplates = make([]*albv20251030.HealthCheckTemplate, 0)
+
+	for {
+		request.MaxResults = &maxResults
+
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseAlbV20251030Client().DescribeHealthCheckTemplatesWithContext(ctx, request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("DescribeHealthCheckTemplates returned an empty response"))
+			}
+
+			response = result
+
+			return nil
+		})
+		if err != nil {
+			errRet = err
+			return
+		}
+
+		if len(response.Response.HealthCheckTemplates) < 1 {
+			break
+		}
+
+		healthCheckTemplates = append(healthCheckTemplates, response.Response.HealthCheckTemplates...)
+
+		if len(response.Response.HealthCheckTemplates) < albHealthCheckTemplatePageSize {
+			break
+		}
+
+		if response.Response.NextToken == nil || *response.Response.NextToken == "" {
+			break
+		}
+
+		request.NextToken = response.Response.NextToken
+	}
+
+	return
+}
+
+// ModifyHealthCheckTemplate updates the health check template configuration.
+// The modify API is synchronous.
+func (me *AlbService) ModifyHealthCheckTemplate(ctx context.Context, request *albv20251030.ModifyHealthCheckTemplateRequest) (errRet error) {
+	return me.doLoadBalancerWriteAction(ctx, request, func() error {
+		_, e := me.client.UseAlbV20251030Client().ModifyHealthCheckTemplateWithContext(ctx, request)
+		return e
+	})
+}
+
+// DeleteHealthCheckTemplates deletes the given health check templates. The
+// delete API is synchronous.
+func (me *AlbService) DeleteHealthCheckTemplates(ctx context.Context, request *albv20251030.DeleteHealthCheckTemplatesRequest) (errRet error) {
+	return me.doLoadBalancerWriteAction(ctx, request, func() error {
+		_, e := me.client.UseAlbV20251030Client().DeleteHealthCheckTemplatesWithContext(ctx, request)
+		return e
+	})
+}
