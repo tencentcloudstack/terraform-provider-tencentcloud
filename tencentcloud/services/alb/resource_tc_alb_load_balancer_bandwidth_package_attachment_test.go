@@ -476,6 +476,135 @@ func TestAlbBandwidthPackageAttachmentImportState(t *testing.T) {
 	}
 }
 
+// albBandwidthPackageAttachmentTestTimeoutsWith builds a `timeouts` block
+// value carrying the given create/delete spellings.
+func albBandwidthPackageAttachmentTestTimeoutsWith(create, delete string) resourcetimeouts.Value {
+	return resourcetimeouts.Value{Object: types.ObjectValueMust(
+		albBandwidthPackageAttachmentTestTimeoutsAttrTypes(),
+		map[string]attr.Value{
+			"create": types.StringValue(create),
+			"delete": types.StringValue(delete),
+		},
+	)}
+}
+
+// runAlbBandwidthPackageAttachmentModifyPlan invokes ModifyPlan with the given
+// state, config and planned models and returns the resulting plan model.
+func runAlbBandwidthPackageAttachmentModifyPlan(t *testing.T, ctx *albBandwidthPackageAttachmentTestContext, stateModel, configModel, plannedModel svallb.AlbLoadBalancerBandwidthPackageAttachmentResourceModel) svallb.AlbLoadBalancerBandwidthPackageAttachmentResourceModel {
+	t.Helper()
+
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatalf("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	configPlan := ctx.plan(t, configModel)
+	modifyResp := resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctx.plan(t, plannedModel)
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: configPlan.Raw},
+		State:  ctx.state(t, stateModel),
+		Plan:   ctx.plan(t, plannedModel),
+	}, &modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svallb.AlbLoadBalancerBandwidthPackageAttachmentResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back plan: %v", diags.Errors())
+	}
+
+	return got
+}
+
+// TestAlbBandwidthPackageAttachmentModifyPlanTimeoutsEquivalentDuration verifies
+// that ModifyPlan reconciles the `timeouts` block by duration semantics: the same
+// wait budget spelled differently in config (`900s` vs the `15m` in state) keeps
+// the state spelling instead of planning a cosmetic in-place update that would
+// never converge.
+func TestAlbBandwidthPackageAttachmentModifyPlanTimeoutsEquivalentDuration(t *testing.T) {
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+
+	stateModel := albBandwidthPackageAttachmentTestModel()
+	stateModel.Timeouts = albBandwidthPackageAttachmentTestTimeoutsWith("15m", "5s")
+
+	configModel := albBandwidthPackageAttachmentTestModel()
+	configModel.Timeouts = albBandwidthPackageAttachmentTestTimeoutsWith("900s", "5s")
+
+	plannedModel := albBandwidthPackageAttachmentTestModel()
+	plannedModel.Timeouts = configModel.Timeouts
+
+	got := runAlbBandwidthPackageAttachmentModifyPlan(t, ctx, stateModel, configModel, plannedModel)
+
+	create := got.Timeouts.Attributes()["create"].(types.String)
+	if create.ValueString() != "15m" {
+		t.Errorf("planned timeouts.create = %q, want the state spelling %q (no cosmetic diff)", create.ValueString(), "15m")
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentModifyPlanTimeoutsDifferentDuration verifies
+// that a genuinely different duration in config is left untouched by ModifyPlan
+// so Terraform still plans the in-place timeouts update.
+func TestAlbBandwidthPackageAttachmentModifyPlanTimeoutsDifferentDuration(t *testing.T) {
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+
+	stateModel := albBandwidthPackageAttachmentTestModel()
+	stateModel.Timeouts = albBandwidthPackageAttachmentTestTimeoutsWith("15m", "5s")
+
+	configModel := albBandwidthPackageAttachmentTestModel()
+	configModel.Timeouts = albBandwidthPackageAttachmentTestTimeoutsWith("20m", "5s")
+
+	plannedModel := albBandwidthPackageAttachmentTestModel()
+	plannedModel.Timeouts = configModel.Timeouts
+
+	got := runAlbBandwidthPackageAttachmentModifyPlan(t, ctx, stateModel, configModel, plannedModel)
+
+	create := got.Timeouts.Attributes()["create"].(types.String)
+	if create.ValueString() != "20m" {
+		t.Errorf("planned timeouts.create = %q, want the configured %q (diff preserved)", create.ValueString(), "20m")
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentModifyPlanCreateDestroyNoPanic verifies that
+// ModifyPlan stays a no-op on the create (null prior state) and destroy (null
+// proposed plan) paths.
+func TestAlbBandwidthPackageAttachmentModifyPlanCreateDestroyNoPanic(t *testing.T) {
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatalf("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	model := albBandwidthPackageAttachmentTestModel()
+	modifyPlan := ctx.plan(t, model)
+
+	// Destroy: null proposed plan.
+	var destroyResp resource.ModifyPlanResponse
+	destroyResp.Plan = modifyPlan
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: modifyPlan.Raw},
+		State:  ctx.state(t, model),
+		Plan:   tfsdk.Plan{Schema: ctx.schema},
+	}, &destroyResp)
+	if destroyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed on destroy: %v", destroyResp.Diagnostics.Errors())
+	}
+
+	// Create: null prior state.
+	var createResp resource.ModifyPlanResponse
+	createResp.Plan = modifyPlan
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: modifyPlan.Raw},
+		State:  tfsdk.State{Schema: ctx.schema},
+		Plan:   modifyPlan,
+	}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed on create: %v", createResp.Diagnostics.Errors())
+	}
+}
+
 // TestAlbBandwidthPackageAttachmentImportStateInvalidId verifies a malformed
 // id is rejected instead of producing a half-filled state.
 func TestAlbBandwidthPackageAttachmentImportStateInvalidId(t *testing.T) {

@@ -23,6 +23,7 @@ import (
 var (
 	_ resource.ResourceWithConfigure   = &AlbLoadBalancerBandwidthPackageAttachmentResource{}
 	_ resource.ResourceWithImportState = &AlbLoadBalancerBandwidthPackageAttachmentResource{}
+	_ resource.ResourceWithModifyPlan  = &AlbLoadBalancerBandwidthPackageAttachmentResource{}
 )
 
 // defaultAlbLoadBalancerBandwidthPackageAttachmentTimeout is the built-in
@@ -76,7 +77,7 @@ func (r *AlbLoadBalancerBandwidthPackageAttachmentResource) Schema(ctx context.C
 			},
 			"load_balancer_id": schema.StringAttribute{
 				Required:    true,
-				Description: "CLB instance ID. The format is alb- followed by 8 alphanumeric characters.",
+				Description: "ALB instance ID. The format is alb- followed by 8 alphanumeric characters.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
@@ -113,6 +114,20 @@ func albLoadBalancerBandwidthPackageAttachmentTimeoutsBlock(ctx context.Context)
 	}
 
 	return block
+}
+
+// ModifyPlan reconciles the `timeouts` plan by duration semantics (see
+// fw.TimeoutsModifyPlan): `15m` / `15m0s` / `900s` against the same duration in
+// state never diff, while a genuinely different duration - or a `timeouts`
+// value absent from state (right after `terraform import`) - keeps the normal
+// plan.
+//
+// Every other attribute of this resource is Required with RequiresReplace, so
+// there is no Optional+Computed attribute whose prior state value would have
+// to be restored, and the create (no prior state) and destroy (null plan)
+// paths are no-ops inside the shared helper.
+func (r *AlbLoadBalancerBandwidthPackageAttachmentResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	resp.Diagnostics.Append(fw.TimeoutsModifyPlan(ctx, req, resp)...)
 }
 
 // Create binds the bandwidth package to the load balancer.

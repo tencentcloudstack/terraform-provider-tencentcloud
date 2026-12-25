@@ -30,7 +30,7 @@ resource "tencentcloud_alb_load_balancer_bandwidth_package_attachment" "example"
 The following arguments are supported:
 
 * `bandwidth_package_id` - (Required, String) Bandwidth package ID.
-* `load_balancer_id` - (Required, String) CLB instance ID. The format is alb- followed by 8 alphanumeric characters.
+* `load_balancer_id` - (Required, String) ALB instance ID. The format is alb- followed by 8 alphanumeric characters.
 * `timeouts` - (Optional, Object) The timeouts block allows you to specify the timeout for the create/delete operations.
 
 ## Attributes Reference
