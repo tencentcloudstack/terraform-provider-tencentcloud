@@ -959,3 +959,42 @@ func (me *TioneService) DescribeBillingResourceGroups(ctx context.Context, reque
 
 	return
 }
+
+// DescribeBillingResourceGroupAttachedWorkspaces returns the workspaces
+// attached to a billing resource group. The request has no paging fields, so
+// the whole list is returned in a single call.
+func (me *TioneService) DescribeBillingResourceGroupAttachedWorkspaces(ctx context.Context, request *tionev20211111.DescribeBillingResourceGroupAttachedWorkspacesRequest) (workspaces []*tionev20211111.ResourceGroupAttachedWorkspace, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tionev20211111.DescribeBillingResourceGroupAttachedWorkspacesResponse
+	)
+
+	errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().DescribeBillingResourceGroupAttachedWorkspaces(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe billing resource group attached workspaces failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s describe billing resource group attached workspaces failed, reason:%+v", logId, errRet)
+		return nil, errRet
+	}
+
+	workspaces = response.Response.Workspaces
+	if workspaces == nil {
+		workspaces = make([]*tionev20211111.ResourceGroupAttachedWorkspace, 0)
+	}
+
+	return
+}

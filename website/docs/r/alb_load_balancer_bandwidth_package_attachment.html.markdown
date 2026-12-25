@@ -47,9 +47,12 @@ This resource interacts with the following TencentCloud APIs:
   - [AssociateBandwidthPackageWithLoadBalancer](https://www.tencentcloud.com/document/api/1311/84237)
   - [DescribeAsyncJobs](https://www.tencentcloud.com/document/api/1311/84253)
   - [DescribeLoadBalancerDetail](https://www.tencentcloud.com/document/api/1311/84267)
+  - [DescribeTargetGroupTargets](https://www.tencentcloud.com/document/api/1311/84231)
 * Read: [DescribeLoadBalancerDetail](https://www.tencentcloud.com/document/api/1311/84267)
 * Delete:
   - [DescribeAsyncJobs](https://www.tencentcloud.com/document/api/1311/84253)
+  - [DescribeLoadBalancerDetail](https://www.tencentcloud.com/document/api/1311/84267)
+  - [DescribeTargetGroupTargets](https://www.tencentcloud.com/document/api/1311/84231)
   - [DisassociateBandwidthPackageFromLoadBalancer](https://www.tencentcloud.com/document/api/1311/84236)
 
 ## Import

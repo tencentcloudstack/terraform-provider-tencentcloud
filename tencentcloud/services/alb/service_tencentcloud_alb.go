@@ -1143,15 +1143,15 @@ func (me *AlbService) checkAlbTargetGroupTargetJobApplied(ctx context.Context, c
 // ApiName is included in the error so a failure can be attributed to the
 // Add/Modify/Remove API that produced it.
 func (me *AlbService) WaitAlbAsyncJobResult(ctx context.Context, requestId string, timeout time.Duration, checks ...*albTargetGroupTargetJobCheck) (err error) {
-	var (
-		logId   = tccommon.GetLogId(ctx)
-		request = albv20251030.NewDescribeAsyncJobsRequest()
-	)
 
 	var check *albTargetGroupTargetJobCheck
 	if len(checks) > 0 {
 		check = checks[0]
 	}
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = albv20251030.NewDescribeAsyncJobsRequest()
+	)
 
 	request.RequestIds = []*string{fwHelper.String(requestId)}
 	request.MaxResults = fwHelper.Uint64(albTargetGroupTargetsMaxResults)
@@ -1212,11 +1212,217 @@ func (me *AlbService) WaitAlbAsyncJobResult(ctx context.Context, requestId strin
 	return
 }
 
+// AssociateListenerAdditionalCertificates binds additional certificates to a
+// listener. The API is asynchronous: DescribeAsyncJobs reports the task state
+// keyed by the RequestId of this request, so the request id is returned for
+// the wait helper.
+
+func (me *AlbService) AssociateListenerAdditionalCertificates(ctx context.Context, request *albv20251030.AssociateListenerAdditionalCertificatesRequest) (requestId string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.AssociateListenerAdditionalCertificatesResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().AssociateListenerAdditionalCertificatesWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("AssociateListenerAdditionalCertificates returned an empty response"))
+		}
+
+		response = result
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	if response.Response.RequestId == nil || *response.Response.RequestId == "" {
+		errRet = fmt.Errorf("AssociateListenerAdditionalCertificates returned an empty request id")
+		return
+	}
+
+	requestId = *response.Response.RequestId
+	return
+}
+
+// DisassociateListenerAdditionalCertificates unbinds additional certificates
+// from a listener. The API is asynchronous: DescribeAsyncJobs reports the task
+// state keyed by the RequestId of this request, so the request id is returned
+// for the wait helper.
+
+func (me *AlbService) DisassociateListenerAdditionalCertificates(ctx context.Context, request *albv20251030.DisassociateListenerAdditionalCertificatesRequest) (requestId string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *albv20251030.DisassociateListenerAdditionalCertificatesResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().DisassociateListenerAdditionalCertificatesWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DisassociateListenerAdditionalCertificates returned an empty response"))
+		}
+
+		response = result
+
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	if response.Response.RequestId == nil || *response.Response.RequestId == "" {
+		errRet = fmt.Errorf("DisassociateListenerAdditionalCertificates returned an empty request id")
+		return
+	}
+
+	requestId = *response.Response.RequestId
+	return
+}
+
+// DescribeListenerCertificates returns every certificate bound to a listener.
+// The API pages with NextToken, so the method loops until the full set is
+// fetched; the TotalCount field is an internal paging detail and is not
+// returned. An empty list is a normal answer, the caller decides not-found.
+
+func (me *AlbService) DescribeListenerCertificates(ctx context.Context, request *albv20251030.DescribeListenerCertificatesRequest) (certificates []*albv20251030.CertificateInfo, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	certificates = make([]*albv20251030.CertificateInfo, 0)
+
+	for {
+		var response *albv20251030.DescribeListenerCertificatesResponse
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseAlbV20251030Client().DescribeListenerCertificatesWithContext(ctx, request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("DescribeListenerCertificates returned an empty response"))
+			}
+
+			response = result
+
+			return nil
+		})
+		if err != nil {
+			errRet = err
+			return nil, err
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+		if len(response.Response.Certificates) < 1 {
+			break
+		}
+
+		certificates = append(certificates, response.Response.Certificates...)
+
+		if response.Response.NextToken == nil || *response.Response.NextToken == "" {
+			break
+		}
+
+		request.NextToken = response.Response.NextToken
+	}
+
+	return certificates, nil
+}
+
+// DescribeAsyncJobs returns the asynchronous task entries matching the given
+// request ids. The API pages with NextToken, so the method loops until the
+// full set is fetched.
+
+func (me *AlbService) DescribeAsyncJobs(ctx context.Context, request *albv20251030.DescribeAsyncJobsRequest) (jobs []*albv20251030.Job, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	jobs = make([]*albv20251030.Job, 0)
+
+	for {
+		var response *albv20251030.DescribeAsyncJobsResponse
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseAlbV20251030Client().DescribeAsyncJobsWithContext(ctx, request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("DescribeAsyncJobs returned an empty response"))
+			}
+
+			response = result
+
+			return nil
+		})
+		if err != nil {
+			errRet = err
+			return nil, err
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+		if len(response.Response.Jobs) < 1 {
+			break
+		}
+
+		jobs = append(jobs, response.Response.Jobs...)
+
+		if response.Response.NextToken == nil || *response.Response.NextToken == "" {
+			break
+		}
+
+		request.NextToken = response.Response.NextToken
+	}
+
+	return jobs, nil
+}
+
 // DescribeZones queries the availability zones available to application load
 // balancers. The describe API takes no request parameters and returns the
 // full list in a single call (no pagination fields), so the retry closure
 // above is not wrapped in a loop.
-
 func (me *AlbService) DescribeZones(ctx context.Context, request *albv20251030.DescribeZonesRequest) (zones []*albv20251030.Zone, errRet error) {
 	logId := tccommon.GetLogId(ctx)
 
@@ -1341,43 +1547,5 @@ func (me *AlbService) DisassociateBandwidthPackageFromLoadBalancer(ctx context.C
 	}
 
 	requestId = *response.Response.RequestId
-	return
-}
-
-// DescribeAsyncJobs queries the asynchronous jobs identified by the given
-// request ids and returns the full job list.
-func (me *AlbService) DescribeAsyncJobs(ctx context.Context, request *albv20251030.DescribeAsyncJobsRequest) (jobs []*albv20251030.Job, errRet error) {
-	logId := tccommon.GetLogId(ctx)
-
-	defer func() {
-		if errRet != nil {
-			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
-		}
-	}()
-
-	var response *albv20251030.DescribeAsyncJobsResponse
-	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
-		ratelimit.Check(request.GetAction())
-		result, e := me.client.UseAlbV20251030Client().DescribeAsyncJobsWithContext(ctx, request)
-		if e != nil {
-			return tccommon.RetryError(e)
-		}
-
-		if result == nil || result.Response == nil {
-			return resource.NonRetryableError(fmt.Errorf("DescribeAsyncJobs returned an empty response"))
-		}
-
-		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
-			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
-
-		response = result
-		return nil
-	})
-	if err != nil {
-		errRet = err
-		return
-	}
-
-	jobs = response.Response.Jobs
 	return
 }
