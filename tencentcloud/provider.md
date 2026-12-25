@@ -2820,6 +2820,7 @@ Data Source
 tencentcloud_csip_check_view_risks
 
 Resource
+tencentcloud_csip_organization_auto_share_config
 tencentcloud_csip_risk_center
 
 CDC
