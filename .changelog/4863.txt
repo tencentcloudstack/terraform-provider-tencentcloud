@@ -1,0 +1,3 @@
+```release-note:new-resource
+tencentcloud_csip_organization_auto_share_config
+```
