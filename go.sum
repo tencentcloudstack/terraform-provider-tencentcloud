@@ -1024,6 +1024,7 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.224/go.mod 
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.228/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.229/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.231/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.232/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.234/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.235/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.238 h1:obeIsMixKrHVV/tCjr5RJ+6AD8qRgj09v5X9ShZlejo=
@@ -1131,6 +1132,8 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ssl v1.3.147 h1:7wFGHgh
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ssl v1.3.147/go.mod h1:XMVT8POd1Rlwegh9N8EPPZP3+93Zo4tML9Asn5SL/lI=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ssm v1.3.199 h1:RNtug7m7SrwCcc+F9dc4NOjq5STkikEW4+uoft3u0hM=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ssm v1.3.199/go.mod h1:BOSb0Ymm1ORZiuOE9HEksYkYq1e4nsG2aZpxIoU8ANE=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ssm v1.3.232 h1:DurBTpLd6I26uDqh5LPATK/KZ1uBIMMP+a3F/aIY+lk=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ssm v1.3.232/go.mod h1:qTJS1YahME6vey/QTvxf6OIvVRLIjqukj6m+4eDW01M=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/sts v1.1.11 h1:FWhgjLYFHWJvYIsLfk4k2XWaJcn7HMUmFLWNSL4pqto=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/sts v1.1.11/go.mod h1:et851eJUuaPGcsKDi1eUfQZoslCaDS3QKUgoqQZtF1c=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tag v1.0.860 h1:epSPxNqUU0j2MY0qFoycwRl2he9AlxhEeyxUquBg/G8=
