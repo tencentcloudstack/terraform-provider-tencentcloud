@@ -58,7 +58,7 @@ import (
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/profile"
 	configv20220802 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/config/v20220802"
 	controlcenter "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/controlcenter/v20230110"
-	csip "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip/v20221121"
+	csipv20221121 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip/v20221121"
 	cvmv20170312 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cvm/v20170312"
 	cwp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cwp/v20180228"
 	cynosdb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cynosdb/v20190107"
@@ -249,7 +249,7 @@ type TencentCloudClient struct {
 	trocketConn           *trocket.Client
 	biConn                *bi.Client
 	cdwpgConn             *cdwpg.Client
-	csipConn              *csip.Client
+	csipConn              *csipv20221121.Client
 	regionConn            *region.Client
 	//internal version: replace client begin, please do not modify this annotation and refrain from inserting any code between the beginning and end lines of the annotation.
 	//internal version: replace client end, please do not modify this annotation and refrain from inserting any code between the beginning and end lines of the annotation.
@@ -2013,13 +2013,26 @@ func (me *TencentCloudClient) UseCdwpgClient() *cdwpg.Client {
 }
 
 // UseCsipClient returns csip client for service
-func (me *TencentCloudClient) UseCsipClient() *csip.Client {
+func (me *TencentCloudClient) UseCsipClient() *csipv20221121.Client {
 	if me.csipConn != nil {
 		return me.csipConn
 	}
 
 	cpf := me.NewClientProfile(300)
-	me.csipConn, _ = csip.NewClient(me.Credential, me.Region, cpf)
+	me.csipConn, _ = csipv20221121.NewClient(me.Credential, me.Region, cpf)
+	me.csipConn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.csipConn
+}
+
+// UseCsipV20221121Client returns csip client for service
+func (me *TencentCloudClient) UseCsipV20221121Client() *csipv20221121.Client {
+	if me.csipConn != nil {
+		return me.csipConn
+	}
+
+	cpf := me.NewClientProfile(300)
+	me.csipConn, _ = csipv20221121.NewClient(me.Credential, me.Region, cpf)
 	me.csipConn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.csipConn

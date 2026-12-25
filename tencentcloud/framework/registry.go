@@ -119,6 +119,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_cetcd_rpc_method_list":                                    cetcd.NewCetcdRpcMethodListDataSource,
 	"tencentcloud_cloudaudit_audit":                                         cloudaudit.NewCloudauditAuditDataSource,
 	"tencentcloud_csip_check_view_risks":                                    csip.NewCsipCheckViewRisksDataSource,
+	"tencentcloud_csip_log_analysis_kafka_topics":                           csip.NewCsipLogAnalysisKafkaTopicsDataSource,
 	"tencentcloud_config_list_aggregate_compliance_packs":                   config.NewConfigListAggregateCompliancePacksDataSource,
 	"tencentcloud_config_aggregate_config_rules":                            config.NewConfigAggregateConfigRulesDataSource,
 	"tencentcloud_config_aggregate_config_rule_evaluation_results":          config.NewConfigAggregateConfigRuleEvaluationResultsDataSource,
