@@ -10,6 +10,7 @@ import (
 	csip "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip/v20221121"
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
 
@@ -195,6 +196,106 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 	}
 
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	return
+}
+
+// DescribeLogAnalysisAccessAutoSyncConfig queries the account-level log
+// analysis access auto sync configuration. The API is a singleton describe
+// (no request parameters, one configuration per account): when the response
+// carries no configuration at all the shared fwHelper.ErrNotFound sentinel is
+// returned so the resource can drop itself from state.
+func (me *CsipService) DescribeLogAnalysisAccessAutoSyncConfig(ctx context.Context, request *csip.DescribeLogAnalysisAccessAutoSyncConfigRequest) (
+	config *csip.DescribeLogAnalysisAccessAutoSyncConfigResponseParams,
+	errRet error,
+) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *csip.DescribeLogAnalysisAccessAutoSyncConfigResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().DescribeLogAnalysisAccessAutoSyncConfig(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeLogAnalysisAccessAutoSyncConfig returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	// The singleton describe answers without a switch only when the account has
+	// no auto sync configuration at all; that is a structural not-found, never
+	// an error-code special case.
+	if response.Response.Enabled == nil {
+		errRet = fwHelper.ErrNotFound
+		return
+	}
+
+	config = response.Response
+	return
+}
+
+// ModifyLogAnalysisAccessAutoSyncConfig writes the account-level log analysis
+// access auto sync configuration. The API is synchronous: Result 0 means the
+// configuration was saved, any other value is reported as an error.
+func (me *CsipService) ModifyLogAnalysisAccessAutoSyncConfig(ctx context.Context, request *csip.ModifyLogAnalysisAccessAutoSyncConfigRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *csip.ModifyLogAnalysisAccessAutoSyncConfigResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyLogAnalysisAccessAutoSyncConfig(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("ModifyLogAnalysisAccessAutoSyncConfig returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response.Response.Result != nil && *response.Response.Result != 0 {
+		errRet = fmt.Errorf("ModifyLogAnalysisAccessAutoSyncConfig failed, result: %d, msg: %s",
+			*response.Response.Result, fwHelper.StringOrEmpty(response.Response.Msg))
+		return
+	}
 
 	return
 }
