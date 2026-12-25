@@ -1,0 +1,132 @@
+---
+subcategory: "CSIP"
+layout: "tencentcloud"
+page_title: "TencentCloud: tencentcloud_csip_log_analysis_kafka_delivery_config"
+sidebar_current: "docs-tencentcloud-resource-csip_log_analysis_kafka_delivery_config"
+description: |-
+  Provides a resource to manage the CSIP log analysis Kafka delivery configuration. Create and update both call ModifyLogAnalysisKafkaDeliveryConfig and ModifyLogAnalysisKafkaDeliveryDetail, read calls DescribeLogAnalysisKafkaDelivery. Destroying this resource only removes it from state; the cloud-side configuration stays as it is.
+---
+
+# tencentcloud_csip_log_analysis_kafka_delivery_config
+
+Provides a resource to manage the CSIP log analysis Kafka delivery configuration. Create and update both call ModifyLogAnalysisKafkaDeliveryConfig and ModifyLogAnalysisKafkaDeliveryDetail, read calls DescribeLogAnalysisKafkaDelivery. Destroying this resource only removes it from state; the cloud-side configuration stays as it is.
+
+## Example Usage
+
+```hcl
+resource "tencentcloud_csip_log_analysis_kafka_delivery_config" "example" {
+  kafka_config = {
+    kafka_name    = "csip-test-env"
+    kafka_id      = "ckafka-ce80kte5"
+    access_method = 2
+    kafka_addr    = "21.204.240.3:9608"
+    has_pwd       = 1
+    password      = "fake-password"
+    enable_ssl    = 1
+    ckafka_uin    = "100014592178"
+    region        = "ap-guangzhou"
+  }
+  delivery_categories = [
+    {
+      product      = "csip_soc"
+      log_category = "alert_center"
+      switch       = 1
+      rule_groups = [
+        {
+          log_sub_category    = ["nat_acl"]
+          is_all_sub_category = 0
+          region              = "ap-guangzhou"
+          topic_id            = "topic-12345"
+          topic_name          = "csip_topic"
+        },
+      ]
+    },
+  ]
+}
+```
+
+## Argument Reference
+
+The following arguments are supported:
+
+* `kafka_config` - (Required, Object) Kafka access configuration.
+* `delivery_categories` - (Optional, List) Delivery configuration aggregated by log category.
+* `member_id` - (Optional, List) Member ID of the group account.
+* `source_app_ids` - (Optional, List) List of source member AppId values in the multi-account scenario.
+
+The `delivery_categories` object supports the following:
+
+* `log_category` - (Optional, String) Log category.
+* `product` - (Optional, String) Product name.
+* `rule_groups` - (Optional, List) All shipping rule groups under this category. The request is the complete set: Rule groups that exist in the database but are not submitted this time will be deleted.
+* `switch` - (Optional, Int) Category-level shipping switch. 0: Disabled; 1: Enabled.
+
+The `rule_groups` object of `delivery_categories` supports the following:
+
+* `is_all_sub_category` - (Optional, Int) Whether to deliver all subcategories under this category. 0: No; 1: Yes.
+* `log_sub_category` - (Optional, List) Log subcategories delivered by this group.
+* `logset_id` - (Optional, String) Logset ID.
+* `logset_name` - (Optional, String) Logset name.
+* `region` - (Optional, String) Target region.
+* `topic_id` - (Optional, String) Kafka TopicId / CLS TopicId.
+* `topic_name` - (Optional, String) Kafka TopicName.
+
+The `kafka_config` object supports the following:
+
+* `access_method` - (Optional, Int) Access method. 1: public domain name access; 2: support environment access; 3: other access; 4: VPC access.
+* `band_width` - (Optional, Int) Peak bandwidth.
+* `ckafka_uin` - (Optional, String) Kafka UIN. Note: this field may return null, indicating that no valid value is obtained.
+* `disk_size` - (Optional, Int) Disk capacity.
+* `enable_ssl` - (Optional, Int) Whether to enable SSL. Note: this field may return null, indicating that no valid value is obtained.
+* `has_pwd` - (Optional, Int) Whether a password is used. 0: no password; 1: password.
+* `instance_status` - (Optional, Int) Delivery status. 1: healthy; 2: warning; 3: abnormal.
+* `kafka_addr` - (Optional, String) Access address.
+* `kafka_id` - (Optional, String) Instance ID, such as ckafka-ce80kte5.
+* `kafka_name` - (Optional, String) Instance name, such as csip-test-env.
+* `kafka_version` - (Optional, String) Kafka version.
+* `password_type` - (Optional, Int) Password format type. 0: encrypted; 1: plaintext. Valid values: 0: encrypted, 1: plaintext.
+* `password` - (Optional, String) Password. Note: this field may return null, indicating that no valid value is obtained.
+* `region` - (Optional, String) Region. Note: this field may return null, indicating that no valid value is obtained.
+* `subnet_id` - (Optional, String) Subnet ID.
+* `user_name` - (Optional, String) Username. Note: this field may return null, indicating that no valid value is obtained.
+* `vpc_id` - (Optional, String) VPC ID.
+
+## Attributes Reference
+
+In addition to all arguments above, the following attributes are exported:
+
+* `id` - Opaque id of the log analysis Kafka delivery configuration, generated by the provider; it has no cloud-side meaning.
+
+The `delivery_categories` object exports the following:
+
+* `delivery_status` - Category-level aggregation shipping status. Read-only field, ignored when writing. 0: Not configured; 1: Normal; 2: Abnormal; 4: Disabled.
+
+The `rule_groups` object of `delivery_categories` exports the following:
+
+* `delivery_status` - Delivery status of this rule group. Read-only field, ignored when writing.
+* `error_info` - Error message of this rule group. Read-only field, ignored when writing.
+* `instance_id` - CLS delivery task ID. Read-only field, ignored when writing.
+* `update_time` - Last updated time. Read-only field, ignored when writing.
+
+## API Reference
+
+This resource interacts with the following TencentCloud APIs:
+
+* Create:
+  - [DescribeLogAnalysisKafkaDelivery](https://www.tencentcloud.com/search/?wd=DescribeLogAnalysisKafkaDelivery&type=document&lang=en)
+  - [ModifyLogAnalysisKafkaDeliveryConfig](https://www.tencentcloud.com/search/?wd=ModifyLogAnalysisKafkaDeliveryConfig&type=document&lang=en)
+  - [ModifyLogAnalysisKafkaDeliveryDetail](https://www.tencentcloud.com/search/?wd=ModifyLogAnalysisKafkaDeliveryDetail&type=document&lang=en)
+* Read: [DescribeLogAnalysisKafkaDelivery](https://www.tencentcloud.com/search/?wd=DescribeLogAnalysisKafkaDelivery&type=document&lang=en)
+* Update:
+  - [DescribeLogAnalysisKafkaDelivery](https://www.tencentcloud.com/search/?wd=DescribeLogAnalysisKafkaDelivery&type=document&lang=en)
+  - [ModifyLogAnalysisKafkaDeliveryConfig](https://www.tencentcloud.com/search/?wd=ModifyLogAnalysisKafkaDeliveryConfig&type=document&lang=en)
+  - [ModifyLogAnalysisKafkaDeliveryDetail](https://www.tencentcloud.com/search/?wd=ModifyLogAnalysisKafkaDeliveryDetail&type=document&lang=en)
+
+## Import
+
+CSIP log analysis Kafka delivery config can be imported using any non-empty id, e.g.
+
+```
+terraform import tencentcloud_csip_log_analysis_kafka_delivery_config.example default
+```
+

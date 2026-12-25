@@ -10,6 +10,7 @@ import (
 	csip "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip/v20221121"
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
 
@@ -195,6 +196,158 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 	}
 
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	return
+}
+
+// DescribeLogAnalysisKafkaDelivery reads the account-level log analysis Kafka
+// delivery configuration. The API is a singleton describe with no addressing
+// parameter; a response that carries neither a Kafka config nor any delivery
+// category is treated as "no configuration on the cloud side" and reported
+// with the shared fwHelper.ErrNotFound sentinel.
+func (me *CsipService) DescribeLogAnalysisKafkaDelivery(ctx context.Context, request *csip.DescribeLogAnalysisKafkaDeliveryRequest) (
+	params *csip.DescribeLogAnalysisKafkaDeliveryResponseParams, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *csip.DescribeLogAnalysisKafkaDeliveryResponse
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().DescribeLogAnalysisKafkaDelivery(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe log analysis kafka delivery failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result.Response.KafkaConfig == nil && len(result.Response.DeliveryCategories) == 0 {
+			return resource.NonRetryableError(fwHelper.ErrNotFound)
+		}
+
+		response = result
+		return nil
+	})
+
+	if errRet != nil {
+		return
+	}
+
+	params = response.Response
+	return
+}
+
+// ModifyLogAnalysisKafkaDeliveryConfig saves the Kafka access configuration.
+func (me *CsipService) ModifyLogAnalysisKafkaDeliveryConfig(ctx context.Context, request *csip.ModifyLogAnalysisKafkaDeliveryConfigRequest) (errRet error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyLogAnalysisKafkaDeliveryConfig(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify log analysis kafka delivery config failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+
+	return
+}
+
+// ModifyLogAnalysisKafkaDeliveryDetail saves the Kafka delivery rule groups.
+// The request carries the complete set for the categories it submits: rule
+// groups that exist in the database but are not submitted are deleted.
+func (me *CsipService) ModifyLogAnalysisKafkaDeliveryDetail(ctx context.Context, request *csip.ModifyLogAnalysisKafkaDeliveryDetailRequest) (errRet error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyLogAnalysisKafkaDeliveryDetail(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify log analysis kafka delivery detail failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+
+	return
+}
+
+// ModifyLogAnalysisDeliverySwitch toggles the delivery switch of the log
+// analysis categories (kafka / cls / splunk); every delivery rule group under
+// a category takes effect together.
+func (me *CsipService) ModifyLogAnalysisDeliverySwitch(ctx context.Context, request *csip.ModifyLogAnalysisDeliverySwitchRequest) (errRet error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyLogAnalysisDeliverySwitch(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify log analysis delivery switch failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
 
 	return
 }
