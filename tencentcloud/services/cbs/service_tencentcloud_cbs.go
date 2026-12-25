@@ -1002,3 +1002,157 @@ func (me *CbsService) DescribeDiskConfigQuota(ctx context.Context, cvmInfo map[s
 	}
 	return
 }
+
+// CreateRemoteDisks creates a single remote disk and returns its id.
+func (me *CbsService) CreateRemoteDisks(ctx context.Context, request *cbs.CreateRemoteDisksRequest) (remoteDiskId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cbs.CreateRemoteDisksResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCbsV20170312Client().CreateRemoteDisks(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create remote disks failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create remote disks failed, reason:%+v", logId, err)
+		return
+	}
+
+	for _, id := range response.Response.RemoteDiskIdSet {
+		if id != nil && *id != "" {
+			remoteDiskId = *id
+			return
+		}
+	}
+
+	err = fmt.Errorf("api %s returns empty remote disk id", request.GetAction())
+	return
+}
+
+// DescribeRemoteDisks lists remote disks matching the request filters.
+func (me *CbsService) DescribeRemoteDisks(ctx context.Context, request *cbs.DescribeRemoteDisksRequest) (remoteDisks []*cbs.RemoteDiskDetail, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cbs.DescribeRemoteDisksResponse
+	)
+
+	remoteDisks = make([]*cbs.RemoteDiskDetail, 0)
+
+	errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCbsV20170312Client().DescribeRemoteDisks(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe remote disks failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s describe remote disks failed, reason:%+v", logId, errRet)
+		return nil, errRet
+	}
+
+	remoteDisks = append(remoteDisks, response.Response.RemoteDiskSet...)
+
+	return
+}
+
+// ModifyRemoteDiskAttributes updates the attributes of a remote disk.
+func (me *CbsService) ModifyRemoteDiskAttributes(ctx context.Context, request *cbs.ModifyRemoteDiskAttributesRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCbsV20170312Client().ModifyRemoteDiskAttributes(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify remote disk attributes failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify remote disk attributes failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// RenewRemoteDisk renews a prepaid remote disk.
+func (me *CbsService) RenewRemoteDisk(ctx context.Context, request *cbs.RenewRemoteDiskRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCbsV20170312Client().RenewRemoteDisk(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("renew remote disk failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s renew remote disk failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// TerminateRemoteDisks terminates a remote disk.
+func (me *CbsService) TerminateRemoteDisks(ctx context.Context, request *cbs.TerminateRemoteDisksRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCbsV20170312Client().TerminateRemoteDisks(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("terminate remote disks failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s terminate remote disks failed, reason:%+v", logId, err)
+	}
+
+	return
+}
