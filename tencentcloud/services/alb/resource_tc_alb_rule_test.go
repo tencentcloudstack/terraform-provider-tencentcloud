@@ -1284,7 +1284,7 @@ func TestAlbRuleModifyPlanImportTagsNoReplace(t *testing.T) {
 
 	modifyResp := &resource.ModifyPlanResponse{}
 	modifyResp.Plan = ctx.plan(t, plan)
-	albRuleTestSetPrivateData(t, &modifyResp, "Private", map[string][]byte{"imported_without_config": []byte("true")})
+	albRuleTestSetPrivateData(t, modifyResp, "Private", map[string][]byte{"imported_without_config": []byte("true")})
 	modifier.ModifyPlan(context.Background(), modifyReq, modifyResp)
 	if modifyResp.Diagnostics.HasError() {
 		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
@@ -1314,7 +1314,7 @@ func TestAlbRuleModifyPlanImportTagsNoReplace(t *testing.T) {
 	albRuleTestSetPrivateData(t, &clearReq, "Private", map[string][]byte{"imported_without_config": []byte("true")})
 	clearResp := &resource.ModifyPlanResponse{}
 	clearResp.Plan = ctx.plan(t, plan)
-	albRuleTestSetPrivateData(t, &clearResp, "Private", map[string][]byte{"imported_without_config": []byte("true")})
+	albRuleTestSetPrivateData(t, clearResp, "Private", map[string][]byte{"imported_without_config": []byte("true")})
 	modifier.ModifyPlan(context.Background(), clearReq, clearResp)
 	if clearResp.Diagnostics.HasError() {
 		t.Fatalf("ModifyPlan failed: %v", clearResp.Diagnostics.Errors())
