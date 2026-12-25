@@ -103,6 +103,47 @@ func (me *CsipService) DescribeCheckViewRisks(ctx context.Context, request *csip
 	return
 }
 
+func (me *CsipService) DescribeLogAnalysisKafkaRouters(ctx context.Context, request *csip.DescribeLogAnalysisKafkaRoutersRequest) (
+	routerList []*csip.RouterConfigItem,
+	requestId *string,
+	errRet error,
+) {
+	logId := tccommon.GetLogId(ctx)
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *csip.DescribeLogAnalysisKafkaRoutersResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().DescribeLogAnalysisKafkaRouters(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeLogAnalysisKafkaRouters returned an empty response"))
+		}
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	routerList = make([]*csip.RouterConfigItem, 0)
+	routerList = append(routerList, response.Response.Data...)
+	requestId = response.Response.RequestId
+
+	return
+}
+
 func (me *CsipService) DescribeCsipRiskCenterById(ctx context.Context, taskId string) (riskCenter *csip.ScanTaskInfoList, errRet error) {
 	logId := tccommon.GetLogId(ctx)
 
