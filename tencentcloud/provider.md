@@ -72,6 +72,7 @@ Resource
 tencentcloud_alb_health_check_template
 tencentcloud_alb_listener
 tencentcloud_alb_load_balancer
+tencentcloud_alb_listener_additional_certificate_attachment
 tencentcloud_alb_target_group
 tencentcloud_alb_target_group_target
 
@@ -2126,6 +2127,7 @@ tencentcloud_tione_events
 tencentcloud_tione_logs
 tencentcloud_tione_billing_resource_groups
 tencentcloud_tione_billing_resource_group
+tencentcloud_tione_billing_resource_group_attached_workspaces
 
 Resource
 tencentcloud_tione_model_service
