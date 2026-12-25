@@ -2821,6 +2821,7 @@ tencentcloud_csip_check_view_risks
 
 Resource
 tencentcloud_csip_risk_center
+tencentcloud_csip_sync_log_analysis_access_config
 
 CDC
 Data Source
