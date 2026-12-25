@@ -935,6 +935,8 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cloudaudit v1.3.202 h1:
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cloudaudit v1.3.202/go.mod h1:8c50b84UDN6IYrpgxVyBvkgDBiShMB8zBQdTYLvm5lU=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cls v1.3.212 h1:dWB5a7klTjxzlJlCU0LYgUnAuRC1JnUJe7IB5MdU5Ik=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cls v1.3.212/go.mod h1:5ttgqZ28rEWR2PFuEQ4CKeDDKnPpVmTDH3rYM/b8+nM=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cngw v1.3.238 h1:oxU9HjRasI9hLHgVfyGM0L8RDi8WrUq7b9sDq8bRLbc=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cngw v1.3.238/go.mod h1:qBlNj4kHzJrMR47AUvktZYPz6wWMJ4Um6VeWfqyptyw=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.0.414/go.mod h1:7sCQWVkxcsR38nffDW057DRGk8mUjK1Ing/EFOK8s8Y=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.0.486/go.mod h1:7sCQWVkxcsR38nffDW057DRGk8mUjK1Ing/EFOK8s8Y=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.0.533/go.mod h1:7sCQWVkxcsR38nffDW057DRGk8mUjK1Ing/EFOK8s8Y=

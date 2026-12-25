@@ -54,6 +54,7 @@ import (
 	clb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/clb/v20180317"
 	audit "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cloudaudit/v20190319"
 	cls "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cls/v20201016"
+	cngwv20230418 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cngw/v20230418"
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/profile"
 	configv20220802 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/config/v20220802"
@@ -260,6 +261,7 @@ type TencentCloudClient struct {
 	thpcConn              *thpc.Client
 	tionev20211111Conn    *tionev20211111.Client
 	tokenhubv20260322Conn *tokenhubv20260322.Client
+	cngwv20230418Conn     *cngwv20230418.Client
 	//omit nil client
 	omitNilConn                 *common.Client
 	emrv20190103Conn            *emr.Client
@@ -2547,6 +2549,18 @@ func (me *TencentCloudClient) UseTokenhubV20260322Client() *tokenhubv20260322.Cl
 	me.tokenhubv20260322Conn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.tokenhubv20260322Conn
+}
+
+// UseCngwV20230418Client return CNGW client for service
+func (me *TencentCloudClient) UseCngwV20230418Client() *cngwv20230418.Client {
+	if me.cngwv20230418Conn != nil {
+		return me.cngwv20230418Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.cngwv20230418Conn, _ = cngwv20230418.NewClient(me.Credential, me.Region, cpf)
+	me.cngwv20230418Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.cngwv20230418Conn
 }
 
 // UseTioneV20211111Client return TIONE client for service
