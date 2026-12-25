@@ -51,6 +51,7 @@ import (
 	chdfs "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/chdfs/v20201112"
 	ciam "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ciam/v20220331"
 	ckafka "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ckafka/v20190819"
+	cngwv20230418 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cngw/v20230418"
 	clb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/clb/v20180317"
 	audit "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cloudaudit/v20190319"
 	cls "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cls/v20201016"
@@ -260,6 +261,7 @@ type TencentCloudClient struct {
 	thpcConn              *thpc.Client
 	tionev20211111Conn    *tionev20211111.Client
 	tokenhubv20260322Conn *tokenhubv20260322.Client
+	cngwv20230418Conn    *cngwv20230418.Client
 	//omit nil client
 	omitNilConn                 *common.Client
 	emrv20190103Conn            *emr.Client
@@ -1843,6 +1845,18 @@ func (me *TencentCloudClient) UseWedataV20250806Client() *wedatav20250806.Client
 	me.wedatav20250806Conn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.wedatav20250806Conn
+}
+
+// UseCngwV20230418Client return CNGW client for service
+func (me *TencentCloudClient) UseCngwV20230418Client() *cngwv20230418.Client {
+	if me.cngwv20230418Conn != nil {
+		return me.cngwv20230418Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.cngwv20230418Conn, _ = cngwv20230418.NewClient(me.Credential, me.Region, cpf)
+	me.cngwv20230418Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.cngwv20230418Conn
 }
 
 // UseCetcdV20220325Client return CETCD client for service
