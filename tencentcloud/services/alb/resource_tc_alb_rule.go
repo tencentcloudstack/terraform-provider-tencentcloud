@@ -196,7 +196,7 @@ func (r *AlbRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 			// locator fields, so a change of either replaces the rule.
 			"load_balancer_id": schema.StringAttribute{
 				Required:    true,
-				Description: "CLB instance ID. The format is alb- followed by 8 alphanumeric characters.",
+				Description: "ALB instance ID. The format is alb- followed by 8 alphanumeric characters.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},

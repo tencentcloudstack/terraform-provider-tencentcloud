@@ -54,7 +54,7 @@ The following arguments are supported:
 * `actions` - (Required, Set) Action list of the forwarding rule.
 * `conditions` - (Required, Set) List of forward rule conditions.
 * `listener_id` - (Required, String) Listener ID, in the format of lst- followed by 8 alphanumeric characters.
-* `load_balancer_id` - (Required, String) CLB instance ID. The format is alb- followed by 8 alphanumeric characters.
+* `load_balancer_id` - (Required, String) ALB instance ID. The format is alb- followed by 8 alphanumeric characters.
 * `priority` - (Required, Int) Priority. A smaller value indicates higher priority. Must be unique. Value range: 1-10000.
 * `direction` - (Optional, String) Direction of the forwarding rule. Request: request direction from the client to load balancing. Response: response direction from the real server to load balancing. Default: Request.
 * `rule_name` - (Optional, String) Forwarding rule name. It can contain 1-255 characters consisting of digits, upper- and lower-case letters, Chinese characters, half-width periods (.), underscores (_), and dashes (-).
