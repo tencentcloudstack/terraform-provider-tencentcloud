@@ -1,0 +1,3 @@
+```release-note:new-resource
+tencentcloud_csip_disable_share_security_lake
+```
