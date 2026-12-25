@@ -277,6 +277,14 @@ func (r *AlbLoadBalancerBandwidthPackageAttachmentResource) Update(ctx context.C
 }
 
 // Delete unbinds the bandwidth package from the load balancer.
+//
+// Delete is idempotent for an attachment that is already gone: when the parent
+// load balancer no longer exists or its detail no longer carries this bandwidth
+// package, the destroy succeeds without calling the unbind API. This mirrors
+// the RemoveResource semantics Read uses, so a destroy after an out-of-band
+// unbind (or after the parent instance was deleted) converges instead of
+// failing on the "bandwidth package id is not valid" error the API answers for
+// an attachment that is not there.
 func (r *AlbLoadBalancerBandwidthPackageAttachmentResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var state AlbLoadBalancerBandwidthPackageAttachmentResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -299,12 +307,43 @@ func (r *AlbLoadBalancerBandwidthPackageAttachmentResource) Delete(ctx context.C
 		return
 	}
 
+	service := NewAlbService(r.Client())
+
+	// Preflight the binding before issuing the unbind call. The unbind API is
+	// not idempotent: unbinding a bandwidth package that is already detached -
+	// or whose parent load balancer has been deleted - fails with a permanent
+	// InvalidParameter error. Read already treats both situations as "the
+	// attachment is gone", so Delete does the same and succeeds without
+	// touching the API.
+	describeLoadBalancerDetailRequest := albv20251030.NewDescribeLoadBalancerDetailRequest()
+	describeLoadBalancerDetailRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+
+	detail, err := service.DescribeLoadBalancerDetail(ctx, describeLoadBalancerDetailRequest)
+	if err != nil {
+		// The parent load balancer is confirmed absent, so the binding cannot
+		// exist: nothing to unbind and the destroy can complete.
+		if errors.Is(err, fwHelper.ErrNotFound) {
+			return
+		}
+
+		resp.Diagnostics.AddError(
+			"Error reading ALB load balancer before detaching bandwidth package",
+			fmt.Sprintf("DescribeLoadBalancerDetail failed: %v", err),
+		)
+
+		return
+	}
+
+	// The detail no longer carries this bandwidth package: it is already
+	// detached, so the destroy succeeds and Terraform drops it from state.
+	if !albLoadBalancerBandwidthPackageBound(detail, bandwidthPackageId) {
+		return
+	}
+
 	disassociateBandwidthPackageFromLoadBalancerRequest := albv20251030.NewDisassociateBandwidthPackageFromLoadBalancerRequest()
 	disassociateBandwidthPackageFromLoadBalancerRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
 	disassociateBandwidthPackageFromLoadBalancerRequest.BandwidthPackageId = fwHelper.String(bandwidthPackageId)
 	disassociateBandwidthPackageFromLoadBalancerRequest.ClientToken = fwHelper.String(fwHelper.BuildUUID())
-
-	service := NewAlbService(r.Client())
 
 	requestId, err := service.DisassociateBandwidthPackageFromLoadBalancer(ctx, disassociateBandwidthPackageFromLoadBalancerRequest)
 	if err != nil {

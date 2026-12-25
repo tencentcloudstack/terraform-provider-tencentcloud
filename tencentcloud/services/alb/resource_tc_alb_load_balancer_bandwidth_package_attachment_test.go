@@ -15,6 +15,7 @@ import (
 
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	albv20251030 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
+	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
@@ -153,6 +154,14 @@ func stubAlbBandwidthPackageAttachmentDetail(patches *gomonkey.Patches, albClien
 			LoadBalancerDetail: detail,
 			RequestId:          albBandwidthPackageAttachmentStr(albBandwidthPackageAttachmentTestRequestId),
 		}}, nil
+	})
+}
+
+// stubAlbBandwidthPackageAttachmentDetailError stubs DescribeLoadBalancerDetail
+// with a fixed error.
+func stubAlbBandwidthPackageAttachmentDetailError(patches *gomonkey.Patches, albClient *albv20251030.Client, err error) {
+	patches.ApplyMethodFunc(albClient, "DescribeLoadBalancerDetailWithContext", func(_ context.Context, req *albv20251030.DescribeLoadBalancerDetailRequest) (*albv20251030.DescribeLoadBalancerDetailResponse, error) {
+		return nil, err
 	})
 }
 
@@ -401,6 +410,9 @@ func TestAlbBandwidthPackageAttachmentDeleteSuccess(t *testing.T) {
 
 	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
 	albClient := patchAlbBandwidthPackageAttachmentSdkClient(patches, ctx.client)
+	// Delete preflights the binding through DescribeLoadBalancerDetail; the
+	// package is still bound so the unbind call below is exercised.
+	stubAlbBandwidthPackageAttachmentDetail(patches, albClient, albBandwidthPackageAttachmentTestDetail(albBandwidthPackageAttachmentTestBandwidthPackageId))
 
 	var captured *albv20251030.DisassociateBandwidthPackageFromLoadBalancerRequest
 	patches.ApplyMethodFunc(albClient, "DisassociateBandwidthPackageFromLoadBalancerWithContext", func(_ context.Context, req *albv20251030.DisassociateBandwidthPackageFromLoadBalancerRequest) (*albv20251030.DisassociateBandwidthPackageFromLoadBalancerResponse, error) {
@@ -437,6 +449,9 @@ func TestAlbBandwidthPackageAttachmentDeleteApiError(t *testing.T) {
 
 	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
 	albClient := patchAlbBandwidthPackageAttachmentSdkClient(patches, ctx.client)
+	// The package is still bound, so Delete proceeds to the unbind call that
+	// this test makes fail.
+	stubAlbBandwidthPackageAttachmentDetail(patches, albClient, albBandwidthPackageAttachmentTestDetail(albBandwidthPackageAttachmentTestBandwidthPackageId))
 	patches.ApplyMethodFunc(albClient, "DisassociateBandwidthPackageFromLoadBalancerWithContext", func(_ context.Context, req *albv20251030.DisassociateBandwidthPackageFromLoadBalancerRequest) (*albv20251030.DisassociateBandwidthPackageFromLoadBalancerResponse, error) {
 		return nil, fmt.Errorf("disassociate failed")
 	})
@@ -445,6 +460,126 @@ func TestAlbBandwidthPackageAttachmentDeleteApiError(t *testing.T) {
 	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, albBandwidthPackageAttachmentTestModel())}, &deleteResp)
 	if !deleteResp.Diagnostics.HasError() {
 		t.Fatal("Delete should fail on an API error")
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentDeleteAlreadyUnboundSuccess verifies Delete
+// is idempotent when the bandwidth package is already detached: the describe
+// preflight sees a foreign/empty binding and the destroy succeeds without
+// issuing the unbind call (which the API rejects with a permanent
+// InvalidParameter error).
+func TestAlbBandwidthPackageAttachmentDeleteAlreadyUnboundSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+	albClient := patchAlbBandwidthPackageAttachmentSdkClient(patches, ctx.client)
+	// The parent load balancer exists but carries another (or no) bandwidth
+	// package.
+	stubAlbBandwidthPackageAttachmentDetail(patches, albClient, albBandwidthPackageAttachmentTestDetail(albBandwidthPackageAttachmentTestOtherPackageId))
+
+	disassociateCalls := 0
+	patches.ApplyMethodFunc(albClient, "DisassociateBandwidthPackageFromLoadBalancerWithContext", func(_ context.Context, req *albv20251030.DisassociateBandwidthPackageFromLoadBalancerRequest) (*albv20251030.DisassociateBandwidthPackageFromLoadBalancerResponse, error) {
+		disassociateCalls++
+
+		return nil, fmt.Errorf("DisassociateBandwidthPackageFromLoadBalancer should not be called for an unbound package")
+	})
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, albBandwidthPackageAttachmentTestModel())}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete should succeed when the attachment is already unbound: %v", deleteResp.Diagnostics.Errors())
+	}
+	if disassociateCalls != 0 {
+		t.Errorf("DisassociateBandwidthPackageFromLoadBalancer was called %d time(s), want 0", disassociateCalls)
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentDeleteLoadBalancerNotFoundSuccess verifies
+// Delete succeeds without unbinding when the parent load balancer is confirmed
+// gone: the DescribeLoadBalancerDetail API answers ResourceNotFound for a
+// deleted instance, which the service method translates into the shared
+// ErrNotFound sentinel (see TestAlbLoadBalancerReadTreatsResourceNotFoundAsGone),
+// and Delete treats that sentinel as "nothing left to detach".
+func TestAlbBandwidthPackageAttachmentDeleteLoadBalancerNotFoundSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+	albClient := patchAlbBandwidthPackageAttachmentSdkClient(patches, ctx.client)
+	stubAlbBandwidthPackageAttachmentDetailError(patches, albClient, sdkErrors.NewTencentCloudSDKError(albv20251030.RESOURCENOTFOUND_LOADBALANCER, "the load balancer does not exist", albBandwidthPackageAttachmentTestRequestId))
+
+	disassociateCalls := 0
+	patches.ApplyMethodFunc(albClient, "DisassociateBandwidthPackageFromLoadBalancerWithContext", func(_ context.Context, req *albv20251030.DisassociateBandwidthPackageFromLoadBalancerRequest) (*albv20251030.DisassociateBandwidthPackageFromLoadBalancerResponse, error) {
+		disassociateCalls++
+
+		return nil, fmt.Errorf("DisassociateBandwidthPackageFromLoadBalancer should not be called when the load balancer is gone")
+	})
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, albBandwidthPackageAttachmentTestModel())}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete should succeed when the parent load balancer is gone: %v", deleteResp.Diagnostics.Errors())
+	}
+	if disassociateCalls != 0 {
+		t.Errorf("DisassociateBandwidthPackageFromLoadBalancer was called %d time(s), want 0", disassociateCalls)
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentDeletePreflightApiError verifies a describe
+// preflight failure that is not a "not found" answer is surfaced instead of
+// being swallowed.
+func TestAlbBandwidthPackageAttachmentDeletePreflightApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+	albClient := patchAlbBandwidthPackageAttachmentSdkClient(patches, ctx.client)
+	stubAlbBandwidthPackageAttachmentDetailError(patches, albClient, fmt.Errorf("describe failed"))
+
+	disassociateCalls := 0
+	patches.ApplyMethodFunc(albClient, "DisassociateBandwidthPackageFromLoadBalancerWithContext", func(_ context.Context, req *albv20251030.DisassociateBandwidthPackageFromLoadBalancerRequest) (*albv20251030.DisassociateBandwidthPackageFromLoadBalancerResponse, error) {
+		disassociateCalls++
+
+		return nil, nil
+	})
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, albBandwidthPackageAttachmentTestModel())}, &deleteResp)
+	if !deleteResp.Diagnostics.HasError() {
+		t.Fatal("Delete should fail when the describe preflight fails with a non-NotFound error")
+	}
+	if disassociateCalls != 0 {
+		t.Errorf("DisassociateBandwidthPackageFromLoadBalancer was called %d time(s), want 0", disassociateCalls)
+	}
+}
+
+// TestAlbBandwidthPackageAttachmentDeleteBoundStillFailsOnApiError verifies a
+// genuinely bound package whose unbind API call fails (e.g. the permanent
+// InvalidParameter error) still surfaces as an error diagnostic: the preflight
+// must not swallow real failures.
+func TestAlbBandwidthPackageAttachmentDeleteBoundStillFailsOnApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbBandwidthPackageAttachmentTestContext(t)
+	albClient := patchAlbBandwidthPackageAttachmentSdkClient(patches, ctx.client)
+	stubAlbBandwidthPackageAttachmentDetail(patches, albClient, albBandwidthPackageAttachmentTestDetail(albBandwidthPackageAttachmentTestBandwidthPackageId))
+
+	disassociateCalls := 0
+	patches.ApplyMethodFunc(albClient, "DisassociateBandwidthPackageFromLoadBalancerWithContext", func(_ context.Context, req *albv20251030.DisassociateBandwidthPackageFromLoadBalancerRequest) (*albv20251030.DisassociateBandwidthPackageFromLoadBalancerResponse, error) {
+		disassociateCalls++
+
+		return nil, sdkErrors.NewTencentCloudSDKError("InvalidParameter", "A parameter `BandwidthPackageId` specified in the request is not valid.", albBandwidthPackageAttachmentTestRequestId)
+	})
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, albBandwidthPackageAttachmentTestModel())}, &deleteResp)
+	if !deleteResp.Diagnostics.HasError() {
+		t.Fatal("Delete should fail when the unbind API rejects a still-bound package")
+	}
+	if disassociateCalls != 1 {
+		t.Errorf("DisassociateBandwidthPackageFromLoadBalancer was called %d time(s), want 1", disassociateCalls)
 	}
 }
 
