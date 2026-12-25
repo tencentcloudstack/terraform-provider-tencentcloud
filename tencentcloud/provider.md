@@ -2819,6 +2819,7 @@ tencentcloud_cdwpg_userhba
 CSIP
 Data Source
 tencentcloud_csip_check_view_risks
+tencentcloud_csip_log_analysis_kafka_routers
 
 Resource
 tencentcloud_csip_risk_center
