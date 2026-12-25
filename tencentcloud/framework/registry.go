@@ -35,6 +35,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/antiddos"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/bdrc"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cam"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cbs"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cetcd"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ckafka"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cloudaudit"
@@ -76,6 +77,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_antiddos_protection_resource":                   antiddos.NewAntiddosProtectionResourceResource,
 	"tencentcloud_cam_update_password_rule_config":                cam.NewCamUpdatePasswordRuleConfigResource,
 	"tencentcloud_cam_user_wo":                                    cam.NewCamUserWoResource,
+	"tencentcloud_cbs_remote_disk_attachment":                     cbs.NewCbsRemoteDiskAttachmentResource,
 	"tencentcloud_ckafka_system_maintenance_time_config":          ckafka.NewCkafkaSystemMaintenanceTimeConfigResource,
 	"tencentcloud_config_aggregate_compliance_pack":               config.NewConfigAggregateCompliancePackResource,
 	"tencentcloud_config_aggregate_config_rule":                   config.NewConfigAggregateConfigRuleResource,
