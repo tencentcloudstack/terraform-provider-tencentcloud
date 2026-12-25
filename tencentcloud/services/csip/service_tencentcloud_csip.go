@@ -198,3 +198,46 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 
 	return
 }
+
+// DescribeLogAnalysisKafkaInstances queries the list of running CKafka
+// instances under log analysis. The API has no paging fields, so this method
+// performs a single retried call and returns the complete list.
+func (me *CsipService) DescribeLogAnalysisKafkaInstances(ctx context.Context, request *csip.DescribeLogAnalysisKafkaInstancesRequest) (instances []*csip.KafkaInstanceItem, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *csip.DescribeLogAnalysisKafkaInstancesResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().DescribeLogAnalysisKafkaInstances(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+	if response == nil || response.Response == nil {
+		errRet = fmt.Errorf("DescribeLogAnalysisKafkaInstances returned an empty response")
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	instances = response.Response.Data
+	if instances == nil {
+		instances = make([]*csip.KafkaInstanceItem, 0)
+	}
+
+	return
+}
