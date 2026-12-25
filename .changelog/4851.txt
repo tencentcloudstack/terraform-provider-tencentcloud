@@ -1,0 +1,3 @@
+```release-note:new-resource
+tencentcloud_ckafka_system_maintenance_time_config
+```

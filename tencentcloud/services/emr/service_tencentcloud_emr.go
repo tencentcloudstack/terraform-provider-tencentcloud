@@ -403,38 +403,94 @@ func (me *EMRService) DescribeInstances(ctx context.Context, filters map[string]
 	logId := tccommon.GetLogId(ctx)
 	request := emr.NewDescribeInstancesRequest()
 
-	ratelimit.Check(request.GetAction())
-	// API: https://cloud.tencent.com/document/api/589/41707
-	if v, ok := filters["instance_ids"]; ok {
-		instances := v.([]interface{})
-		request.InstanceIds = make([]*string, 0)
-		for _, instance := range instances {
-			request.InstanceIds = append(request.InstanceIds, common.StringPtr(instance.(string)))
+	// API: https://cloud.tencent.com/document/api/589/34266
+	if v, ok := filters["display_strategy"]; ok {
+		if displayStrategy, ok := v.(string); ok && displayStrategy != "" {
+			request.DisplayStrategy = common.StringPtr(displayStrategy)
 		}
 	}
-	if v, ok := filters["display_strategy"]; ok {
-		request.DisplayStrategy = common.StringPtr(v.(string))
-	}
-	if v, ok := filters["project_id"]; ok {
-		request.ProjectId = common.Int64Ptr(v.(int64))
-	}
-	response, err := me.client.UseEmrClient().DescribeInstances(request)
 
-	if err != nil {
-		if sdkError, ok := err.(*sdkErrors.TencentCloudSDKError); ok {
-			if sdkError.Code == "ResourceNotFound.ClusterNotFound" {
-				return
+	if v, ok := filters["instance_ids"]; ok {
+		if instances, ok := v.([]interface{}); ok {
+			request.InstanceIds = make([]*string, 0, len(instances))
+			for _, instance := range instances {
+				if instanceId, ok := instance.(string); ok && instanceId != "" {
+					request.InstanceIds = append(request.InstanceIds, common.StringPtr(instanceId))
+				}
 			}
 		}
-		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
-			logId, request.GetAction(), request.ToJsonString(), err.Error())
-		errRet = err
-		return
 	}
-	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
-		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
 
-	clusters = response.Response.ClusterList
+	if v, ok := filters["project_id"]; ok {
+		switch projectId := v.(type) {
+		case int:
+			request.ProjectId = helper.IntInt64(projectId)
+		case int64:
+			request.ProjectId = helper.Int64(projectId)
+		}
+	}
+
+	if v, ok := filters["order_field"]; ok {
+		if orderField, ok := v.(string); ok && orderField != "" {
+			request.OrderField = common.StringPtr(orderField)
+		}
+	}
+
+	if v, ok := filters["asc"]; ok {
+		switch asc := v.(type) {
+		case int:
+			request.Asc = helper.IntInt64(asc)
+		case int64:
+			request.Asc = helper.Int64(asc)
+		}
+	}
+
+	var (
+		offset uint64 = 0
+		limit  uint64 = 100
+	)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		var response *emr.DescribeInstancesResponse
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseEmrClient().DescribeInstances(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			response = result
+			return nil
+		})
+
+		if err != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), err.Error())
+			errRet = err
+			return
+		}
+
+		if response == nil || response.Response == nil {
+			break
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+		page := response.Response.ClusterList
+		if len(page) == 0 {
+			break
+		}
+
+		clusters = append(clusters, page...)
+		if uint64(len(page)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
 	return
 }
 

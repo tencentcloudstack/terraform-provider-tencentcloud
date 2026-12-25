@@ -39,6 +39,18 @@ func ResourceTencentCloudSqlserverInstanceTDE() *schema.Resource {
 				Type:        schema.TypeString,
 				Description: "Other referenced main account IDs, required when CertificateAttribute is others.",
 			},
+			"key_id": {
+				Optional:    true,
+				Computed:    true,
+				Type:        schema.TypeString,
+				Description: "Required when CertificateAttribution is kms.",
+			},
+			"key_region": {
+				Optional:    true,
+				Computed:    true,
+				Type:        schema.TypeString,
+				Description: "Required when CertificateAttribution is kms.",
+			},
 		},
 	}
 }
@@ -77,8 +89,8 @@ func resourceTencentCloudSqlserverInstanceTDERead(d *schema.ResourceData, meta i
 	}
 
 	if instanceTDE == nil {
+		log.Printf("[WARN]%s resource `tencentcloud_sqlserver_instance_tde` [%s] not found, please check if it has been deleted.\n", logId, d.Id())
 		d.SetId("")
-		log.Printf("[WARN]%s resource `SqlserverInstanceTDE` [%s] not found, please check if it has been deleted.\n", logId, d.Id())
 		return nil
 	}
 
@@ -86,12 +98,22 @@ func resourceTencentCloudSqlserverInstanceTDERead(d *schema.ResourceData, meta i
 		_ = d.Set("instance_id", instanceTDE.InstanceId)
 	}
 
-	if instanceTDE.TDEConfig.CertificateAttribution != nil {
-		_ = d.Set("certificate_attribution", instanceTDE.TDEConfig.CertificateAttribution)
-	}
+	if instanceTDE.TDEConfig != nil {
+		if instanceTDE.TDEConfig.CertificateAttribution != nil {
+			_ = d.Set("certificate_attribution", instanceTDE.TDEConfig.CertificateAttribution)
+		}
 
-	if instanceTDE.TDEConfig.QuoteUin != nil {
-		_ = d.Set("quote_uin", instanceTDE.TDEConfig.QuoteUin)
+		if instanceTDE.TDEConfig.QuoteUin != nil {
+			_ = d.Set("quote_uin", instanceTDE.TDEConfig.QuoteUin)
+		}
+
+		if instanceTDE.TDEConfig.CMKId != nil {
+			_ = d.Set("key_id", instanceTDE.TDEConfig.CMKId)
+		}
+
+		if instanceTDE.TDEConfig.CMKRegion != nil {
+			_ = d.Set("key_region", instanceTDE.TDEConfig.CMKRegion)
+		}
 	}
 
 	return nil
@@ -118,6 +140,14 @@ func resourceTencentCloudSqlserverInstanceTDEUpdate(d *schema.ResourceData, meta
 		request.QuoteUin = helper.String(v.(string))
 	}
 
+	if v, ok := d.GetOk("key_id"); ok {
+		request.KeyId = helper.String(v.(string))
+	}
+
+	if v, ok := d.GetOk("key_region"); ok {
+		request.KeyRegion = helper.String(v.(string))
+	}
+
 	request.InstanceId = &instanceId
 
 	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
@@ -128,8 +158,13 @@ func resourceTencentCloudSqlserverInstanceTDEUpdate(d *schema.ResourceData, meta
 			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
 		}
 
-		if result == nil {
+		if result == nil || result.Response == nil {
 			e = fmt.Errorf("sqlserver instanceTDE not exists")
+			return resource.NonRetryableError(e)
+		}
+
+		if result.Response.FlowId == nil {
+			e = fmt.Errorf("FlowId not exists")
 			return resource.NonRetryableError(e)
 		}
 
@@ -150,6 +185,11 @@ func resourceTencentCloudSqlserverInstanceTDEUpdate(d *schema.ResourceData, meta
 
 		if result == nil {
 			e = fmt.Errorf("update sqlserver instanceTDE instanceId %s flowId %d not exists", instanceId, flowId)
+			return resource.NonRetryableError(e)
+		}
+
+		if result.Status == nil {
+			e = fmt.Errorf("update sqlserver instanceTDE instanceId %s Status is nil", instanceId)
 			return resource.NonRetryableError(e)
 		}
 

@@ -361,7 +361,7 @@ func resourceTencentCloudKubernetesNodePoolReadPostHandleResponse1(ctx context.C
 			disk["file_system"] = helper.PString(item.FileSystem)
 			disk["auto_format_and_mount"] = helper.PBool(item.AutoFormatAndMount)
 			disk["mount_target"] = helper.PString(item.MountTarget)
-			disk["disk_partition"] = helper.PString(item.MountTarget)
+			disk["disk_partition"] = helper.PString(item.DiskPartition)
 			dataDisks = append(dataDisks, disk)
 		}
 		nodeConfig["data_disk"] = dataDisks
@@ -1542,6 +1542,11 @@ func waitNodePoolInitializing(ctx context.Context, clusterId, nodePoolId, step s
 			autoscalingAdded := result.Response.NodePool.NodeCountSummary.AutoscalingAdded
 			total := autoscalingAdded.Total
 			normal := autoscalingAdded.Normal
+			// The node pool can be scaled down to 0 nodes, in which case `total` will
+			// always be 0 and the checks below would never succeed.
+			if *desiredNodesNum == 0 && *total == 0 {
+				return nil
+			}
 			if *total != 0 {
 				if *normal > *desiredNodesNum {
 					return resource.RetryableError(fmt.Errorf("Node pool is still scaling"))

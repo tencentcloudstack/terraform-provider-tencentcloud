@@ -31,6 +31,11 @@
 // see service_template.go.tmpl).
 
 // TEMPLATE: SCHEMA HARD RULES:
+//   - Replace plan modifiers (RULE OF THE SHARED HEADER — informational here):
+//     an ACTION attribute cannot carry any modifier (the next rule), so this
+//     bullet only documents the project-wide standard for the other five
+//     types: Required / plain Optional -> RequiresReplace(); Optional+Computed
+//     -> RequiresReplaceIfConfigured(); Computed -> none.
 //   - NEVER `Computed` / `Default` / `PlanModifiers` / `Sensitive` on an
 //     action attribute — the action schema struct has no such fields, so the
 //     code does not compile (there is no "user sets it and the cloud echoes

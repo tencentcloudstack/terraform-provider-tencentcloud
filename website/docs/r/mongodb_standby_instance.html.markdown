@@ -78,9 +78,9 @@ Note: Adjusting the number of nodes and slices does not support changes within t
 * `prepaid_period` - (Optional, Int) The tenancy (time unit is month) of the prepaid instance. Valid values are 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 24, 36. NOTE: it only works when charge_type is set to `PREPAID`.
 * `project_id` - (Optional, Int) ID of the project which the instance belongs.
 * `security_groups` - (Optional, Set: [`String`]) ID of the security group.
-* `subnet_id` - (Optional, String, ForceNew) ID of the subnet within this VPC. The value is required if `vpc_id` is set.
+* `subnet_id` - (Optional, String) ID of the subnet within this VPC. The value is required if `vpc_id` is set.
 * `tags` - (Optional, Map) The tags of the Mongodb. Key name `project` is system reserved and can't be used.
-* `vpc_id` - (Optional, String, ForceNew) ID of the VPC.
+* `vpc_id` - (Optional, String) ID of the VPC.
 
 ## Attributes Reference
 
@@ -110,7 +110,9 @@ This resource interacts with the following TencentCloud APIs:
   - [DescribeTransparentDataEncryptionStatus](https://www.tencentcloud.com/search/?wd=DescribeTransparentDataEncryptionStatus&type=document&lang=en)
 * Update:
   - [AssignProject](https://www.tencentcloud.com/document/api/240/34705)
+  - [DescribeAsyncRequestInfo](https://www.tencentcloud.com/document/api/240/37921)
   - [DescribeDBInstanceDeal](https://www.tencentcloud.com/document/api/240/37330)
+  - [ModifyDBInstanceNetworkAddress](https://www.tencentcloud.com/document/api/240/46544)
   - [ModifyDBInstanceSecurityGroup](https://www.tencentcloud.com/document/api/240/45894)
   - [ModifyDBInstanceSpec](https://www.tencentcloud.com/document/api/240/34699)
   - [ModifyResourceTags](https://www.tencentcloud.com/document/api/651/33012)
