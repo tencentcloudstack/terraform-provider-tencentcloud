@@ -163,6 +163,7 @@ type TencentCloudClient struct {
 	asConn                *as.Client
 	vpcConn               *vpc.Client
 	cbsConn               *cbs.Client
+	cbsv20170312Conn      *cbs.Client
 	cvmv20170312Conn      *cvmv20170312.Client
 	cvmIntlConn           *cvmintl.Client
 	clbConn               *clb.Client
@@ -631,6 +632,18 @@ func (me *TencentCloudClient) UseCbsClient(iacExtInfo ...IacExtInfo) *cbs.Client
 	me.cbsConn.WithHttpTransport(&logRoundTripper)
 
 	return me.cbsConn
+}
+
+// UseCbsV20170312Client returns the versioned cbs client for service
+func (me *TencentCloudClient) UseCbsV20170312Client() *cbs.Client {
+	if me.cbsv20170312Conn != nil {
+		return me.cbsv20170312Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.cbsv20170312Conn, _ = cbs.NewClient(me.Credential, me.Region, cpf)
+	me.cbsv20170312Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.cbsv20170312Conn
 }
 
 // UseDcClient returns dc client for service
