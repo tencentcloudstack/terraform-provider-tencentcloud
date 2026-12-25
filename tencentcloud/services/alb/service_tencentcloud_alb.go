@@ -907,7 +907,7 @@ func (me *AlbService) DescribeRules(ctx context.Context, request *albv20251030.D
 	logId := tccommon.GetLogId(ctx)
 
 	defer func() {
-		if errRet != nil {
+		if errRet != nil && !errors.Is(errRet, fwHelper.ErrNotFound) {
 			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
 		}
 	}()
@@ -925,6 +925,15 @@ func (me *AlbService) DescribeRules(ctx context.Context, request *albv20251030.D
 			ratelimit.Check(request.GetAction())
 			result, e := me.client.UseAlbV20251030Client().DescribeRulesWithContext(ctx, request)
 			if e != nil {
+				// "The rule does not exist" is reported by the cloud as an API
+				// error (ResourceNotFound / ResourceNotFound.Rule), like the
+				// listener and load balancer describe APIs of the same product.
+				// It is translated into the shared ErrNotFound sentinel so Read
+				// can drop the resource from state.
+				if isAlbResourceNotFoundError(e) {
+					return resource.NonRetryableError(fwHelper.ErrNotFound)
+				}
+
 				return tccommon.RetryError(e)
 			}
 

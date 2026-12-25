@@ -19,6 +19,7 @@ import (
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 
 	albv20251030 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
+	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
@@ -776,6 +777,31 @@ func TestAlbRuleReadNotFound(t *testing.T) {
 	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, albRuleTestModel())}, &readResp)
 	if readResp.Diagnostics.HasError() {
 		t.Fatalf("Read should not error on confirmed not-found: %v", readResp.Diagnostics.Errors())
+	}
+	if !readResp.State.Raw.IsNull() {
+		t.Error("state should be removed after the rule is confirmed gone")
+	}
+}
+
+// TestAlbRuleReadResourceNotFoundError verifies the ResourceNotFound API
+// error (the form the cloud actually reports a missing rule with) is
+// translated into "not found", so Read removes the resource from state
+// instead of failing the refresh.
+func TestAlbRuleReadResourceNotFoundError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbRuleTestContext(t)
+	albClient := patchAlbRuleSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(albClient, "DescribeRulesWithContext", func(_ context.Context, req *albv20251030.DescribeRulesRequest) (*albv20251030.DescribeRulesResponse, error) {
+		return nil, sdkErrors.NewTencentCloudSDKError(albv20251030.RESOURCENOTFOUND, "the rule does not exist", albRuleTestRequestId)
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, albRuleTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, albRuleTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read should not error when the rule is confirmed gone: %v", readResp.Diagnostics.Errors())
 	}
 	if !readResp.State.Raw.IsNull() {
 		t.Error("state should be removed after the rule is confirmed gone")

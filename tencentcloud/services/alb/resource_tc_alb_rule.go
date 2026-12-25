@@ -2,6 +2,7 @@ package alb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -794,6 +795,18 @@ func (r *AlbRuleResource) Read(ctx context.Context, req resource.ReadRequest, re
 
 	rules, err := service.DescribeRules(ctx, describeRulesRequest)
 	if err != nil {
+		// A confirmed absent rule is dropped from state so that Terraform
+		// plans a recreation.
+		if errors.Is(err, fwHelper.ErrNotFound) {
+			resp.Diagnostics.AddWarning(
+				"Resource not found",
+				fmt.Sprintf("ALB forwarding rule %s not found, removing from state.", state.Id.ValueString()),
+			)
+
+			resp.State.RemoveResource(ctx)
+			return
+		}
+
 		resp.Diagnostics.AddError("Error reading ALB forwarding rule", err.Error())
 		return
 	}
