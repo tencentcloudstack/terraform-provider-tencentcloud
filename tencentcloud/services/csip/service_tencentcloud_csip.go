@@ -10,6 +10,7 @@ import (
 	csip "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip/v20221121"
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
 
@@ -195,6 +196,125 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 	}
 
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	return
+}
+
+// DescribeLogAnalysisSplunkDelivery reads the account-level Splunk delivery
+// configuration of CSIP log analysis. The API is a singleton describe: when
+// the response carries neither a Splunk config object nor any delivery config,
+// the configuration is confirmed absent and the shared fwHelper.ErrNotFound
+// sentinel is returned.
+func (me *CsipService) DescribeLogAnalysisSplunkDelivery(ctx context.Context, request *csip.DescribeLogAnalysisSplunkDeliveryRequest) (ret *csip.DescribeLogAnalysisSplunkDeliveryResponseParams, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *csip.DescribeLogAnalysisSplunkDeliveryResponse
+
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().DescribeLogAnalysisSplunkDelivery(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeLogAnalysisSplunkDelivery returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response.Response.SPLUNKConfig == nil && len(response.Response.DeliveryConfigs) == 0 {
+		errRet = fwHelper.ErrNotFound
+		return
+	}
+
+	ret = response.Response
+	return
+}
+
+// ModifyLogAnalysisSplunkDeliveryConfig writes the account-level Splunk
+// delivery configuration of CSIP log analysis. Synchronous write: no task id is
+// returned, the caller reads the configuration back through
+// DescribeLogAnalysisSplunkDelivery.
+func (me *CsipService) ModifyLogAnalysisSplunkDeliveryConfig(ctx context.Context, request *csip.ModifyLogAnalysisSplunkDeliveryConfigRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyLogAnalysisSplunkDeliveryConfig(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("ModifyLogAnalysisSplunkDeliveryConfig returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	return
+}
+
+// ModifyLogAnalysisDeliverySwitch modifies the log analysis delivery switches
+// in batch. Synchronous write: no task id is returned.
+func (me *CsipService) ModifyLogAnalysisDeliverySwitch(ctx context.Context, request *csip.ModifyLogAnalysisDeliverySwitchRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyLogAnalysisDeliverySwitch(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("ModifyLogAnalysisDeliverySwitch returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
 
 	return
 }
