@@ -339,6 +339,7 @@ tencentcloud_cbs_snapshots
 tencentcloud_cbs_storages
 tencentcloud_cbs_storages_set
 tencentcloud_cbs_snapshot_policies
+tencentcloud_cbs_remote_disks
 
 Resource
 tencentcloud_cbs_storage
