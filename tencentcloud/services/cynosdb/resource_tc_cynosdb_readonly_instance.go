@@ -230,10 +230,6 @@ func resourceTencentCloudCynosdbReadonlyInstanceUpdate(d *schema.ResourceData, m
 
 	d.Partial(true)
 
-	if d.HasChange("auto_voucher") {
-		return fmt.Errorf("argument auto_voucher cannot be modified")
-	}
-
 	if d.HasChange("instance_name") {
 		instanceName := d.Get("instance_name").(string)
 		err := cynosdbService.ModifyInstanceName(ctx, instanceId, instanceName)

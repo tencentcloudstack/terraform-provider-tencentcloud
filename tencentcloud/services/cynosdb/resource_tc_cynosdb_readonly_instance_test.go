@@ -456,50 +456,6 @@ func TestUnitCynosdbReadonlyInstance_AutoVoucherCreateRequestZero(t *testing.T) 
 	assert.Equal(t, int64(0), *capturedRequest.AutoVoucher)
 }
 
-func TestUnitCynosdbReadonlyInstance_AutoVoucherImmutableOnUpdate(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
-
-	meta := newMockMetaCynosdbReadonlyInstance()
-	cynosdbClient := &cynosdb.Client{}
-	patches.ApplyMethodReturn(meta.client, "UseCynosdbClient", cynosdbClient)
-
-	res := svccynosdb.ResourceTencentCloudCynosdbReadonlyInstance()
-
-	state := &terraform.InstanceState{
-		ID: "cynosdbmysql-ins-abcdefgh",
-		Attributes: map[string]string{
-			"id":                           "cynosdbmysql-ins-abcdefgh",
-			"cluster_id":                   "cynosdbmysql-12345678",
-			"instance_name":                "tf-cynosdb-readonly-instance",
-			"instance_cpu_core":            "1",
-			"instance_memory_size":         "2",
-			"auto_voucher":                 "0",
-			"instance_maintain_duration":   "3600",
-			"instance_maintain_start_time": "10800",
-		},
-	}
-
-	rawConfig := terraform.NewResourceConfigRaw(map[string]interface{}{
-		"cluster_id":           "cynosdbmysql-12345678",
-		"instance_name":        "tf-cynosdb-readonly-instance",
-		"instance_cpu_core":    1,
-		"instance_memory_size": 2,
-		"auto_voucher":         1,
-	})
-
-	diff, err := res.Diff(nil, state, rawConfig, meta)
-	assert.NoError(t, err)
-	assert.NotNil(t, diff)
-
-	d, err := schema.InternalMap(res.Schema).Data(state, diff)
-	assert.NoError(t, err)
-
-	err = res.Update(d, meta)
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "auto_voucher")
-}
-
 func TestUnitCynosdbReadonlyInstance_AutoVoucherUpgradeRequest(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
