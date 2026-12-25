@@ -7,10 +7,12 @@ import (
 
 	"github.com/agiledragon/gomonkey/v2"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 
@@ -402,6 +404,13 @@ func (c *albRuleTestContext) state(t *testing.T, m svalb.AlbRuleResourceModel) t
 	}
 
 	return state
+}
+
+func (c *albRuleTestContext) config(t *testing.T, m svalb.AlbRuleResourceModel) tfsdk.Config {
+	t.Helper()
+
+	plan := c.plan(t, m)
+	return tfsdk.Config{Schema: c.schema, Raw: plan.Raw}
 }
 
 // patchAlbRuleSdkClient stubs the versioned client accessor and returns the
@@ -953,5 +962,268 @@ func TestAlbRuleDeleteSuccess(t *testing.T) {
 	}
 	if asyncCalls < 1 {
 		t.Error("the async deletion job wait was not exercised")
+	}
+}
+
+// albRuleTestMinimalActions builds the actions set of the minimal fixture:
+// the target group weight is omitted in the configuration, so the framework
+// plans it as unknown (the cloud default 10 is only known after apply).
+func albRuleTestMinimalActions(weight types.Int64) types.Set {
+	return types.SetValueMust(types.ObjectType{AttrTypes: albRuleTestActionAttrTypes()}, []attr.Value{
+		types.ObjectValueMust(albRuleTestActionAttrTypes(), map[string]attr.Value{
+			"order":                 types.Int64Value(albRuleTestActionOrder),
+			"type":                  types.StringValue(albRuleTestActionType),
+			"fixed_response_config": types.ObjectNull(albRuleTestFixedResponseConfigAttrTypes()),
+			"insert_header_config":  types.ObjectNull(albRuleTestInsertHeaderConfigAttrTypes()),
+			"redirect_config":       types.ObjectNull(albRuleTestRedirectConfigAttrTypes()),
+			"remove_header_config":  types.ObjectNull(albRuleTestRemoveHeaderConfigAttrTypes()),
+			"rewrite_config":        types.ObjectNull(albRuleTestRewriteConfigAttrTypes()),
+			"target_group_config": types.ObjectValueMust(albRuleTestTargetGroupConfigAttrTypes(), map[string]attr.Value{
+				"target_groups": types.SetValueMust(types.ObjectType{AttrTypes: albRuleTestTargetGroupTupleAttrTypes()}, []attr.Value{
+					types.ObjectValueMust(albRuleTestTargetGroupTupleAttrTypes(), map[string]attr.Value{
+						"target_group_id": types.StringValue(albRuleTestTargetGroupId),
+						"weight":          weight,
+					}),
+				}),
+				"target_group_sticky_session": types.ObjectNull(albRuleTestTargetGroupStickySessionAttrTypes()),
+			}),
+		}),
+	})
+}
+
+// albRuleTestActionWeight extracts the weight leaf of the fixture action set.
+func albRuleTestActionWeight(t *testing.T, actions types.Set) types.Int64 {
+	t.Helper()
+
+	var actionsModel []svalb.AlbRuleActionModel
+	if diags := actions.ElementsAs(context.Background(), &actionsModel, false); diags.HasError() {
+		t.Fatalf("actions: %v", diags.Errors())
+	}
+	if len(actionsModel) != 1 {
+		t.Fatalf("actions has %d element(s), want 1", len(actionsModel))
+	}
+
+	var cfg svalb.AlbRuleTargetGroupConfigModel
+	if diags := actionsModel[0].TargetGroupConfig.As(context.Background(), &cfg, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("target_group_config: %v", diags.Errors())
+	}
+
+	var tuples []svalb.AlbRuleTargetGroupTupleModel
+	if diags := cfg.TargetGroups.ElementsAs(context.Background(), &tuples, false); diags.HasError() {
+		t.Fatalf("target_groups: %v", diags.Errors())
+	}
+	if len(tuples) != 1 {
+		t.Fatalf("target_groups has %d element(s), want 1", len(tuples))
+	}
+
+	return tuples[0].Weight
+}
+
+// TestAlbRuleCreateOmittedWeightAdoptsCloud verifies the D001 fix: the cloud
+// fills the documented default weight (10) when the configuration omits it.
+// weight is Optional+Computed, so the omitted leaf is planned unknown on
+// create, the request carries no weight, and the state adopts the cloud value
+// (the default is recorded, never left null while the cloud holds 10).
+func TestAlbRuleCreateOmittedWeightAdoptsCloud(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbRuleTestContext(t)
+	albClient := patchAlbRuleSdkClient(patches, ctx.client)
+
+	var captured *albv20251030.CreateRulesRequest
+	patches.ApplyMethodFunc(albClient, "CreateRulesWithContext", func(_ context.Context, req *albv20251030.CreateRulesRequest) (*albv20251030.CreateRulesResponse, error) {
+		captured = req
+
+		return &albv20251030.CreateRulesResponse{Response: &albv20251030.CreateRulesResponseParams{
+			RuleIds:   []*string{albRuleStr(albRuleTestId)},
+			RequestId: albRuleStr(albRuleTestRequestId),
+		}}, nil
+	})
+	stubAlbRuleAsyncJob(patches, albClient, "Succeeded", nil)
+	stubAlbRuleDescribeRules(patches, albClient, []*albv20251030.RuleOutput{albRuleTestItem()})
+
+	model := albRuleTestModel()
+	model.Actions = albRuleTestMinimalActions(types.Int64Unknown())
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if captured == nil || len(captured.Rules) != 1 || len(captured.Rules[0].Actions) != 1 {
+		t.Fatal("CreateRules request is nil or has no action")
+	}
+	tgc := captured.Rules[0].Actions[0].TargetGroupConfig
+	if tgc == nil || len(tgc.TargetGroups) != 1 {
+		t.Fatalf("create request target group config = %v, want one tuple", tgc)
+	}
+	if tgc.TargetGroups[0].Weight != nil {
+		t.Errorf("create request weight = %v, want nil for an unknown plan value", tgc.TargetGroups[0].Weight)
+	}
+
+	var got svalb.AlbRuleResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if weight := albRuleTestActionWeight(t, got.Actions); weight.IsUnknown() || weight.IsNull() || weight.ValueInt64() != albRuleTestWeight {
+		t.Errorf("weight = %v, want the cloud value %d (planned unknown)", weight, albRuleTestWeight)
+	}
+}
+
+// TestAlbRuleModifyPlanConvergesOmittedDefaults verifies the D001 fix: when
+// the configuration omits rule_name and the target group weight (the minimal
+// configuration), the framework plans them unknown on every refresh; ModifyPlan
+// restores the prior state value so the plan converges with no diff.
+func TestAlbRuleModifyPlanConvergesOmittedDefaults(t *testing.T) {
+	ctx := newAlbRuleTestContext(t)
+
+	state := albRuleTestModel()
+	state.Actions = albRuleTestMinimalActions(types.Int64Value(albRuleTestWeight))
+	state.RuleName = types.StringValue("Rule_1001")
+	state.Tags = types.SetNull(types.ObjectType{AttrTypes: albRuleTestTagAttrTypes()})
+
+	// Proposed plan after MarkComputedNilsAsUnknown: config-omitted
+	// Optional+Computed attributes are unknown.
+	plan := state
+	plan.RuleName = types.StringUnknown()
+	plan.Actions = albRuleTestMinimalActions(types.Int64Unknown())
+
+	config := state
+	config.RuleName = types.StringNull()
+	config.Actions = albRuleTestMinimalActions(types.Int64Null())
+	config.Tags = types.SetNull(types.ObjectType{AttrTypes: albRuleTestTagAttrTypes()})
+
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	modifyResp := &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctx.plan(t, plan)
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: ctx.config(t, config),
+		Plan:   ctx.plan(t, plan),
+		State:  ctx.state(t, state),
+	}, modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svalb.AlbRuleResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back the modified plan: %v", diags.Errors())
+	}
+
+	if !got.RuleName.Equal(state.RuleName) {
+		t.Errorf("rule_name = %v, want the prior state value %v (no permanent known-after-apply diff)", got.RuleName, state.RuleName)
+	}
+	if weight := albRuleTestActionWeight(t, got.Actions); !weight.Equal(types.Int64Value(albRuleTestWeight)) {
+		t.Errorf("weight = %v, want the prior state value %d (no permanent 10 -> null diff)", weight, albRuleTestWeight)
+	}
+	if len(modifyResp.RequiresReplace) != 0 {
+		t.Errorf("RequiresReplace = %v, want none when the configuration omits tags and prior tags are empty", modifyResp.RequiresReplace)
+	}
+
+	// A configured change still produces a real diff: weight 20 replaces the
+	// prior 10 and rule_name "renamed" replaces the prior name.
+	changedConfig := config
+	changedConfig.RuleName = types.StringValue("renamed")
+	changedConfig.Actions = albRuleTestMinimalActions(types.Int64Value(20))
+	changedPlan := plan
+	changedPlan.RuleName = types.StringValue("renamed")
+	changedPlan.Actions = albRuleTestMinimalActions(types.Int64Value(20))
+
+	modifyResp = &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctx.plan(t, changedPlan)
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: ctx.config(t, changedConfig),
+		Plan:   ctx.plan(t, changedPlan),
+		State:  ctx.state(t, state),
+	}, modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var changedGot svalb.AlbRuleResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &changedGot); diags.HasError() {
+		t.Fatalf("failed to read back the modified plan: %v", diags.Errors())
+	}
+	if changedGot.RuleName.ValueString() != "renamed" {
+		t.Errorf("rule_name = %q, want the configured renamed", changedGot.RuleName.ValueString())
+	}
+	if weight := albRuleTestActionWeight(t, changedGot.Actions); weight.ValueInt64() != 20 {
+		t.Errorf("weight = %d, want the configured 20", weight.ValueInt64())
+	}
+}
+
+// TestAlbRuleModifyPlanClearsRemovedTags verifies the D002 fix: when the
+// configuration removes a previously configured `tags` set, ModifyPlan clears
+// the planned tags (UseStateForUnknown would keep the stale prior set) and
+// requests replacement, so the removed tags are cleared from the cloud instead
+// of being silently preserved by a no-op plan.
+func TestAlbRuleModifyPlanClearsRemovedTags(t *testing.T) {
+	ctx := newAlbRuleTestContext(t)
+
+	state := albRuleTestModel()
+	state.Tags = albRuleTestTags()
+
+	config := albRuleTestModel()
+	config.Tags = types.SetNull(types.ObjectType{AttrTypes: albRuleTestTagAttrTypes()})
+
+	// The framework ran UseStateForUnknown before ModifyPlan, so the planned
+	// tags still hold the prior state set.
+	plan := albRuleTestModel()
+	plan.Tags = albRuleTestTags()
+
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	modifyResp := &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctx.plan(t, plan)
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: ctx.config(t, config),
+		Plan:   ctx.plan(t, plan),
+		State:  ctx.state(t, state),
+	}, modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svalb.AlbRuleResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back the modified plan: %v", diags.Errors())
+	}
+
+	if !got.Tags.IsNull() {
+		t.Errorf("tags = %v, want null after the configuration removed it", got.Tags)
+	}
+	if !modifyResp.RequiresReplace.Contains(path.Root("tags")) {
+		t.Errorf("RequiresReplace = %v, want tags to trigger replacement when removed", modifyResp.RequiresReplace)
+	}
+
+	// Removing tags when the prior state has no tags must not trigger a
+	// replacement (the common unconfigured path stays a no-op).
+	emptyState := albRuleTestModel()
+	emptyState.Tags = types.SetNull(types.ObjectType{AttrTypes: albRuleTestTagAttrTypes()})
+	emptyPlan := albRuleTestModel()
+	emptyPlan.Tags = types.SetNull(types.ObjectType{AttrTypes: albRuleTestTagAttrTypes()})
+
+	modifyResp = &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctx.plan(t, emptyPlan)
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: ctx.config(t, config),
+		Plan:   ctx.plan(t, emptyPlan),
+		State:  ctx.state(t, emptyState),
+	}, modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+	if modifyResp.RequiresReplace.Contains(path.Root("tags")) {
+		t.Errorf("RequiresReplace = %v, want none when the prior tags are already empty", modifyResp.RequiresReplace)
 	}
 }

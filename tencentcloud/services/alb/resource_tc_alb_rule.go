@@ -7,6 +7,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -23,7 +24,10 @@ import (
 	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 )
 
-var _ resource.ResourceWithConfigure = &AlbRuleResource{}
+var (
+	_ resource.ResourceWithConfigure  = &AlbRuleResource{}
+	_ resource.ResourceWithModifyPlan = &AlbRuleResource{}
+)
 
 // defaultAlbRuleAsyncTimeout is the built-in maximum duration to wait for an
 // asynchronous forwarding rule task when the user does not override it
@@ -327,8 +331,13 @@ func (r *AlbRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 												Required:    true,
 												Description: "Target group ID in the format of lbtg- followed by 8 alphanumeric characters.",
 											},
+											// The cloud fills the documented default 10 when the
+											// configuration omits weight, so the attribute is
+											// Optional+Computed: Read records the cloud value and
+											// ModifyPlan keeps it stable while the config omits it.
 											"weight": schema.Int64Attribute{
 												Optional:    true,
+												Computed:    true,
 												Description: "Weight. Value range: [0, 100]. Default value: 10.",
 											},
 										},
@@ -344,6 +353,7 @@ func (r *AlbRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 										},
 										"timeout": schema.Int64Attribute{
 											Optional:    true,
+											Computed:    true,
 											Description: "Timeout period in seconds. Value range: 1-86400. Default value: 1000.",
 										},
 									},
@@ -440,6 +450,9 @@ func (r *AlbRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 			// carries neither), so both carry the Optional+Computed replace
 			// modifier shape (RequiresReplaceIfConfigured WITH
 			// UseStateForUnknown, conventions section 2 rules 6 and 9).
+			// Removing a configured `tags` block is handled in ModifyPlan:
+			// RequiresReplaceIfConfigured ignores a null config, so ModifyPlan
+			// clears the planned set and marks `tags` for replacement.
 			"direction": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
@@ -504,6 +517,91 @@ func albRuleTimeoutsBlock(ctx context.Context) schema.Block {
 	return block
 }
 
+// ModifyPlan reconciles the plan of a configured rule.
+//
+// Two kinds of attributes need reconciliation:
+//   - Optional+Computed attributes whose defaults the cloud fills
+//     (`rule_name`, `weight`, `target_group_sticky_session.timeout`) are
+//     restored from prior state when the configuration omits them, so an
+//     unchanged configuration never shows a permanent "-> (known after
+//     apply)" diff. Create/unknown values are left untouched for the apply
+//     read-back to resolve.
+//   - `tags` are create-only and Optional+Computed with
+//     RequiresReplaceIfConfigured: removing the configuration leaves the
+//     prior tags in the plan (UseStateForUnknown) and does not trigger
+//     replacement. ModifyPlan clears the planned tags and requires
+//     replacement so the old tags do not silently survive.
+//
+// The `timeouts` block is reconciled by the shared fw.TimeoutsModifyPlan
+// helper so equivalent duration spellings never diff either.
+func (r *AlbRuleResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	resp.Diagnostics.Append(fw.TimeoutsModifyPlan(ctx, req, resp)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Create (no prior state) and destroy (null plan): nothing to restore.
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+
+	var config AlbRuleResourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var plan AlbRuleResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// The timeouts helper above already rewrote the plan's `timeouts` block;
+	// read it back so the final resp.Plan.Set below persists the reconciled
+	// spelling instead of overwriting it with req.Plan's literal.
+	resp.Diagnostics.Append(resp.Plan.GetAttribute(ctx, path.Root("timeouts"), &plan.Timeouts)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var state AlbRuleResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// rule_name is Optional+Computed without UseStateForUnknown (the repo
+	// schema gate forbids it outside Optional+Computed+RequiresReplace /
+	// identifiers): restore the prior state value when the configuration
+	// omits it so the plan does not show a permanent "known after apply".
+	if config.RuleName.IsNull() && (plan.RuleName.IsUnknown() || plan.RuleName.IsNull()) && !state.RuleName.IsUnknown() {
+		plan.RuleName = state.RuleName
+	}
+
+	// weight and target_group_sticky_session.timeout are Optional+Computed
+	// because the cloud fills documented defaults when they are omitted.
+	// Restore the prior state value for config-omitted leaves that the plan
+	// marks unknown; a configured value still produces a real diff.
+	plan.Actions = albRuleKeepPriorActionLeaves(ctx, plan.Actions, state.Actions, config.Actions, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Removing the tags configuration: RequiresReplaceIfConfigured ignores a
+	// null config and UseStateForUnknown keeps the prior tags in the plan,
+	// so without this block an omitted `tags` would be a no-op that silently
+	// keeps the old cloud tags. Clear the planned set and require replacement
+	// so the removed configuration reaches the cloud as a fresh tag-less
+	// rule.
+	if config.Tags.IsNull() && !state.Tags.IsNull() && !state.Tags.IsUnknown() && len(state.Tags.Elements()) > 0 {
+		plan.Tags = types.SetNull(types.ObjectType{AttrTypes: albRuleTagAttrTypes()})
+		resp.RequiresReplace.Append(path.Root("tags"))
+	}
+
+	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+}
+
 // Create handles `terraform apply` for new resources.
 func (r *AlbRuleResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan AlbRuleResourceModel
@@ -565,7 +663,10 @@ func (r *AlbRuleResource) Create(ctx context.Context, req resource.CreateRequest
 	// leave a destroyable resource in state on a partial failure; the final
 	// state is written from `planned` after the read-back fills the unknowns.
 	planned := plan
-	normalizeAlbRuleUnknowns(&plan)
+	normalizeAlbRuleUnknowns(ctx, &plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
@@ -828,12 +929,182 @@ func applyAlbRuleReadBack(ctx context.Context, m *AlbRuleResourceModel, item *al
 	if m.Tags.IsUnknown() {
 		m.Tags = flattenAlbRuleTags(ctx, item.Tags, types.SetNull(types.ObjectType{AttrTypes: albRuleTagAttrTypes()}), diags)
 	}
+
+	m.Actions = applyAlbRuleActions(ctx, m.Actions, item.Actions, diags)
 }
 
-// normalizeAlbRuleUnknowns rewrites unknown computed attributes to null so
-// the model can be persisted into state before the read-back fills them with
-// the cloud-side values.
-func normalizeAlbRuleUnknowns(m *AlbRuleResourceModel) {
+// applyAlbRuleActions merges the cloud answer into the planned actions set on
+// the Create/Update path: known planned leaves stay verbatim (Terraform
+// requires the final state to equal the plan wherever the plan was known),
+// while unknown computed leaves (weight, sticky session timeout) adopt the
+// cloud value (or null when the cloud omits it).
+func applyAlbRuleActions(ctx context.Context, plan types.Set, cloud []*albv20251030.RuleAction, diags *diag.Diagnostics) types.Set {
+	if cloud == nil || plan.IsNull() || plan.IsUnknown() {
+		return plan
+	}
+
+	var models []AlbRuleActionModel
+	diags.Append(plan.ElementsAs(ctx, &models, false)...)
+	if diags.HasError() {
+		return plan
+	}
+
+	cloudByOrder := make(map[int64]*albv20251030.RuleAction, len(cloud))
+	for _, item := range cloud {
+		if item == nil || item.Order == nil {
+			continue
+		}
+
+		cloudByOrder[*item.Order] = item
+	}
+
+	changed := false
+	for i := range models {
+		if models[i].Order.IsNull() || models[i].Order.IsUnknown() {
+			continue
+		}
+
+		cloudAction, ok := cloudByOrder[models[i].Order.ValueInt64()]
+		if !ok {
+			continue
+		}
+
+		newConfig, actionChanged := applyAlbRuleTargetGroupConfig(ctx, models[i].TargetGroupConfig, cloudAction.TargetGroupConfig, diags)
+		if diags.HasError() {
+			return plan
+		}
+
+		if actionChanged {
+			models[i].TargetGroupConfig = newConfig
+			changed = true
+		}
+	}
+
+	if !changed {
+		return plan
+	}
+
+	value, d := types.SetValueFrom(ctx, types.ObjectType{AttrTypes: albRuleActionAttrTypes()}, models)
+	diags.Append(d...)
+	if d.HasError() {
+		return plan
+	}
+
+	return value
+}
+
+// applyAlbRuleTargetGroupConfig resolves the unknown computed leaves of a
+// planned target_group_config from the cloud answer; known or null leaves are
+// kept verbatim.
+func applyAlbRuleTargetGroupConfig(ctx context.Context, plan types.Object, cloud *albv20251030.TargetGroupConfig, diags *diag.Diagnostics) (types.Object, bool) {
+	if plan.IsNull() || plan.IsUnknown() {
+		return plan, false
+	}
+
+	var cfg AlbRuleTargetGroupConfigModel
+	diags.Append(plan.As(ctx, &cfg, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return plan, false
+	}
+
+	newCfg := cfg
+	changed := false
+
+	if !cfg.TargetGroups.IsNull() && !cfg.TargetGroups.IsUnknown() {
+		var tuples []AlbRuleTargetGroupTupleModel
+		diags.Append(cfg.TargetGroups.ElementsAs(ctx, &tuples, false)...)
+		if diags.HasError() {
+			return plan, false
+		}
+
+		var cloudGroups []*albv20251030.TargetGroupTuple
+		if cloud != nil {
+			cloudGroups = cloud.TargetGroups
+		}
+
+		tgChanged := false
+		for j := range tuples {
+			if !tuples[j].Weight.IsUnknown() {
+				continue
+			}
+
+			tuples[j].Weight = types.Int64Null()
+			if !tuples[j].TargetGroupId.IsNull() && !tuples[j].TargetGroupId.IsUnknown() {
+				for _, cg := range cloudGroups {
+					if cg == nil || cg.TargetGroupId == nil {
+						continue
+					}
+
+					if *cg.TargetGroupId == tuples[j].TargetGroupId.ValueString() {
+						tuples[j].Weight = fwHelper.Int64ValueOrNull(cg.Weight)
+						break
+					}
+				}
+			}
+
+			tgChanged = true
+			changed = true
+		}
+
+		if tgChanged {
+			val, d := types.SetValueFrom(ctx, types.ObjectType{AttrTypes: albRuleTargetGroupTupleAttrTypes()}, tuples)
+			diags.Append(d...)
+			if d.HasError() {
+				return plan, false
+			}
+
+			newCfg.TargetGroups = val
+		}
+	}
+
+	if !cfg.TargetGroupStickySession.IsNull() && !cfg.TargetGroupStickySession.IsUnknown() {
+		var sticky AlbRuleTargetGroupStickySessionModel
+		diags.Append(cfg.TargetGroupStickySession.As(ctx, &sticky, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return plan, false
+		}
+
+		if sticky.Timeout.IsUnknown() {
+			sticky.Timeout = types.Int64Null()
+			if cloud != nil && cloud.TargetGroupStickySession != nil {
+				sticky.Timeout = fwHelper.Int64ValueOrNull(cloud.TargetGroupStickySession.Timeout)
+			}
+
+			obj, d := types.ObjectValue(albRuleTargetGroupStickySessionAttrTypes(), map[string]attr.Value{
+				"enabled": sticky.Enabled,
+				"timeout": sticky.Timeout,
+			})
+			diags.Append(d...)
+			if d.HasError() {
+				return plan, false
+			}
+
+			newCfg.TargetGroupStickySession = obj
+			changed = true
+		}
+	}
+
+	if !changed {
+		return plan, false
+	}
+
+	obj, d := types.ObjectValue(albRuleTargetGroupConfigAttrTypes(), map[string]attr.Value{
+		"target_groups":               newCfg.TargetGroups,
+		"target_group_sticky_session": newCfg.TargetGroupStickySession,
+	})
+	diags.Append(d...)
+	if d.HasError() {
+		return plan, false
+	}
+
+	return obj, true
+}
+
+// normalizeAlbRuleUnknowns rewrites unknown computed attributes (including the
+// unknown computed leaves of the planned actions) to null so the model can be
+// persisted into state before the read-back fills them with the cloud-side
+// values.
+func normalizeAlbRuleUnknowns(ctx context.Context, m *AlbRuleResourceModel, diags *diag.Diagnostics) {
 	if m.Direction.IsUnknown() {
 		m.Direction = types.StringNull()
 	}
@@ -845,6 +1116,322 @@ func normalizeAlbRuleUnknowns(m *AlbRuleResourceModel) {
 	if m.Tags.IsUnknown() {
 		m.Tags = types.SetNull(types.ObjectType{AttrTypes: albRuleTagAttrTypes()})
 	}
+
+	m.Actions = normalizeAlbRuleActionUnknowns(ctx, m.Actions, diags)
+}
+
+// normalizeAlbRuleActionUnknowns rewrites the unknown computed leaves of the
+// planned actions (weight, sticky session timeout) to null.
+func normalizeAlbRuleActionUnknowns(ctx context.Context, actions types.Set, diags *diag.Diagnostics) types.Set {
+	if actions.IsNull() || actions.IsUnknown() {
+		return actions
+	}
+
+	var models []AlbRuleActionModel
+	diags.Append(actions.ElementsAs(ctx, &models, false)...)
+	if diags.HasError() {
+		return actions
+	}
+
+	changed := false
+	for i := range models {
+		cfgVal := models[i].TargetGroupConfig
+		if cfgVal.IsNull() || cfgVal.IsUnknown() {
+			continue
+		}
+
+		var cfg AlbRuleTargetGroupConfigModel
+		diags.Append(cfgVal.As(ctx, &cfg, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return actions
+		}
+
+		newCfg := cfg
+		cfgChanged := false
+
+		if !cfg.TargetGroups.IsNull() && !cfg.TargetGroups.IsUnknown() {
+			var tuples []AlbRuleTargetGroupTupleModel
+			diags.Append(cfg.TargetGroups.ElementsAs(ctx, &tuples, false)...)
+			if diags.HasError() {
+				return actions
+			}
+
+			tgChanged := false
+			for j := range tuples {
+				if tuples[j].Weight.IsUnknown() {
+					tuples[j].Weight = types.Int64Null()
+					tgChanged = true
+				}
+			}
+
+			if tgChanged {
+				val, d := types.SetValueFrom(ctx, types.ObjectType{AttrTypes: albRuleTargetGroupTupleAttrTypes()}, tuples)
+				diags.Append(d...)
+				if d.HasError() {
+					return actions
+				}
+
+				newCfg.TargetGroups = val
+				cfgChanged = true
+			}
+		}
+
+		if !cfg.TargetGroupStickySession.IsNull() && !cfg.TargetGroupStickySession.IsUnknown() {
+			var sticky AlbRuleTargetGroupStickySessionModel
+			diags.Append(cfg.TargetGroupStickySession.As(ctx, &sticky, basetypes.ObjectAsOptions{})...)
+			if diags.HasError() {
+				return actions
+			}
+
+			if sticky.Timeout.IsUnknown() {
+				sticky.Timeout = types.Int64Null()
+				obj, d := types.ObjectValue(albRuleTargetGroupStickySessionAttrTypes(), map[string]attr.Value{
+					"enabled": sticky.Enabled,
+					"timeout": sticky.Timeout,
+				})
+				diags.Append(d...)
+				if d.HasError() {
+					return actions
+				}
+
+				newCfg.TargetGroupStickySession = obj
+				cfgChanged = true
+			}
+		}
+
+		if !cfgChanged {
+			continue
+		}
+
+		obj, d := types.ObjectValue(albRuleTargetGroupConfigAttrTypes(), map[string]attr.Value{
+			"target_groups":               newCfg.TargetGroups,
+			"target_group_sticky_session": newCfg.TargetGroupStickySession,
+		})
+		diags.Append(d...)
+		if d.HasError() {
+			return actions
+		}
+
+		models[i].TargetGroupConfig = obj
+		changed = true
+	}
+
+	if !changed {
+		return actions
+	}
+
+	value, d := types.SetValueFrom(ctx, types.ObjectType{AttrTypes: albRuleActionAttrTypes()}, models)
+	diags.Append(d...)
+	if d.HasError() {
+		return actions
+	}
+
+	return value
+}
+
+// albRuleKeepPriorActionLeaves restores prior state values for the
+// config-omitted Optional+Computed leaves of the configured actions set: a
+// target group's `weight` and a sticky session's `timeout`. The plan leaf is
+// matched to the configuration and prior state by the action `order` and the
+// target group id. Unknown configuration values, create (no prior state) and
+// leaves without a known prior value are left untouched for the apply
+// read-back to resolve.
+func albRuleKeepPriorActionLeaves(ctx context.Context, plan, state, config types.Set, diags *diag.Diagnostics) types.Set {
+	if plan.IsNull() || plan.IsUnknown() || state.IsNull() || state.IsUnknown() || config.IsNull() || config.IsUnknown() {
+		return plan
+	}
+
+	var planModels, stateModels, configModels []AlbRuleActionModel
+	diags.Append(plan.ElementsAs(ctx, &planModels, false)...)
+	diags.Append(state.ElementsAs(ctx, &stateModels, false)...)
+	diags.Append(config.ElementsAs(ctx, &configModels, false)...)
+	if diags.HasError() {
+		return plan
+	}
+
+	stateByOrder := make(map[int64]AlbRuleActionModel, len(stateModels))
+	for _, m := range stateModels {
+		if !m.Order.IsNull() && !m.Order.IsUnknown() {
+			stateByOrder[m.Order.ValueInt64()] = m
+		}
+	}
+
+	configByOrder := make(map[int64]AlbRuleActionModel, len(configModels))
+	for _, m := range configModels {
+		if !m.Order.IsNull() && !m.Order.IsUnknown() {
+			configByOrder[m.Order.ValueInt64()] = m
+		}
+	}
+
+	changed := false
+	for i := range planModels {
+		if planModels[i].Order.IsNull() || planModels[i].Order.IsUnknown() {
+			continue
+		}
+
+		stateAction, ok := stateByOrder[planModels[i].Order.ValueInt64()]
+		if !ok {
+			continue
+		}
+
+		configAction, ok := configByOrder[planModels[i].Order.ValueInt64()]
+		if !ok {
+			continue
+		}
+
+		newConfig, actionChanged := albRuleKeepPriorTargetGroupConfig(ctx, planModels[i].TargetGroupConfig, stateAction.TargetGroupConfig, configAction.TargetGroupConfig, diags)
+		if diags.HasError() {
+			return plan
+		}
+
+		if actionChanged {
+			planModels[i].TargetGroupConfig = newConfig
+			changed = true
+		}
+	}
+
+	if !changed {
+		return plan
+	}
+
+	value, d := types.SetValueFrom(ctx, types.ObjectType{AttrTypes: albRuleActionAttrTypes()}, planModels)
+	diags.Append(d...)
+	if d.HasError() {
+		return plan
+	}
+
+	return value
+}
+
+// albRuleKeepPriorTargetGroupConfig restores the prior state values of the
+// config-omitted Optional+Computed target_group_config leaves (weight and
+// sticky session timeout), returning the updated object and whether anything
+// changed.
+func albRuleKeepPriorTargetGroupConfig(ctx context.Context, plan, state, config types.Object, diags *diag.Diagnostics) (types.Object, bool) {
+	if plan.IsNull() || plan.IsUnknown() || state.IsNull() || state.IsUnknown() || config.IsNull() || config.IsUnknown() {
+		return plan, false
+	}
+
+	var planCfg, stateCfg, configCfg AlbRuleTargetGroupConfigModel
+	diags.Append(plan.As(ctx, &planCfg, basetypes.ObjectAsOptions{})...)
+	diags.Append(state.As(ctx, &stateCfg, basetypes.ObjectAsOptions{})...)
+	diags.Append(config.As(ctx, &configCfg, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return plan, false
+	}
+
+	newCfg := planCfg
+	changed := false
+
+	if !planCfg.TargetGroups.IsNull() && !planCfg.TargetGroups.IsUnknown() {
+		var planTuples, stateTuples, configTuples []AlbRuleTargetGroupTupleModel
+		diags.Append(planCfg.TargetGroups.ElementsAs(ctx, &planTuples, false)...)
+		if diags.HasError() {
+			return plan, false
+		}
+
+		if !stateCfg.TargetGroups.IsNull() && !stateCfg.TargetGroups.IsUnknown() {
+			diags.Append(stateCfg.TargetGroups.ElementsAs(ctx, &stateTuples, false)...)
+			if diags.HasError() {
+				return plan, false
+			}
+		}
+
+		if !configCfg.TargetGroups.IsNull() && !configCfg.TargetGroups.IsUnknown() {
+			diags.Append(configCfg.TargetGroups.ElementsAs(ctx, &configTuples, false)...)
+			if diags.HasError() {
+				return plan, false
+			}
+		}
+
+		stateById := make(map[string]types.Int64, len(stateTuples))
+		for _, tuple := range stateTuples {
+			if !tuple.TargetGroupId.IsNull() && !tuple.TargetGroupId.IsUnknown() {
+				stateById[tuple.TargetGroupId.ValueString()] = tuple.Weight
+			}
+		}
+
+		configById := make(map[string]types.Int64, len(configTuples))
+		for _, tuple := range configTuples {
+			if !tuple.TargetGroupId.IsNull() && !tuple.TargetGroupId.IsUnknown() {
+				configById[tuple.TargetGroupId.ValueString()] = tuple.Weight
+			}
+		}
+
+		tgChanged := false
+		for j := range planTuples {
+			if (!planTuples[j].Weight.IsUnknown() && !planTuples[j].Weight.IsNull()) || planTuples[j].TargetGroupId.IsNull() || planTuples[j].TargetGroupId.IsUnknown() {
+				continue
+			}
+
+			id := planTuples[j].TargetGroupId.ValueString()
+			configWeight, ok := configById[id]
+			if !ok || !configWeight.IsNull() {
+				continue
+			}
+
+			stateWeight, ok := stateById[id]
+			if !ok || stateWeight.IsUnknown() {
+				continue
+			}
+
+			planTuples[j].Weight = stateWeight
+			tgChanged = true
+			changed = true
+		}
+
+		if tgChanged {
+			val, d := types.SetValueFrom(ctx, types.ObjectType{AttrTypes: albRuleTargetGroupTupleAttrTypes()}, planTuples)
+			diags.Append(d...)
+			if d.HasError() {
+				return plan, false
+			}
+
+			newCfg.TargetGroups = val
+		}
+	}
+
+	if !planCfg.TargetGroupStickySession.IsNull() && !planCfg.TargetGroupStickySession.IsUnknown() &&
+		!configCfg.TargetGroupStickySession.IsNull() && !configCfg.TargetGroupStickySession.IsUnknown() &&
+		!stateCfg.TargetGroupStickySession.IsNull() && !stateCfg.TargetGroupStickySession.IsUnknown() {
+		var planSticky, configSticky, stateSticky AlbRuleTargetGroupStickySessionModel
+		diags.Append(planCfg.TargetGroupStickySession.As(ctx, &planSticky, basetypes.ObjectAsOptions{})...)
+		diags.Append(configCfg.TargetGroupStickySession.As(ctx, &configSticky, basetypes.ObjectAsOptions{})...)
+		diags.Append(stateCfg.TargetGroupStickySession.As(ctx, &stateSticky, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return plan, false
+		}
+
+		if (planSticky.Timeout.IsUnknown() || planSticky.Timeout.IsNull()) && configSticky.Timeout.IsNull() && !stateSticky.Timeout.IsUnknown() {
+			planSticky.Timeout = stateSticky.Timeout
+			obj, d := types.ObjectValue(albRuleTargetGroupStickySessionAttrTypes(), map[string]attr.Value{
+				"enabled": planSticky.Enabled,
+				"timeout": planSticky.Timeout,
+			})
+			diags.Append(d...)
+			if d.HasError() {
+				return plan, false
+			}
+
+			newCfg.TargetGroupStickySession = obj
+			changed = true
+		}
+	}
+
+	if !changed || (newCfg.TargetGroups.Equal(planCfg.TargetGroups) && newCfg.TargetGroupStickySession.Equal(planCfg.TargetGroupStickySession)) {
+		return plan, false
+	}
+
+	obj, d := types.ObjectValue(albRuleTargetGroupConfigAttrTypes(), map[string]attr.Value{
+		"target_groups":               newCfg.TargetGroups,
+		"target_group_sticky_session": newCfg.TargetGroupStickySession,
+	})
+	diags.Append(d...)
+	if d.HasError() {
+		return plan, false
+	}
+
+	return obj, true
 }
 
 // findAlbRule picks this resource's own item from a describe list: the
