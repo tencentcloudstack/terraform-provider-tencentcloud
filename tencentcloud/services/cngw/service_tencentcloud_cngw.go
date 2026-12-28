@@ -156,3 +156,111 @@ func (me *CngwService) DeleteCloudNativeAPIGatewayLLMModelService(ctx context.Co
 
 	return
 }
+
+// AddCloudNativeAPIGatewayToolsToMCPToolGroup adds MCP Tools to an MCP Tool
+// group. The API is synchronous.
+func (me *CngwService) AddCloudNativeAPIGatewayToolsToMCPToolGroup(ctx context.Context, request *cngwv20230418.AddCloudNativeAPIGatewayToolsToMCPToolGroupRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().AddCloudNativeAPIGatewayToolsToMCPToolGroup(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("add mcp tool group tools failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s add mcp tool group tools failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// RemoveCloudNativeAPIGatewayToolsFromMCPToolGroup removes MCP Tools from an
+// MCP Tool group. The API is synchronous.
+func (me *CngwService) RemoveCloudNativeAPIGatewayToolsFromMCPToolGroup(ctx context.Context, request *cngwv20230418.RemoveCloudNativeAPIGatewayToolsFromMCPToolGroupRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().RemoveCloudNativeAPIGatewayToolsFromMCPToolGroup(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("remove mcp tool group tools failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s remove mcp tool group tools failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DescribeCloudNativeAPIGatewayMCPToolGroupToolList lists the MCP Tools bound
+// to an MCP Tool group. The API is paginated, so the method loops until the
+// last page is read and returns the full list.
+func (me *CngwService) DescribeCloudNativeAPIGatewayMCPToolGroupToolList(ctx context.Context, request *cngwv20230418.DescribeCloudNativeAPIGatewayMCPToolGroupToolListRequest) (items []*cngwv20230418.AIGWGroupToolItem, err error) {
+	var (
+		logId           = tccommon.GetLogId(ctx)
+		offset   uint64 = 0
+		limit    uint64 = 100
+		response *cngwv20230418.DescribeCloudNativeAPIGatewayMCPToolGroupToolListResponse
+	)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseCngwV20230418Client().DescribeCloudNativeAPIGatewayMCPToolGroupToolList(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe mcp tool group tools failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if err != nil {
+			log.Printf("[CRITAL]%s describe mcp tool group tools failed, reason:%+v", logId, err)
+			return nil, err
+		}
+
+		if response.Response.Result == nil || len(response.Response.Result.DataList) < 1 {
+			break
+		}
+
+		items = append(items, response.Response.Result.DataList...)
+		if len(response.Response.Result.DataList) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
