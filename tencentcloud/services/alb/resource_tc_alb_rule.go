@@ -491,7 +491,7 @@ func (r *AlbRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 			"direction": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "Direction of the forwarding rule. Request: request direction from the client to load balancing. Response: response direction from the real server to load balancing. Default: Request.",
+				Description: "Direction of the forwarding rule. Request: request direction from the client to load balancing. Response: response direction from the real server to load balancing. Default: Request. Changing this attribute forces rule replacement.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplaceIfConfigured(),
 					stringplanmodifier.UseStateForUnknown(),
