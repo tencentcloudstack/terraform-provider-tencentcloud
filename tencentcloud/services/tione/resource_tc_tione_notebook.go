@@ -915,10 +915,17 @@ func (r *TioneNotebookResource) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 
-	// Apply the desired running state: the cloud creates the notebook stopped,
-	// so a START request is issued only when the user asked for START.
-	if plan.DesiredState.ValueString() == tioneNotebookDesiredStateStart {
+	// Apply the desired running state: the notebook is created in the Stopped
+	// state and must settle before the desired state is applied. Only a
+	// transition that differs from the current cloud status is issued.
+	switch plan.DesiredState.ValueString() {
+	case tioneNotebookDesiredStateStart:
 		if diags := startTioneNotebook(ctx, service, notebookId, plan.TiProjectId, timeout); diags.HasError() {
+			resp.Diagnostics.Append(diags...)
+			return
+		}
+	case tioneNotebookDesiredStateStop:
+		if diags := stopTioneNotebook(ctx, service, notebookId, plan.TiProjectId, timeout); diags.HasError() {
 			resp.Diagnostics.Append(diags...)
 			return
 		}
@@ -1098,6 +1105,14 @@ func (r *TioneNotebookResource) Delete(ctx context.Context, req resource.DeleteR
 		return
 	}
 
+	// The cloud only deletes a stopped notebook: stopTioneNotebook checks the
+	// current status and stops a running one first, so a destroy never
+	// deadlocks on a billing instance (a stopped notebook is left alone).
+	if diags := stopTioneNotebook(ctx, service, notebookId, state.TiProjectId, timeout); diags.HasError() {
+		resp.Diagnostics.Append(diags...)
+		return
+	}
+
 	deleteNotebookRequest := tionev20211111.NewDeleteNotebookRequest()
 	deleteNotebookRequest.Id = fwHelper.String(notebookId)
 	deleteNotebookRequest.TiProjectId = fwHelper.StringPointerFromValue(state.TiProjectId)
@@ -1127,6 +1142,12 @@ func (r *TioneNotebookResource) Delete(ctx context.Context, req resource.DeleteR
 func startTioneNotebook(ctx context.Context, service TioneService, notebookId string, tiProjectId types.String, timeout time.Duration) diag.Diagnostics {
 	var diags diag.Diagnostics
 
+	// Already running: nothing to start (the cloud rejects a redundant start).
+	// A failed status read falls through so the real error surfaces from StartNotebook.
+	if status, err := describeTioneNotebookStatus(ctx, service, notebookId, tiProjectId); err == nil && status == TioneNotebookStatusRunning {
+		return diags
+	}
+
 	startNotebookRequest := tionev20211111.NewStartNotebookRequest()
 	startNotebookRequest.Id = fwHelper.String(notebookId)
 	startNotebookRequest.TiProjectId = fwHelper.StringPointerFromValue(tiProjectId)
@@ -1154,6 +1175,12 @@ func startTioneNotebook(ctx context.Context, service TioneService, notebookId st
 func stopTioneNotebook(ctx context.Context, service TioneService, notebookId string, tiProjectId types.String, timeout time.Duration) diag.Diagnostics {
 	var diags diag.Diagnostics
 
+	// Already stopped (e.g. freshly created) or gone: nothing to stop (the
+	// cloud rejects StopNotebook on a stopped notebook and on a missing one).
+	if status, err := describeTioneNotebookStatus(ctx, service, notebookId, tiProjectId); err != nil || status == TioneNotebookStatusStopped {
+		return diags
+	}
+
 	stopNotebookRequest := tionev20211111.NewStopNotebookRequest()
 	stopNotebookRequest.Id = fwHelper.String(notebookId)
 	stopNotebookRequest.TiProjectId = fwHelper.StringPointerFromValue(tiProjectId)
@@ -1175,6 +1202,22 @@ func stopTioneNotebook(ctx context.Context, service TioneService, notebookId str
 	}
 
 	return diags
+}
+
+// describeTioneNotebookStatus reads the current cloud status of a notebook. A
+// read failure is returned as-is and treated as "unknown" by the callers,
+// which then fall through to the write call so the real error surfaces.
+func describeTioneNotebookStatus(ctx context.Context, service TioneService, notebookId string, tiProjectId types.String) (string, error) {
+	describeNotebookRequest := tionev20211111.NewDescribeNotebookRequest()
+	describeNotebookRequest.Id = fwHelper.String(notebookId)
+	describeNotebookRequest.TiProjectId = fwHelper.StringPointerFromValue(tiProjectId)
+
+	notebook, err := service.DescribeNotebook(ctx, describeNotebookRequest)
+	if err != nil {
+		return "", err
+	}
+
+	return fwHelper.StringOrEmpty(notebook.Status), nil
 }
 
 // applyTioneNotebookDesiredState issues the StartNotebook / StopNotebook call

@@ -625,9 +625,9 @@ func flattenTioneNotebookResourceResourceConf(ctx context.Context, cloud *tionev
 		"cpu":              fwHelper.Int64ValueFromUintOrPrev(cloud.Cpu, prevModel.Cpu),
 		"memory":           fwHelper.Int64ValueFromUintOrPrev(cloud.Memory, prevModel.Memory),
 		"gpu":              fwHelper.Int64ValueFromUintOrPrev(cloud.Gpu, prevModel.Gpu),
-		"gpu_type":         fwHelper.StringValueOrPrev(cloud.GpuType, prevModel.GpuType),
+		"gpu_type":         fwHelper.StringValueOrPrevEmptyAsNull(cloud.GpuType, prevModel.GpuType),
 		"instance_type":    fwHelper.StringValueOrPrev(cloud.InstanceType, prevModel.InstanceType),
-		"spec_template_id": fwHelper.StringValueOrPrev(cloud.SpecTemplateId, prevModel.SpecTemplateId),
+		"spec_template_id": fwHelper.StringValueOrPrevEmptyAsNull(cloud.SpecTemplateId, prevModel.SpecTemplateId),
 	})
 	diags.Append(d...)
 	if diags.HasError() {

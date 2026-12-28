@@ -1319,6 +1319,12 @@ func (me *TioneService) WaitTioneNotebookDestroyed(ctx context.Context, notebook
 		ratelimit.Check(request.GetAction())
 		response, e := me.client.UseTioneV20211111Client().DescribeNotebook(request)
 		if e != nil {
+			// A deleted notebook makes DescribeNotebook answer ResourceNotFound:
+			// that IS the terminal "destroyed" state, not a failure.
+			if fwHelper.IsSDKErrorCode(e, "ResourceNotFound") {
+				return nil
+			}
+
 			return tccommon.RetryError(e)
 		}
 

@@ -26,27 +26,42 @@ func refreshTioneNotebookModel(ctx context.Context, m *TioneNotebookResourceMode
 	m.ChargeType = fwHelper.StringValueOrPrev(item.ChargeType, m.ChargeType)
 	m.ResourceConf = flattenTioneNotebookResourceResourceConf(ctx, item.ResourceConf, m.ResourceConf, &diags)
 	m.LogEnable = fwHelper.BoolValueOrPrev(item.LogEnable, m.LogEnable)
-	m.RootAccess = fwHelper.BoolValueOrPrev(item.RootAccess, m.RootAccess)
+	// root_access / direct_internet_access are Required booleans the cloud
+	// forces to true regardless of the configuration: keep the user-known
+	// value so the next plan does not show a perpetual diff.
+	if m.RootAccess.IsNull() || m.RootAccess.IsUnknown() {
+		m.RootAccess = fwHelper.BoolValueOrPrev(item.RootAccess, m.RootAccess)
+	}
+	if m.DirectInternetAccess.IsNull() || m.DirectInternetAccess.IsUnknown() {
+		m.DirectInternetAccess = fwHelper.BoolValueOrPrev(item.DirectInternetAccess, m.DirectInternetAccess)
+	}
 	m.AutoStopping = fwHelper.BoolValueOrPrev(item.AutoStopping, m.AutoStopping)
-	m.DirectInternetAccess = fwHelper.BoolValueOrPrev(item.DirectInternetAccess, m.DirectInternetAccess)
-	m.ResourceGroupId = fwHelper.StringValueOrPrev(item.ResourceGroupId, m.ResourceGroupId)
-	m.VpcId = fwHelper.StringValueOrPrev(item.VpcId, m.VpcId)
-	m.SubnetId = fwHelper.StringValueOrPrev(item.SubnetId, m.SubnetId)
-	m.VolumeSourceType = fwHelper.StringValueOrPrev(item.VolumeSourceType, m.VolumeSourceType)
+	// Optional strings: the cloud echoes "" for an unset field, which must
+	// stay null so an unset config does not diff (vpc_id / subnet_id would
+	// even force a replacement on every plan).
+	m.ResourceGroupId = fwHelper.StringValueOrPrevEmptyAsNull(item.ResourceGroupId, m.ResourceGroupId)
+	m.VpcId = fwHelper.StringValueOrPrevEmptyAsNull(item.VpcId, m.VpcId)
+	m.SubnetId = fwHelper.StringValueOrPrevEmptyAsNull(item.SubnetId, m.SubnetId)
+	m.VolumeSourceType = fwHelper.StringValueOrPrevEmptyAsNull(item.VolumeSourceType, m.VolumeSourceType)
 	m.VolumeSizeInGB = fwHelper.Int64ValueFromUintOrPrev(item.VolumeSizeInGB, m.VolumeSizeInGB)
 	m.VolumeSourceCFS = flattenTioneNotebookCFSConfig(ctx, item.VolumeSourceCFS, m.VolumeSourceCFS, &diags)
 	m.LogConfig = flattenTioneNotebookLogConfig(ctx, item.LogConfig, m.LogConfig, &diags)
-	m.LifecycleScriptId = fwHelper.StringValueOrPrev(item.LifecycleScriptId, m.LifecycleScriptId)
-	m.DefaultCodeRepoId = fwHelper.StringValueOrPrev(item.DefaultCodeRepoId, m.DefaultCodeRepoId)
+	m.LifecycleScriptId = fwHelper.StringValueOrPrevEmptyAsNull(item.LifecycleScriptId, m.LifecycleScriptId)
+	m.DefaultCodeRepoId = fwHelper.StringValueOrPrevEmptyAsNull(item.DefaultCodeRepoId, m.DefaultCodeRepoId)
 	m.AdditionalCodeRepoIds = fwHelper.ListFromPointersOrPrev[string](ctx, types.StringType, item.AdditionalCodeRepoIds, m.AdditionalCodeRepoIds, &diags)
 	m.AutomaticStopTime = fwHelper.Int64ValueOrPrev(item.AutomaticStopTime, m.AutomaticStopTime)
 	m.Tags = flattenTioneNotebookResourceTags(ctx, item.Tags, m.Tags, &diags)
 	m.DataConfigs = flattenTioneNotebookDataConfigs(ctx, item.DataConfigs, m.DataConfigs, &diags)
 	m.ImageInfo = flattenTioneNotebookImageInfo(ctx, item.ImageInfo, m.ImageInfo, &diags)
-	m.ImageType = fwHelper.StringValueOrPrev(item.ImageType, m.ImageType)
+	// The cloud derives a top-level ImageType ("CUSTOM") from image_info even
+	// when the attribute is unset, so an unset value is never refreshed: it
+	// stays user-set only, otherwise the next plan would show a perpetual diff.
+	if !m.ImageType.IsNull() && !m.ImageType.IsUnknown() {
+		m.ImageType = fwHelper.StringValueOrPrevEmptyAsNull(item.ImageType, m.ImageType)
+	}
 	m.SSHConfig = flattenTioneNotebookResourceSSHConfig(ctx, item.SSHConfig, m.SSHConfig, &diags)
 	m.VolumeSourceGooseFS = flattenTioneNotebookGooseFS(ctx, item.VolumeSourceGooseFS, m.VolumeSourceGooseFS, &diags)
-	m.Description = fwHelper.StringValueOrPrev(item.Description, m.Description)
+	m.Description = fwHelper.StringValueOrPrevEmptyAsNull(item.Description, m.Description)
 	m.Status = fwHelper.StringPointerValueOrNull(item.Status)
 
 	return diags
@@ -61,6 +76,11 @@ func applyTioneNotebookReadBack(ctx context.Context, m *TioneNotebookResourceMod
 		return
 	}
 
+	// DescribeNotebook does not echo the workspace id, so an unknown planned
+	// ti_project_id (config omitted) resolves to null, never to unknown.
+	if m.TiProjectId.IsUnknown() {
+		m.TiProjectId = types.StringNull()
+	}
 	if m.Name.IsUnknown() {
 		m.Name = fwHelper.StringPointerValueOrNull(item.Name)
 	}
@@ -238,6 +258,15 @@ func flattenTioneNotebookCFSConfig(ctx context.Context, cloud *tionev20211111.CF
 // flattenTioneNotebookLogConfig converts the SDK LogConfig into the model
 // object; a nil cloud value keeps prev (or null).
 func flattenTioneNotebookLogConfig(ctx context.Context, cloud *tionev20211111.LogConfig, prev types.Object, diags *diag.Diagnostics) types.Object {
+	// The cloud echoes an all-empty LogConfig for an unset configuration.
+	if cloud != nil && fwHelper.StringOrEmpty(cloud.LogsetId) == "" && fwHelper.StringOrEmpty(cloud.TopicId) == "" {
+		if prev.IsNull() || prev.IsUnknown() {
+			return types.ObjectNull(TioneNotebookLogConfigAttrTypes)
+		}
+
+		return prev
+	}
+
 	if cloud == nil {
 		if prev.IsNull() || prev.IsUnknown() {
 			return types.ObjectNull(TioneNotebookLogConfigAttrTypes)
@@ -302,6 +331,12 @@ func flattenTioneNotebookResourceTags(ctx context.Context, cloud []*tionev202111
 // flattenTioneNotebookDataConfigs converts the SDK data config slice into the
 // model list. A nil cloud value keeps prev (or null).
 func flattenTioneNotebookDataConfigs(ctx context.Context, cloud []*tionev20211111.DataConfig, prev types.List, diags *diag.Diagnostics) types.List {
+	// The cloud auto-fills the system disk as a single CLOUD_PREMIUM entry
+	// when data_configs is not configured: keep it unset in that case.
+	if (prev.IsNull() || prev.IsUnknown()) && tioneNotebookIsAutoFilledDataConfigs(cloud) {
+		return types.ListNull(types.ObjectType{AttrTypes: TioneNotebookDataConfigAttrTypes})
+	}
+
 	if cloud == nil {
 		if prev.IsNull() || prev.IsUnknown() {
 			return types.ListNull(types.ObjectType{AttrTypes: TioneNotebookDataConfigAttrTypes})
@@ -597,6 +632,19 @@ func flattenTioneNotebookImageInfo(ctx context.Context, cloud *tionev20211111.Im
 // flattenTioneNotebookResourceSSHConfig converts the SDK SSHConfig into the model
 // object; a nil cloud value keeps prev (or null).
 func flattenTioneNotebookResourceSSHConfig(ctx context.Context, cloud *tionev20211111.SSHConfig, prev types.Object, diags *diag.Diagnostics) types.Object {
+	// The cloud echoes a disabled, key-less SSHConfig (pod address only) for
+	// an unset configuration.
+	if cloud != nil && !fwHelper.BoolValueOrNull(cloud.Enable).IsUnknown() && !fwHelper.BoolValueOrNull(cloud.Enable).ValueBool() &&
+		fwHelper.StringOrEmpty(cloud.PublicKey) == "" && fwHelper.StringOrEmpty(cloud.LoginCommand) == "" &&
+		(cloud.Port == nil || *cloud.Port == 0) && len(cloud.UserCredentialIdList) == 0 &&
+		(cloud.DisableSharedPublicAccess == nil || !*cloud.DisableSharedPublicAccess) {
+		if prev.IsNull() || prev.IsUnknown() {
+			return types.ObjectNull(TioneNotebookSSHConfigAttrTypes)
+		}
+
+		return prev
+	}
+
 	if cloud == nil {
 		if prev.IsNull() || prev.IsUnknown() {
 			return types.ObjectNull(TioneNotebookSSHConfigAttrTypes)
@@ -868,4 +916,24 @@ func applyTioneNotebookEnvsReadBack(ctx context.Context, plan types.List) types.
 	}
 
 	return plan
+}
+
+// tioneNotebookIsAutoFilledDataConfigs reports whether the cloud data configs
+// hold only the system-disk entry the cloud adds by default (the user never
+// configures a CLOUD_PREMIUM CBS source through this resource).
+func tioneNotebookIsAutoFilledDataConfigs(cloud []*tionev20211111.DataConfig) bool {
+	if len(cloud) == 0 {
+		return false
+	}
+
+	for _, config := range cloud {
+		if config == nil || fwHelper.StringOrEmpty(config.DataSourceType) != "CLOUD_PREMIUM" || config.CBSSource == nil {
+			return false
+		}
+		if fwHelper.StringOrEmpty(config.MappingPath) != "/home/tione/notebook" {
+			return false
+		}
+	}
+
+	return true
 }

@@ -14,6 +14,7 @@ import (
 
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 
+	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 	tionev20211111 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tione/v20211111"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
@@ -311,7 +312,7 @@ func TestTioneNotebookCreateSuccess(t *testing.T) {
 		}}, nil
 	})
 	// creation wait -> Stopped, start wait -> Running, read-back -> Running
-	stubTioneNotebookDescribe(patches, tioneClient, "Stopped", "Running", "Running")
+	stubTioneNotebookDescribe(patches, tioneClient, "Stopped", "Stopped", "Running", "Running")
 
 	model := tioneNotebookTestUnknownComputed(tioneNotebookTestModel())
 	var createResp resource.CreateResponse
@@ -750,7 +751,7 @@ func TestTioneNotebookUpdateDesiredStateStart(t *testing.T) {
 		return nil, fmt.Errorf("ModifyNotebook must not be called for a desired_state-only change")
 	})
 	// start wait -> Running, read-back -> Running
-	stubTioneNotebookDescribe(patches, tioneClient, "Running", "Running")
+	stubTioneNotebookDescribe(patches, tioneClient, "Stopped", "Running", "Running")
 
 	state := tioneNotebookTestModel()
 	state.DesiredState = types.StringValue("STOP")
@@ -801,7 +802,7 @@ func TestTioneNotebookUpdateDesiredStateStop(t *testing.T) {
 			RequestId: tioneNotebookStr("fake-request-id"),
 		}}, nil
 	})
-	stubTioneNotebookDescribe(patches, tioneClient, "Stopped", "Stopped")
+	stubTioneNotebookDescribe(patches, tioneClient, "Running", "Stopped", "Stopped")
 
 	// state: START (running), plan: STOP
 	planned := tioneNotebookTestModel()
@@ -1007,5 +1008,185 @@ func TestTioneNotebookUpdateTimeoutsOnly(t *testing.T) {
 	}
 	if got.Status.ValueString() != "Running" {
 		t.Errorf("status = %q, want the read-back value Running (planned unknown)", got.Status.ValueString())
+	}
+}
+
+// TestTioneNotebookCreateOmittedTiProjectIdIsKnown verifies that an omitted
+// ti_project_id (Optional+Computed, planned unknown, never echoed by
+// DescribeNotebook) resolves to null in state instead of staying unknown,
+// which Terraform rejects as "invalid result object after apply".
+func TestTioneNotebookCreateOmittedTiProjectIdIsKnown(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneNotebookTestContext(t)
+	tioneClient := patchTioneNotebookSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tioneClient, "CreateNotebook", func(req *tionev20211111.CreateNotebookRequest) (*tionev20211111.CreateNotebookResponse, error) {
+		return &tionev20211111.CreateNotebookResponse{Response: &tionev20211111.CreateNotebookResponseParams{
+			Id:        tioneNotebookStr(tioneNotebookTestId),
+			RequestId: tioneNotebookStr("fake-request-id"),
+		}}, nil
+	})
+	stubTioneNotebookDescribe(patches, tioneClient, "Stopped", "Stopped")
+
+	model := tioneNotebookTestModel()
+	model.DesiredState = types.StringValue("STOP")
+	model.TiProjectId = types.StringUnknown()
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	var got svtione.TioneNotebookResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.TiProjectId.IsUnknown() {
+		t.Fatal("ti_project_id must not be persisted as unknown when the config omits it")
+	}
+	if !got.TiProjectId.IsNull() {
+		t.Errorf("ti_project_id = %q, want null (never echoed by the cloud)", got.TiProjectId.ValueString())
+	}
+}
+
+// TestTioneNotebookReadKeepsUnsetOptionalStringsNull verifies the cloud's ""
+// echo for unset optional strings (vpc_id / subnet_id would otherwise force a
+// replacement on every plan) stays null after a refresh.
+func TestTioneNotebookReadKeepsUnsetOptionalStringsNull(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneNotebookTestContext(t)
+	tioneClient := patchTioneNotebookSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tioneClient, "DescribeNotebook", func(req *tionev20211111.DescribeNotebookRequest) (*tionev20211111.DescribeNotebookResponse, error) {
+		item := tioneNotebookTestDetail("Running")
+		item.VpcId = tioneNotebookStr("")
+		item.SubnetId = tioneNotebookStr("")
+		item.ImageType = tioneNotebookStr("CUSTOM")
+		item.RootAccess = tioneNotebookBool(true)
+		item.DirectInternetAccess = tioneNotebookBool(true)
+		item.LogConfig = &tionev20211111.LogConfig{LogsetId: tioneNotebookStr(""), TopicId: tioneNotebookStr("")}
+		item.DataConfigs = []*tionev20211111.DataConfig{{
+			MappingPath:    tioneNotebookStr("/home/tione/notebook"),
+			DataSourceType: tioneNotebookStr("CLOUD_PREMIUM"),
+			CBSSource:      &tionev20211111.CBSConfig{VolumeSizeInGB: func() *int64 { v := int64(10); return &v }()},
+		}}
+
+		return &tionev20211111.DescribeNotebookResponse{Response: &tionev20211111.DescribeNotebookResponseParams{
+			NotebookDetail: item,
+			RequestId:      tioneNotebookStr("fake-request-id"),
+		}}, nil
+	})
+
+	state := tioneNotebookTestModel()
+	// the configuration sets root_access = true but direct_internet_access = false
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, state)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, state)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtione.TioneNotebookResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if !got.VpcId.IsNull() || !got.SubnetId.IsNull() {
+		t.Errorf("vpc_id/subnet_id = %q/%q, want null/null (cloud echoes an empty string)", got.VpcId.ValueString(), got.SubnetId.ValueString())
+	}
+	if !got.ImageType.IsNull() {
+		t.Errorf("image_type = %q, want null (cloud derives CUSTOM when unset)", got.ImageType.ValueString())
+	}
+	if got.DirectInternetAccess.ValueBool() {
+		t.Error("direct_internet_access must keep the configured false, not the cloud-forced true")
+	}
+	if !got.LogConfig.IsNull() {
+		t.Error("log_config must stay null when the cloud echoes an all-empty object")
+	}
+	if !got.DataConfigs.IsNull() {
+		t.Error("data_configs must stay null when the cloud only auto-filled the system disk entry")
+	}
+}
+
+// TestTioneNotebookDeleteNotFoundDuringWaitIsSuccess verifies the destroy wait
+// treats a ResourceNotFound answer from DescribeNotebook as the terminal
+// "destroyed" state instead of failing the destroy.
+func TestTioneNotebookDeleteNotFoundDuringWaitIsSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneNotebookTestContext(t)
+	tioneClient := patchTioneNotebookSdkClient(patches, ctx.client)
+
+	deleteCalls := 0
+	patches.ApplyMethodFunc(tioneClient, "DeleteNotebook", func(req *tionev20211111.DeleteNotebookRequest) (*tionev20211111.DeleteNotebookResponse, error) {
+		deleteCalls++
+
+		return &tionev20211111.DeleteNotebookResponse{Response: &tionev20211111.DeleteNotebookResponseParams{
+			RequestId: tioneNotebookStr("fake-request-id"),
+		}}, nil
+	})
+	// status pre-check -> Stopped (nothing to stop); the destroy wait then
+	// answers ResourceNotFound, the terminal state.
+	describeCalls := 0
+	patches.ApplyMethodFunc(tioneClient, "DescribeNotebook", func(req *tionev20211111.DescribeNotebookRequest) (*tionev20211111.DescribeNotebookResponse, error) {
+		describeCalls++
+		if describeCalls == 1 {
+			return &tionev20211111.DescribeNotebookResponse{Response: &tionev20211111.DescribeNotebookResponseParams{
+				NotebookDetail: tioneNotebookTestDetail("Stopped"),
+				RequestId:      tioneNotebookStr("fake-request-id"),
+			}}, nil
+		}
+
+		return nil, &sdkErrors.TencentCloudSDKError{Code: "ResourceNotFound", Message: "The instance does not exist"}
+	})
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, tioneNotebookTestModel())}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete must succeed when the notebook is gone: %v", deleteResp.Diagnostics.Errors())
+	}
+	if deleteCalls != 1 {
+		t.Errorf("DeleteNotebook was called %d time(s), want 1", deleteCalls)
+	}
+}
+
+// TestTioneNotebookDeleteStopsRunningNotebookFirst verifies destroy stops a
+// running notebook before deleting it (the cloud only deletes stopped ones).
+func TestTioneNotebookDeleteStopsRunningNotebookFirst(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneNotebookTestContext(t)
+	tioneClient := patchTioneNotebookSdkClient(patches, ctx.client)
+
+	stopCalls, deleteCalls := 0, 0
+	patches.ApplyMethodFunc(tioneClient, "StopNotebook", func(req *tionev20211111.StopNotebookRequest) (*tionev20211111.StopNotebookResponse, error) {
+		stopCalls++
+
+		return &tionev20211111.StopNotebookResponse{Response: &tionev20211111.StopNotebookResponseParams{
+			RequestId: tioneNotebookStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(tioneClient, "DeleteNotebook", func(req *tionev20211111.DeleteNotebookRequest) (*tionev20211111.DeleteNotebookResponse, error) {
+		deleteCalls++
+
+		return &tionev20211111.DeleteNotebookResponse{Response: &tionev20211111.DeleteNotebookResponseParams{
+			RequestId: tioneNotebookStr("fake-request-id"),
+		}}, nil
+	})
+	// status pre-check -> Running; stop wait -> Stopped; destroy wait -> gone
+	stubTioneNotebookDescribe(patches, tioneClient, "Running", "Stopped", "")
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, tioneNotebookTestModel())}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	}
+	if stopCalls != 1 || deleteCalls != 1 {
+		t.Errorf("stop/delete calls = %d/%d, want 1/1", stopCalls, deleteCalls)
 	}
 }
