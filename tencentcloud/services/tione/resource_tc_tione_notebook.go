@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -138,6 +139,9 @@ func (r *TioneNotebookResource) Schema(ctx context.Context, _ resource.SchemaReq
 						Optional:    true,
 						Computed:    true,
 						Description: "Spec template id.",
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 				},
 			},
@@ -280,6 +284,9 @@ func (r *TioneNotebookResource) Schema(ctx context.Context, _ resource.SchemaReq
 				Optional:    true,
 				Computed:    true,
 				Description: "Data storage mount configuration.",
+				PlanModifiers: []planmodifier.List{
+					listplanmodifier.UseStateForUnknown(),
+				},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"mapping_path": schema.StringAttribute{
@@ -799,6 +806,9 @@ func (r *TioneNotebookResource) Schema(ctx context.Context, _ resource.SchemaReq
 				Optional:    true,
 				Computed:    true,
 				Description: "Desired running state of the notebook managed by the provider. Valid values: START and STOP. START keeps the notebook running (StartNotebook), STOP keeps it stopped (StopNotebook).",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"status": schema.StringAttribute{
 				Computed:    true,
