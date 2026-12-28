@@ -1,3 +1,29 @@
+## 1.83.52(December 28, 2026)
+
+FEATURES:
+
+* **New Data Source:** `tencentcloud_alb_security_policy_capabilities` ([#4830](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4830))
+* **New Data Source:** `tencentcloud_alb_system_security_policies` ([#4829](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4829))
+* **New Data Source:** `tencentcloud_alb_zones` ([#4827](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4827))
+* **New Data Source:** `tencentcloud_tione_billing_resource_group_attached_workspaces` ([#4861](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4861))
+* **New Data Source:** `tencentcloud_tione_billing_resource_groups` ([#4842](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4842))
+* **New Resource:** `tencentcloud_alb_health_check_template` ([#4834](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4834))
+* **New Resource:** `tencentcloud_alb_listener` ([#4835](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4835))
+* **New Resource:** `tencentcloud_alb_listener_additional_certificate_attachment` ([#4828](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4828))
+* **New Resource:** `tencentcloud_alb_rule` ([#4836](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4836))
+* **New Resource:** `tencentcloud_alb_target_group` ([#4831](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4831))
+* **New Resource:** `tencentcloud_alb_target_group_target` ([#4833](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4833))
+* **New Resource:** `tencentcloud_cngw_llm_model_service` ([#4855](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4855))
+
+ENHANCEMENTS:
+
+* resource/tencentcloud_cdwdoris_instance: add new params ([#4717](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4717))
+* resource/tencentcloud_cynosdb_cluster: add auto_voucher param ([#4839](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4839))
+* resource/tencentcloud_cynosdb_readonly_instance: support auto_voucher param ([#4856](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4856))
+* resource/tencentcloud_ssm_secret_version: support `version_stage` parameter ([#4854](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4854))
+* resource/tencentcloud_ssm_secret_version_v2: support version_stage ([#4852](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4852))
+* resource/tencentcloud_waf_clb_instance: support label types enum values and update region doc ([#4850](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4850))
+
 ## 1.83.51(December 23, 2026)
 
 FEATURES:
