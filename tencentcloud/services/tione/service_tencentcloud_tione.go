@@ -24,6 +24,10 @@ const (
 	// TioneModelServiceStatusStopped is the DescribeModelService Status value
 	// reported once a model service has been stopped.
 	TioneModelServiceStatusStopped = "Stopped"
+
+	// TioneTrainingTaskStatusRunning is the DescribeTrainingTask Status value of
+	// a training task that has been started and is running.
+	TioneTrainingTaskStatusRunning = "RUNNING"
 )
 
 // NewTioneService returns a TioneService bound to the given client.
@@ -994,6 +998,124 @@ func (me *TioneService) DescribeBillingResourceGroupAttachedWorkspaces(ctx conte
 	workspaces = response.Response.Workspaces
 	if workspaces == nil {
 		workspaces = make([]*tionev20211111.ResourceGroupAttachedWorkspace, 0)
+	}
+
+	return
+}
+
+// DescribeTrainingTask returns the detail of a single training task. It is a
+// singleton describe: when the response carries no TrainingTaskDetail the
+// shared fwHelper.ErrNotFound sentinel is returned so the caller can tell
+// "confirmed absent" from a transport error.
+func (me *TioneService) DescribeTrainingTask(ctx context.Context, request *tionev20211111.DescribeTrainingTaskRequest) (trainingTaskDetail *tionev20211111.TrainingTaskDetail, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tionev20211111.DescribeTrainingTaskResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().DescribeTrainingTask(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe tione training task failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s describe tione training task failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.TrainingTaskDetail == nil {
+		err = fwHelper.ErrNotFound
+		return
+	}
+
+	trainingTaskDetail = response.Response.TrainingTaskDetail
+
+	return
+}
+
+// StartTrainingTask starts a training task. The API is asynchronous and does
+// not return a task id, so the caller waits for the task to reach the RUNNING
+// status via WaitTioneTrainingTaskRunning.
+func (me *TioneService) StartTrainingTask(ctx context.Context, request *tionev20211111.StartTrainingTaskRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().StartTrainingTask(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("start tione training task failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s start tione training task failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// WaitTioneTrainingTaskRunning polls DescribeTrainingTask until the training
+// task reaches the RUNNING status. StartTrainingTask is asynchronous without
+// a task id, so the training task id itself is the polling key (instance
+// status wait shape). The failure statuses SUBMIT_FAILED and FAILED are
+// terminal.
+func (me *TioneService) WaitTioneTrainingTaskRunning(ctx context.Context, trainingTaskId, tiProjectId string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tionev20211111.NewDescribeTrainingTaskRequest()
+	)
+	request.Id = fwHelper.String(trainingTaskId)
+	if tiProjectId != "" {
+		request.TiProjectId = fwHelper.String(tiProjectId)
+	}
+
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTioneV20211111Client().DescribeTrainingTask(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe tione training task failed, Response is nil."))
+		}
+
+		if response.Response.TrainingTaskDetail == nil {
+			return resource.NonRetryableError(fmt.Errorf("tione training task %s not found while waiting", trainingTaskId))
+		}
+
+		status := fwHelper.StringOrEmpty(response.Response.TrainingTaskDetail.Status)
+		switch status {
+		case TioneTrainingTaskStatusRunning:
+			return nil
+		case "SUBMIT_FAILED", "FAILED":
+			return resource.NonRetryableError(fmt.Errorf("tione training task %s failed with status %s", trainingTaskId, status))
+		default:
+			return resource.RetryableError(fmt.Errorf("tione training task %s status is %s, waiting for %s", trainingTaskId, status, TioneTrainingTaskStatusRunning))
+		}
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, training task[%s], reason[%s]\n", logId, request.GetAction(), trainingTaskId, err.Error())
 	}
 
 	return

@@ -2133,6 +2133,7 @@ tencentcloud_tione_billing_resource_group_attached_workspaces
 Resource
 tencentcloud_tione_model_service
 tencentcloud_tione_export
+tencentcloud_tione_start_training_task
 
 TencentDB for DBbrain(dbbrain)
 Data Source

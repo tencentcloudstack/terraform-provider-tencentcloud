@@ -1,0 +1,610 @@
+package tione_test
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	"github.com/agiledragon/gomonkey/v2"
+	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	tionev20211111 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tione/v20211111"
+
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
+	svtione "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tione"
+)
+
+const (
+	tioneStartTrainingTaskTestId      = "task-12345"
+	tioneStartTrainingTaskTestProject = "proj-12345"
+)
+
+func tioneStartTrainingTaskStr(v string) *string { return &v }
+
+// tioneStartTrainingTaskTestDetail builds the TrainingTaskDetail the cloud
+// reports for DescribeTrainingTask.
+func tioneStartTrainingTaskTestDetail(status string) *tionev20211111.TrainingTaskDetail {
+	return &tionev20211111.TrainingTaskDetail{
+		Id:     tioneStartTrainingTaskStr(tioneStartTrainingTaskTestId),
+		Status: tioneStartTrainingTaskStr(status),
+	}
+}
+
+// tioneStartTrainingTaskTestTimeoutsAttrTypes lists the stages of the
+// `timeouts` block.
+func tioneStartTrainingTaskTestTimeoutsAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"create": types.StringType,
+		"update": types.StringType,
+	}
+}
+
+// tioneStartTrainingTaskTestTimeouts is a short user-supplied timeouts value
+// so wait-path cases finish in seconds.
+func tioneStartTrainingTaskTestTimeouts() resourcetimeouts.Value {
+	return resourcetimeouts.Value{Object: types.ObjectValueMust(tioneStartTrainingTaskTestTimeoutsAttrTypes(), map[string]attr.Value{
+		"create": types.StringValue("5s"),
+		"update": types.StringValue("5s"),
+	})}
+}
+
+// tioneStartTrainingTaskTestModel builds the terraform model used for
+// plan/state; every unset attribute carries an explicit typed null value.
+func tioneStartTrainingTaskTestModel() svtione.TioneStartTrainingTaskResourceModel {
+	return svtione.TioneStartTrainingTaskResourceModel{
+		Id:             types.StringValue(tioneStartTrainingTaskTestId),
+		TrainingTaskId: types.StringValue(tioneStartTrainingTaskTestId),
+		TiProjectId:    types.StringValue(tioneStartTrainingTaskTestProject),
+		Status:         types.StringValue(svtione.TioneTrainingTaskStatusRunning),
+		Timeouts:       tioneStartTrainingTaskTestTimeouts(),
+	}
+}
+
+// tioneStartTrainingTaskTestCreatePlan is the plan of a real CREATE: every
+// Computed attribute (`id` included) is UNKNOWN there; the plain Optional
+// ti_project_id keeps its configured value.
+func tioneStartTrainingTaskTestCreatePlan() svtione.TioneStartTrainingTaskResourceModel {
+	m := tioneStartTrainingTaskTestModel()
+	m.Id = types.StringUnknown()
+	m.Status = types.StringUnknown()
+
+	return m
+}
+
+// tioneStartTrainingTaskTestUpdatePlan is the plan of a real UPDATE: the
+// config leaves `status` out, so the framework plans it UNKNOWN; `id` and the
+// configured `ti_project_id` keep their known values.
+func tioneStartTrainingTaskTestUpdatePlan() svtione.TioneStartTrainingTaskResourceModel {
+	m := tioneStartTrainingTaskTestModel()
+	m.Status = types.StringUnknown()
+
+	return m
+}
+
+// patchTioneStartTrainingTaskSdkClient stubs the versioned client accessor
+// and returns the mock SDK client whose methods the test patches next.
+func patchTioneStartTrainingTaskSdkClient(patches *gomonkey.Patches, client *connectivity.TencentCloudClient) *tionev20211111.Client {
+	tioneClient := &tionev20211111.Client{}
+	patches.ApplyMethodReturn(client, "UseTioneV20211111Client", tioneClient)
+
+	return tioneClient
+}
+
+// stubTioneStartTrainingTaskDescribe stubs DescribeTrainingTask to answer
+// with the given status on every call (nil detail = fwHelper.ErrNotFound).
+func stubTioneStartTrainingTaskDescribe(patches *gomonkey.Patches, tioneClient *tionev20211111.Client, status string) {
+	patches.ApplyMethodFunc(tioneClient, "DescribeTrainingTask", func(request *tionev20211111.DescribeTrainingTaskRequest) (*tionev20211111.DescribeTrainingTaskResponse, error) {
+		var detail *tionev20211111.TrainingTaskDetail
+		if status != "" {
+			detail = tioneStartTrainingTaskTestDetail(status)
+		}
+
+		return &tionev20211111.DescribeTrainingTaskResponse{Response: &tionev20211111.DescribeTrainingTaskResponseParams{
+			TrainingTaskDetail: detail,
+			RequestId:          tioneStartTrainingTaskStr("fake-request-id"),
+		}}, nil
+	})
+}
+
+// tioneStartTrainingTaskTestContext wires the resource to a configured client.
+type tioneStartTrainingTaskTestContext struct {
+	resource resource.Resource
+	schema   schema.Schema
+	client   *connectivity.TencentCloudClient
+}
+
+func newTioneStartTrainingTaskTestContext(t *testing.T) *tioneStartTrainingTaskTestContext {
+	t.Helper()
+
+	client := &connectivity.TencentCloudClient{}
+
+	res := svtione.NewTioneStartTrainingTaskResource()
+	configured, ok := res.(resource.ResourceWithConfigure)
+	if !ok {
+		t.Fatalf("resource does not implement resource.ResourceWithConfigure")
+	}
+
+	var configureResp resource.ConfigureResponse
+	configured.Configure(
+		context.Background(),
+		resource.ConfigureRequest{ProviderData: &sharedmeta.ProviderMeta{Client: client}},
+		&configureResp,
+	)
+	if configureResp.Diagnostics.HasError() {
+		t.Fatalf("failed to configure resource: %v", configureResp.Diagnostics.Errors())
+	}
+
+	var schemaResp resource.SchemaResponse
+	res.Schema(context.Background(), resource.SchemaRequest{}, &schemaResp)
+	if schemaResp.Diagnostics.HasError() {
+		t.Fatalf("failed to build schema: %v", schemaResp.Diagnostics.Errors())
+	}
+
+	return &tioneStartTrainingTaskTestContext{resource: res, schema: schemaResp.Schema, client: client}
+}
+
+func (c *tioneStartTrainingTaskTestContext) plan(t *testing.T, m svtione.TioneStartTrainingTaskResourceModel) tfsdk.Plan {
+	t.Helper()
+
+	plan := tfsdk.Plan{Schema: c.schema}
+	if diags := plan.Set(context.Background(), m); diags.HasError() {
+		t.Fatalf("failed to build plan: %v", diags.Errors())
+	}
+
+	return plan
+}
+
+func (c *tioneStartTrainingTaskTestContext) state(t *testing.T, m svtione.TioneStartTrainingTaskResourceModel) tfsdk.State {
+	t.Helper()
+
+	state := tfsdk.State{Schema: c.schema}
+	if diags := state.Set(context.Background(), m); diags.HasError() {
+		t.Fatalf("failed to build state: %v", diags.Errors())
+	}
+
+	return state
+}
+
+// TestTioneStartTrainingTaskCreateSuccess verifies Create takes the state id
+// from the locator input, sends the start request with every configured
+// field, waits for RUNNING and records the cloud-reported values.
+func TestTioneStartTrainingTaskCreateSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneStartTrainingTaskTestContext(t)
+	tioneClient := patchTioneStartTrainingTaskSdkClient(patches, ctx.client)
+
+	var captured *tionev20211111.StartTrainingTaskRequest
+	patches.ApplyMethodFunc(tioneClient, "StartTrainingTask", func(request *tionev20211111.StartTrainingTaskRequest) (*tionev20211111.StartTrainingTaskResponse, error) {
+		captured = request
+
+		return &tionev20211111.StartTrainingTaskResponse{Response: &tionev20211111.StartTrainingTaskResponseParams{
+			RequestId: tioneStartTrainingTaskStr("fake-request-id"),
+		}}, nil
+	})
+	// Pre-create check answers STOPPED; after the start the task is RUNNING.
+	describeCalls := 0
+	patches.ApplyMethodFunc(tioneClient, "DescribeTrainingTask", func(request *tionev20211111.DescribeTrainingTaskRequest) (*tionev20211111.DescribeTrainingTaskResponse, error) {
+		describeCalls++
+		status := "STOPPED"
+		if describeCalls > 1 {
+			status = svtione.TioneTrainingTaskStatusRunning
+		}
+
+		return &tionev20211111.DescribeTrainingTaskResponse{Response: &tionev20211111.DescribeTrainingTaskResponseParams{
+			TrainingTaskDetail: tioneStartTrainingTaskTestDetail(status),
+			RequestId:          tioneStartTrainingTaskStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := tioneStartTrainingTaskTestCreatePlan()
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+	if createResp.Diagnostics.WarningsCount() != 0 {
+		t.Errorf("Create should not warn for a task that is not running, got %v", createResp.Diagnostics.Warnings())
+	}
+
+	if captured == nil {
+		t.Fatal("StartTrainingTask request is nil")
+	}
+	if captured.Id == nil || *captured.Id != tioneStartTrainingTaskTestId {
+		t.Errorf("request Id = %v, want %q: the locator must be sent", captured.Id, tioneStartTrainingTaskTestId)
+	}
+	if captured.TiProjectId == nil || *captured.TiProjectId != tioneStartTrainingTaskTestProject {
+		t.Errorf("request TiProjectId = %v, want %q", captured.TiProjectId, tioneStartTrainingTaskTestProject)
+	}
+	if describeCalls < 2 {
+		t.Errorf("DescribeTrainingTask called %d times, want the pre-create check plus the wait/read-back", describeCalls)
+	}
+
+	var got svtione.TioneStartTrainingTaskResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Id.ValueString() != tioneStartTrainingTaskTestId {
+		t.Errorf("id = %q, want the locator value %q", got.Id.ValueString(), tioneStartTrainingTaskTestId)
+	}
+	if got.TiProjectId.ValueString() != tioneStartTrainingTaskTestProject {
+		t.Errorf("ti_project_id = %q, want the planned value %q", got.TiProjectId.ValueString(), tioneStartTrainingTaskTestProject)
+	}
+	if got.Status.ValueString() != svtione.TioneTrainingTaskStatusRunning {
+		t.Errorf("status = %q, want %q", got.Status.ValueString(), svtione.TioneTrainingTaskStatusRunning)
+	}
+}
+
+// TestTioneStartTrainingTaskCreateWarnsWhenRunning verifies Create warns
+// (instead of erroring) when the task is already running.
+func TestTioneStartTrainingTaskCreateWarnsWhenRunning(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneStartTrainingTaskTestContext(t)
+	tioneClient := patchTioneStartTrainingTaskSdkClient(patches, ctx.client)
+	patches.ApplyMethodReturn(tioneClient, "StartTrainingTask", &tionev20211111.StartTrainingTaskResponse{Response: &tionev20211111.StartTrainingTaskResponseParams{
+		RequestId: tioneStartTrainingTaskStr("fake-request-id"),
+	}}, nil)
+	stubTioneStartTrainingTaskDescribe(patches, tioneClient, svtione.TioneTrainingTaskStatusRunning)
+
+	model := tioneStartTrainingTaskTestCreatePlan()
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+	if createResp.Diagnostics.WarningsCount() == 0 {
+		t.Error("Create should warn when the training task is already running")
+	}
+}
+
+// TestTioneStartTrainingTaskCreateOmitsUnsetProject verifies a null
+// ti_project_id is left out of both the start and the describe requests.
+func TestTioneStartTrainingTaskCreateOmitsUnsetProject(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneStartTrainingTaskTestContext(t)
+	tioneClient := patchTioneStartTrainingTaskSdkClient(patches, ctx.client)
+
+	var captured *tionev20211111.StartTrainingTaskRequest
+	patches.ApplyMethodFunc(tioneClient, "StartTrainingTask", func(request *tionev20211111.StartTrainingTaskRequest) (*tionev20211111.StartTrainingTaskResponse, error) {
+		captured = request
+
+		return &tionev20211111.StartTrainingTaskResponse{Response: &tionev20211111.StartTrainingTaskResponseParams{
+			RequestId: tioneStartTrainingTaskStr("fake-request-id"),
+		}}, nil
+	})
+	var capturedDescribeProject *string
+	patches.ApplyMethodFunc(tioneClient, "DescribeTrainingTask", func(request *tionev20211111.DescribeTrainingTaskRequest) (*tionev20211111.DescribeTrainingTaskResponse, error) {
+		capturedDescribeProject = request.TiProjectId
+
+		return &tionev20211111.DescribeTrainingTaskResponse{Response: &tionev20211111.DescribeTrainingTaskResponseParams{
+			TrainingTaskDetail: tioneStartTrainingTaskTestDetail(svtione.TioneTrainingTaskStatusRunning),
+			RequestId:          tioneStartTrainingTaskStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := tioneStartTrainingTaskTestCreatePlan()
+	model.TiProjectId = types.StringNull()
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if captured == nil || captured.TiProjectId != nil {
+		t.Errorf("start request TiProjectId = %v, want it omitted (planned null)", captured)
+	}
+	if capturedDescribeProject != nil {
+		t.Errorf("describe request TiProjectId = %v, want it omitted (planned null)", *capturedDescribeProject)
+	}
+
+	var got svtione.TioneStartTrainingTaskResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if !got.TiProjectId.IsNull() {
+		t.Errorf("ti_project_id = %v, want null", got.TiProjectId)
+	}
+	if got.Status.ValueString() != svtione.TioneTrainingTaskStatusRunning {
+		t.Errorf("status = %q, want %q", got.Status.ValueString(), svtione.TioneTrainingTaskStatusRunning)
+	}
+}
+
+// TestTioneStartTrainingTaskCreateWaitTimeout verifies a task that never
+// reaches RUNNING fails the apply within the short user timeout.
+func TestTioneStartTrainingTaskCreateWaitTimeout(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneStartTrainingTaskTestContext(t)
+	tioneClient := patchTioneStartTrainingTaskSdkClient(patches, ctx.client)
+	patches.ApplyMethodReturn(tioneClient, "StartTrainingTask", &tionev20211111.StartTrainingTaskResponse{Response: &tionev20211111.StartTrainingTaskResponseParams{
+		RequestId: tioneStartTrainingTaskStr("fake-request-id"),
+	}}, nil)
+	stubTioneStartTrainingTaskDescribe(patches, tioneClient, "STARTING")
+
+	model := tioneStartTrainingTaskTestCreatePlan()
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if !createResp.Diagnostics.HasError() {
+		t.Fatal("Create should fail when the task never reaches RUNNING")
+	}
+}
+
+// TestTioneStartTrainingTaskCreateApiError verifies a start failure surfaces
+// as an error diagnostic.
+func TestTioneStartTrainingTaskCreateApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneStartTrainingTaskTestContext(t)
+	tioneClient := patchTioneStartTrainingTaskSdkClient(patches, ctx.client)
+	stubTioneStartTrainingTaskDescribe(patches, tioneClient, "STOPPED")
+	patches.ApplyMethodFunc(tioneClient, "StartTrainingTask", func(request *tionev20211111.StartTrainingTaskRequest) (*tionev20211111.StartTrainingTaskResponse, error) {
+		return nil, fmt.Errorf("start failed")
+	})
+
+	model := tioneStartTrainingTaskTestModel()
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if !createResp.Diagnostics.HasError() {
+		t.Fatal("Create should fail on an API error")
+	}
+}
+
+// TestTioneStartTrainingTaskReadSuccess verifies Read addresses the task by
+// the state id, passes the configured workspace and refreshes the status.
+func TestTioneStartTrainingTaskReadSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneStartTrainingTaskTestContext(t)
+	tioneClient := patchTioneStartTrainingTaskSdkClient(patches, ctx.client)
+
+	var gotId, gotProject string
+	patches.ApplyMethodFunc(tioneClient, "DescribeTrainingTask", func(request *tionev20211111.DescribeTrainingTaskRequest) (*tionev20211111.DescribeTrainingTaskResponse, error) {
+		if request.Id != nil {
+			gotId = *request.Id
+		}
+		if request.TiProjectId != nil {
+			gotProject = *request.TiProjectId
+		}
+
+		return &tionev20211111.DescribeTrainingTaskResponse{Response: &tionev20211111.DescribeTrainingTaskResponseParams{
+			TrainingTaskDetail: tioneStartTrainingTaskTestDetail(svtione.TioneTrainingTaskStatusRunning),
+			RequestId:          tioneStartTrainingTaskStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := tioneStartTrainingTaskTestModel()
+	model.Status = types.StringValue("STARTING")
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	if gotId != tioneStartTrainingTaskTestId {
+		t.Errorf("DescribeTrainingTask called with Id %q, want %q", gotId, tioneStartTrainingTaskTestId)
+	}
+	if gotProject != tioneStartTrainingTaskTestProject {
+		t.Errorf("DescribeTrainingTask called with TiProjectId %q, want %q", gotProject, tioneStartTrainingTaskTestProject)
+	}
+
+	var got svtione.TioneStartTrainingTaskResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Status.ValueString() != svtione.TioneTrainingTaskStatusRunning {
+		t.Errorf("status = %q, want the cloud value %q", got.Status.ValueString(), svtione.TioneTrainingTaskStatusRunning)
+	}
+}
+
+// TestTioneStartTrainingTaskReadAfterImport verifies Read fills the locator,
+// the workspace and the status from the cloud when only the id is known.
+func TestTioneStartTrainingTaskReadAfterImport(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneStartTrainingTaskTestContext(t)
+	tioneClient := patchTioneStartTrainingTaskSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tioneClient, "DescribeTrainingTask", func(request *tionev20211111.DescribeTrainingTaskRequest) (*tionev20211111.DescribeTrainingTaskResponse, error) {
+		return &tionev20211111.DescribeTrainingTaskResponse{Response: &tionev20211111.DescribeTrainingTaskResponseParams{
+			TrainingTaskDetail: tioneStartTrainingTaskTestDetail(svtione.TioneTrainingTaskStatusRunning),
+			RequestId:          tioneStartTrainingTaskStr("fake-request-id"),
+		}}, nil
+	})
+
+	imported := svtione.TioneStartTrainingTaskResourceModel{
+		Id:             types.StringValue(tioneStartTrainingTaskTestId),
+		TrainingTaskId: types.StringNull(),
+		TiProjectId:    types.StringNull(),
+		Status:         types.StringNull(),
+		Timeouts:       tioneStartTrainingTaskTestTimeouts(),
+	}
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, imported)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, imported)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svtione.TioneStartTrainingTaskResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.TrainingTaskId.ValueString() != tioneStartTrainingTaskTestId {
+		t.Errorf("training_task_id = %q, want %q (split back out of the id)", got.TrainingTaskId.ValueString(), tioneStartTrainingTaskTestId)
+	}
+	// ti_project_id is write-only on the cloud side (DescribeTrainingTask does
+	// not report it), so Read keeps the state value instead of inventing one.
+	if !got.TiProjectId.IsNull() {
+		t.Errorf("ti_project_id = %v, want it to keep the state value null", got.TiProjectId)
+	}
+	if got.Status.ValueString() != svtione.TioneTrainingTaskStatusRunning {
+		t.Errorf("status = %q, want the cloud value %q", got.Status.ValueString(), svtione.TioneTrainingTaskStatusRunning)
+	}
+}
+
+// TestTioneStartTrainingTaskReadNotFound verifies that a describe answer
+// without a task detail (fwHelper.ErrNotFound) drops the resource from state.
+func TestTioneStartTrainingTaskReadNotFound(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneStartTrainingTaskTestContext(t)
+	tioneClient := patchTioneStartTrainingTaskSdkClient(patches, ctx.client)
+	stubTioneStartTrainingTaskDescribe(patches, tioneClient, "")
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, tioneStartTrainingTaskTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, tioneStartTrainingTaskTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read should not error on confirmed not-found: %v", readResp.Diagnostics.Errors())
+	}
+	if !readResp.State.Raw.IsNull() {
+		t.Error("state should be removed after the training task is confirmed gone")
+	}
+}
+
+// TestTioneStartTrainingTaskReadApiError verifies a describe failure surfaces
+// as an error diagnostic.
+func TestTioneStartTrainingTaskReadApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneStartTrainingTaskTestContext(t)
+	tioneClient := patchTioneStartTrainingTaskSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(tioneClient, "DescribeTrainingTask", func(request *tionev20211111.DescribeTrainingTaskRequest) (*tionev20211111.DescribeTrainingTaskResponse, error) {
+		return nil, fmt.Errorf("describe failed")
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, tioneStartTrainingTaskTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, tioneStartTrainingTaskTestModel())}, &readResp)
+	if !readResp.Diagnostics.HasError() {
+		t.Fatal("Read should fail on a transport error")
+	}
+}
+
+// TestTioneStartTrainingTaskUpdateRestartsOnProjectChange verifies Update
+// calls the write API when a covered field changed and keeps the id.
+func TestTioneStartTrainingTaskUpdateRestartsOnProjectChange(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneStartTrainingTaskTestContext(t)
+	tioneClient := patchTioneStartTrainingTaskSdkClient(patches, ctx.client)
+
+	var captured *tionev20211111.StartTrainingTaskRequest
+	patches.ApplyMethodFunc(tioneClient, "StartTrainingTask", func(request *tionev20211111.StartTrainingTaskRequest) (*tionev20211111.StartTrainingTaskResponse, error) {
+		captured = request
+
+		return &tionev20211111.StartTrainingTaskResponse{Response: &tionev20211111.StartTrainingTaskResponseParams{
+			RequestId: tioneStartTrainingTaskStr("fake-request-id"),
+		}}, nil
+	})
+	stubTioneStartTrainingTaskDescribe(patches, tioneClient, svtione.TioneTrainingTaskStatusRunning)
+
+	plan := tioneStartTrainingTaskTestUpdatePlan()
+	plan.TiProjectId = types.StringValue("proj-other")
+	state := tioneStartTrainingTaskTestModel()
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, state)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{Plan: ctx.plan(t, plan), State: ctx.state(t, state)}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("StartTrainingTask request is nil: a change of a covered field must call the write API")
+	}
+	if captured.TiProjectId == nil || *captured.TiProjectId != "proj-other" {
+		t.Errorf("request TiProjectId = %v, want proj-other", captured.TiProjectId)
+	}
+
+	var got svtione.TioneStartTrainingTaskResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Id.ValueString() != tioneStartTrainingTaskTestId {
+		t.Errorf("id = %q, want %q", got.Id.ValueString(), tioneStartTrainingTaskTestId)
+	}
+	if got.TiProjectId.ValueString() != "proj-other" {
+		t.Errorf("ti_project_id = %q, want the planned value proj-other", got.TiProjectId.ValueString())
+	}
+	if got.Status.ValueString() != svtione.TioneTrainingTaskStatusRunning {
+		t.Errorf("status = %q, want the read-back value %q", got.Status.ValueString(), svtione.TioneTrainingTaskStatusRunning)
+	}
+}
+
+// TestTioneStartTrainingTaskUpdateSkipsWriteWhenUnchanged verifies Update
+// only reads the task back (no start request) when no covered field changed,
+// and still resolves the unknown status.
+func TestTioneStartTrainingTaskUpdateSkipsWriteWhenUnchanged(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneStartTrainingTaskTestContext(t)
+	tioneClient := patchTioneStartTrainingTaskSdkClient(patches, ctx.client)
+
+	startCalls := 0
+	patches.ApplyMethodFunc(tioneClient, "StartTrainingTask", func(request *tionev20211111.StartTrainingTaskRequest) (*tionev20211111.StartTrainingTaskResponse, error) {
+		startCalls++
+
+		return &tionev20211111.StartTrainingTaskResponse{Response: &tionev20211111.StartTrainingTaskResponseParams{
+			RequestId: tioneStartTrainingTaskStr("fake-request-id"),
+		}}, nil
+	})
+	stubTioneStartTrainingTaskDescribe(patches, tioneClient, svtione.TioneTrainingTaskStatusRunning)
+
+	state := tioneStartTrainingTaskTestModel()
+	state.Status = types.StringValue("STARTING")
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, state)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{Plan: ctx.plan(t, tioneStartTrainingTaskTestUpdatePlan()), State: ctx.state(t, state)}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if startCalls != 0 {
+		t.Errorf("StartTrainingTask called %d times, want 0 when no covered field changed", startCalls)
+	}
+
+	var got svtione.TioneStartTrainingTaskResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Status.ValueString() != svtione.TioneTrainingTaskStatusRunning {
+		t.Errorf("status = %q, want the read-back value %q", got.Status.ValueString(), svtione.TioneTrainingTaskStatusRunning)
+	}
+}
+
+// TestTioneStartTrainingTaskDeleteIsNoop verifies Delete calls no API.
+func TestTioneStartTrainingTaskDeleteIsNoop(t *testing.T) {
+	ctx := newTioneStartTrainingTaskTestContext(t)
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, tioneStartTrainingTaskTestModel())}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	}
+}
