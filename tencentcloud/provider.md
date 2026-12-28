@@ -2795,6 +2795,9 @@ tencentcloud_bi_embed_token_apply
 tencentcloud_bi_embed_interval_apply
 
 Cloud Native Etcd(CETCD)
+Resource
+tencentcloud_cetcd_etcd_snapshot_policy
+
 Data Source
 tencentcloud_cetcd_available_versions
 tencentcloud_cetcd_quota
