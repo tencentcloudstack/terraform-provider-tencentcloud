@@ -156,3 +156,110 @@ func (me *CngwService) DeleteCloudNativeAPIGatewayLLMModelService(ctx context.Co
 
 	return
 }
+
+// AddAIGWConsumerAuthToResource authorizes consumers to access an AI gateway
+// resource. The API is synchronous.
+func (me *CngwService) AddAIGWConsumerAuthToResource(ctx context.Context, request *cngwv20230418.AddAIGWConsumerAuthToResourceRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().AddAIGWConsumerAuthToResource(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("add aigw consumer auth to resource failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s add aigw consumer auth to resource failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// RemoveAIGWConsumerAuthFromResource removes consumer access authorization from
+// an AI gateway resource. The API is synchronous.
+func (me *CngwService) RemoveAIGWConsumerAuthFromResource(ctx context.Context, request *cngwv20230418.RemoveAIGWConsumerAuthFromResourceRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().RemoveAIGWConsumerAuthFromResource(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("remove aigw consumer auth from resource failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s remove aigw consumer auth from resource failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DescribeCloudNativeAPIGatewayConsumerList lists the consumers matching the
+// request filters, paging through every page until the last one.
+func (me *CngwService) DescribeCloudNativeAPIGatewayConsumerList(ctx context.Context, request *cngwv20230418.DescribeCloudNativeAPIGatewayConsumerListRequest) (consumers []*cngwv20230418.CNAPIGwConsumer, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cngwv20230418.DescribeCloudNativeAPIGatewayConsumerListResponse
+		offset   uint64
+		limit    uint64 = 20
+	)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseCngwV20230418Client().DescribeCloudNativeAPIGatewayConsumerList(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe cloud native api gateway consumer list failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe cloud native api gateway consumer list failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if response.Response.Result == nil || len(response.Response.Result.Consumers) < 1 {
+			break
+		}
+
+		consumers = append(consumers, response.Response.Result.Consumers...)
+		if len(response.Response.Result.Consumers) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
