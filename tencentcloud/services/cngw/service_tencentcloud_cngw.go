@@ -10,6 +10,7 @@ import (
 
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
 
@@ -152,6 +153,75 @@ func (me *CngwService) DeleteCloudNativeAPIGatewayLLMModelService(ctx context.Co
 
 	if err != nil {
 		log.Printf("[CRITAL]%s delete llm model service failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DescribeCloudNativeAPIGatewayLLMParamRewritesV2 reads the LLM parameter
+// rewrites V2 configuration of a resource. A null Result means the
+// configuration does not exist, which is reported with the shared
+// fwHelper.ErrNotFound sentinel.
+func (me *CngwService) DescribeCloudNativeAPIGatewayLLMParamRewritesV2(ctx context.Context, request *cngwv20230418.DescribeCloudNativeAPIGatewayLLMParamRewritesV2Request) (config *cngwv20230418.AIGWLLMParamRewriteConfigV2, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cngwv20230418.DescribeCloudNativeAPIGatewayLLMParamRewritesV2Response
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().DescribeCloudNativeAPIGatewayLLMParamRewritesV2(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe llm param rewrites v2 config failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s describe llm param rewrites v2 config failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Result == nil {
+		return nil, fwHelper.ErrNotFound
+	}
+
+	config = response.Response.Result
+
+	return
+}
+
+// ModifyCloudNativeAPIGatewayLLMParamRewritesV2 updates the LLM parameter
+// rewrites V2 configuration of a resource. The API is synchronous.
+func (me *CngwService) ModifyCloudNativeAPIGatewayLLMParamRewritesV2(ctx context.Context, request *cngwv20230418.ModifyCloudNativeAPIGatewayLLMParamRewritesV2Request) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().ModifyCloudNativeAPIGatewayLLMParamRewritesV2(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify llm param rewrites v2 config failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify llm param rewrites v2 config failed, reason:%+v", logId, err)
 	}
 
 	return
