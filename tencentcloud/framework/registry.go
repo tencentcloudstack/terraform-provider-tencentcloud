@@ -38,6 +38,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cetcd"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ckafka"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cloudaudit"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cngw"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/config"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cos"
 	crs "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/crs"
@@ -78,6 +79,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_cam_update_password_rule_config":                cam.NewCamUpdatePasswordRuleConfigResource,
 	"tencentcloud_cam_user_wo":                                    cam.NewCamUserWoResource,
 	"tencentcloud_ckafka_system_maintenance_time_config":          ckafka.NewCkafkaSystemMaintenanceTimeConfigResource,
+	"tencentcloud_cngw_llm_model_service":                         cngw.NewCngwLlmModelServiceResource,
 	"tencentcloud_config_aggregate_compliance_pack":               config.NewConfigAggregateCompliancePackResource,
 	"tencentcloud_config_aggregate_config_rule":                   config.NewConfigAggregateConfigRuleResource,
 	"tencentcloud_cos_vector_bucket":                              cos.NewCosVectorBucketResource,
