@@ -10,6 +10,7 @@ import (
 
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
 
@@ -152,6 +153,76 @@ func (me *CngwService) DeleteCloudNativeAPIGatewayLLMModelService(ctx context.Co
 
 	if err != nil {
 		log.Printf("[CRITAL]%s delete llm model service failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DescribeCloudNativeAPIGatewayMCPServerACL reads the ACL configuration of an
+// MCP server. The API is an exact lookup: a response carrying no Result means
+// the MCP server ACL configuration does not exist, which is reported with the
+// shared fwHelper.ErrNotFound sentinel.
+func (me *CngwService) DescribeCloudNativeAPIGatewayMCPServerACL(ctx context.Context, request *cngwv20230418.DescribeCloudNativeAPIGatewayMCPServerACLRequest) (item *cngwv20230418.AIGWMCPServerACLResult, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cngwv20230418.DescribeCloudNativeAPIGatewayMCPServerACLResponse
+	)
+
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().DescribeCloudNativeAPIGatewayMCPServerACL(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe mcp server acl failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s describe mcp server acl failed, reason:%+v", logId, errRet)
+		return
+	}
+
+	if response.Response.Result == nil {
+		errRet = fwHelper.ErrNotFound
+		return
+	}
+
+	item = response.Response.Result
+
+	return
+}
+
+// ModifyCloudNativeAPIGatewayMCPServerACL updates the ACL configuration of an
+// MCP server. The API is synchronous.
+func (me *CngwService) ModifyCloudNativeAPIGatewayMCPServerACL(ctx context.Context, request *cngwv20230418.ModifyCloudNativeAPIGatewayMCPServerACLRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().ModifyCloudNativeAPIGatewayMCPServerACL(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify mcp server acl failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s modify mcp server acl failed, reason:%+v", logId, errRet)
 	}
 
 	return
