@@ -10,6 +10,7 @@ import (
 
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
 
@@ -152,6 +153,74 @@ func (me *CngwService) DeleteCloudNativeAPIGatewayLLMModelService(ctx context.Co
 
 	if err != nil {
 		log.Printf("[CRITAL]%s delete llm model service failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DescribeCloudNativeAPIGatewayMCPServerAuth reads the MCP server
+// authentication configuration of one MCP server. A nil Result means the
+// configuration does not exist and is reported as fwHelper.ErrNotFound.
+func (me *CngwService) DescribeCloudNativeAPIGatewayMCPServerAuth(ctx context.Context, request *cngwv20230418.DescribeCloudNativeAPIGatewayMCPServerAuthRequest) (item *cngwv20230418.AIGWMCPServerAuthResult, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cngwv20230418.DescribeCloudNativeAPIGatewayMCPServerAuthResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().DescribeCloudNativeAPIGatewayMCPServerAuth(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe mcp server auth failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s describe mcp server auth failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Result == nil {
+		return nil, fwHelper.ErrNotFound
+	}
+
+	item = response.Response.Result
+
+	return
+}
+
+// ModifyCloudNativeAPIGatewayMCPServerAuth modifies the MCP server
+// authentication configuration.
+func (me *CngwService) ModifyCloudNativeAPIGatewayMCPServerAuth(ctx context.Context, request *cngwv20230418.ModifyCloudNativeAPIGatewayMCPServerAuthRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().ModifyCloudNativeAPIGatewayMCPServerAuth(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify mcp server auth failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify mcp server auth failed, reason:%+v", logId, err)
 	}
 
 	return
