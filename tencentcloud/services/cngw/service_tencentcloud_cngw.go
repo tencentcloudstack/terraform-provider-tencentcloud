@@ -156,3 +156,136 @@ func (me *CngwService) DeleteCloudNativeAPIGatewayLLMModelService(ctx context.Co
 
 	return
 }
+
+// CreateCloudNativeAPIGatewayCertificate creates a cloud native API gateway
+// certificate and returns its certificate id. The API is synchronous.
+func (me *CngwService) CreateCloudNativeAPIGatewayCertificate(ctx context.Context, request *cngwv20230418.CreateCloudNativeAPIGatewayCertificateRequest) (certificateId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cngwv20230418.CreateCloudNativeAPIGatewayCertificateResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().CreateCloudNativeAPIGatewayCertificate(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create certificate failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create certificate failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Result == nil || response.Response.Result.Id == nil || *response.Response.Result.Id == "" {
+		err = fmt.Errorf("api %s returns empty certificate id", request.GetAction())
+		return
+	}
+
+	certificateId = *response.Response.Result.Id
+
+	return
+}
+
+// DescribeCloudNativeAPIGatewayCertificateDetails reads one certificate by its
+// exact identity. A null Result means the certificate does not exist.
+func (me *CngwService) DescribeCloudNativeAPIGatewayCertificateDetails(ctx context.Context, request *cngwv20230418.DescribeCloudNativeAPIGatewayCertificateDetailsRequest) (item *cngwv20230418.KongCertificate, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cngwv20230418.DescribeCloudNativeAPIGatewayCertificateDetailsResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().DescribeCloudNativeAPIGatewayCertificateDetails(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe certificate details failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s describe certificate details failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Result == nil {
+		return nil, nil
+	}
+
+	item = response.Response.Result
+
+	return
+}
+
+// ModifyCloudNativeAPIGatewayCertificate modifies a certificate.
+func (me *CngwService) ModifyCloudNativeAPIGatewayCertificate(ctx context.Context, request *cngwv20230418.ModifyCloudNativeAPIGatewayCertificateRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().ModifyCloudNativeAPIGatewayCertificate(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify certificate failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify certificate failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DeleteCloudNativeAPIGatewayCertificate deletes a certificate.
+func (me *CngwService) DeleteCloudNativeAPIGatewayCertificate(ctx context.Context, request *cngwv20230418.DeleteCloudNativeAPIGatewayCertificateRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().DeleteCloudNativeAPIGatewayCertificate(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete certificate failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete certificate failed, reason:%+v", logId, err)
+	}
+
+	return
+}
