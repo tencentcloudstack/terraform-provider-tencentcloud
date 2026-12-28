@@ -82,6 +82,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_cngw_llm_model_service":                         cngw.NewCngwLlmModelServiceResource,
 	"tencentcloud_config_aggregate_compliance_pack":               config.NewConfigAggregateCompliancePackResource,
 	"tencentcloud_config_aggregate_config_rule":                   config.NewConfigAggregateConfigRuleResource,
+	"tencentcloud_cetcd_etcd_snapshot":                            cetcd.NewCetcdEtcdSnapshotResource,
 	"tencentcloud_cos_vector_bucket":                              cos.NewCosVectorBucketResource,
 	"tencentcloud_cos_vector_bucket_policy":                       cos.NewCosVectorBucketPolicyResource,
 	"tencentcloud_cos_vector_index":                               cos.NewCosVectorIndexResource,
