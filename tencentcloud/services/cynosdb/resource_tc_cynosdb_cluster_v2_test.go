@@ -6,12 +6,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/agiledragon/gomonkey/v2"
 	tcacctest "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/acctest"
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/stretchr/testify/assert"
 	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
+	cynosdb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cynosdb/v20190107"
 
 	svccynosdb "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cynosdb"
 )
@@ -216,6 +220,213 @@ func TestAccTencentCloudCynosdbClusterV2ResourceUpdateInstanceName(t *testing.T)
 			},
 		},
 	})
+}
+
+// go test ./tencentcloud/services/cynosdb/ -run "TestUnitCynosdbClusterV2_AutoVoucher" -v -count=1 -gcflags="all=-l"
+func TestUnitCynosdbClusterV2_AutoVoucherSchemaDefinition(t *testing.T) {
+	res := svccynosdb.ResourceTencentCloudCynosdbClusterV2()
+	s := res.Schema
+
+	autoVoucherSchema, ok := s["auto_voucher"]
+	assert.True(t, ok, "auto_voucher field should exist in schema")
+	assert.Equal(t, schema.TypeInt, autoVoucherSchema.Type)
+	assert.True(t, autoVoucherSchema.Optional)
+	assert.False(t, autoVoucherSchema.Required)
+	assert.False(t, autoVoucherSchema.ForceNew)
+	assert.Nil(t, autoVoucherSchema.Default)
+	assert.Contains(t, autoVoucherSchema.Description, "Whether to automatically select a voucher")
+}
+
+func TestUnitCynosdbClusterV2_AutoVoucherCreateRequest(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	meta := newMockMetaCynosdbCluster()
+	cynosdbClient := &cynosdb.Client{}
+	patches.ApplyMethodReturn(meta.client, "UseCynosdbClient", cynosdbClient)
+
+	var capturedRequest *cynosdb.CreateClustersRequest
+	patches.ApplyMethodFunc(cynosdbClient, "CreateClusters", func(request *cynosdb.CreateClustersRequest) (*cynosdb.CreateClustersResponse, error) {
+		capturedRequest = request
+		return nil, sdkErrors.NewTencentCloudSDKError("InvalidParameterValue.AutoVoucherTest", "stop after capturing request", "fake-request-id")
+	})
+
+	res := svccynosdb.ResourceTencentCloudCynosdbClusterV2()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"available_zone":       "ap-guangzhou-4",
+		"vpc_id":               "vpc-m0d2dbnn",
+		"subnet_id":            "subnet-j10lsueq",
+		"db_type":              "MYSQL",
+		"db_version":           "5.7",
+		"cluster_name":         "tf-cynosdb-v2",
+		"password":             "cynosDB@123",
+		"instance_cpu_core":    1,
+		"instance_memory_size": 2,
+		"auto_voucher":         1,
+	})
+
+	err := res.Create(d, meta)
+	assert.Error(t, err)
+	assert.NotNil(t, capturedRequest)
+	assert.NotNil(t, capturedRequest.AutoVoucher)
+	assert.Equal(t, int64(1), *capturedRequest.AutoVoucher)
+}
+
+func TestUnitCynosdbClusterV2_AutoVoucherCreateRequestZero(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	meta := newMockMetaCynosdbCluster()
+	cynosdbClient := &cynosdb.Client{}
+	patches.ApplyMethodReturn(meta.client, "UseCynosdbClient", cynosdbClient)
+
+	var capturedRequest *cynosdb.CreateClustersRequest
+	patches.ApplyMethodFunc(cynosdbClient, "CreateClusters", func(request *cynosdb.CreateClustersRequest) (*cynosdb.CreateClustersResponse, error) {
+		capturedRequest = request
+		return nil, sdkErrors.NewTencentCloudSDKError("InvalidParameterValue.AutoVoucherTest", "stop after capturing request", "fake-request-id")
+	})
+
+	res := svccynosdb.ResourceTencentCloudCynosdbClusterV2()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"available_zone":       "ap-guangzhou-4",
+		"vpc_id":               "vpc-m0d2dbnn",
+		"subnet_id":            "subnet-j10lsueq",
+		"db_type":              "MYSQL",
+		"db_version":           "5.7",
+		"cluster_name":         "tf-cynosdb-v2",
+		"password":             "cynosDB@123",
+		"instance_cpu_core":    1,
+		"instance_memory_size": 2,
+		"auto_voucher":         0,
+	})
+
+	err := res.Create(d, meta)
+	assert.Error(t, err)
+	assert.NotNil(t, capturedRequest)
+	assert.NotNil(t, capturedRequest.AutoVoucher)
+	assert.Equal(t, int64(0), *capturedRequest.AutoVoucher)
+}
+
+func TestUnitCynosdbClusterV2_AutoVoucherImmutableOnUpdate(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	meta := newMockMetaCynosdbCluster()
+	cynosdbClient := &cynosdb.Client{}
+	patches.ApplyMethodReturn(meta.client, "UseCynosdbClient", cynosdbClient)
+
+	res := svccynosdb.ResourceTencentCloudCynosdbClusterV2()
+
+	clusterId := "cynosdbmysql-abcdefgh"
+	state := &terraform.InstanceState{
+		ID: clusterId,
+		Attributes: map[string]string{
+			"id":             clusterId,
+			"cluster_name":   "tf-cynosdb-v2",
+			"available_zone": "ap-guangzhou-4",
+			"vpc_id":         "vpc-m0d2dbnn",
+			"subnet_id":      "subnet-j10lsueq",
+			"db_type":        "MYSQL",
+			"db_version":     "5.7",
+			"db_mode":        "NORMAL",
+			"password":       "cynosDB@123",
+			"instance_count": "1",
+			"auto_voucher":   "0",
+		},
+	}
+
+	rawConfig := terraform.NewResourceConfigRaw(map[string]interface{}{
+		"cluster_name":   "tf-cynosdb-v2",
+		"available_zone": "ap-guangzhou-4",
+		"vpc_id":         "vpc-m0d2dbnn",
+		"subnet_id":      "subnet-j10lsueq",
+		"db_type":        "MYSQL",
+		"db_version":     "5.7",
+		"db_mode":        "NORMAL",
+		"password":       "cynosDB@123",
+		"instance_count": 1,
+		"auto_voucher":   1,
+	})
+
+	diff, err := res.Diff(nil, state, rawConfig, meta)
+	assert.NoError(t, err)
+	assert.NotNil(t, diff)
+
+	d, err := schema.InternalMap(res.Schema).Data(state, diff)
+	assert.NoError(t, err)
+
+	err = res.Update(d, meta)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "auto_voucher")
+}
+
+func TestUnitCynosdbClusterV2_AutoVoucherUpgradeRequest(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	meta := newMockMetaCynosdbCluster()
+	cynosdbClient := &cynosdb.Client{}
+	patches.ApplyMethodReturn(meta.client, "UseCynosdbClient", cynosdbClient)
+
+	var capturedRequest *cynosdb.UpgradeInstanceRequest
+	patches.ApplyMethodFunc(cynosdbClient, "UpgradeInstance", func(request *cynosdb.UpgradeInstanceRequest) (*cynosdb.UpgradeInstanceResponse, error) {
+		capturedRequest = request
+		return nil, sdkErrors.NewTencentCloudSDKError("InvalidParameterValue.AutoVoucherTest", "stop after capturing request", "fake-request-id")
+	})
+
+	res := svccynosdb.ResourceTencentCloudCynosdbClusterV2()
+
+	clusterId := "cynosdbmysql-abcdefgh"
+	state := &terraform.InstanceState{
+		ID: clusterId,
+		Attributes: map[string]string{
+			"id":                   clusterId,
+			"cluster_name":         "tf-cynosdb-v2",
+			"available_zone":       "ap-guangzhou-4",
+			"vpc_id":               "vpc-m0d2dbnn",
+			"subnet_id":            "subnet-j10lsueq",
+			"db_type":              "MYSQL",
+			"db_version":           "5.7",
+			"db_mode":              "NORMAL",
+			"password":             "cynosDB@123",
+			"instance_count":       "1",
+			"instance_id":          "cynosdbmysql-ins-abcdefgh",
+			"instance_cpu_core":    "1",
+			"instance_memory_size": "2",
+			"auto_voucher":         "1",
+		},
+	}
+
+	rawConfig := terraform.NewResourceConfigRaw(map[string]interface{}{
+		"cluster_name":         "tf-cynosdb-v2",
+		"available_zone":       "ap-guangzhou-4",
+		"vpc_id":               "vpc-m0d2dbnn",
+		"subnet_id":            "subnet-j10lsueq",
+		"db_type":              "MYSQL",
+		"db_version":           "5.7",
+		"db_mode":              "NORMAL",
+		"password":             "cynosDB@123",
+		"instance_count":       1,
+		"instance_id":          "cynosdbmysql-ins-abcdefgh",
+		"instance_cpu_core":    2,
+		"instance_memory_size": 4,
+		"auto_voucher":         1,
+	})
+
+	diff, err := res.Diff(nil, state, rawConfig, meta)
+	assert.NoError(t, err)
+	assert.NotNil(t, diff)
+
+	d, err := schema.InternalMap(res.Schema).Data(state, diff)
+	assert.NoError(t, err)
+
+	err = res.Update(d, meta)
+	assert.Error(t, err)
+	assert.NotNil(t, capturedRequest)
+	assert.NotNil(t, capturedRequest.AutoVoucher)
+	assert.Equal(t, int64(1), *capturedRequest.AutoVoucher)
+	assert.Equal(t, int64(2), *capturedRequest.Cpu)
+	assert.Equal(t, int64(4), *capturedRequest.Memory)
 }
 
 func testAccCheckCynosdbClusterV2Destroy(s *terraform.State) error {

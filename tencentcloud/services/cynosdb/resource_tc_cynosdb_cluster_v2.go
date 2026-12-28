@@ -212,6 +212,10 @@ func resourceTencentCloudCynosdbClusterV2Create(d *schema.ResourceData, meta int
 		}
 	}
 
+	if v, ok := d.GetOkExists("auto_voucher"); ok {
+		request.AutoVoucher = helper.IntInt64(v.(int))
+	}
+
 	if v, ok := d.GetOk("cynos_version"); ok && v != "" {
 		request.CynosVersion = helper.String(v.(string))
 	}
@@ -753,6 +757,7 @@ func resourceTencentCloudCynosdbClusterV2Update(d *schema.ResourceData, meta int
 		"auto_pause_delay",
 		"prarm_template_id",
 		"param_template_id",
+		"auto_voucher",
 	}
 
 	for _, a := range immutableArgs {
@@ -766,7 +771,11 @@ func resourceTencentCloudCynosdbClusterV2Update(d *schema.ResourceData, meta int
 	if d.HasChange("instance_cpu_core") || d.HasChange("instance_memory_size") {
 		cpu := int64(d.Get("instance_cpu_core").(int))
 		memory := int64(d.Get("instance_memory_size").(int))
-		err := cynosdbService.UpgradeInstance(ctx, instanceId, cpu, memory)
+		var autoVoucher *int64
+		if v, ok := d.GetOkExists("auto_voucher"); ok {
+			autoVoucher = helper.IntInt64(v.(int))
+		}
+		err := cynosdbService.UpgradeInstanceWithAutoVoucher(ctx, instanceId, cpu, memory, autoVoucher)
 		if err != nil {
 			return err
 		}
