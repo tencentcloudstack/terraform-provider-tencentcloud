@@ -9,7 +9,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -50,6 +49,7 @@ type CbsRemoteDiskPlacementModel struct {
 	CageId             types.String `tfsdk:"cage_id"`
 	CdcId              types.String `tfsdk:"cdc_id"`
 	DedicatedClusterId types.String `tfsdk:"dedicated_cluster_id"`
+	ProjectId          types.Int64  `tfsdk:"project_id"`
 }
 
 // CbsRemoteDiskChargePrepaidModel maps the disk_charge_prepaid object
@@ -70,8 +70,6 @@ type CbsRemoteDiskResourceModel struct {
 	Placement         types.Object `tfsdk:"placement"`
 	DiskChargePrepaid types.Object `tfsdk:"disk_charge_prepaid"`
 	DiskName          types.String `tfsdk:"disk_name"`
-	AutoRenewFlag     types.String `tfsdk:"auto_renew_flag"`
-	ProjectId         types.Int64  `tfsdk:"project_id"`
 }
 
 // cbsRemoteDiskPlacementAttrTypes returns the attribute types of the
@@ -82,6 +80,7 @@ func cbsRemoteDiskPlacementAttrTypes() map[string]attr.Type {
 		"cage_id":              types.StringType,
 		"cdc_id":               types.StringType,
 		"dedicated_cluster_id": types.StringType,
+		"project_id":           types.Int64Type,
 	}
 }
 
@@ -132,30 +131,45 @@ func (r *CbsRemoteDiskResource) Schema(_ context.Context, _ resource.SchemaReque
 				},
 			},
 			// The create API takes the placement as one required object and no
-			// update API covers any of its fields, so the parent object forces
-			// replacement as a whole.
+			// update API covers its location fields, so those leaves force
+			// replacement individually. project_id is covered in place by
+			// ModifyRemoteDiskAttributes, so it carries no replace modifier.
 			"placement": schema.SingleNestedAttribute{
 				Required:    true,
 				Description: "Location of the instance. This parameter can be used to specify the availability zone and project that the instance belongs to. If the project is not specified, the disk is created under the default project.",
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.RequiresReplace(),
-				},
 				Attributes: map[string]schema.Attribute{
 					"zone": schema.StringAttribute{
 						Required:    true,
 						Description: "The ID of the Availability Zone to which the cloud disk belongs. This parameter can be obtained from the Zone field in the returned values of DescribeZones.",
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.RequiresReplace(),
+						},
 					},
 					"cage_id": schema.StringAttribute{
 						Optional:    true,
 						Description: "CageId, which can be obtained via DescribeDiskStoragePool. as an input parameter, it operates on resources of the specified cage Id and can be empty. as an output parameter, it indicates the cage Id to which the resource belongs and can be empty. Note: This field may return null, indicating that no valid values can be obtained.",
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.RequiresReplace(),
+						},
 					},
 					"cdc_id": schema.StringAttribute{
 						Optional:    true,
 						Description: "The exclusive cluster ID of the instance. can be obtained via DescribeDiskStoragePool. as an input parameter, it indicates operations on resources belonging to the designated CdcId exclusive cluster and can be empty. as an output parameter, it indicates the exclusive cluster ID of the resource and can be empty. Note: This field may return null, indicating that no valid values can be obtained.",
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.RequiresReplace(),
+						},
 					},
 					"dedicated_cluster_id": schema.StringAttribute{
 						Optional:    true,
 						Description: "Dedicated cluster ID.",
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.RequiresReplace(),
+						},
+					},
+					"project_id": schema.Int64Attribute{
+						Optional:    true,
+						Computed:    true,
+						Description: "Instance'S project ID, which can be obtained by DescribeProject. by default if left blank, it is 0, indicating the default project.",
 					},
 				},
 			},
@@ -176,7 +190,11 @@ func (r *CbsRemoteDiskResource) Schema(_ context.Context, _ resource.SchemaReque
 					},
 					"renew_flag": schema.StringAttribute{
 						Optional:    true,
+						Computed:    true,
 						Description: "Auto-renewal flag. Valid values: `NOTIFY_AND_AUTO_RENEW`: notify on expiration and renew automatically; `NOTIFY_AND_MANUAL_RENEW`: notify on expiration without automatic renewal; `DISABLE_NOTIFY_AND_MANUAL_RENEW`: no notification and no automatic renewal. Default value: `NOTIFY_AND_MANUAL_RENEW`.",
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 				},
 			},
@@ -186,21 +204,6 @@ func (r *CbsRemoteDiskResource) Schema(_ context.Context, _ resource.SchemaReque
 				Optional:    true,
 				Computed:    true,
 				Description: "Display name of the remote disk.",
-			},
-			// AutoRenewFlag is only accepted by ModifyRemoteDiskAttributes, so
-			// it is applied right after the create call when configured.
-			"auto_renew_flag": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "Auto-renewal flag of the cloud disk. Valid values: `NOTIFY_AND_AUTO_RENEW`: notify on expiration and renew automatically; `NOTIFY_AND_MANUAL_RENEW`: notify on expiration without automatic renewal; `DISABLE_NOTIFY_AND_MANUAL_RENEW`: no notification and no automatic renewal.",
-			},
-			// ProjectId is accepted by the create API through the placement
-			// object and by ModifyRemoteDiskAttributes, so it can be updated in
-			// place.
-			"project_id": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "Instance'S project ID, which can be obtained by DescribeProject. by default if left blank, it is 0, indicating the default project.",
 			},
 		},
 	}
@@ -228,10 +231,7 @@ func (r *CbsRemoteDiskResource) Create(ctx context.Context, req resource.CreateR
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if placement != nil {
-		placement.ProjectId = fwHelper.Uint64PointerFromValue(plan.ProjectId)
-		createRemoteDisksRequest.Placement = placement
-	}
+	createRemoteDisksRequest.Placement = placement
 
 	chargePrepaid, chargePrepaidDiags := expandCbsRemoteDiskChargePrepaid(ctx, plan.DiskChargePrepaid)
 	resp.Diagnostics.Append(chargePrepaidDiags...)
@@ -265,7 +265,10 @@ func (r *CbsRemoteDiskResource) Create(ctx context.Context, req resource.CreateR
 	plan.Id = types.StringValue(remoteDiskId)
 
 	planned := plan
-	normalizeCbsRemoteDiskComputedUnknowns(&plan)
+	normalizeCbsRemoteDiskComputedUnknowns(ctx, &plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	// Persist the identity before reading back so a partial failure still
 	// leaves a destroyable resource in state.
@@ -274,33 +277,16 @@ func (r *CbsRemoteDiskResource) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 
-	// AutoRenewFlag is accepted only by ModifyRemoteDiskAttributes: apply it
-	// right after the create call when the practitioner configured it.
-	if !plan.AutoRenewFlag.IsNull() && !plan.AutoRenewFlag.IsUnknown() {
-		modifyRemoteDiskAttributesRequest := cbsv20170312.NewModifyRemoteDiskAttributesRequest()
-		modifyRemoteDiskAttributesRequest.RemoteDiskIds = []*string{fwHelper.String(remoteDiskId)}
-		modifyRemoteDiskAttributesRequest.AutoRenewFlag = fwHelper.StringPointerFromValue(plan.AutoRenewFlag)
-		if err := service.ModifyRemoteDiskAttributes(ctx, modifyRemoteDiskAttributesRequest); err != nil {
-			resp.Diagnostics.AddError(
-				"Error updating CBS remote disk attributes after create",
-				fmt.Sprintf("ModifyRemoteDiskAttributes failed: %v", err),
-			)
-
-			return
-		}
-	}
-
 	describeRemoteDisksRequest := cbsv20170312.NewDescribeRemoteDisksRequest()
 	describeRemoteDisksRequest.RemoteDiskIds = []*string{fwHelper.String(remoteDiskId)}
 
-	remoteDisks, err := service.DescribeRemoteDisks(ctx, describeRemoteDisksRequest)
+	remoteDisks, err := service.waitRemoteDisks(ctx, describeRemoteDisksRequest)
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading CBS remote disk after create", err.Error())
 		return
 	}
 
-	item := findCbsRemoteDisk(remoteDisks, remoteDiskId)
-	if item == nil {
+	if len(remoteDisks) == 0 || remoteDisks[0] == nil {
 		resp.Diagnostics.AddError(
 			"CBS remote disk not readable after create",
 			fmt.Sprintf("remote disk %s was created but cannot be read back", plan.Id.ValueString()),
@@ -309,6 +295,7 @@ func (r *CbsRemoteDiskResource) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 
+	item := remoteDisks[0]
 	applyCbsRemoteDiskReadBack(ctx, &planned, item, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &planned)...)
 }
@@ -328,17 +315,15 @@ func (r *CbsRemoteDiskResource) Read(ctx context.Context, req resource.ReadReque
 
 	service := NewCbsService(r.Client())
 
-	remoteDisks, err := service.DescribeRemoteDisks(ctx, describeRemoteDisksRequest)
+	remoteDisks, err := service.describeRemoteDisks(ctx, describeRemoteDisksRequest)
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading CBS remote disk", err.Error())
 		return
 	}
 
-	item := findCbsRemoteDisk(remoteDisks, remoteDiskId)
-
 	// Confirmed "not found" on the cloud side => drop it from state so
 	// Terraform plans a recreation. The judgement stays inline in Read.
-	if item == nil {
+	if len(remoteDisks) == 0 || remoteDisks[0] == nil {
 		resp.Diagnostics.AddWarning(
 			"Resource not found",
 			fmt.Sprintf("CBS remote disk %s not found, removing from state.", state.Id.ValueString()),
@@ -348,7 +333,7 @@ func (r *CbsRemoteDiskResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	resp.Diagnostics.Append(refreshCbsRemoteDiskModel(ctx, &state, item)...)
+	resp.Diagnostics.Append(refreshCbsRemoteDiskModel(ctx, &state, remoteDisks[0])...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -367,19 +352,33 @@ func (r *CbsRemoteDiskResource) Update(ctx context.Context, req resource.UpdateR
 	}
 
 	remoteDiskId := state.Id.ValueString()
+	plan.Id = state.Id
+
+	if plan.DiskChargePrepaid.IsNull() && !state.DiskChargePrepaid.IsNull() {
+		resp.Diagnostics.AddError(
+			"Invalid CBS remote disk update",
+			"disk_charge_prepaid cannot be removed after the resource has been created.",
+		)
+
+		return
+	}
 
 	service := NewCbsService(r.Client())
 
-	// ModifyRemoteDiskAttributes is responsible for disk_name, project_id and
-	// auto_renew_flag. A planned UNKNOWN value is not a change.
+	planPlacement := cbsRemoteDiskPlacementModel(ctx, plan.Placement, &resp.Diagnostics)
+	statePlacement := cbsRemoteDiskPlacementModel(ctx, state.Placement, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// ModifyRemoteDiskAttributes is responsible for disk_name and
+	// placement.project_id. A planned UNKNOWN value is not a change.
 	if (!plan.DiskName.IsUnknown() && !plan.DiskName.Equal(state.DiskName)) ||
-		(!plan.ProjectId.IsUnknown() && !plan.ProjectId.Equal(state.ProjectId)) ||
-		(!plan.AutoRenewFlag.IsUnknown() && !plan.AutoRenewFlag.Equal(state.AutoRenewFlag)) {
+		(!planPlacement.ProjectId.IsUnknown() && !planPlacement.ProjectId.Equal(statePlacement.ProjectId)) {
 		modifyRemoteDiskAttributesRequest := cbsv20170312.NewModifyRemoteDiskAttributesRequest()
 		modifyRemoteDiskAttributesRequest.RemoteDiskIds = []*string{fwHelper.String(remoteDiskId)}
 		modifyRemoteDiskAttributesRequest.DiskName = fwHelper.StringPointerFromValue(plan.DiskName)
-		modifyRemoteDiskAttributesRequest.ProjectId = fwHelper.Uint64PointerFromValue(plan.ProjectId)
-		modifyRemoteDiskAttributesRequest.AutoRenewFlag = fwHelper.StringPointerFromValue(plan.AutoRenewFlag)
+		modifyRemoteDiskAttributesRequest.ProjectId = fwHelper.Uint64PointerFromValue(planPlacement.ProjectId)
 
 		if err := service.ModifyRemoteDiskAttributes(ctx, modifyRemoteDiskAttributesRequest); err != nil {
 			resp.Diagnostics.AddError(
@@ -392,7 +391,8 @@ func (r *CbsRemoteDiskResource) Update(ctx context.Context, req resource.UpdateR
 	}
 
 	// RenewRemoteDisk is responsible for disk_charge_prepaid.
-	if !plan.DiskChargePrepaid.Equal(state.DiskChargePrepaid) {
+	renewed := false
+	if cbsRemoteDiskChargePrepaidChanged(ctx, plan.DiskChargePrepaid, state.DiskChargePrepaid, &resp.Diagnostics) {
 		chargePrepaid, chargePrepaidDiags := expandCbsRemoteDiskChargePrepaid(ctx, plan.DiskChargePrepaid)
 		resp.Diagnostics.Append(chargePrepaidDiags...)
 		if resp.Diagnostics.HasError() {
@@ -411,19 +411,35 @@ func (r *CbsRemoteDiskResource) Update(ctx context.Context, req resource.UpdateR
 
 			return
 		}
+
+		renewed = true
+	}
+
+	if renewed {
+		// Persist the renewed parameters before reading back so a failed read
+		// does not make the next apply renew the disk a second time.
+		persisted := plan
+		normalizeCbsRemoteDiskComputedUnknowns(ctx, &persisted, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		resp.Diagnostics.Append(resp.State.Set(ctx, &persisted)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
 	}
 
 	describeRemoteDisksRequest := cbsv20170312.NewDescribeRemoteDisksRequest()
 	describeRemoteDisksRequest.RemoteDiskIds = []*string{fwHelper.String(remoteDiskId)}
 
-	remoteDisks, err := service.DescribeRemoteDisks(ctx, describeRemoteDisksRequest)
+	remoteDisks, err := service.describeRemoteDisks(ctx, describeRemoteDisksRequest)
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading CBS remote disk after update", err.Error())
 		return
 	}
 
-	item := findCbsRemoteDisk(remoteDisks, remoteDiskId)
-	if item == nil {
+	if len(remoteDisks) == 0 || remoteDisks[0] == nil {
 		resp.Diagnostics.AddError(
 			"CBS remote disk not readable after update",
 			fmt.Sprintf("remote disk %s was updated but cannot be read back", state.Id.ValueString()),
@@ -432,8 +448,7 @@ func (r *CbsRemoteDiskResource) Update(ctx context.Context, req resource.UpdateR
 		return
 	}
 
-	plan.Id = state.Id
-	applyCbsRemoteDiskReadBack(ctx, &plan, item, &resp.Diagnostics)
+	applyCbsRemoteDiskReadBack(ctx, &plan, remoteDisks[0], &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -447,18 +462,105 @@ func (r *CbsRemoteDiskResource) Delete(ctx context.Context, req resource.DeleteR
 
 	remoteDiskId := state.Id.ValueString()
 
-	terminateRemoteDisksRequest := cbsv20170312.NewTerminateRemoteDisksRequest()
-	terminateRemoteDisksRequest.RemoteDiskIds = []*string{fwHelper.String(remoteDiskId)}
-
 	service := NewCbsService(r.Client())
 
-	if err := service.TerminateRemoteDisks(ctx, terminateRemoteDisksRequest); err != nil {
-		resp.Diagnostics.AddError(
-			"Error deleting CBS remote disk",
-			fmt.Sprintf("TerminateRemoteDisks failed: %v", err),
-		)
+	describeRemoteDisksRequest := cbsv20170312.NewDescribeRemoteDisksRequest()
+	describeRemoteDisksRequest.RemoteDiskIds = []*string{fwHelper.String(remoteDiskId)}
 
+	remoteDisks, err := service.describeRemoteDisks(ctx, describeRemoteDisksRequest)
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading CBS remote disk before delete", err.Error())
 		return
+	}
+
+	// The disk is already gone: nothing left to delete.
+	if len(remoteDisks) == 0 || remoteDisks[0] == nil {
+		return
+	}
+
+	item := remoteDisks[0]
+	remoteDiskState := ""
+	if item.RemoteDiskState != nil {
+		remoteDiskState = *item.RemoteDiskState
+	}
+
+	if remoteDiskState != CBS_STORAGE_STATUS_UNATTACHED && remoteDiskState != CBS_STORAGE_STATUS_TORECYCLE {
+		instanceId := state.InstanceId
+		if item.InstanceId != nil && *item.InstanceId != "" {
+			instanceId = types.StringValue(*item.InstanceId)
+		}
+
+		if instanceId.IsNull() || instanceId.IsUnknown() || instanceId.ValueString() == "" {
+			resp.Diagnostics.AddError(
+				"Error detaching CBS remote disk",
+				fmt.Sprintf("remote disk %s is attached but instance_id is empty", remoteDiskId),
+			)
+
+			return
+		}
+
+		detachRemoteDisksRequest := cbsv20170312.NewDetachRemoteDisksRequest()
+		detachRemoteDisksRequest.InstanceId = fwHelper.StringPointerFromValue(instanceId)
+		detachRemoteDisksRequest.RemoteDiskIds = []*string{fwHelper.String(remoteDiskId)}
+
+		if err := service.DetachRemoteDisks(ctx, detachRemoteDisksRequest); err != nil {
+			resp.Diagnostics.AddError(
+				"Error detaching CBS remote disk",
+				fmt.Sprintf("DetachRemoteDisks failed: %v", err),
+			)
+
+			return
+		}
+
+		if err := service.waitRemoteDiskUnattached(ctx, describeRemoteDisksRequest); err != nil {
+			resp.Diagnostics.AddError(
+				"Error waiting for CBS remote disk to detach",
+				fmt.Sprintf("remote disk %s did not reach UNATTACHED state: %v", remoteDiskId, err),
+			)
+
+			return
+		}
+	}
+
+	terminateRemoteDisk := func() bool {
+		terminateRemoteDisksRequest := cbsv20170312.NewTerminateRemoteDisksRequest()
+		terminateRemoteDisksRequest.RemoteDiskIds = []*string{fwHelper.String(remoteDiskId)}
+
+		if err := service.TerminateRemoteDisks(ctx, terminateRemoteDisksRequest); err != nil {
+			resp.Diagnostics.AddError(
+				"Error deleting CBS remote disk",
+				fmt.Sprintf("TerminateRemoteDisks failed: %v", err),
+			)
+
+			return false
+		}
+
+		return true
+	}
+
+	if state.DiskChargeType.ValueString() == CBS_CHARGE_TYPE_PREPAID {
+		if remoteDiskState != CBS_STORAGE_STATUS_TORECYCLE {
+			if !terminateRemoteDisk() {
+				return
+			}
+
+			if err := service.waitRemoteDiskRecycled(ctx, describeRemoteDisksRequest); err != nil {
+				resp.Diagnostics.AddError(
+					"Error waiting for CBS remote disk to recycle",
+					fmt.Sprintf("remote disk %s did not reach TORECYCLE state: %v", remoteDiskId, err),
+				)
+
+				return
+			}
+		}
+
+		if !terminateRemoteDisk() {
+			return
+		}
+	} else {
+		if !terminateRemoteDisk() {
+			return
+		}
 	}
 }
 
@@ -480,6 +582,7 @@ func expandCbsRemoteDiskPlacement(ctx context.Context, object types.Object) (*cb
 		CageId:             fwHelper.StringPointerFromValue(model.CageId),
 		CdcId:              fwHelper.StringPointerFromValue(model.CdcId),
 		DedicatedClusterId: fwHelper.StringPointerFromValue(model.DedicatedClusterId),
+		ProjectId:          fwHelper.Uint64PointerFromValue(model.ProjectId),
 	}, diags
 }
 
@@ -517,6 +620,7 @@ func flattenCbsRemoteDiskPlacement(ctx context.Context, item *cbsv20170312.Place
 	prevModel.CageId = types.StringNull()
 	prevModel.CdcId = types.StringNull()
 	prevModel.DedicatedClusterId = types.StringNull()
+	prevModel.ProjectId = types.Int64Null()
 	if !prev.IsNull() && !prev.IsUnknown() {
 		diags := prev.As(ctx, &prevModel, basetypes.ObjectAsOptions{})
 		if diags.HasError() {
@@ -529,13 +633,16 @@ func flattenCbsRemoteDiskPlacement(ctx context.Context, item *cbsv20170312.Place
 		"cage_id":              fwHelper.StringValueOrPrevEmptyAsNull(item.CageId, prevModel.CageId),
 		"cdc_id":               fwHelper.StringValueOrPrevEmptyAsNull(item.CdcId, prevModel.CdcId),
 		"dedicated_cluster_id": fwHelper.StringValueOrPrevEmptyAsNull(item.DedicatedClusterId, prevModel.DedicatedClusterId),
+		"project_id":           fwHelper.Int64ValueFromUintOrPrev(item.ProjectId, prevModel.ProjectId),
 	})
 }
 
 // refreshCbsRemoteDiskModel copies cloud-side fields into the model during
 // Read (refresh / import): the cloud truth is recorded, drift becomes visible.
 // disk_charge_prepaid is a purchase parameter that the describe API does not
-// echo, so it keeps its stored value.
+// echo in full, so only renew_flag is refreshed from RemoteDiskDetail.RenewFlag
+// while period and cur_instance_deadline keep their stored values (period
+// defaults to 1 and cur_instance_deadline is null right after import).
 func refreshCbsRemoteDiskModel(ctx context.Context, m *CbsRemoteDiskResourceModel, item *cbsv20170312.RemoteDiskDetail) diag.Diagnostics {
 	if item == nil {
 		return nil
@@ -545,25 +652,99 @@ func refreshCbsRemoteDiskModel(ctx context.Context, m *CbsRemoteDiskResourceMode
 
 	m.DiskChargeType = fwHelper.StringValueOrPrev(item.DiskChargeType, m.DiskChargeType)
 	m.DiskSize = fwHelper.Int64ValueFromUintOrPrev(item.DiskSize, m.DiskSize)
-	m.InstanceId = fwHelper.StringValueOrPrev(item.InstanceId, m.InstanceId)
+	m.InstanceId = fwHelper.StringValueOrPrevEmptyAsNull(item.InstanceId, m.InstanceId)
 	m.DiskName = fwHelper.StringValueOrPrev(item.RemoteDiskName, m.DiskName)
-	m.AutoRenewFlag = fwHelper.StringValueOrPrev(item.RenewFlag, m.AutoRenewFlag)
 
 	placement, placementDiags := flattenCbsRemoteDiskPlacement(ctx, item.Placement, m.Placement)
 	diags.Append(placementDiags...)
 	if !diags.HasError() {
 		m.Placement = placement
 	}
-	if item.Placement != nil {
-		m.ProjectId = fwHelper.Int64ValueFromUintOrPrev(item.Placement.ProjectId, m.ProjectId)
-	}
+
+	m.DiskChargePrepaid = refreshCbsRemoteDiskChargePrepaid(ctx, item.DiskChargeType, item.RenewFlag, m.DiskChargePrepaid, &diags)
 
 	return diags
 }
 
+// refreshCbsRemoteDiskChargePrepaid backfills renew_flag from the cloud while
+// preserving the purchase-only fields (period, cur_instance_deadline). Right
+// after import the previous object is absent, so period defaults to 1 and only
+// renew_flag is taken from the cloud.
+func refreshCbsRemoteDiskChargePrepaid(ctx context.Context, diskChargeType *string, renewFlag *string, prev types.Object, diags *diag.Diagnostics) types.Object {
+	attrTypes := cbsRemoteDiskChargePrepaidAttrTypes()
+	isPrepaid := diskChargeType != nil && *diskChargeType == CBS_CHARGE_TYPE_PREPAID
+	if prev.IsNull() || prev.IsUnknown() {
+		if !isPrepaid {
+			return types.ObjectNull(attrTypes)
+		}
+
+		return types.ObjectValueMust(attrTypes, map[string]attr.Value{
+			"period":                types.Int64Value(1),
+			"cur_instance_deadline": types.StringNull(),
+			"renew_flag":            fwHelper.StringPointerValueOrNull(renewFlag),
+		})
+	}
+
+	var model CbsRemoteDiskChargePrepaidModel
+	diags.Append(prev.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return prev
+	}
+
+	if isPrepaid && renewFlag != nil {
+		model.RenewFlag = fwHelper.StringPointerValueOrNull(renewFlag)
+	}
+
+	if model.Period.IsNull() || model.Period.IsUnknown() {
+		model.Period = types.Int64Value(1)
+	}
+
+	object, objectDiags := types.ObjectValueFrom(ctx, attrTypes, model)
+	diags.Append(objectDiags...)
+	if diags.HasError() {
+		return prev
+	}
+
+	return object
+}
+
+// cbsRemoteDiskChargePrepaidChanged reports whether disk_charge_prepaid has a
+// change that should call RenewRemoteDisk. A null state period (legacy state
+// imported before the default period was backfilled) is hydrated by the first
+// apply instead of triggering a renewal; later period changes renew the disk.
+func cbsRemoteDiskChargePrepaidChanged(ctx context.Context, plan, state types.Object, diags *diag.Diagnostics) bool {
+	if plan.IsNull() {
+		return false
+	}
+	if state.IsNull() || state.IsUnknown() {
+		return true
+	}
+
+	var planModel, stateModel CbsRemoteDiskChargePrepaidModel
+	diags.Append(plan.As(ctx, &planModel, basetypes.ObjectAsOptions{})...)
+	diags.Append(state.As(ctx, &stateModel, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return false
+	}
+
+	if !planModel.RenewFlag.IsUnknown() && !planModel.RenewFlag.Equal(stateModel.RenewFlag) {
+		return true
+	}
+
+	if !planModel.CurInstanceDeadline.IsUnknown() && !planModel.CurInstanceDeadline.Equal(stateModel.CurInstanceDeadline) {
+		return true
+	}
+
+	if planModel.Period.IsUnknown() || stateModel.Period.IsNull() || stateModel.Period.IsUnknown() {
+		return false
+	}
+
+	return !planModel.Period.Equal(stateModel.Period)
+}
+
 // applyCbsRemoteDiskReadBack merges the post-write read-back into the PLANNED
-// model for Create and Update. Known planned values stay verbatim; only
-// unknown planned values adopt the cloud value.
+// model for Create and Update. Known planned values stay verbatim; unknown
+// planned values adopt the cloud value or are normalized to null.
 func applyCbsRemoteDiskReadBack(ctx context.Context, m *CbsRemoteDiskResourceModel, item *cbsv20170312.RemoteDiskDetail, diags *diag.Diagnostics) {
 	if item == nil {
 		return
@@ -573,47 +754,106 @@ func applyCbsRemoteDiskReadBack(ctx context.Context, m *CbsRemoteDiskResourceMod
 		m.DiskName = fwHelper.StringPointerValueOrNull(item.RemoteDiskName)
 	}
 
-	if m.AutoRenewFlag.IsUnknown() {
-		m.AutoRenewFlag = fwHelper.StringPointerValueOrNull(item.RenewFlag)
-	}
+	m.DiskChargePrepaid = normalizeCbsRemoteDiskChargePrepaidUnknowns(ctx, m.DiskChargePrepaid, fwHelper.StringPointerValueOrNull(item.RenewFlag), diags)
 
-	if m.ProjectId.IsUnknown() {
-		if item.Placement != nil {
-			m.ProjectId = fwHelper.Int64ValueFromUint(item.Placement.ProjectId)
-		} else {
-			m.ProjectId = types.Int64Null()
-		}
+	placementProjectId := types.Int64Null()
+	if item.Placement != nil {
+		placementProjectId = fwHelper.Int64ValueFromUint(item.Placement.ProjectId)
 	}
+	m.Placement = normalizeCbsRemoteDiskPlacementProjectId(ctx, m.Placement, placementProjectId, diags)
 }
 
 // normalizeCbsRemoteDiskComputedUnknowns rewrites unknown computed attributes
 // to null so the model can be persisted into state before the read-back fills
 // them with the cloud-side values.
-func normalizeCbsRemoteDiskComputedUnknowns(m *CbsRemoteDiskResourceModel) {
+func normalizeCbsRemoteDiskComputedUnknowns(ctx context.Context, m *CbsRemoteDiskResourceModel, diags *diag.Diagnostics) {
 	if m.DiskName.IsUnknown() {
 		m.DiskName = types.StringNull()
 	}
 
-	if m.AutoRenewFlag.IsUnknown() {
-		m.AutoRenewFlag = types.StringNull()
-	}
-
-	if m.ProjectId.IsUnknown() {
-		m.ProjectId = types.Int64Null()
-	}
-
-	if m.DiskChargePrepaid.IsUnknown() {
-		m.DiskChargePrepaid = types.ObjectNull(cbsRemoteDiskChargePrepaidAttrTypes())
-	}
+	m.DiskChargePrepaid = normalizeCbsRemoteDiskChargePrepaidUnknowns(ctx, m.DiskChargePrepaid, types.StringNull(), diags)
+	m.Placement = normalizeCbsRemoteDiskPlacementProjectId(ctx, m.Placement, types.Int64Null(), diags)
 }
 
-// findCbsRemoteDisk picks this resource's own item from the describe list.
-func findCbsRemoteDisk(remoteDisks []*cbsv20170312.RemoteDiskDetail, remoteDiskId string) *cbsv20170312.RemoteDiskDetail {
-	for _, d := range remoteDisks {
-		if d != nil && d.RemoteDiskId != nil && *d.RemoteDiskId == remoteDiskId {
-			return d
-		}
+// normalizeCbsRemoteDiskChargePrepaidUnknowns resolves unknown leaves of the
+// disk_charge_prepaid object. An absent or wholly unknown object becomes null;
+// renew_flag falls back to fallbackRenewFlag (the cloud value on read-back, or
+// null before the read-back).
+func normalizeCbsRemoteDiskChargePrepaidUnknowns(ctx context.Context, value types.Object, fallbackRenewFlag types.String, diags *diag.Diagnostics) types.Object {
+	attrTypes := cbsRemoteDiskChargePrepaidAttrTypes()
+	if value.IsNull() || value.IsUnknown() {
+		return types.ObjectNull(attrTypes)
 	}
 
-	return nil
+	var chargePrepaid CbsRemoteDiskChargePrepaidModel
+	diags.Append(value.As(ctx, &chargePrepaid, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return value
+	}
+
+	changed := false
+	if chargePrepaid.Period.IsUnknown() {
+		chargePrepaid.Period = types.Int64Null()
+		changed = true
+	}
+	if chargePrepaid.CurInstanceDeadline.IsUnknown() {
+		chargePrepaid.CurInstanceDeadline = types.StringNull()
+		changed = true
+	}
+	if chargePrepaid.RenewFlag.IsUnknown() {
+		chargePrepaid.RenewFlag = fallbackRenewFlag
+		changed = true
+	}
+	if !changed {
+		return value
+	}
+
+	object, objectDiags := types.ObjectValueFrom(ctx, attrTypes, chargePrepaid)
+	diags.Append(objectDiags...)
+	if diags.HasError() {
+		return value
+	}
+
+	return object
+}
+
+// normalizeCbsRemoteDiskPlacementProjectId resolves an unknown project_id leaf
+// in the placement object to fallbackProjectId, leaving other placements
+// untouched.
+func normalizeCbsRemoteDiskPlacementProjectId(ctx context.Context, value types.Object, fallbackProjectId types.Int64, diags *diag.Diagnostics) types.Object {
+	if value.IsNull() || value.IsUnknown() {
+		return value
+	}
+
+	placement := cbsRemoteDiskPlacementModel(ctx, value, diags)
+	if diags.HasError() || !placement.ProjectId.IsUnknown() {
+		return value
+	}
+
+	placement.ProjectId = fallbackProjectId
+	object, objectDiags := types.ObjectValueFrom(ctx, cbsRemoteDiskPlacementAttrTypes(), placement)
+	diags.Append(objectDiags...)
+	if diags.HasError() {
+		return value
+	}
+
+	return object
+}
+
+// cbsRemoteDiskPlacementModel decodes the placement object into its model.
+func cbsRemoteDiskPlacementModel(ctx context.Context, object types.Object, diags *diag.Diagnostics) CbsRemoteDiskPlacementModel {
+	model := CbsRemoteDiskPlacementModel{
+		Zone:               types.StringNull(),
+		CageId:             types.StringNull(),
+		CdcId:              types.StringNull(),
+		DedicatedClusterId: types.StringNull(),
+		ProjectId:          types.Int64Null(),
+	}
+	if object.IsNull() || object.IsUnknown() {
+		return model
+	}
+
+	diags.Append(object.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+
+	return model
 }

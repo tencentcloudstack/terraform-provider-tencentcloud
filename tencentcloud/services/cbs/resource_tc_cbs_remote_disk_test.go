@@ -30,6 +30,7 @@ const (
 	cbsRemoteDiskTestNormalizedName = "tf-example-remote-disk-normalized"
 	cbsRemoteDiskTestAutoRenewFlag  = "NOTIFY_AND_AUTO_RENEW"
 	cbsRemoteDiskTestProjectId      = int64(100)
+	cbsRemoteDiskTestUpdatedProject = int64(200)
 )
 
 // cbsRemoteDiskStr is the string pointer helper for this resource's tests.
@@ -46,6 +47,7 @@ func cbsRemoteDiskTestPlacementAttrTypes() map[string]attr.Type {
 		"cage_id":              types.StringType,
 		"cdc_id":               types.StringType,
 		"dedicated_cluster_id": types.StringType,
+		"project_id":           types.Int64Type,
 	}
 }
 
@@ -60,12 +62,13 @@ func cbsRemoteDiskTestChargePrepaidAttrTypes() map[string]attr.Type {
 }
 
 // cbsRemoteDiskPlacementObject builds the placement object for the fixtures.
-func cbsRemoteDiskPlacementObject(zone string) types.Object {
+func cbsRemoteDiskPlacementObject(zone string, projectId types.Int64) types.Object {
 	return types.ObjectValueMust(cbsRemoteDiskTestPlacementAttrTypes(), map[string]attr.Value{
 		"zone":                 types.StringValue(zone),
 		"cage_id":              types.StringNull(),
 		"cdc_id":               types.StringNull(),
 		"dedicated_cluster_id": types.StringNull(),
+		"project_id":           projectId,
 	})
 }
 
@@ -96,11 +99,9 @@ func cbsRemoteDiskTestModel() svcbs.CbsRemoteDiskResourceModel {
 		DiskChargeType:    types.StringValue(cbsRemoteDiskTestChargeType),
 		DiskSize:          types.Int64Value(cbsRemoteDiskTestSize),
 		InstanceId:        types.StringValue(cbsRemoteDiskTestInstanceId),
-		Placement:         cbsRemoteDiskPlacementObject(cbsRemoteDiskTestZone),
+		Placement:         cbsRemoteDiskPlacementObject(cbsRemoteDiskTestZone, types.Int64Value(cbsRemoteDiskTestProjectId)),
 		DiskChargePrepaid: types.ObjectNull(cbsRemoteDiskTestChargePrepaidAttrTypes()),
 		DiskName:          types.StringValue(cbsRemoteDiskTestDiskName),
-		AutoRenewFlag:     types.StringValue(cbsRemoteDiskTestAutoRenewFlag),
-		ProjectId:         types.Int64Value(cbsRemoteDiskTestProjectId),
 	}
 }
 
@@ -108,8 +109,7 @@ func cbsRemoteDiskTestModel() svcbs.CbsRemoteDiskResourceModel {
 // attributes unknown, the shape the framework plans on create.
 func cbsRemoteDiskTestUnknownComputed(m svcbs.CbsRemoteDiskResourceModel) svcbs.CbsRemoteDiskResourceModel {
 	m.DiskName = types.StringUnknown()
-	m.AutoRenewFlag = types.StringUnknown()
-	m.ProjectId = types.Int64Unknown()
+	m.Placement = cbsRemoteDiskPlacementObject(cbsRemoteDiskTestZone, types.Int64Unknown())
 
 	return m
 }
@@ -133,11 +133,12 @@ func assertCbsRemoteDiskModel(t *testing.T, m svcbs.CbsRemoteDiskResourceModel) 
 	if m.DiskName.ValueString() != cbsRemoteDiskTestDiskName {
 		t.Errorf("disk_name = %q, want %q", m.DiskName.ValueString(), cbsRemoteDiskTestDiskName)
 	}
-	if m.AutoRenewFlag.ValueString() != cbsRemoteDiskTestAutoRenewFlag {
-		t.Errorf("auto_renew_flag = %q, want %q", m.AutoRenewFlag.ValueString(), cbsRemoteDiskTestAutoRenewFlag)
+	projectId, ok := m.Placement.Attributes()["project_id"].(types.Int64)
+	if !ok {
+		t.Fatalf("placement.project_id has unexpected type %T", m.Placement.Attributes()["project_id"])
 	}
-	if m.ProjectId.ValueInt64() != cbsRemoteDiskTestProjectId {
-		t.Errorf("project_id = %d, want %d", m.ProjectId.ValueInt64(), cbsRemoteDiskTestProjectId)
+	if projectId.ValueInt64() != cbsRemoteDiskTestProjectId {
+		t.Errorf("placement.project_id = %d, want %d", projectId.ValueInt64(), cbsRemoteDiskTestProjectId)
 	}
 }
 
@@ -228,13 +229,11 @@ func TestCbsRemoteDiskCreateSuccess(t *testing.T) {
 			RequestId:       cbsRemoteDiskStr("fake-request-id"),
 		}}, nil
 	})
-	var capturedModify *cbsv20170312.ModifyRemoteDiskAttributesRequest
+	modifyCalls := 0
 	patches.ApplyMethodFunc(cbsClient, "ModifyRemoteDiskAttributes", func(req *cbsv20170312.ModifyRemoteDiskAttributesRequest) (*cbsv20170312.ModifyRemoteDiskAttributesResponse, error) {
-		capturedModify = req
+		modifyCalls++
 
-		return &cbsv20170312.ModifyRemoteDiskAttributesResponse{Response: &cbsv20170312.ModifyRemoteDiskAttributesResponseParams{
-			RequestId: cbsRemoteDiskStr("fake-request-id"),
-		}}, nil
+		return nil, fmt.Errorf("the modify API must not be called on create")
 	})
 	patches.ApplyMethodFunc(cbsClient, "DescribeRemoteDisks", func(req *cbsv20170312.DescribeRemoteDisksRequest) (*cbsv20170312.DescribeRemoteDisksResponse, error) {
 		return &cbsv20170312.DescribeRemoteDisksResponse{Response: &cbsv20170312.DescribeRemoteDisksResponseParams{
@@ -272,18 +271,12 @@ func TestCbsRemoteDiskCreateSuccess(t *testing.T) {
 	if captured.Placement == nil || captured.Placement.Zone == nil || *captured.Placement.Zone != cbsRemoteDiskTestZone {
 		t.Errorf("create request placement = %v, want zone %q", captured.Placement, cbsRemoteDiskTestZone)
 	}
-	if captured.Placement != nil && (captured.Placement.ProjectId == nil || *captured.Placement.ProjectId != uint64(cbsRemoteDiskTestProjectId)) {
+	if captured.Placement == nil || captured.Placement.ProjectId == nil || *captured.Placement.ProjectId != uint64(cbsRemoteDiskTestProjectId) {
 		t.Errorf("create request placement project_id = %v, want %d", captured.Placement, cbsRemoteDiskTestProjectId)
 	}
 
-	if capturedModify == nil {
-		t.Fatal("ModifyRemoteDiskAttributes request is nil")
-	}
-	if len(capturedModify.RemoteDiskIds) != 1 || capturedModify.RemoteDiskIds[0] == nil || *capturedModify.RemoteDiskIds[0] != cbsRemoteDiskTestId {
-		t.Errorf("modify request remote_disk_ids = %v, want [%q]", capturedModify.RemoteDiskIds, cbsRemoteDiskTestId)
-	}
-	if capturedModify.AutoRenewFlag == nil || *capturedModify.AutoRenewFlag != cbsRemoteDiskTestAutoRenewFlag {
-		t.Errorf("modify request auto_renew_flag = %v, want %q", capturedModify.AutoRenewFlag, cbsRemoteDiskTestAutoRenewFlag)
+	if modifyCalls != 0 {
+		t.Errorf("ModifyRemoteDiskAttributes was called %d time(s) on create", modifyCalls)
 	}
 
 	var got svcbs.CbsRemoteDiskResourceModel
@@ -312,6 +305,12 @@ func TestCbsRemoteDiskCreateOmittedComputedAdoptsCloud(t *testing.T) {
 			RequestId:       cbsRemoteDiskStr("fake-request-id"),
 		}}, nil
 	})
+	modifyCalls := 0
+	patches.ApplyMethodFunc(cbsClient, "ModifyRemoteDiskAttributes", func(req *cbsv20170312.ModifyRemoteDiskAttributesRequest) (*cbsv20170312.ModifyRemoteDiskAttributesResponse, error) {
+		modifyCalls++
+
+		return nil, fmt.Errorf("the modify API must not be called when project_id is omitted")
+	})
 	patches.ApplyMethodFunc(cbsClient, "DescribeRemoteDisks", func(req *cbsv20170312.DescribeRemoteDisksRequest) (*cbsv20170312.DescribeRemoteDisksResponse, error) {
 		return &cbsv20170312.DescribeRemoteDisksResponse{Response: &cbsv20170312.DescribeRemoteDisksResponseParams{
 			RemoteDiskSet: []*cbsv20170312.RemoteDiskDetail{cbsRemoteDiskTestItem()},
@@ -333,6 +332,9 @@ func TestCbsRemoteDiskCreateOmittedComputedAdoptsCloud(t *testing.T) {
 	if captured.DiskName != nil {
 		t.Errorf("create request disk_name = %v, want none (omitted from the config)", captured.DiskName)
 	}
+	if modifyCalls != 0 {
+		t.Errorf("ModifyRemoteDiskAttributes was called %d time(s) when project_id was omitted", modifyCalls)
+	}
 
 	var got svcbs.CbsRemoteDiskResourceModel
 	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
@@ -341,11 +343,12 @@ func TestCbsRemoteDiskCreateOmittedComputedAdoptsCloud(t *testing.T) {
 	if got.DiskName.ValueString() != cbsRemoteDiskTestDiskName {
 		t.Errorf("disk_name = %q, want the cloud value %q (planned unknown)", got.DiskName.ValueString(), cbsRemoteDiskTestDiskName)
 	}
-	if got.AutoRenewFlag.ValueString() != cbsRemoteDiskTestAutoRenewFlag {
-		t.Errorf("auto_renew_flag = %q, want the cloud value %q (planned unknown)", got.AutoRenewFlag.ValueString(), cbsRemoteDiskTestAutoRenewFlag)
+	projectId, ok := got.Placement.Attributes()["project_id"].(types.Int64)
+	if !ok {
+		t.Fatalf("placement.project_id has unexpected type %T", got.Placement.Attributes()["project_id"])
 	}
-	if got.ProjectId.ValueInt64() != cbsRemoteDiskTestProjectId {
-		t.Errorf("project_id = %d, want the cloud value %d (planned unknown)", got.ProjectId.ValueInt64(), cbsRemoteDiskTestProjectId)
+	if projectId.ValueInt64() != cbsRemoteDiskTestProjectId {
+		t.Errorf("placement.project_id = %d, want the cloud value %d (planned unknown)", projectId.ValueInt64(), cbsRemoteDiskTestProjectId)
 	}
 }
 
@@ -428,6 +431,23 @@ func TestCbsRemoteDiskReadSuccess(t *testing.T) {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
 	assertCbsRemoteDiskModel(t, got)
+	if got.DiskChargePrepaid.IsNull() {
+		t.Fatal("disk_charge_prepaid = null, want renew_flag backfilled from RemoteDiskDetail.RenewFlag")
+	}
+	renewFlagAttr, ok := got.DiskChargePrepaid.Attributes()["renew_flag"].(types.String)
+	if !ok {
+		t.Fatalf("disk_charge_prepaid.renew_flag has unexpected type %T", got.DiskChargePrepaid.Attributes()["renew_flag"])
+	}
+	if renewFlagAttr.ValueString() != cbsRemoteDiskTestAutoRenewFlag {
+		t.Errorf("disk_charge_prepaid.renew_flag = %q, want %q", renewFlagAttr.ValueString(), cbsRemoteDiskTestAutoRenewFlag)
+	}
+	periodAttr, ok := got.DiskChargePrepaid.Attributes()["period"].(types.Int64)
+	if !ok {
+		t.Fatalf("disk_charge_prepaid.period has unexpected type %T", got.DiskChargePrepaid.Attributes()["period"])
+	}
+	if periodAttr.ValueInt64() != 1 {
+		t.Errorf("disk_charge_prepaid.period = %d, want 1 (default backfilled on import)", periodAttr.ValueInt64())
+	}
 }
 
 // TestCbsRemoteDiskReadDetectsDrift verifies Read records the cloud value of a
@@ -549,7 +569,7 @@ func TestCbsRemoteDiskUpdateSuccess(t *testing.T) {
 
 	plannedModel := cbsRemoteDiskTestModel()
 	plannedModel.DiskName = types.StringValue(cbsRemoteDiskTestRenamedName)
-	plannedModel.AutoRenewFlag = types.StringUnknown()
+	plannedModel.Placement = cbsRemoteDiskPlacementObject(cbsRemoteDiskTestZone, types.Int64Value(cbsRemoteDiskTestUpdatedProject))
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, cbsRemoteDiskTestModel())
@@ -571,6 +591,9 @@ func TestCbsRemoteDiskUpdateSuccess(t *testing.T) {
 	if captured.DiskName == nil || *captured.DiskName != cbsRemoteDiskTestRenamedName {
 		t.Errorf("modify request disk_name = %v, want the planned %q", captured.DiskName, cbsRemoteDiskTestRenamedName)
 	}
+	if captured.ProjectId == nil || *captured.ProjectId != uint64(cbsRemoteDiskTestUpdatedProject) {
+		t.Errorf("modify request project_id = %v, want the planned %d", captured.ProjectId, cbsRemoteDiskTestUpdatedProject)
+	}
 	if renewCalls != 0 {
 		t.Errorf("RenewRemoteDisk was called %d time(s) without a prepaid change", renewCalls)
 	}
@@ -582,8 +605,12 @@ func TestCbsRemoteDiskUpdateSuccess(t *testing.T) {
 	if got.DiskName.ValueString() != cbsRemoteDiskTestRenamedName {
 		t.Errorf("disk_name = %q, want the planned value %q (never the diverging cloud value)", got.DiskName.ValueString(), cbsRemoteDiskTestRenamedName)
 	}
-	if got.AutoRenewFlag.ValueString() != cbsRemoteDiskTestAutoRenewFlag {
-		t.Errorf("auto_renew_flag = %q, want the read-back value %q (planned unknown)", got.AutoRenewFlag.ValueString(), cbsRemoteDiskTestAutoRenewFlag)
+	projectId, ok := got.Placement.Attributes()["project_id"].(types.Int64)
+	if !ok {
+		t.Fatalf("placement.project_id has unexpected type %T", got.Placement.Attributes()["project_id"])
+	}
+	if projectId.ValueInt64() != cbsRemoteDiskTestUpdatedProject {
+		t.Errorf("placement.project_id = %d, want the planned value %d", projectId.ValueInt64(), cbsRemoteDiskTestUpdatedProject)
 	}
 }
 
@@ -678,8 +705,7 @@ func TestCbsRemoteDiskUpdateNoChangeCallsNoWriteApi(t *testing.T) {
 	})
 
 	plannedModel := cbsRemoteDiskTestModel()
-	plannedModel.AutoRenewFlag = types.StringUnknown()
-	plannedModel.ProjectId = types.Int64Unknown()
+	plannedModel.Placement = cbsRemoteDiskPlacementObject(cbsRemoteDiskTestZone, types.Int64Unknown())
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, cbsRemoteDiskTestModel())
@@ -702,8 +728,8 @@ func TestCbsRemoteDiskUpdateNoChangeCallsNoWriteApi(t *testing.T) {
 	assertCbsRemoteDiskModel(t, got)
 }
 
-// TestCbsRemoteDiskDeleteSuccess verifies Delete sends the terminate request
-// with the tracked id.
+// TestCbsRemoteDiskDeleteSuccess verifies Delete detaches the disk, waits for
+// the UNATTACHED state and then sends the terminate request.
 func TestCbsRemoteDiskDeleteSuccess(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
@@ -711,9 +737,39 @@ func TestCbsRemoteDiskDeleteSuccess(t *testing.T) {
 	ctx := newCbsRemoteDiskTestContext(t)
 	cbsClient := patchCbsRemoteDiskSdkClient(patches, ctx.client)
 
+	var capturedDetach *cbsv20170312.DetachRemoteDisksRequest
+	detachedCalled := false
+	patches.ApplyMethodFunc(cbsClient, "DetachRemoteDisks", func(req *cbsv20170312.DetachRemoteDisksRequest) (*cbsv20170312.DetachRemoteDisksResponse, error) {
+		capturedDetach = req
+		detachedCalled = true
+
+		return &cbsv20170312.DetachRemoteDisksResponse{Response: &cbsv20170312.DetachRemoteDisksResponseParams{
+			RequestId: cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
+	describeCalls := 0
+	terminateCalls := 0
+	patches.ApplyMethodFunc(cbsClient, "DescribeRemoteDisks", func(req *cbsv20170312.DescribeRemoteDisksRequest) (*cbsv20170312.DescribeRemoteDisksResponse, error) {
+		describeCalls++
+		item := cbsRemoteDiskTestItem()
+		state := "ATTACHED"
+		if detachedCalled {
+			state = "UNATTACHED"
+		}
+		if terminateCalls > 0 {
+			state = "TORECYCLE"
+		}
+		item.RemoteDiskState = cbsRemoteDiskStr(state)
+
+		return &cbsv20170312.DescribeRemoteDisksResponse{Response: &cbsv20170312.DescribeRemoteDisksResponseParams{
+			RemoteDiskSet: []*cbsv20170312.RemoteDiskDetail{item},
+			RequestId:     cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
 	var captured *cbsv20170312.TerminateRemoteDisksRequest
 	patches.ApplyMethodFunc(cbsClient, "TerminateRemoteDisks", func(req *cbsv20170312.TerminateRemoteDisksRequest) (*cbsv20170312.TerminateRemoteDisksResponse, error) {
 		captured = req
+		terminateCalls++
 
 		return &cbsv20170312.TerminateRemoteDisksResponse{Response: &cbsv20170312.TerminateRemoteDisksResponseParams{
 			RequestId: cbsRemoteDiskStr("fake-request-id"),
@@ -726,11 +782,115 @@ func TestCbsRemoteDiskDeleteSuccess(t *testing.T) {
 		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
 	}
 
+	if capturedDetach == nil {
+		t.Fatal("DetachRemoteDisks request is nil")
+	}
+	if capturedDetach.InstanceId == nil || *capturedDetach.InstanceId != cbsRemoteDiskTestInstanceId {
+		t.Errorf("detach request instance_id = %v, want %q", capturedDetach.InstanceId, cbsRemoteDiskTestInstanceId)
+	}
+	if len(capturedDetach.RemoteDiskIds) != 1 || capturedDetach.RemoteDiskIds[0] == nil || *capturedDetach.RemoteDiskIds[0] != cbsRemoteDiskTestId {
+		t.Errorf("detach request remote_disk_ids = %v, want [%q]", capturedDetach.RemoteDiskIds, cbsRemoteDiskTestId)
+	}
+	if describeCalls != 3 {
+		t.Errorf("DescribeRemoteDisks was called %d time(s), want 3 (pre-delete check, UNATTACHED wait and TORECYCLE wait)", describeCalls)
+	}
+
 	if captured == nil {
 		t.Fatal("TerminateRemoteDisks request is nil")
 	}
 	if len(captured.RemoteDiskIds) != 1 || captured.RemoteDiskIds[0] == nil || *captured.RemoteDiskIds[0] != cbsRemoteDiskTestId {
 		t.Errorf("terminate request remote_disk_ids = %v, want [%q]", captured.RemoteDiskIds, cbsRemoteDiskTestId)
+	}
+	if terminateCalls != 2 {
+		t.Errorf("TerminateRemoteDisks was called %d time(s) for a PREPAID disk, want 2", terminateCalls)
+	}
+}
+
+// TestCbsRemoteDiskDeletePostpaidCallsTerminateOnce verifies a non-prepaid
+// remote disk only calls TerminateRemoteDisks once.
+func TestCbsRemoteDiskDeletePostpaidCallsTerminateOnce(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCbsRemoteDiskTestContext(t)
+	cbsClient := patchCbsRemoteDiskSdkClient(patches, ctx.client)
+	detachedCalled := false
+	patches.ApplyMethodFunc(cbsClient, "DetachRemoteDisks", func(req *cbsv20170312.DetachRemoteDisksRequest) (*cbsv20170312.DetachRemoteDisksResponse, error) {
+		detachedCalled = true
+
+		return &cbsv20170312.DetachRemoteDisksResponse{Response: &cbsv20170312.DetachRemoteDisksResponseParams{
+			RequestId: cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(cbsClient, "DescribeRemoteDisks", func(req *cbsv20170312.DescribeRemoteDisksRequest) (*cbsv20170312.DescribeRemoteDisksResponse, error) {
+		item := cbsRemoteDiskTestItem()
+		state := "ATTACHED"
+		if detachedCalled {
+			state = "UNATTACHED"
+		}
+		item.RemoteDiskState = cbsRemoteDiskStr(state)
+
+		return &cbsv20170312.DescribeRemoteDisksResponse{Response: &cbsv20170312.DescribeRemoteDisksResponseParams{
+			RemoteDiskSet: []*cbsv20170312.RemoteDiskDetail{item},
+			RequestId:     cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
+	terminateCalls := 0
+	patches.ApplyMethodFunc(cbsClient, "TerminateRemoteDisks", func(req *cbsv20170312.TerminateRemoteDisksRequest) (*cbsv20170312.TerminateRemoteDisksResponse, error) {
+		terminateCalls++
+
+		return &cbsv20170312.TerminateRemoteDisksResponse{Response: &cbsv20170312.TerminateRemoteDisksResponseParams{
+			RequestId: cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := cbsRemoteDiskTestModel()
+	model.DiskChargeType = types.StringValue("POSTPAID_BY_HOUR")
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, model)}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	}
+	if terminateCalls != 1 {
+		t.Errorf("TerminateRemoteDisks was called %d time(s) for a non-PREPAID disk, want 1", terminateCalls)
+	}
+}
+
+// TestCbsRemoteDiskDeleteDetachApiError verifies a DetachRemoteDisks failure
+// surfaces as an error and skips termination.
+func TestCbsRemoteDiskDeleteDetachApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCbsRemoteDiskTestContext(t)
+	cbsClient := patchCbsRemoteDiskSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(cbsClient, "DescribeRemoteDisks", func(req *cbsv20170312.DescribeRemoteDisksRequest) (*cbsv20170312.DescribeRemoteDisksResponse, error) {
+		attached := cbsRemoteDiskTestItem()
+		attached.RemoteDiskState = cbsRemoteDiskStr("ATTACHED")
+
+		return &cbsv20170312.DescribeRemoteDisksResponse{Response: &cbsv20170312.DescribeRemoteDisksResponseParams{
+			RemoteDiskSet: []*cbsv20170312.RemoteDiskDetail{attached},
+			RequestId:     cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(cbsClient, "DetachRemoteDisks", func(req *cbsv20170312.DetachRemoteDisksRequest) (*cbsv20170312.DetachRemoteDisksResponse, error) {
+		return nil, fmt.Errorf("detach failed")
+	})
+	terminateCalls := 0
+	patches.ApplyMethodFunc(cbsClient, "TerminateRemoteDisks", func(req *cbsv20170312.TerminateRemoteDisksRequest) (*cbsv20170312.TerminateRemoteDisksResponse, error) {
+		terminateCalls++
+
+		return nil, fmt.Errorf("the terminate API must not be called when detach fails")
+	})
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, cbsRemoteDiskTestModel())}, &deleteResp)
+	if !deleteResp.Diagnostics.HasError() {
+		t.Fatal("Delete should fail on a DetachRemoteDisks error")
+	}
+	if terminateCalls != 0 {
+		t.Errorf("TerminateRemoteDisks was called %d time(s) after detach failed", terminateCalls)
 	}
 }
 
@@ -741,6 +901,27 @@ func TestCbsRemoteDiskDeleteApiError(t *testing.T) {
 
 	ctx := newCbsRemoteDiskTestContext(t)
 	cbsClient := patchCbsRemoteDiskSdkClient(patches, ctx.client)
+	detachedCalled := false
+	patches.ApplyMethodFunc(cbsClient, "DetachRemoteDisks", func(req *cbsv20170312.DetachRemoteDisksRequest) (*cbsv20170312.DetachRemoteDisksResponse, error) {
+		detachedCalled = true
+
+		return &cbsv20170312.DetachRemoteDisksResponse{Response: &cbsv20170312.DetachRemoteDisksResponseParams{
+			RequestId: cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(cbsClient, "DescribeRemoteDisks", func(req *cbsv20170312.DescribeRemoteDisksRequest) (*cbsv20170312.DescribeRemoteDisksResponse, error) {
+		item := cbsRemoteDiskTestItem()
+		state := "ATTACHED"
+		if detachedCalled {
+			state = "UNATTACHED"
+		}
+		item.RemoteDiskState = cbsRemoteDiskStr(state)
+
+		return &cbsv20170312.DescribeRemoteDisksResponse{Response: &cbsv20170312.DescribeRemoteDisksResponseParams{
+			RemoteDiskSet: []*cbsv20170312.RemoteDiskDetail{item},
+			RequestId:     cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
 	patches.ApplyMethodFunc(cbsClient, "TerminateRemoteDisks", func(req *cbsv20170312.TerminateRemoteDisksRequest) (*cbsv20170312.TerminateRemoteDisksResponse, error) {
 		return nil, fmt.Errorf("terminate failed")
 	})
@@ -749,6 +930,237 @@ func TestCbsRemoteDiskDeleteApiError(t *testing.T) {
 	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, cbsRemoteDiskTestModel())}, &deleteResp)
 	if !deleteResp.Diagnostics.HasError() {
 		t.Fatal("Delete should fail on an API error")
+	}
+}
+
+// TestCbsRemoteDiskReadPostpaidDoesNotBackfillPrepaid verifies the prepaid
+// block is not injected into state for a non-prepaid disk.
+func TestCbsRemoteDiskReadPostpaidDoesNotBackfillPrepaid(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCbsRemoteDiskTestContext(t)
+	cbsClient := patchCbsRemoteDiskSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(cbsClient, "DescribeRemoteDisks", func(req *cbsv20170312.DescribeRemoteDisksRequest) (*cbsv20170312.DescribeRemoteDisksResponse, error) {
+		item := cbsRemoteDiskTestItem()
+		item.DiskChargeType = cbsRemoteDiskStr("POSTPAID_BY_HOUR")
+
+		return &cbsv20170312.DescribeRemoteDisksResponse{Response: &cbsv20170312.DescribeRemoteDisksResponseParams{
+			RemoteDiskSet: []*cbsv20170312.RemoteDiskDetail{item},
+			RequestId:     cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := cbsRemoteDiskTestModel()
+	model.DiskChargeType = types.StringValue("POSTPAID_BY_HOUR")
+	model.DiskChargePrepaid = types.ObjectNull(cbsRemoteDiskTestChargePrepaidAttrTypes())
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svcbs.CbsRemoteDiskResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if !got.DiskChargePrepaid.IsNull() {
+		t.Errorf("disk_charge_prepaid = %v, want null for a POSTPAID_BY_HOUR disk", got.DiskChargePrepaid)
+	}
+}
+
+// TestCbsRemoteDiskDeleteAlreadyUnattachedSkipsDetach verifies Delete does not
+// call DetachRemoteDisks when the disk is already UNATTACHED.
+func TestCbsRemoteDiskDeleteAlreadyUnattachedSkipsDetach(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCbsRemoteDiskTestContext(t)
+	cbsClient := patchCbsRemoteDiskSdkClient(patches, ctx.client)
+	detachCalls := 0
+	patches.ApplyMethodFunc(cbsClient, "DetachRemoteDisks", func(req *cbsv20170312.DetachRemoteDisksRequest) (*cbsv20170312.DetachRemoteDisksResponse, error) {
+		detachCalls++
+
+		return nil, fmt.Errorf("the detach API must not be called for an UNATTACHED disk")
+	})
+	patches.ApplyMethodFunc(cbsClient, "DescribeRemoteDisks", func(req *cbsv20170312.DescribeRemoteDisksRequest) (*cbsv20170312.DescribeRemoteDisksResponse, error) {
+		item := cbsRemoteDiskTestItem()
+		item.RemoteDiskState = cbsRemoteDiskStr("UNATTACHED")
+
+		return &cbsv20170312.DescribeRemoteDisksResponse{Response: &cbsv20170312.DescribeRemoteDisksResponseParams{
+			RemoteDiskSet: []*cbsv20170312.RemoteDiskDetail{item},
+			RequestId:     cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
+	terminateCalls := 0
+	patches.ApplyMethodFunc(cbsClient, "TerminateRemoteDisks", func(req *cbsv20170312.TerminateRemoteDisksRequest) (*cbsv20170312.TerminateRemoteDisksResponse, error) {
+		terminateCalls++
+
+		return &cbsv20170312.TerminateRemoteDisksResponse{Response: &cbsv20170312.TerminateRemoteDisksResponseParams{
+			RequestId: cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := cbsRemoteDiskTestModel()
+	model.DiskChargeType = types.StringValue("POSTPAID_BY_HOUR")
+	model.InstanceId = types.StringNull()
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, model)}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	}
+	if detachCalls != 0 {
+		t.Errorf("DetachRemoteDisks was called %d time(s) for an UNATTACHED disk", detachCalls)
+	}
+	if terminateCalls != 1 {
+		t.Errorf("TerminateRemoteDisks was called %d time(s), want 1", terminateCalls)
+	}
+}
+
+// TestCbsRemoteDiskDeleteFromRecycle verifies a retried Delete on a disk
+// already in TORECYCLE skips detach and only performs the final terminate.
+func TestCbsRemoteDiskDeleteFromRecycle(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCbsRemoteDiskTestContext(t)
+	cbsClient := patchCbsRemoteDiskSdkClient(patches, ctx.client)
+	detachCalls := 0
+	patches.ApplyMethodFunc(cbsClient, "DetachRemoteDisks", func(req *cbsv20170312.DetachRemoteDisksRequest) (*cbsv20170312.DetachRemoteDisksResponse, error) {
+		detachCalls++
+
+		return nil, fmt.Errorf("the detach API must not be called for a TORECYCLE disk")
+	})
+	patches.ApplyMethodFunc(cbsClient, "DescribeRemoteDisks", func(req *cbsv20170312.DescribeRemoteDisksRequest) (*cbsv20170312.DescribeRemoteDisksResponse, error) {
+		item := cbsRemoteDiskTestItem()
+		item.RemoteDiskState = cbsRemoteDiskStr("TORECYCLE")
+
+		return &cbsv20170312.DescribeRemoteDisksResponse{Response: &cbsv20170312.DescribeRemoteDisksResponseParams{
+			RemoteDiskSet: []*cbsv20170312.RemoteDiskDetail{item},
+			RequestId:     cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
+	terminateCalls := 0
+	patches.ApplyMethodFunc(cbsClient, "TerminateRemoteDisks", func(req *cbsv20170312.TerminateRemoteDisksRequest) (*cbsv20170312.TerminateRemoteDisksResponse, error) {
+		terminateCalls++
+
+		return &cbsv20170312.TerminateRemoteDisksResponse{Response: &cbsv20170312.TerminateRemoteDisksResponseParams{
+			RequestId: cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, cbsRemoteDiskTestModel())}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	}
+	if detachCalls != 0 {
+		t.Errorf("DetachRemoteDisks was called %d time(s) for a TORECYCLE disk", detachCalls)
+	}
+	if terminateCalls != 1 {
+		t.Errorf("TerminateRemoteDisks was called %d time(s) for a TORECYCLE disk, want 1", terminateCalls)
+	}
+}
+
+// TestCbsRemoteDiskUpdateRemovePrepaidBlockFails verifies removing the
+// disk_charge_prepaid block produces a clear error instead of a nil renewal.
+func TestCbsRemoteDiskUpdateRemovePrepaidBlockFails(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCbsRemoteDiskTestContext(t)
+	cbsClient := patchCbsRemoteDiskSdkClient(patches, ctx.client)
+	modifyCalls := 0
+	patches.ApplyMethodFunc(cbsClient, "ModifyRemoteDiskAttributes", func(req *cbsv20170312.ModifyRemoteDiskAttributesRequest) (*cbsv20170312.ModifyRemoteDiskAttributesResponse, error) {
+		modifyCalls++
+
+		return nil, fmt.Errorf("the modify API must not be called when disk_charge_prepaid is removed")
+	})
+	renewCalls := 0
+	patches.ApplyMethodFunc(cbsClient, "RenewRemoteDisk", func(req *cbsv20170312.RenewRemoteDiskRequest) (*cbsv20170312.RenewRemoteDiskResponse, error) {
+		renewCalls++
+
+		return nil, fmt.Errorf("the renew API must not be called with a removed prepaid block")
+	})
+
+	stateModel := cbsRemoteDiskTestModel()
+	stateModel.DiskChargePrepaid = types.ObjectValueMust(cbsRemoteDiskTestChargePrepaidAttrTypes(), map[string]attr.Value{
+		"period":                types.Int64Value(1),
+		"cur_instance_deadline": types.StringNull(),
+		"renew_flag":            types.StringValue(cbsRemoteDiskTestAutoRenewFlag),
+	})
+	planModel := cbsRemoteDiskTestModel()
+	planModel.DiskName = types.StringValue("new-name")
+	planModel.DiskChargePrepaid = types.ObjectNull(cbsRemoteDiskTestChargePrepaidAttrTypes())
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:  ctx.plan(t, planModel),
+		State: ctx.state(t, stateModel),
+	}, &updateResp)
+	if !updateResp.Diagnostics.HasError() {
+		t.Fatal("Update should fail when disk_charge_prepaid is removed")
+	}
+	if modifyCalls != 0 {
+		t.Errorf("ModifyRemoteDiskAttributes was called %d time(s)", modifyCalls)
+	}
+	if renewCalls != 0 {
+		t.Errorf("RenewRemoteDisk was called %d time(s)", renewCalls)
+	}
+}
+
+// TestCbsRemoteDiskCreateUnknownRenewFlagAdoptsCloud verifies that an omitted
+// Optional+Computed renew_flag (planned unknown) is resolved to a known state
+// value after create.
+func TestCbsRemoteDiskCreateUnknownRenewFlagAdoptsCloud(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCbsRemoteDiskTestContext(t)
+	cbsClient := patchCbsRemoteDiskSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(cbsClient, "CreateRemoteDisks", func(req *cbsv20170312.CreateRemoteDisksRequest) (*cbsv20170312.CreateRemoteDisksResponse, error) {
+		return &cbsv20170312.CreateRemoteDisksResponse{Response: &cbsv20170312.CreateRemoteDisksResponseParams{
+			RemoteDiskIdSet: []*string{cbsRemoteDiskStr(cbsRemoteDiskTestId)},
+			RequestId:       cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(cbsClient, "DescribeRemoteDisks", func(req *cbsv20170312.DescribeRemoteDisksRequest) (*cbsv20170312.DescribeRemoteDisksResponse, error) {
+		return &cbsv20170312.DescribeRemoteDisksResponse{Response: &cbsv20170312.DescribeRemoteDisksResponseParams{
+			RemoteDiskSet: []*cbsv20170312.RemoteDiskDetail{cbsRemoteDiskTestItem()},
+			RequestId:     cbsRemoteDiskStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := cbsRemoteDiskTestModel()
+	model.DiskChargePrepaid = types.ObjectValueMust(cbsRemoteDiskTestChargePrepaidAttrTypes(), map[string]attr.Value{
+		"period":                types.Int64Value(1),
+		"cur_instance_deadline": types.StringNull(),
+		"renew_flag":            types.StringUnknown(),
+	})
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	var got svcbs.CbsRemoteDiskResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	renewFlagAttr, ok := got.DiskChargePrepaid.Attributes()["renew_flag"].(types.String)
+	if !ok {
+		t.Fatalf("disk_charge_prepaid.renew_flag has unexpected type %T", got.DiskChargePrepaid.Attributes()["renew_flag"])
+	}
+	if renewFlagAttr.IsUnknown() {
+		t.Fatal("disk_charge_prepaid.renew_flag is still unknown in state")
+	}
+	if renewFlagAttr.ValueString() != cbsRemoteDiskTestAutoRenewFlag {
+		t.Errorf("disk_charge_prepaid.renew_flag = %q, want %q", renewFlagAttr.ValueString(), cbsRemoteDiskTestAutoRenewFlag)
 	}
 }
 

@@ -13,23 +13,38 @@ Provides a resource to manage a single CBS remote disk.
 
 ## Example Usage
 
+### Create Post-Paid CBS Remote Disk
+
 ```hcl
 resource "tencentcloud_cbs_remote_disk" "example" {
+  disk_name        = "tf-example"
+  disk_charge_type = "POSTPAID_BY_HOUR"
+  disk_size        = 2000
+  instance_id      = "ins-kej8dnoq"
+  placement = {
+    zone       = "ap-guangzhou-6"
+    project_id = 0
+  }
+}
+```
+
+### Create Pre-Paid CBS Remote Disk
+
+```hcl
+resource "tencentcloud_cbs_remote_disk" "example" {
+  disk_name        = "tf-example"
   disk_charge_type = "PREPAID"
   disk_size        = 2000
-  instance_id      = "ins-12345"
+  instance_id      = "ins-kej8dnoq"
   placement = {
-    zone    = "ap-guangzhou-3"
-    cage_id = "cage-12345"
-    cdc_id  = "cluster-12345"
+    zone       = "ap-guangzhou-6"
+    project_id = 0
   }
+
   disk_charge_prepaid = {
     period     = 1
     renew_flag = "NOTIFY_AND_MANUAL_RENEW"
   }
-  disk_name       = "tf-example-remote-disk"
-  auto_renew_flag = "NOTIFY_AND_MANUAL_RENEW"
-  project_id      = 0
 }
 ```
 
@@ -41,10 +56,8 @@ The following arguments are supported:
 * `disk_size` - (Required, Int) Size of the remote disk in GiB. Value range: [2000, 7000].
 * `instance_id` - (Required, String) ID of the CVM instance to which the remote disk is to be attached.
 * `placement` - (Required, Object) Location of the instance. This parameter can be used to specify the availability zone and project that the instance belongs to. If the project is not specified, the disk is created under the default project.
-* `auto_renew_flag` - (Optional, String) Auto-renewal flag of the cloud disk. Valid values: `NOTIFY_AND_AUTO_RENEW`: notify on expiration and renew automatically; `NOTIFY_AND_MANUAL_RENEW`: notify on expiration without automatic renewal; `DISABLE_NOTIFY_AND_MANUAL_RENEW`: no notification and no automatic renewal.
 * `disk_charge_prepaid` - (Optional, Object) Prepaid mode, i.e. parameter settings for monthly or yearly subscription. This parameter specifies the purchase duration, whether to enable auto-renewal and other attributes of the remote disk. This parameter is required when creating a prepaid remote disk, and not required when creating a pay-as-you-go remote disk.
 * `disk_name` - (Optional, String) Display name of the remote disk.
-* `project_id` - (Optional, Int) Instance'S project ID, which can be obtained by DescribeProject. by default if left blank, it is 0, indicating the default project.
 
 The `disk_charge_prepaid` object supports the following:
 
@@ -58,6 +71,7 @@ The `placement` object supports the following:
 * `cage_id` - (Optional, String) CageId, which can be obtained via DescribeDiskStoragePool. as an input parameter, it operates on resources of the specified cage Id and can be empty. as an output parameter, it indicates the cage Id to which the resource belongs and can be empty. Note: This field may return null, indicating that no valid values can be obtained.
 * `cdc_id` - (Optional, String) The exclusive cluster ID of the instance. can be obtained via DescribeDiskStoragePool. as an input parameter, it indicates operations on resources belonging to the designated CdcId exclusive cluster and can be empty. as an output parameter, it indicates the exclusive cluster ID of the resource and can be empty. Note: This field may return null, indicating that no valid values can be obtained.
 * `dedicated_cluster_id` - (Optional, String) Dedicated cluster ID.
+* `project_id` - (Optional, Int) Instance'S project ID, which can be obtained by DescribeProject. by default if left blank, it is 0, indicating the default project.
 
 ## Attributes Reference
 
@@ -72,19 +86,21 @@ This resource interacts with the following TencentCloud APIs:
 * Create:
   - [CreateRemoteDisks](https://www.tencentcloud.com/search/?wd=CreateRemoteDisks&type=document&lang=en)
   - [DescribeRemoteDisks](https://www.tencentcloud.com/search/?wd=DescribeRemoteDisks&type=document&lang=en)
-  - [ModifyRemoteDiskAttributes](https://www.tencentcloud.com/search/?wd=ModifyRemoteDiskAttributes&type=document&lang=en)
 * Read: [DescribeRemoteDisks](https://www.tencentcloud.com/search/?wd=DescribeRemoteDisks&type=document&lang=en)
 * Update:
   - [DescribeRemoteDisks](https://www.tencentcloud.com/search/?wd=DescribeRemoteDisks&type=document&lang=en)
   - [ModifyRemoteDiskAttributes](https://www.tencentcloud.com/search/?wd=ModifyRemoteDiskAttributes&type=document&lang=en)
   - [RenewRemoteDisk](https://www.tencentcloud.com/search/?wd=RenewRemoteDisk&type=document&lang=en)
-* Delete: [TerminateRemoteDisks](https://www.tencentcloud.com/search/?wd=TerminateRemoteDisks&type=document&lang=en)
+* Delete:
+  - [DescribeRemoteDisks](https://www.tencentcloud.com/search/?wd=DescribeRemoteDisks&type=document&lang=en)
+  - [DetachRemoteDisks](https://www.tencentcloud.com/search/?wd=DetachRemoteDisks&type=document&lang=en)
+  - [TerminateRemoteDisks](https://www.tencentcloud.com/search/?wd=TerminateRemoteDisks&type=document&lang=en)
 
 ## Import
 
 CBS remote disk can be imported using the id, e.g.
 
 ```
-terraform import tencentcloud_cbs_remote_disk.example disk-12345
+terraform import tencentcloud_cbs_remote_disk.example rdisk-lub8gnzf
 ```
 
