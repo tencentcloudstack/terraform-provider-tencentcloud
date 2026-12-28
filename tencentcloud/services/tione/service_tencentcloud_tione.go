@@ -998,3 +998,349 @@ func (me *TioneService) DescribeBillingResourceGroupAttachedWorkspaces(ctx conte
 
 	return
 }
+
+// Notebook terminal statuses reported by DescribeNotebook / DescribeNotebooks
+// (vendored SDK filter documentation): Starting / Running / Stopped /
+// Stopping / Failed / SubmitFailed.
+const (
+	// TioneNotebookStatusRunning is the status of a started notebook.
+	TioneNotebookStatusRunning = "Running"
+	// TioneNotebookStatusStopped is the status of a stopped notebook.
+	TioneNotebookStatusStopped = "Stopped"
+)
+
+// tioneNotebookFailedStatuses are the terminal failure statuses of a notebook;
+// waiting on them must stop immediately.
+var tioneNotebookFailedStatuses = map[string]struct{}{
+	"Failed":        {},
+	"SubmitFailed":  {},
+	"CreateFailed":  {},
+	"StartFailed":   {},
+	"StopFailed":    {},
+	"DeleteFailed":  {},
+	"ArrearsStop":   {},
+	"ResourceEmpty": {},
+}
+
+// tioneNotebookIsFailedStatus reports whether status is a terminal failure
+// status of a notebook.
+func tioneNotebookIsFailedStatus(status string) bool {
+	_, ok := tioneNotebookFailedStatuses[status]
+
+	return ok
+}
+
+// CreateNotebook creates a notebook and returns its id. The API is
+// asynchronous and returns no task id; the caller polls DescribeNotebook
+// until the notebook becomes readable via WaitTioneNotebookResult.
+func (me *TioneService) CreateNotebook(ctx context.Context, request *tionev20211111.CreateNotebookRequest) (notebookId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tionev20211111.CreateNotebookResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().CreateNotebook(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create notebook failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create notebook failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Id == nil || *response.Response.Id == "" {
+		err = fmt.Errorf("api %s returns empty notebook id", request.GetAction())
+		return
+	}
+
+	notebookId = *response.Response.Id
+
+	return
+}
+
+// DescribeNotebook queries one notebook by its id and returns its detail. A
+// missing notebook yields the shared fwHelper.ErrNotFound sentinel.
+func (me *TioneService) DescribeNotebook(ctx context.Context, request *tionev20211111.DescribeNotebookRequest) (notebook *tionev20211111.NotebookDetail, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *tionev20211111.DescribeNotebookResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().DescribeNotebook(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe notebook failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s describe notebook failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.NotebookDetail == nil || response.Response.NotebookDetail.Id == nil {
+		return nil, fwHelper.ErrNotFound
+	}
+
+	notebook = response.Response.NotebookDetail
+
+	return
+}
+
+// DeleteNotebook deletes a notebook. The API is asynchronous and returns no
+// task id; the caller waits until the notebook is gone via
+// WaitTioneNotebookDestroyed.
+func (me *TioneService) DeleteNotebook(ctx context.Context, request *tionev20211111.DeleteNotebookRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().DeleteNotebook(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete notebook failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete notebook failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// StartNotebook starts a notebook. The API is asynchronous and returns no task
+// id; the caller waits for the Running status via WaitTioneNotebookResult.
+func (me *TioneService) StartNotebook(ctx context.Context, request *tionev20211111.StartNotebookRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().StartNotebook(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("start notebook failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s start notebook failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// StopNotebook stops a notebook. The API is asynchronous and returns no task
+// id; the caller waits for the Stopped status via WaitTioneNotebookResult.
+func (me *TioneService) StopNotebook(ctx context.Context, request *tionev20211111.StopNotebookRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().StopNotebook(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("stop notebook failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s stop notebook failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// ModifyNotebook modifies a notebook. The API is asynchronous and returns no
+// task id; the caller waits until the notebook leaves the transient status
+// via WaitTioneNotebookResult.
+func (me *TioneService) ModifyNotebook(ctx context.Context, request *tionev20211111.ModifyNotebookRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().ModifyNotebook(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify notebook failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify notebook failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// ModifyNotebookTags replaces the tags of a notebook. The API is synchronous.
+func (me *TioneService) ModifyNotebookTags(ctx context.Context, request *tionev20211111.ModifyNotebookTagsRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().ModifyNotebookTags(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify notebook tags failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify notebook tags failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// WaitTioneNotebookResult polls DescribeNotebook (the polling API of the
+// asynchronous CreateNotebook / StartNotebook / StopNotebook / ModifyNotebook
+// calls) until the notebook reaches one of the expected statuses. A terminal
+// failure status stops the wait immediately.
+func (me *TioneService) WaitTioneNotebookResult(ctx context.Context, notebookId, tiProjectId string, expectedStatuses []string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tionev20211111.NewDescribeNotebookRequest()
+	)
+
+	request.Id = fwHelper.String(notebookId)
+	if tiProjectId != "" {
+		request.TiProjectId = fwHelper.String(tiProjectId)
+	}
+
+	expected := make(map[string]struct{}, len(expectedStatuses))
+	for _, status := range expectedStatuses {
+		expected[status] = struct{}{}
+	}
+
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTioneV20211111Client().DescribeNotebook(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe notebook failed, Response is nil."))
+		}
+
+		if response.Response.NotebookDetail == nil || response.Response.NotebookDetail.Id == nil {
+			return resource.NonRetryableError(fmt.Errorf("notebook %s not found while waiting", notebookId))
+		}
+
+		status := fwHelper.StringOrEmpty(response.Response.NotebookDetail.Status)
+		if _, ok := expected[status]; ok {
+			return nil
+		}
+
+		if tioneNotebookIsFailedStatus(status) {
+			return resource.NonRetryableError(fmt.Errorf("notebook %s failed with status %s", notebookId, status))
+		}
+
+		return resource.RetryableError(fmt.Errorf("notebook %s status is %s, waiting for %v", notebookId, status, expectedStatuses))
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, notebook[%s], reason[%s]\n", logId, request.GetAction(), notebookId, err.Error())
+	}
+
+	return
+}
+
+// WaitTioneNotebookDestroyed polls DescribeNotebook until the notebook no
+// longer exists (destroy completed). The service-level fwHelper.ErrNotFound
+// sentinel never surfaces here: a response without NotebookDetail IS the
+// not-found terminal state and is judged explicitly.
+func (me *TioneService) WaitTioneNotebookDestroyed(ctx context.Context, notebookId, tiProjectId string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tionev20211111.NewDescribeNotebookRequest()
+	)
+
+	request.Id = fwHelper.String(notebookId)
+	if tiProjectId != "" {
+		request.TiProjectId = fwHelper.String(tiProjectId)
+	}
+
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTioneV20211111Client().DescribeNotebook(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe notebook failed, Response is nil."))
+		}
+
+		if response.Response.NotebookDetail == nil || response.Response.NotebookDetail.Id == nil {
+			return nil
+		}
+
+		status := fwHelper.StringOrEmpty(response.Response.NotebookDetail.Status)
+		if tioneNotebookIsFailedStatus(status) {
+			return resource.NonRetryableError(fmt.Errorf("notebook %s failed with status %s while waiting for deletion", notebookId, status))
+		}
+
+		return resource.RetryableError(fmt.Errorf("notebook %s still exists with status %s, waiting for destroyed", notebookId, status))
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, notebook[%s], reason[%s]\n", logId, request.GetAction(), notebookId, err.Error())
+	}
+
+	return
+}
