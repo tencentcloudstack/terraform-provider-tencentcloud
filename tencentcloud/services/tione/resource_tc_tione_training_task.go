@@ -124,6 +124,7 @@ type TioneTrainingTaskImageInfoModel struct {
 	ImageName           types.String `tfsdk:"image_name"`
 	SupportDataPipeline types.Bool   `tfsdk:"support_data_pipeline"`
 	ImageSecret         types.Object `tfsdk:"image_secret"`
+	ImageId             types.String `tfsdk:"image_id"`
 }
 
 // TioneTrainingTaskImageSecretModel maps the image_secret object attribute.
@@ -154,20 +155,22 @@ type TioneTrainingTaskStartCmdInfoModel struct {
 // TioneTrainingTaskDataConfigModel maps one entry of the data_configs set
 // attribute.
 type TioneTrainingTaskDataConfigModel struct {
-	MappingPath      types.String `tfsdk:"mapping_path"`
-	DataSourceUsage  types.String `tfsdk:"data_source_usage"`
-	DataSourceType   types.String `tfsdk:"data_source_type"`
-	DataSetSource    types.Object `tfsdk:"data_set_source"`
-	CosSource        types.Object `tfsdk:"cos_source"`
-	CfsSource        types.Object `tfsdk:"cfs_source"`
-	HdfsSource       types.Object `tfsdk:"hdfs_source"`
-	GooseFsSource    types.Object `tfsdk:"goosefs_source"`
-	CfsTurboSource   types.Object `tfsdk:"cfsturbo_source"`
-	LocalDiskSource  types.Object `tfsdk:"local_disk_source"`
-	CbsSource        types.Object `tfsdk:"cbs_source"`
-	HostPathSource   types.Object `tfsdk:"host_path_source"`
-	PublicDataSource types.Object `tfsdk:"public_data_source"`
-	ReadOnly         types.Bool   `tfsdk:"read_only"`
+	MappingPath             types.String `tfsdk:"mapping_path"`
+	DataSourceUsage         types.String `tfsdk:"data_source_usage"`
+	DataSourceType          types.String `tfsdk:"data_source_type"`
+	DataSetSource           types.Object `tfsdk:"data_set_source"`
+	CosSource               types.Object `tfsdk:"cos_source"`
+	CfsSource               types.Object `tfsdk:"cfs_source"`
+	HdfsSource              types.Object `tfsdk:"hdfs_source"`
+	GooseFsSource           types.Object `tfsdk:"goosefs_source"`
+	CfsTurboSource          types.Object `tfsdk:"cfsturbo_source"`
+	LocalDiskSource         types.Object `tfsdk:"local_disk_source"`
+	CbsSource               types.Object `tfsdk:"cbs_source"`
+	HostPathSource          types.Object `tfsdk:"host_path_source"`
+	PublicDataSource        types.Object `tfsdk:"public_data_source"`
+	PreloadFileSource       types.Object `tfsdk:"preload_file_source"`
+	GooseFSxClientClusterId types.String `tfsdk:"goosefsx_client_cluster_id"`
+	ReadOnly                types.Bool   `tfsdk:"read_only"`
 }
 
 // TioneTrainingTaskDataSetSourceModel maps the data_set_source object.
@@ -228,6 +231,13 @@ type TioneTrainingTaskPublicDataSourceModel struct {
 	SubPath      types.String `tfsdk:"sub_path"`
 }
 
+// TioneTrainingTaskPreloadFileSourceModel maps the preload_file_source
+// object of one data_configs entry.
+type TioneTrainingTaskPreloadFileSourceModel struct {
+	FileId          types.String `tfsdk:"file_id"`
+	PreloadFileType types.String `tfsdk:"preload_file_type"`
+}
+
 // TioneTrainingTaskLogConfigModel maps the log_config object attribute.
 type TioneTrainingTaskLogConfigModel struct {
 	LogsetId types.String `tfsdk:"logset_id"`
@@ -274,12 +284,14 @@ type TioneTrainingTaskExposeNetworkConfigModel struct {
 
 // TioneTrainingTaskSSHConfigModel maps the ssh_config object.
 type TioneTrainingTaskSSHConfigModel struct {
-	Enable           types.Bool   `tfsdk:"enable"`
-	PublicKey        types.String `tfsdk:"public_key"`
-	Port             types.Int64  `tfsdk:"port"`
-	LoginCommand     types.String `tfsdk:"login_command"`
-	IsAddressChanged types.Bool   `tfsdk:"is_address_changed"`
-	PodSSHInfo       types.Object `tfsdk:"pod_ssh_info"`
+	Enable                    types.Bool   `tfsdk:"enable"`
+	PublicKey                 types.String `tfsdk:"public_key"`
+	Port                      types.Int64  `tfsdk:"port"`
+	LoginCommand              types.String `tfsdk:"login_command"`
+	IsAddressChanged          types.Bool   `tfsdk:"is_address_changed"`
+	PodSSHInfo                types.Object `tfsdk:"pod_ssh_info"`
+	UserCredentialIdList      types.List   `tfsdk:"user_credential_id_list"`
+	DisableSharedPublicAccess types.Bool   `tfsdk:"disable_shared_public_access"`
 }
 
 // TioneTrainingTaskPodSSHInfoModel maps the pod_ssh_info object.
@@ -291,10 +303,22 @@ type TioneTrainingTaskPodSSHInfoModel struct {
 
 // TioneTrainingTaskExposePortConfigModel maps the expose_port_config object.
 type TioneTrainingTaskExposePortConfigModel struct {
-	Enable  types.Bool   `tfsdk:"enable"`
-	VpcId   types.String `tfsdk:"vpc_id"`
-	ClbId   types.String `tfsdk:"clb_id"`
-	ClbHost types.String `tfsdk:"clb_host"`
+	Enable       types.Bool   `tfsdk:"enable"`
+	VpcId        types.String `tfsdk:"vpc_id"`
+	ClbId        types.String `tfsdk:"clb_id"`
+	ClbHost      types.String `tfsdk:"clb_host"`
+	PortElements types.Set    `tfsdk:"port_elements"`
+}
+
+// TioneTrainingTaskPortElementModel maps one entry of the port_elements set
+// attribute.
+type TioneTrainingTaskPortElementModel struct {
+	Name              types.String `tfsdk:"name"`
+	ServiceListenPort types.Int64  `tfsdk:"service_listen_port"`
+	PublicVisitPort   types.Int64  `tfsdk:"public_visit_port"`
+	BindStatus        types.String `tfsdk:"bind_status"`
+	Protocol          types.String `tfsdk:"protocol"`
+	UnbindClb         types.Bool   `tfsdk:"unbind_clb"`
 }
 
 // TioneTrainingTaskEnvModel maps one entry of the envs set attribute.
@@ -310,6 +334,7 @@ type TioneTrainingTaskTrainToolConfigModel struct {
 	EnableHangMonitor      types.Bool  `tfsdk:"enable_hang_monitor"`
 	HangMonitorNodes       types.List  `tfsdk:"hang_monitor_nodes"`
 	LogHangTimeoutInMinute types.Int64 `tfsdk:"log_hang_timeout_in_minute"`
+	EnableProfiling        types.Bool  `tfsdk:"enable_profiling"`
 }
 
 // TioneTrainingTaskResourceSupplyAttributeModel maps the
@@ -377,6 +402,16 @@ func TioneTrainingTaskImageInfoAttrTypes() map[string]attr.Type {
 		"image_name":             types.StringType,
 		"support_data_pipeline":  types.BoolType,
 		"image_secret":           types.ObjectType{AttrTypes: TioneTrainingTaskImageSecretAttrTypes()},
+		"image_id":               types.StringType,
+	}
+}
+
+// TioneTrainingTaskPreloadFileSourceAttrTypes returns the attribute types of
+// the preload_file_source object.
+func TioneTrainingTaskPreloadFileSourceAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"file_id":           types.StringType,
+		"preload_file_type": types.StringType,
 	}
 }
 
@@ -490,20 +525,22 @@ func TioneTrainingTaskPublicDataSourceAttrTypes() map[string]attr.Type {
 // data_configs entry.
 func TioneTrainingTaskDataConfigAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"mapping_path":       types.StringType,
-		"data_source_usage":  types.StringType,
-		"data_source_type":   types.StringType,
-		"data_set_source":    types.ObjectType{AttrTypes: TioneTrainingTaskDataSetSourceAttrTypes()},
-		"cos_source":         types.ObjectType{AttrTypes: TioneTrainingTaskCosPathInfoAttrTypes()},
-		"cfs_source":         types.ObjectType{AttrTypes: TioneTrainingTaskCFSSourceAttrTypes()},
-		"hdfs_source":        types.ObjectType{AttrTypes: TioneTrainingTaskHDFSSourceAttrTypes()},
-		"goosefs_source":     types.ObjectType{AttrTypes: TioneTrainingTaskGooseFSSourceAttrTypes()},
-		"cfsturbo_source":    types.ObjectType{AttrTypes: TioneTrainingTaskCFSTurboSourceAttrTypes()},
-		"local_disk_source":  types.ObjectType{AttrTypes: TioneTrainingTaskLocalDiskSourceAttrTypes()},
-		"cbs_source":         types.ObjectType{AttrTypes: TioneTrainingTaskCBSSourceAttrTypes()},
-		"host_path_source":   types.ObjectType{AttrTypes: TioneTrainingTaskHostPathSourceAttrTypes()},
-		"public_data_source": types.ObjectType{AttrTypes: TioneTrainingTaskPublicDataSourceAttrTypes()},
-		"read_only":          types.BoolType,
+		"mapping_path":               types.StringType,
+		"data_source_usage":          types.StringType,
+		"data_source_type":           types.StringType,
+		"data_set_source":            types.ObjectType{AttrTypes: TioneTrainingTaskDataSetSourceAttrTypes()},
+		"cos_source":                 types.ObjectType{AttrTypes: TioneTrainingTaskCosPathInfoAttrTypes()},
+		"cfs_source":                 types.ObjectType{AttrTypes: TioneTrainingTaskCFSSourceAttrTypes()},
+		"hdfs_source":                types.ObjectType{AttrTypes: TioneTrainingTaskHDFSSourceAttrTypes()},
+		"goosefs_source":             types.ObjectType{AttrTypes: TioneTrainingTaskGooseFSSourceAttrTypes()},
+		"cfsturbo_source":            types.ObjectType{AttrTypes: TioneTrainingTaskCFSTurboSourceAttrTypes()},
+		"local_disk_source":          types.ObjectType{AttrTypes: TioneTrainingTaskLocalDiskSourceAttrTypes()},
+		"cbs_source":                 types.ObjectType{AttrTypes: TioneTrainingTaskCBSSourceAttrTypes()},
+		"host_path_source":           types.ObjectType{AttrTypes: TioneTrainingTaskHostPathSourceAttrTypes()},
+		"public_data_source":         types.ObjectType{AttrTypes: TioneTrainingTaskPublicDataSourceAttrTypes()},
+		"preload_file_source":        types.ObjectType{AttrTypes: TioneTrainingTaskPreloadFileSourceAttrTypes()},
+		"goosefsx_client_cluster_id": types.StringType,
+		"read_only":                  types.BoolType,
 	}
 }
 
@@ -569,12 +606,27 @@ func TioneTrainingTaskPodSSHInfoAttrTypes() map[string]attr.Type {
 // ssh_config object.
 func TioneTrainingTaskSSHConfigAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"enable":             types.BoolType,
-		"public_key":         types.StringType,
-		"port":               types.Int64Type,
-		"login_command":      types.StringType,
-		"is_address_changed": types.BoolType,
-		"pod_ssh_info":       types.ObjectType{AttrTypes: TioneTrainingTaskPodSSHInfoAttrTypes()},
+		"enable":                       types.BoolType,
+		"public_key":                   types.StringType,
+		"port":                         types.Int64Type,
+		"login_command":                types.StringType,
+		"is_address_changed":           types.BoolType,
+		"pod_ssh_info":                 types.ObjectType{AttrTypes: TioneTrainingTaskPodSSHInfoAttrTypes()},
+		"user_credential_id_list":      types.ListType{ElemType: types.StringType},
+		"disable_shared_public_access": types.BoolType,
+	}
+}
+
+// TioneTrainingTaskPortElementAttrTypes returns the attribute types of one
+// port_elements entry.
+func TioneTrainingTaskPortElementAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"name":                types.StringType,
+		"service_listen_port": types.Int64Type,
+		"public_visit_port":   types.Int64Type,
+		"bind_status":         types.StringType,
+		"protocol":            types.StringType,
+		"unbind_clb":          types.BoolType,
 	}
 }
 
@@ -582,10 +634,11 @@ func TioneTrainingTaskSSHConfigAttrTypes() map[string]attr.Type {
 // the expose_port_config object.
 func TioneTrainingTaskExposePortConfigAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"enable":   types.BoolType,
-		"vpc_id":   types.StringType,
-		"clb_id":   types.StringType,
-		"clb_host": types.StringType,
+		"enable":        types.BoolType,
+		"vpc_id":        types.StringType,
+		"clb_id":        types.StringType,
+		"clb_host":      types.StringType,
+		"port_elements": types.SetType{ElemType: types.ObjectType{AttrTypes: TioneTrainingTaskPortElementAttrTypes()}},
 	}
 }
 
@@ -615,6 +668,7 @@ func TioneTrainingTaskTrainToolConfigAttrTypes() map[string]attr.Type {
 		"enable_hang_monitor":        types.BoolType,
 		"hang_monitor_nodes":         types.ListType{ElemType: types.StringType},
 		"log_hang_timeout_in_minute": types.Int64Type,
+		"enable_profiling":           types.BoolType,
 	}
 }
 
@@ -831,6 +885,10 @@ func (r *TioneTrainingTaskResource) Schema(ctx context.Context, _ resource.Schem
 								Description: "User credential ID.",
 							},
 						},
+					},
+					"image_id": schema.StringAttribute{
+						Optional:    true,
+						Description: "Image ID.Note: This field may return null, indicating that no valid values can be obtained.",
 					},
 				},
 			},
@@ -1073,6 +1131,24 @@ func (r *TioneTrainingTaskResource) Schema(ctx context.Context, _ resource.Schem
 								},
 							},
 						},
+						"preload_file_source": schema.SingleNestedAttribute{
+							Optional:    true,
+							Description: "Preload file.",
+							Attributes: map[string]schema.Attribute{
+								"file_id": schema.StringAttribute{
+									Optional:    true,
+									Description: "File cache ID.",
+								},
+								"preload_file_type": schema.StringAttribute{
+									Optional:    true,
+									Description: "Preload file type.",
+								},
+							},
+						},
+						"goosefsx_client_cluster_id": schema.StringAttribute{
+							Optional:    true,
+							Description: "goosefsx client ID.",
+						},
 						"read_only": schema.BoolAttribute{
 							Optional:    true,
 							Description: "Whether the storage is read-only.",
@@ -1300,6 +1376,15 @@ func (r *TioneTrainingTaskResource) Schema(ctx context.Context, _ resource.Schem
 									},
 								},
 							},
+							"user_credential_id_list": schema.ListAttribute{
+								Optional:    true,
+								ElementType: types.StringType,
+								Description: "List of SSH credentials.",
+							},
+							"disable_shared_public_access": schema.BoolAttribute{
+								Optional:    true,
+								Description: "Whether to disable SSH shared public network access. It takes effect only when SSHConfig.Enable=true. false or unset means the shared public network entrance is used; true means only the task SSH is enabled without applying for a shared public network entrance. Default value: false.",
+							},
 						},
 					},
 					"expose_port_config": schema.SingleNestedAttribute{
@@ -1321,6 +1406,38 @@ func (r *TioneTrainingTaskResource) Schema(ctx context.Context, _ resource.Schem
 							"clb_host": schema.StringAttribute{
 								Optional:    true,
 								Description: "CLB domain.",
+							},
+							"port_elements": schema.SetNestedAttribute{
+								Optional:    true,
+								Description: "Single exposed port information.Note: This field may return null, indicating that no valid values can be obtained.",
+								NestedObject: schema.NestedAttributeObject{
+									Attributes: map[string]schema.Attribute{
+										"name": schema.StringAttribute{
+											Optional:    true,
+											Description: "Any string that meets the conditions.Note: This field may return null, indicating that no valid values can be obtained.",
+										},
+										"service_listen_port": schema.Int64Attribute{
+											Optional:    true,
+											Description: "Container service listening port.Note: This field may return null, indicating that no valid values can be obtained.",
+										},
+										"public_visit_port": schema.Int64Attribute{
+											Optional:    true,
+											Description: "CLB listening exposed port.Note: This field may return null, indicating that no valid values can be obtained.",
+										},
+										"bind_status": schema.StringAttribute{
+											Optional:    true,
+											Description: "Port binding status.",
+										},
+										"protocol": schema.StringAttribute{
+											Optional:    true,
+											Description: "Protocol.",
+										},
+										"unbind_clb": schema.BoolAttribute{
+											Optional:    true,
+											Description: "Whether to unbind the CLB.",
+										},
+									},
+								},
 							},
 						},
 					},
@@ -1368,6 +1485,10 @@ func (r *TioneTrainingTaskResource) Schema(ctx context.Context, _ resource.Schem
 					"log_hang_timeout_in_minute": schema.Int64Attribute{
 						Optional:    true,
 						Description: "Hang timeout. Value range: [1, 14400]. Unit: minutes.",
+					},
+					"enable_profiling": schema.BoolAttribute{
+						Optional:    true,
+						Description: "Whether to enable training profiling. Default value: false. It can only be specified when the task is created and cannot be modified while the task is running; task restarts reuse the value specified at creation.",
 					},
 				},
 			},
@@ -1747,25 +1868,13 @@ func refreshTioneTrainingTaskModel(ctx context.Context, m *TioneTrainingTaskReso
 	m.Name = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.Name, m.Name).ValueString())
 	m.ChargeType = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.ChargeType, m.ChargeType).ValueString())
 	m.ResourceConfigInfos = flattenTioneTrainingTaskResourceConfigInfos(ctx, detail.ResourceConfigInfos, m.ResourceConfigInfos, &localDiags)
-	m.FrameworkName = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.FrameworkName, m.FrameworkName).ValueString())
-	m.FrameworkVersion = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.FrameworkVersion, m.FrameworkVersion).ValueString())
-	m.FrameworkEnvironment = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.FrameworkEnvironment, m.FrameworkEnvironment).ValueString())
-	m.ResourceGroupId = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.ResourceGroupId, m.ResourceGroupId).ValueString())
 	m.Tags = flattenTioneTrainingTaskTags(ctx, detail.Tags, m.Tags, &localDiags)
 	m.ImageInfo = flattenTioneTrainingTaskImageInfo(ctx, detail.ImageInfo, m.ImageInfo, &localDiags)
 	m.CodePackagePath = flattenTioneTrainingTaskCosPathInfo(ctx, detail.CodePackagePath, m.CodePackagePath, &localDiags)
 	m.StartCmdInfo = flattenTioneTrainingTaskStartCmdInfo(ctx, detail.StartCmdInfo, m.StartCmdInfo, &localDiags)
-	m.TrainingMode = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.TrainingMode, m.TrainingMode).ValueString())
 	m.DataConfigs = flattenTioneTrainingTaskDataConfigs(ctx, detail.DataConfigs, m.DataConfigs, &localDiags)
-	m.VpcId = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.VpcId, m.VpcId).ValueString())
-	m.SubnetId = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.SubnetId, m.SubnetId).ValueString())
 	m.Output = flattenTioneTrainingTaskCosPathInfo(ctx, detail.Output, m.Output, &localDiags)
 	m.LogConfig = flattenTioneTrainingTaskLogConfig(ctx, detail.LogConfig, m.LogConfig, &localDiags)
-	m.TuningParameters = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.TuningParameters, m.TuningParameters).ValueString())
-	m.LogEnable = fwHelper.BoolValueOrPrev(detail.LogEnable, m.LogEnable)
-	m.Remark = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.Remark, m.Remark).ValueString())
-	m.DataSource = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.DataSource, m.DataSource).ValueString())
-	m.CallbackUrl = fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(detail.CallbackUrl, m.CallbackUrl).ValueString())
 	m.CodeRepos = flattenTioneTrainingTaskCodeRepos(ctx, detail.CodeRepos, m.CodeRepos, &localDiags)
 	m.ExposeNetworkConfig = flattenTioneTrainingTaskExposeNetworkConfig(ctx, detail.ExposeNetworkConfig, m.ExposeNetworkConfig, &localDiags)
 
@@ -1894,6 +2003,7 @@ func flattenTioneTrainingTaskImageInfo(ctx context.Context, cloud *tionev2021111
 		ImageName:           fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ImageName, prevModel.ImageName).ValueString()),
 		SupportDataPipeline: fwHelper.BoolValueOrPrev(cloud.SupportDataPipeline, prevModel.SupportDataPipeline),
 		ImageSecret:         imageSecret,
+		ImageId:             fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ImageId, prevModel.ImageId).ValueString()),
 	}, diags)
 }
 
@@ -2047,21 +2157,32 @@ func flattenTioneTrainingTaskDataConfigs(ctx context.Context, cloud []*tionev202
 			}, diags)
 		}
 
+		preloadFileSource := tioneTrainingTaskPrevObject(prevModel.PreloadFileSource, TioneTrainingTaskPreloadFileSourceAttrTypes())
+		if cfg.PreloadFileSource != nil {
+			prevSub := tioneTrainingTaskAsModel[TioneTrainingTaskPreloadFileSourceModel](ctx, prevModel.PreloadFileSource, diags)
+			preloadFileSource = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskPreloadFileSourceAttrTypes(), TioneTrainingTaskPreloadFileSourceModel{
+				FileId:          fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.PreloadFileSource.FileId, prevSub.FileId).ValueString()),
+				PreloadFileType: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.PreloadFileSource.PreloadFileType, prevSub.PreloadFileType).ValueString()),
+			}, diags)
+		}
+
 		values = append(values, tioneTrainingTaskObjectOrNull(ctx, elemType.AttrTypes, TioneTrainingTaskDataConfigModel{
-			MappingPath:      fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.MappingPath, prevModel.MappingPath).ValueString()),
-			DataSourceUsage:  fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.DataSourceUsage, prevModel.DataSourceUsage).ValueString()),
-			DataSourceType:   fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.DataSourceType, prevModel.DataSourceType).ValueString()),
-			DataSetSource:    dataSetSource,
-			CosSource:        cosSource,
-			CfsSource:        cfsSource,
-			HdfsSource:       hdfsSource,
-			GooseFsSource:    gooseFsSource,
-			CfsTurboSource:   cfsTurboSource,
-			LocalDiskSource:  localDiskSource,
-			CbsSource:        cbsSource,
-			HostPathSource:   hostPathSource,
-			PublicDataSource: publicDataSource,
-			ReadOnly:         fwHelper.BoolValueOrPrev(cfg.ReadOnly, prevModel.ReadOnly),
+			MappingPath:             fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.MappingPath, prevModel.MappingPath).ValueString()),
+			DataSourceUsage:         fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.DataSourceUsage, prevModel.DataSourceUsage).ValueString()),
+			DataSourceType:          fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.DataSourceType, prevModel.DataSourceType).ValueString()),
+			DataSetSource:           dataSetSource,
+			CosSource:               cosSource,
+			CfsSource:               cfsSource,
+			HdfsSource:              hdfsSource,
+			GooseFsSource:           gooseFsSource,
+			CfsTurboSource:          cfsTurboSource,
+			LocalDiskSource:         localDiskSource,
+			CbsSource:               cbsSource,
+			HostPathSource:          hostPathSource,
+			PublicDataSource:        publicDataSource,
+			PreloadFileSource:       preloadFileSource,
+			GooseFSxClientClusterId: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cfg.GooseFSxClientClusterId, prevModel.GooseFSxClientClusterId).ValueString()),
+			ReadOnly:                fwHelper.BoolValueOrPrev(cfg.ReadOnly, prevModel.ReadOnly),
 		}, diags))
 	}
 	if len(values) == 0 {
@@ -2154,24 +2275,61 @@ func flattenTioneTrainingTaskExposeNetworkConfig(ctx context.Context, cloud *tio
 				LoginCommand: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.SSHConfig.PodSSHInfo.LoginCommand, prevPod.LoginCommand).ValueString()),
 			}, diags)
 		}
+		prevCredentialIds := prevSSH.UserCredentialIdList
+		if prevCredentialIds.IsNull() || prevCredentialIds.IsUnknown() {
+			prevCredentialIds = types.ListNull(types.StringType)
+		}
 		sshConfig = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskSSHConfigAttrTypes(), TioneTrainingTaskSSHConfigModel{
-			Enable:           fwHelper.BoolValueOrPrev(cloud.SSHConfig.Enable, prevSSH.Enable),
-			PublicKey:        fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.SSHConfig.PublicKey, prevSSH.PublicKey).ValueString()),
-			Port:             fwHelper.Int64ValueOrPrev(cloud.SSHConfig.Port, prevSSH.Port),
-			LoginCommand:     fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.SSHConfig.LoginCommand, prevSSH.LoginCommand).ValueString()),
-			IsAddressChanged: fwHelper.BoolValueOrPrev(cloud.SSHConfig.IsAddressChanged, prevSSH.IsAddressChanged),
-			PodSSHInfo:       podSSHInfo,
+			Enable:                    fwHelper.BoolValueOrPrev(cloud.SSHConfig.Enable, prevSSH.Enable),
+			PublicKey:                 fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.SSHConfig.PublicKey, prevSSH.PublicKey).ValueString()),
+			Port:                      fwHelper.Int64ValueOrPrev(cloud.SSHConfig.Port, prevSSH.Port),
+			LoginCommand:              fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.SSHConfig.LoginCommand, prevSSH.LoginCommand).ValueString()),
+			IsAddressChanged:          fwHelper.BoolValueOrPrev(cloud.SSHConfig.IsAddressChanged, prevSSH.IsAddressChanged),
+			PodSSHInfo:                podSSHInfo,
+			UserCredentialIdList:      fwHelper.ListFromPointersOrPrev[string](ctx, types.StringType, cloud.SSHConfig.UserCredentialIdList, prevCredentialIds, diags),
+			DisableSharedPublicAccess: fwHelper.BoolValueOrPrev(cloud.SSHConfig.DisableSharedPublicAccess, prevSSH.DisableSharedPublicAccess),
 		}, diags)
 	}
 
 	exposePortConfig := tioneTrainingTaskPrevObject(prevModel.ExposePortConfig, TioneTrainingTaskExposePortConfigAttrTypes())
 	if cloud.ExposePortConfig != nil {
 		prevPort := tioneTrainingTaskAsModel[TioneTrainingTaskExposePortConfigModel](ctx, prevModel.ExposePortConfig, diags)
+		portElements := prevPort.PortElements
+		if cloud.ExposePortConfig.PortElements != nil {
+			elemType := types.ObjectType{AttrTypes: TioneTrainingTaskPortElementAttrTypes()}
+			prevElements := tioneTrainingTaskPrevSetModels[TioneTrainingTaskPortElementModel](ctx, prevPort.PortElements, diags)
+			values := make([]attr.Value, 0, len(cloud.ExposePortConfig.PortElements))
+			for i, elem := range cloud.ExposePortConfig.PortElements {
+				if elem == nil {
+					continue
+				}
+				var prevElem TioneTrainingTaskPortElementModel
+				if i < len(prevElements) {
+					prevElem = prevElements[i]
+				}
+				values = append(values, tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskPortElementAttrTypes(), TioneTrainingTaskPortElementModel{
+					Name:              fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(elem.Name, prevElem.Name).ValueString()),
+					ServiceListenPort: fwHelper.Int64ValueOrPrev(elem.ServiceListenPort, prevElem.ServiceListenPort),
+					PublicVisitPort:   fwHelper.Int64ValueOrPrev(elem.PublicVisitPort, prevElem.PublicVisitPort),
+					BindStatus:        fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(elem.BindStatus, prevElem.BindStatus).ValueString()),
+					Protocol:          fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(elem.Protocol, prevElem.Protocol).ValueString()),
+					UnbindClb:         fwHelper.BoolValueOrPrev(elem.UnbindClb, prevElem.UnbindClb),
+				}, diags))
+			}
+			if len(values) > 0 {
+				setValue, setDiags := types.SetValue(elemType, values)
+				diags.Append(setDiags...)
+				portElements = setValue
+			} else if prevPort.PortElements.IsNull() || prevPort.PortElements.IsUnknown() {
+				portElements = types.SetNull(elemType)
+			}
+		}
 		exposePortConfig = tioneTrainingTaskObjectOrNull(ctx, TioneTrainingTaskExposePortConfigAttrTypes(), TioneTrainingTaskExposePortConfigModel{
-			Enable:  fwHelper.BoolValueOrPrev(cloud.ExposePortConfig.Enable, prevPort.Enable),
-			VpcId:   fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ExposePortConfig.VpcId, prevPort.VpcId).ValueString()),
-			ClbId:   fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ExposePortConfig.ClbId, prevPort.ClbId).ValueString()),
-			ClbHost: fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ExposePortConfig.ClbHost, prevPort.ClbHost).ValueString()),
+			Enable:       fwHelper.BoolValueOrPrev(cloud.ExposePortConfig.Enable, prevPort.Enable),
+			VpcId:        fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ExposePortConfig.VpcId, prevPort.VpcId).ValueString()),
+			ClbId:        fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ExposePortConfig.ClbId, prevPort.ClbId).ValueString()),
+			ClbHost:      fwHelper.StringValueOrNull(fwHelper.StringValueOrPrev(cloud.ExposePortConfig.ClbHost, prevPort.ClbHost).ValueString()),
+			PortElements: portElements,
 		}, diags)
 	}
 
@@ -2279,6 +2437,7 @@ func expandTioneTrainingTaskImageInfo(ctx context.Context, value types.Object, d
 		ImageName:           fwHelper.StringPointerFromValue(model.ImageName),
 		SupportDataPipeline: fwHelper.BoolPointerFromValue(model.SupportDataPipeline),
 		ImageSecret:         expandTioneTrainingTaskImageSecret(ctx, model.ImageSecret, diags),
+		ImageId:             fwHelper.StringPointerFromValue(model.ImageId),
 	}
 }
 
@@ -2361,20 +2520,22 @@ func expandTioneTrainingTaskDataConfigs(ctx context.Context, value types.Set, di
 	result := make([]*tionev20211111.DataConfig, 0, len(entries))
 	for _, entry := range entries {
 		result = append(result, &tionev20211111.DataConfig{
-			MappingPath:      fwHelper.StringPointerFromValue(entry.MappingPath),
-			DataSourceUsage:  fwHelper.StringPointerFromValue(entry.DataSourceUsage),
-			DataSourceType:   fwHelper.StringPointerFromValue(entry.DataSourceType),
-			DataSetSource:    expandTioneTrainingTaskDataSetSource(ctx, entry.DataSetSource, diags),
-			COSSource:        expandTioneTrainingTaskCosPathInfo(ctx, entry.CosSource, diags),
-			CFSSource:        expandTioneTrainingTaskCFSSource(ctx, entry.CfsSource, diags),
-			HDFSSource:       expandTioneTrainingTaskHDFSSource(ctx, entry.HdfsSource, diags),
-			GooseFSSource:    expandTioneTrainingTaskGooseFSSource(ctx, entry.GooseFsSource, diags),
-			CFSTurboSource:   expandTioneTrainingTaskCFSTurboSource(ctx, entry.CfsTurboSource, diags),
-			LocalDiskSource:  expandTioneTrainingTaskLocalDiskSource(ctx, entry.LocalDiskSource, diags),
-			CBSSource:        expandTioneTrainingTaskCBSSource(ctx, entry.CbsSource, diags),
-			HostPathSource:   expandTioneTrainingTaskHostPathSource(ctx, entry.HostPathSource, diags),
-			PublicDataSource: expandTioneTrainingTaskPublicDataSource(ctx, entry.PublicDataSource, diags),
-			ReadOnly:         fwHelper.BoolPointerFromValue(entry.ReadOnly),
+			MappingPath:             fwHelper.StringPointerFromValue(entry.MappingPath),
+			DataSourceUsage:         fwHelper.StringPointerFromValue(entry.DataSourceUsage),
+			DataSourceType:          fwHelper.StringPointerFromValue(entry.DataSourceType),
+			DataSetSource:           expandTioneTrainingTaskDataSetSource(ctx, entry.DataSetSource, diags),
+			COSSource:               expandTioneTrainingTaskCosPathInfo(ctx, entry.CosSource, diags),
+			CFSSource:               expandTioneTrainingTaskCFSSource(ctx, entry.CfsSource, diags),
+			HDFSSource:              expandTioneTrainingTaskHDFSSource(ctx, entry.HdfsSource, diags),
+			GooseFSSource:           expandTioneTrainingTaskGooseFSSource(ctx, entry.GooseFsSource, diags),
+			CFSTurboSource:          expandTioneTrainingTaskCFSTurboSource(ctx, entry.CfsTurboSource, diags),
+			LocalDiskSource:         expandTioneTrainingTaskLocalDiskSource(ctx, entry.LocalDiskSource, diags),
+			CBSSource:               expandTioneTrainingTaskCBSSource(ctx, entry.CbsSource, diags),
+			HostPathSource:          expandTioneTrainingTaskHostPathSource(ctx, entry.HostPathSource, diags),
+			PublicDataSource:        expandTioneTrainingTaskPublicDataSource(ctx, entry.PublicDataSource, diags),
+			PreloadFileSource:       expandTioneTrainingTaskPreloadFileSource(ctx, entry.PreloadFileSource, diags),
+			GooseFSxClientClusterId: fwHelper.StringPointerFromValue(entry.GooseFSxClientClusterId),
+			ReadOnly:                fwHelper.BoolPointerFromValue(entry.ReadOnly),
 		})
 		if diags.HasError() {
 			return nil
@@ -2559,6 +2720,25 @@ func expandTioneTrainingTaskPublicDataSource(ctx context.Context, value types.Ob
 	}
 }
 
+// expandTioneTrainingTaskPreloadFileSource converts the planned
+// preload_file_source object into the SDK request value.
+func expandTioneTrainingTaskPreloadFileSource(ctx context.Context, value types.Object, diags *diag.Diagnostics) *tionev20211111.PreloadFileSource {
+	if value.IsNull() || value.IsUnknown() {
+		return nil
+	}
+
+	var model TioneTrainingTaskPreloadFileSourceModel
+	diags.Append(value.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return nil
+	}
+
+	return &tionev20211111.PreloadFileSource{
+		FileId:          fwHelper.StringPointerFromValue(model.FileId),
+		PreloadFileType: fwHelper.StringPointerFromValue(model.PreloadFileType),
+	}
+}
+
 // expandTioneTrainingTaskLogConfig converts the planned log_config object
 // into the SDK request value.
 func expandTioneTrainingTaskLogConfig(ctx context.Context, value types.Object, diags *diag.Diagnostics) *tionev20211111.LogConfig {
@@ -2695,12 +2875,14 @@ func expandTioneTrainingTaskSSHConfig(ctx context.Context, value types.Object, d
 	}
 
 	return &tionev20211111.SSHConfig{
-		Enable:           fwHelper.BoolPointerFromValue(model.Enable),
-		PublicKey:        fwHelper.StringPointerFromValue(model.PublicKey),
-		Port:             fwHelper.Int64PointerFromValue(model.Port),
-		LoginCommand:     fwHelper.StringPointerFromValue(model.LoginCommand),
-		IsAddressChanged: fwHelper.BoolPointerFromValue(model.IsAddressChanged),
-		PodSSHInfo:       expandTioneTrainingTaskPodSSHInfo(ctx, model.PodSSHInfo, diags),
+		Enable:                    fwHelper.BoolPointerFromValue(model.Enable),
+		PublicKey:                 fwHelper.StringPointerFromValue(model.PublicKey),
+		Port:                      fwHelper.Int64PointerFromValue(model.Port),
+		LoginCommand:              fwHelper.StringPointerFromValue(model.LoginCommand),
+		IsAddressChanged:          fwHelper.BoolPointerFromValue(model.IsAddressChanged),
+		PodSSHInfo:                expandTioneTrainingTaskPodSSHInfo(ctx, model.PodSSHInfo, diags),
+		UserCredentialIdList:      fwHelper.PointersFromList[string](ctx, model.UserCredentialIdList, diags),
+		DisableSharedPublicAccess: fwHelper.BoolPointerFromValue(model.DisableSharedPublicAccess),
 	}
 }
 
@@ -2738,11 +2920,40 @@ func expandTioneTrainingTaskExposePortConfig(ctx context.Context, value types.Ob
 	}
 
 	return &tionev20211111.ExposePortConfig{
-		Enable:  fwHelper.BoolPointerFromValue(model.Enable),
-		VpcId:   fwHelper.StringPointerFromValue(model.VpcId),
-		ClbId:   fwHelper.StringPointerFromValue(model.ClbId),
-		ClbHost: fwHelper.StringPointerFromValue(model.ClbHost),
+		Enable:       fwHelper.BoolPointerFromValue(model.Enable),
+		VpcId:        fwHelper.StringPointerFromValue(model.VpcId),
+		ClbId:        fwHelper.StringPointerFromValue(model.ClbId),
+		ClbHost:      fwHelper.StringPointerFromValue(model.ClbHost),
+		PortElements: expandTioneTrainingTaskPortElements(ctx, model.PortElements, diags),
 	}
+}
+
+// expandTioneTrainingTaskPortElements converts the planned port_elements set
+// into the SDK request entries.
+func expandTioneTrainingTaskPortElements(ctx context.Context, value types.Set, diags *diag.Diagnostics) []*tionev20211111.PortElement {
+	if value.IsNull() || value.IsUnknown() {
+		return nil
+	}
+
+	var entries []TioneTrainingTaskPortElementModel
+	diags.Append(value.ElementsAs(ctx, &entries, false)...)
+	if diags.HasError() {
+		return nil
+	}
+
+	result := make([]*tionev20211111.PortElement, 0, len(entries))
+	for _, entry := range entries {
+		result = append(result, &tionev20211111.PortElement{
+			Name:              fwHelper.StringPointerFromValue(entry.Name),
+			ServiceListenPort: fwHelper.Int64PointerFromValue(entry.ServiceListenPort),
+			PublicVisitPort:   fwHelper.Int64PointerFromValue(entry.PublicVisitPort),
+			BindStatus:        fwHelper.StringPointerFromValue(entry.BindStatus),
+			Protocol:          fwHelper.StringPointerFromValue(entry.Protocol),
+			UnbindClb:         fwHelper.BoolPointerFromValue(entry.UnbindClb),
+		})
+	}
+
+	return result
 }
 
 // expandTioneTrainingTaskEnvs converts the planned envs set into the SDK
@@ -2787,6 +2998,7 @@ func expandTioneTrainingTaskTrainToolConfig(ctx context.Context, value types.Obj
 		EnableHangMonitor:      fwHelper.BoolPointerFromValue(model.EnableHangMonitor),
 		HangMonitorNodes:       fwHelper.PointersFromList[string](ctx, model.HangMonitorNodes, diags),
 		LogHangTimeoutInMinute: fwHelper.Uint64PointerFromValue(model.LogHangTimeoutInMinute),
+		EnableProfiling:        fwHelper.BoolPointerFromValue(model.EnableProfiling),
 	}
 }
 

@@ -121,10 +121,12 @@ The `data_configs` object supports the following:
 * `data_source_type` - (Optional, String) DATASET, COS, CFS, CFSTurbo, GooseFSx, HDFS, and WEDATA_HDFS Note: This field may return null, indicating that no valid values can be obtained.
 * `data_source_usage` - (Optional, String) Storage purpose. Valid values: BUILTIN_CODE, BUILTIN_DATA, BUILTIN_MODEL, USER_DATA, USER_CODE, USER_MODEL, OUTPUT, and OTHER. Note: This field may return null, indicating that no valid values can be obtained.
 * `goosefs_source` - (Optional, Object) GooseFS data. Note: This field may return null, indicating that no valid values can be obtained.
+* `goosefsx_client_cluster_id` - (Optional, String) goosefsx client ID.
 * `hdfs_source` - (Optional, Object) Data from HDFS. Note: This field may return null, indicating that no valid values can be obtained.
 * `host_path_source` - (Optional, Object) Host path information.
 * `local_disk_source` - (Optional, Object) Information from local disks. Note: This field may return null, indicating that no valid values can be obtained.
 * `mapping_path` - (Optional, String) Mapping path.
+* `preload_file_source` - (Optional, Object) Preload file.
 * `public_data_source` - (Optional, Object) Public cloud data source.
 * `read_only` - (Optional, Bool) Whether the storage is read-only.
 
@@ -179,6 +181,11 @@ The `local_disk_source` object of `data_configs` supports the following:
 * `instance_id` - (Required, String) Node ID. Note: This field may return null, indicating that no valid values can be obtained.
 * `local_path` - (Optional, String) Local path. Note: This field may return null, indicating that no valid values can be obtained.
 
+The `preload_file_source` object of `data_configs` supports the following:
+
+* `file_id` - (Optional, String) File cache ID.
+* `preload_file_type` - (Optional, String) Preload file type.
+
 The `public_data_source` object of `data_configs` supports the following:
 
 * `data_source_id` - (Optional, String) Data source ID.
@@ -204,16 +211,28 @@ The `expose_port_config` object of `expose_network_config` supports the followin
 * `clb_host` - (Optional, String) CLB domain.
 * `clb_id` - (Optional, String) CLB id.
 * `enable` - (Optional, Bool) Whether to enable exposing container service ports. Note: this field may return null, indicating that no valid values can be obtained.
+* `port_elements` - (Optional, Set) Single exposed port information.Note: This field may return null, indicating that no valid values can be obtained.
 * `vpc_id` - (Optional, String) VPC Id.
+
+The `port_elements` object of `expose_port_config` supports the following:
+
+* `bind_status` - (Optional, String) Port binding status.
+* `name` - (Optional, String) Any string that meets the conditions.Note: This field may return null, indicating that no valid values can be obtained.
+* `protocol` - (Optional, String) Protocol.
+* `public_visit_port` - (Optional, Int) CLB listening exposed port.Note: This field may return null, indicating that no valid values can be obtained.
+* `service_listen_port` - (Optional, Int) Container service listening port.Note: This field may return null, indicating that no valid values can be obtained.
+* `unbind_clb` - (Optional, Bool) Whether to unbind the CLB.
 
 The `ssh_config` object of `expose_network_config` supports the following:
 
+* `disable_shared_public_access` - (Optional, Bool) Whether to disable SSH shared public network access. It takes effect only when SSHConfig.Enable=true. false or unset means the shared public network entrance is used; true means only the task SSH is enabled without applying for a shared public network entrance. Default value: false.
 * `enable` - (Optional, Bool) Whether to enable SSH. Note: This field may return null, indicating that no valid values can be obtained.
 * `is_address_changed` - (Optional, Bool) Whether to change the login address. Note: This field may return null, indicating that no valid values can be obtained.
 * `login_command` - (Optional, String) Login command. Note: This field may return null, indicating that no valid values can be obtained.
 * `pod_ssh_info` - (Optional, Object) Pod access information. Note: This field may return null, indicating that no valid values can be obtained.
 * `port` - (Optional, Int) Port number. Note: This field may return null, indicating that no valid values can be obtained.
 * `public_key` - (Optional, String) Public key information. Note: This field may return null, indicating that no valid values can be obtained.
+* `user_credential_id_list` - (Optional, List) List of SSH credentials.
 
 The `pod_ssh_info` object of `ssh_config` supports the following:
 
@@ -226,6 +245,7 @@ The `image_info` object supports the following:
 * `image_type` - (Required, String) Image type. Valid values: TCR ( which indicates a Tencent Container Registry (TCR) image), CCR (which indicates a TCR Personal Edition image), PreSet (which indicates a platform preset image), and CUSTOM (which indicates a third-party custom image).
 * `image_url` - (Required, String) Image address.
 * `allow_save_all_content` - (Optional, Bool) Whether to allow exporting all content.Note: This field may return null, indicating that no valid values can be obtained.
+* `image_id` - (Optional, String) Image ID.Note: This field may return null, indicating that no valid values can be obtained.
 * `image_name` - (Optional, String) Image name.Note: This field may return null, indicating that no valid values can be obtained.
 * `image_secret` - (Optional, Object) Image repository username and password information, which is required only when ImageType is CUSTOM (third-party image).
 * `registry_id` - (Optional, String) Instance ID corresponding to the TCR image.Note: This field may return null, indicating that no valid values can be obtained.
@@ -300,6 +320,7 @@ The `tags` object supports the following:
 The `train_tool_config` object supports the following:
 
 * `enable_hang_monitor` - (Optional, Bool) Whether to enable Hang detection. Default value: false.
+* `enable_profiling` - (Optional, Bool) Whether to enable training profiling. Default value: false. It can only be specified when the task is created and cannot be modified while the task is running; task restarts reuse the value specified at creation.
 * `hang_monitor_nodes` - (Optional, List) Node list for Hang detection.
 * `log_hang_timeout_in_minute` - (Optional, Int) Hang timeout. Value range: [1, 14400]. Unit: minutes.
 
