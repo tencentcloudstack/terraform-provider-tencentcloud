@@ -2883,6 +2883,7 @@ Billing
 Data Source
 tencentcloud_billing_bill_detail
 tencentcloud_billing_budget_operation_log
+tencentcloud_billing_cost_explorer_summary
 
 Resource
 tencentcloud_billing_allocation_tag

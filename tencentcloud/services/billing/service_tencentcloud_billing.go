@@ -319,3 +319,87 @@ func (me *BillingService) DescribeBillingBillDetailByFilter(ctx context.Context,
 
 	return
 }
+
+// DescribeCostExplorerSummary queries the cost explorer summary through the
+// DescribeCostExplorerSummary API. The request carries PageNo/PageSize, so
+// the pagination loop is built in: the summary-level sections (Header,
+// TotalDetail, ConditionValue) are kept from the first page and Detail is
+// aggregated across every page. Total is an internal paging detail and is
+// cleared on the returned params.
+func (me *BillingService) DescribeCostExplorerSummary(ctx context.Context, request *billingv20180709.DescribeCostExplorerSummaryRequest) (ret *billingv20180709.DescribeCostExplorerSummaryResponseParams, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *billingv20180709.DescribeCostExplorerSummaryResponse
+		pageNo   = uint64(1)
+		pageSize = uint64(100)
+		details  = make([]*billingv20180709.AnalyseDetail, 0)
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	for {
+		request.PageNo = &pageNo
+		request.PageSize = &pageSize
+
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseBillingV20180709Client().DescribeCostExplorerSummary(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("Describe billing cost explorer summary failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if err != nil {
+			errRet = err
+			return
+		}
+
+		if ret == nil {
+			ret = &billingv20180709.DescribeCostExplorerSummaryResponseParams{
+				Header:         response.Response.Header,
+				TotalDetail:    response.Response.TotalDetail,
+				ConditionValue: response.Response.ConditionValue,
+				RequestId:      response.Response.RequestId,
+			}
+		}
+
+		pageDetail := response.Response.Detail
+		if len(pageDetail) < 1 {
+			break
+		}
+
+		details = append(details, pageDetail...)
+
+		if len(pageDetail) < int(pageSize) {
+			break
+		}
+
+		if response.Response.Total != nil && uint64(len(details)) >= *response.Response.Total {
+			break
+		}
+
+		pageNo++
+	}
+
+	if ret == nil {
+		errRet = fmt.Errorf("Describe billing cost explorer summary failed, Response is nil.")
+		return
+	}
+
+	ret.Detail = details
+
+	return
+}
