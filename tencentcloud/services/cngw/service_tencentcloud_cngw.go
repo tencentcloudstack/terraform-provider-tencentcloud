@@ -156,3 +156,139 @@ func (me *CngwService) DeleteCloudNativeAPIGatewayLLMModelService(ctx context.Co
 
 	return
 }
+
+// CreateCloudNativeAPIGatewayMCPServer creates an MCP server and returns its
+// server id. The API is synchronous. Request and response bodies are not
+// logged because the MCP server configuration may carry a Redis password.
+func (me *CngwService) CreateCloudNativeAPIGatewayMCPServer(ctx context.Context, request *cngwv20230418.CreateCloudNativeAPIGatewayMCPServerRequest) (serverId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cngwv20230418.CreateCloudNativeAPIGatewayMCPServerResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().CreateCloudNativeAPIGatewayMCPServer(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success\n", logId, request.GetAction())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create mcp server failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create mcp server failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Result == nil || response.Response.Result.ID == nil || *response.Response.Result.ID == "" {
+		err = fmt.Errorf("api %s returns empty mcp server id", request.GetAction())
+		return
+	}
+
+	serverId = *response.Response.Result.ID
+
+	return
+}
+
+// DescribeCloudNativeAPIGatewayMCPServer reads one MCP server by gateway id
+// and server id. A null Result means the MCP server does not exist.
+func (me *CngwService) DescribeCloudNativeAPIGatewayMCPServer(ctx context.Context, request *cngwv20230418.DescribeCloudNativeAPIGatewayMCPServerRequest) (item *cngwv20230418.AIGWMCPServer, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cngwv20230418.DescribeCloudNativeAPIGatewayMCPServerResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().DescribeCloudNativeAPIGatewayMCPServer(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success\n", logId, request.GetAction())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe mcp server failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s describe mcp server failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Result == nil {
+		return nil, nil
+	}
+
+	item = response.Response.Result
+
+	return
+}
+
+// ModifyCloudNativeAPIGatewayMCPServer modifies an MCP server. Request and
+// response bodies are not logged because the configuration may carry a Redis
+// password.
+func (me *CngwService) ModifyCloudNativeAPIGatewayMCPServer(ctx context.Context, request *cngwv20230418.ModifyCloudNativeAPIGatewayMCPServerRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().ModifyCloudNativeAPIGatewayMCPServer(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success\n", logId, request.GetAction())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify mcp server failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify mcp server failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DeleteCloudNativeAPIGatewayMCPServer deletes an MCP server.
+func (me *CngwService) DeleteCloudNativeAPIGatewayMCPServer(ctx context.Context, request *cngwv20230418.DeleteCloudNativeAPIGatewayMCPServerRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().DeleteCloudNativeAPIGatewayMCPServer(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success\n", logId, request.GetAction())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete mcp server failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete mcp server failed, reason:%+v", logId, err)
+	}
+
+	return
+}
