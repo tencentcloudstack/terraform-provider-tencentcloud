@@ -50,9 +50,12 @@ resource "tencentcloud_cngw_cloud_native_api_gateway" "example" {
     slave_zone_id              = "ap-guangzhou-2"
   }
   prom_id           = "prom-12345678"
-  enable_http_port  = false
+  enable_http_port  = true
   delete_protect    = false
   internet_pay_mode = "BANDWIDTH"
+  timeouts {
+    create = "30m"
+  }
 }
 ```
 
@@ -77,6 +80,7 @@ The following arguments are supported:
 * `internet_pay_mode` - (Optional, String) Public network billing mode. Valid values: `BANDWIDTH` and `TRAFFIC`, which mean billing by bandwidth and by traffic.
 * `prom_id` - (Optional, String) Associated prometheus ID.
 * `tags` - (Optional, Set) Tag list.
+* `timeouts` - (Optional, Object) The timeouts block allows you to specify the timeout for the create operation.
 * `trade_type` - (Optional, Int) Billing type. Reference values: 0: pay-as-you-go (default value); 1: prepaid (creating prepaid instances is not supported by the API yet).
 
 The `internet_config` object supports the following:

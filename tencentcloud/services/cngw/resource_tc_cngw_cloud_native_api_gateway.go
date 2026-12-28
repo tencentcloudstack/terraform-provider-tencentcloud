@@ -3,6 +3,7 @@ package cngw
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -16,6 +17,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+
+	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 
 	cngwv20230418 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cngw/v20230418"
 
@@ -76,32 +79,33 @@ type CngwCloudNativeAPIGatewayInternetConfigModel struct {
 // CngwCloudNativeAPIGatewayResourceModel maps the schema attributes; each
 // attribute appears exactly once.
 type CngwCloudNativeAPIGatewayResourceModel struct {
-	Id                      types.String `tfsdk:"id"`
-	Name                    types.String `tfsdk:"name"`
-	Type                    types.String `tfsdk:"type"`
-	GatewayVersion          types.String `tfsdk:"gateway_version"`
-	NodeConfig              types.Object `tfsdk:"node_config"`
-	VpcConfig               types.Object `tfsdk:"vpc_config"`
-	Description             types.String `tfsdk:"description"`
-	Tags                    types.Set    `tfsdk:"tags"`
-	EnableCls               types.Bool   `tfsdk:"enable_cls"`
-	FeatureVersion          types.String `tfsdk:"feature_version"`
-	InternetMaxBandwidthOut types.Int64  `tfsdk:"internet_max_bandwidth_out"`
-	EngineRegion            types.String `tfsdk:"engine_region"`
-	IngressClassName        types.String `tfsdk:"ingress_class_name"`
-	TradeType               types.Int64  `tfsdk:"trade_type"`
-	InternetConfig          types.Object `tfsdk:"internet_config"`
-	PromId                  types.String `tfsdk:"prom_id"`
-	EnableHttpPort          types.Bool   `tfsdk:"enable_http_port"`
-	DeleteProtect           types.Bool   `tfsdk:"delete_protect"`
-	InternetPayMode         types.String `tfsdk:"internet_pay_mode"`
+	Id                      types.String           `tfsdk:"id"`
+	Timeouts                resourcetimeouts.Value `tfsdk:"timeouts"`
+	Name                    types.String           `tfsdk:"name"`
+	Type                    types.String           `tfsdk:"type"`
+	GatewayVersion          types.String           `tfsdk:"gateway_version"`
+	NodeConfig              types.Object           `tfsdk:"node_config"`
+	VpcConfig               types.Object           `tfsdk:"vpc_config"`
+	Description             types.String           `tfsdk:"description"`
+	Tags                    types.Set              `tfsdk:"tags"`
+	EnableCls               types.Bool             `tfsdk:"enable_cls"`
+	FeatureVersion          types.String           `tfsdk:"feature_version"`
+	InternetMaxBandwidthOut types.Int64            `tfsdk:"internet_max_bandwidth_out"`
+	EngineRegion            types.String           `tfsdk:"engine_region"`
+	IngressClassName        types.String           `tfsdk:"ingress_class_name"`
+	TradeType               types.Int64            `tfsdk:"trade_type"`
+	InternetConfig          types.Object           `tfsdk:"internet_config"`
+	PromId                  types.String           `tfsdk:"prom_id"`
+	EnableHttpPort          types.Bool             `tfsdk:"enable_http_port"`
+	DeleteProtect           types.Bool             `tfsdk:"delete_protect"`
+	InternetPayMode         types.String           `tfsdk:"internet_pay_mode"`
 }
 
 func (r *CngwCloudNativeAPIGatewayResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = "tencentcloud_cngw_cloud_native_api_gateway"
 }
 
-func (r *CngwCloudNativeAPIGatewayResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (r *CngwCloudNativeAPIGatewayResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Provides a resource to manage a CNGW cloud native API gateway.",
 		Attributes: map[string]schema.Attribute{
@@ -265,7 +269,34 @@ func (r *CngwCloudNativeAPIGatewayResource) Schema(_ context.Context, _ resource
 				Description: "Public network billing mode. Valid values: `BANDWIDTH` and `TRAFFIC`, which mean billing by bandwidth and by traffic.",
 			},
 		},
+		Blocks: map[string]schema.Block{
+			"timeouts": cngwCloudNativeAPIGatewayTimeoutsBlock(ctx),
+		},
 	}
+}
+
+// defaultCngwCloudNativeAPIGatewayCreateTimeout is the built-in maximum
+// duration to wait for an asynchronous gateway creation when the user does not
+// override it through the `timeouts` block, e.g. `timeouts { create = "30m" }`.
+const defaultCngwCloudNativeAPIGatewayCreateTimeout = 30 * time.Minute
+
+// cngwCloudNativeAPIGatewayTimeoutsBlock builds the `timeouts` block from the
+// official terraform-plugin-framework-timeouts module. Only the create stage is
+// declared: CreateCloudNativeAPIGateway is asynchronous and polled through
+// DescribeCloudNativeAPIGateway, while the modify and delete APIs are
+// synchronous.
+func cngwCloudNativeAPIGatewayTimeoutsBlock(ctx context.Context) schema.Block {
+	block := resourcetimeouts.Block(ctx, resourcetimeouts.Opts{
+		Create:            true,
+		CreateDescription: "A string that can be parsed as a duration (https://pkg.go.dev/time#ParseDuration), e.g. `30m`. It limits how long to wait for the asynchronous creation task. Default is `30m`.",
+	})
+
+	if nested, ok := block.(schema.SingleNestedBlock); ok {
+		nested.Description = "The timeouts block allows you to specify the timeout for the create operation."
+		return nested
+	}
+
+	return block
 }
 
 // cngwCloudNativeAPIGatewayNodeConfigAttributes declares the schema of the
@@ -415,6 +446,12 @@ func (r *CngwCloudNativeAPIGatewayResource) Create(ctx context.Context, req reso
 		return
 	}
 
+	timeout, timeoutDiags := plan.Timeouts.Create(ctx, defaultCngwCloudNativeAPIGatewayCreateTimeout)
+	resp.Diagnostics.Append(timeoutDiags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	service := NewCngwService(r.Client())
 
 	gatewayId, err := service.CreateCloudNativeAPIGateway(ctx, createCloudNativeAPIGatewayRequest)
@@ -447,6 +484,15 @@ func (r *CngwCloudNativeAPIGatewayResource) Create(ctx context.Context, req reso
 	normalizeCngwCloudNativeAPIGatewayComputedUnknowns(&plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if err := service.WaitCloudNativeAPIGatewayCreated(ctx, gatewayId, timeout); err != nil {
+		resp.Diagnostics.AddError(
+			"Error waiting for CNGW cloud native API gateway creation",
+			fmt.Sprintf("gateway creation wait failed: %v", err),
+		)
+
 		return
 	}
 

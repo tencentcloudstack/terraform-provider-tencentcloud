@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	cngwv20230418 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cngw/v20230418"
@@ -286,6 +287,53 @@ func (me *CngwService) DeleteCloudNativeAPIGateway(ctx context.Context, request 
 
 	if err != nil {
 		log.Printf("[CRITAL]%s delete cloud native api gateway failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// WaitCloudNativeAPIGatewayCreated polls DescribeCloudNativeAPIGateway until
+// the gateway reaches the Running state. The create API is asynchronous and
+// returns no task id, so the gateway status itself is the completion signal.
+func (me *CngwService) WaitCloudNativeAPIGatewayCreated(ctx context.Context, gatewayId string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = cngwv20230418.NewDescribeCloudNativeAPIGatewayRequest()
+	)
+
+	request.GatewayId = &gatewayId
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseCngwV20230418Client().DescribeCloudNativeAPIGateway(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe cloud native api gateway failed, Response is nil."))
+		}
+
+		if response.Response.Result == nil {
+			return resource.NonRetryableError(fmt.Errorf("cloud native api gateway %s not found while waiting for creation", gatewayId))
+		}
+
+		status := ""
+		if response.Response.Result.Status != nil {
+			status = *response.Response.Result.Status
+		}
+
+		switch status {
+		case "Running":
+			return nil
+		case "Failed", "CreateFailed":
+			return resource.NonRetryableError(fmt.Errorf("cloud native api gateway %s creation failed with status %s", gatewayId, status))
+		default:
+			return resource.RetryableError(fmt.Errorf("cloud native api gateway %s status is %s, waiting for Running", gatewayId, status))
+		}
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, gateway[%s], reason[%s]\n", logId, request.GetAction(), gatewayId, err.Error())
 	}
 
 	return

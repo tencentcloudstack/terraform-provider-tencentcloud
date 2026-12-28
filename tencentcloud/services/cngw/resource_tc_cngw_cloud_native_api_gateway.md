@@ -39,9 +39,12 @@ resource "tencentcloud_cngw_cloud_native_api_gateway" "example" {
     slave_zone_id              = "ap-guangzhou-2"
   }
   prom_id           = "prom-12345678"
-  enable_http_port  = false
+  enable_http_port  = true
   delete_protect    = false
   internet_pay_mode = "BANDWIDTH"
+  timeouts {
+    create = "30m"
+  }
 }
 ```
 

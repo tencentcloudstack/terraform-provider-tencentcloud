@@ -12,6 +12,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
+	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+
 	cngwv20230418 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cngw/v20230418"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
@@ -64,6 +66,7 @@ func cngwGatewayTestTagAttrType() types.ObjectType {
 func cngwGatewayTestItem() *cngwv20230418.DescribeCloudNativeAPIGatewayResult {
 	return &cngwv20230418.DescribeCloudNativeAPIGatewayResult{
 		GatewayId:               cngwGatewayTestStr(cngwGatewayTestId),
+		Status:                  cngwGatewayTestStr("Running"),
 		Name:                    cngwGatewayTestStr(cngwGatewayTestName),
 		Type:                    cngwGatewayTestStr(cngwGatewayTestType),
 		GatewayVersion:          cngwGatewayTestStr(cngwGatewayTestVersion),
@@ -82,11 +85,19 @@ func cngwGatewayTestItem() *cngwv20230418.DescribeCloudNativeAPIGatewayResult {
 	}
 }
 
+// cngwGatewayTestTimeoutsAttrTypes mirrors the timeouts block attributes.
+func cngwGatewayTestTimeoutsAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"create": types.StringType,
+	}
+}
+
 // cngwGatewayTestModel builds the terraform model used for plan/state. Every
 // attribute is explicitly populated with a typed value.
 func cngwGatewayTestModel() svcngw.CngwCloudNativeAPIGatewayResourceModel {
 	return svcngw.CngwCloudNativeAPIGatewayResourceModel{
 		Id:             types.StringValue(cngwGatewayTestId),
+		Timeouts:       resourcetimeouts.Value{Object: types.ObjectValueMust(cngwGatewayTestTimeoutsAttrTypes(), map[string]attr.Value{"create": types.StringValue("5s")})},
 		Name:           types.StringValue(cngwGatewayTestName),
 		Type:           types.StringValue(cngwGatewayTestType),
 		GatewayVersion: types.StringValue(cngwGatewayTestVersion),
@@ -755,5 +766,45 @@ func TestCngwCloudNativeAPIGatewayDeleteSuccess(t *testing.T) {
 
 	if captured.GatewayId == nil || *captured.GatewayId != cngwGatewayTestId {
 		t.Errorf("delete request gateway_id = %v, want %q", captured.GatewayId, cngwGatewayTestId)
+	}
+}
+
+// TestCngwCloudNativeAPIGatewayCreateWaitTimeout verifies Create fails when the
+// gateway never reaches the Running state before the create timeout elapses.
+func TestCngwCloudNativeAPIGatewayCreateWaitTimeout(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCngwGatewayTestContext(t)
+	cngwClient := patchCngwGatewaySdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(cngwClient, "CreateCloudNativeAPIGateway", func(req *cngwv20230418.CreateCloudNativeAPIGatewayRequest) (*cngwv20230418.CreateCloudNativeAPIGatewayResponse, error) {
+		return &cngwv20230418.CreateCloudNativeAPIGatewayResponse{Response: &cngwv20230418.CreateCloudNativeAPIGatewayResponseParams{
+			Result: &cngwv20230418.CreateCloudNativeAPIGatewayResult{
+				GatewayId: cngwGatewayTestStr(cngwGatewayTestId),
+				Status:    cngwGatewayTestStr("Creating"),
+			},
+			RequestId: cngwGatewayTestStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(cngwClient, "DescribeCloudNativeAPIGateway", func(req *cngwv20230418.DescribeCloudNativeAPIGatewayRequest) (*cngwv20230418.DescribeCloudNativeAPIGatewayResponse, error) {
+		creating := cngwGatewayTestItem()
+		creating.Status = cngwGatewayTestStr("Creating")
+
+		return &cngwv20230418.DescribeCloudNativeAPIGatewayResponse{Response: &cngwv20230418.DescribeCloudNativeAPIGatewayResponseParams{
+			Result:    creating,
+			RequestId: cngwGatewayTestStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := cngwGatewayTestModel()
+	model.Id = types.StringNull()
+	model.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(cngwGatewayTestTimeoutsAttrTypes(), map[string]attr.Value{"create": types.StringValue("1s")})}
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, cngwGatewayTestModel())
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if !createResp.Diagnostics.HasError() {
+		t.Fatal("Create should fail when the gateway never reaches the Running state")
 	}
 }
