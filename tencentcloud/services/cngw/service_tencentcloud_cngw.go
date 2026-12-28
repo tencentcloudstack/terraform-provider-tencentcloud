@@ -156,3 +156,114 @@ func (me *CngwService) DeleteCloudNativeAPIGatewayLLMModelService(ctx context.Co
 
 	return
 }
+
+// AddCloudNativeAPIGatewayConsumerGroupAuth grants a consumer group access to
+// a gateway resource. The API is synchronous.
+func (me *CngwService) AddCloudNativeAPIGatewayConsumerGroupAuth(ctx context.Context, request *cngwv20230418.AddCloudNativeAPIGatewayConsumerGroupAuthRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().AddCloudNativeAPIGatewayConsumerGroupAuth(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("add consumer group auth failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s add consumer group auth failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// RemoveCloudNativeAPIGatewayConsumerGroupAuth revokes a consumer group's
+// access to a gateway resource. The API is synchronous.
+func (me *CngwService) RemoveCloudNativeAPIGatewayConsumerGroupAuth(ctx context.Context, request *cngwv20230418.RemoveCloudNativeAPIGatewayConsumerGroupAuthRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().RemoveCloudNativeAPIGatewayConsumerGroupAuth(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("remove consumer group auth failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s remove consumer group auth failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DescribeCloudNativeAPIGatewayConsumerGroupList returns every consumer group
+// of a gateway, paging through the API internally.
+func (me *CngwService) DescribeCloudNativeAPIGatewayConsumerGroupList(ctx context.Context, request *cngwv20230418.DescribeCloudNativeAPIGatewayConsumerGroupListRequest) (consumerGroups []*cngwv20230418.CNAPIGwConsumerGroup, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cngwv20230418.DescribeCloudNativeAPIGatewayConsumerGroupListResponse
+		offset   uint64 = 0
+		limit    uint64 = 100
+	)
+
+	defer func() {
+		if err != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), err.Error())
+		}
+	}()
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseCngwV20230418Client().DescribeCloudNativeAPIGatewayConsumerGroupList(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe consumer group list failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		if response.Response.Result == nil || len(response.Response.Result.ConsumerGroups) < 1 {
+			break
+		}
+
+		consumerGroups = append(consumerGroups, response.Response.Result.ConsumerGroups...)
+		if len(response.Response.Result.ConsumerGroups) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return consumerGroups, nil
+}
