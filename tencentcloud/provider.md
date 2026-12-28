@@ -3047,4 +3047,5 @@ tencentcloud_databuddy_analysis_space
 Cloud Native API Gateway(cngw)
 Resource
 tencentcloud_cngw_llm_model_service
+tencentcloud_cngw_aigw_resource_consumer_attachment
 
