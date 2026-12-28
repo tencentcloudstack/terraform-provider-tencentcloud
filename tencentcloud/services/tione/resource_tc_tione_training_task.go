@@ -3,6 +3,7 @@ package tione
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -1669,7 +1670,7 @@ func (r *TioneTrainingTaskResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
-	resp.Diagnostics.Append(refreshTioneTrainingTaskModel(ctx, &plan, trainingTaskDetail, &resp.Diagnostics)...)
+	resp.Diagnostics.Append(applyTioneTrainingTaskReadBack(ctx, &plan, trainingTaskDetail, &resp.Diagnostics)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -1762,7 +1763,7 @@ func (r *TioneTrainingTaskResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
-	resp.Diagnostics.Append(refreshTioneTrainingTaskModel(ctx, &plan, trainingTaskDetail, &resp.Diagnostics)...)
+	resp.Diagnostics.Append(applyTioneTrainingTaskReadBack(ctx, &plan, trainingTaskDetail, &resp.Diagnostics)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -1851,6 +1852,68 @@ func tioneTrainingTaskPrevSetModels[T any](ctx context.Context, set types.Set, d
 	diags.Append(set.ElementsAs(ctx, &models, false)...)
 
 	return models
+}
+
+// applyTioneTrainingTaskReadBack merges the post-write read-back into the
+// PLANNED model for Create and Update. Terraform core requires the final
+// state to equal the plan wherever the plan was KNOWN, so a known planned
+// value (user-set, including every nested object the user configured) stays
+// VERBATIM; only an UNKNOWN planned value (Computed, or an Optional+Computed
+// attribute omitted from the configuration) adopts the cloud value through
+// the regular refresh. The read-time refresh itself must never run on the
+// apply path: it adopts cloud values unconditionally (e.g. the pod SSH
+// address the cloud assigns to an ssh_config) and would fail the apply with
+// "inconsistent result after apply".
+func applyTioneTrainingTaskReadBack(ctx context.Context, m *TioneTrainingTaskResourceModel, detail *tionev20211111.TrainingTaskDetail, diags *diag.Diagnostics) diag.Diagnostics {
+	if detail == nil {
+		return nil
+	}
+
+	// `m` IS the plan: refresh a copy, then restore every known planned field.
+	refreshed := *m
+	refreshDiags := refreshTioneTrainingTaskModel(ctx, &refreshed, detail, diags)
+	if diags.HasError() {
+		return refreshDiags
+	}
+
+	planValue := reflect.ValueOf(m).Elem()
+	refreshedValue := reflect.ValueOf(&refreshed).Elem()
+	planType := planValue.Type()
+	for i := 0; i < planType.NumField(); i++ {
+		field := planType.Field(i)
+		if !field.IsExported() {
+			continue
+		}
+
+		planned := planValue.Field(i)
+		if isTioneTrainingTaskValueKnown(planned) {
+			refreshedValue.Field(i).Set(planned)
+		}
+	}
+
+	*m = refreshed
+
+	return refreshDiags
+}
+
+// isTioneTrainingTaskValueKnown reports whether a model field (a framework
+// types.* value) holds a known, non-null planned value.
+func isTioneTrainingTaskValueKnown(v reflect.Value) bool {
+	type nullUnknown interface {
+		IsNull() bool
+		IsUnknown() bool
+	}
+	if !v.CanInterface() {
+		return false
+	}
+
+	value, ok := v.Interface().(nullUnknown)
+	if !ok {
+		// resourcetimeouts.Value and non-framework fields are user-owned
+		return true
+	}
+
+	return !value.IsNull() && !value.IsUnknown()
 }
 
 // refreshTioneTrainingTaskModel copies the cloud-owned fields from the

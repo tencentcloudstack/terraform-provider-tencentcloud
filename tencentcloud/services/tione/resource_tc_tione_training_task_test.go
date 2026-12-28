@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 
@@ -47,6 +48,8 @@ const (
 
 // tioneTrainingTaskStr is the pointer helper for stub values.
 func tioneTrainingTaskStr(v string) *string { return &v }
+
+func tioneTrainingTaskBool(v bool) *bool { return &v }
 
 // tioneTrainingTaskTimeoutsAttrTypes mirrors the attribute types of the
 // timeouts block declared by the resource schema (create stage only).
@@ -812,4 +815,93 @@ func TestTioneTrainingTaskServiceWaitCreateResult(t *testing.T) {
 // service wait test.
 func tioneTrainingTaskShortTimeout() time.Duration {
 	return 5 * time.Second
+}
+
+// TestTioneTrainingTaskCreateKeepsPlannedExposeNetworkConfig reproduces the
+// "inconsistent result after apply" report: expose_network_config is a
+// create-only (RequiresReplace) Optional object, so a configured ssh_config
+// whose pod_ssh_info is omitted is planned as a KNOWN null. The cloud assigns
+// a real pod SSH address after the apply; the apply read-back must keep the
+// planned null verbatim (the read-time refresh may adopt it on the next plan).
+func TestTioneTrainingTaskCreateKeepsPlannedExposeNetworkConfig(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneTrainingTaskTestContext(t)
+	tioneClient := patchTioneTrainingTaskSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(tioneClient, "CreateTrainingTask", func(req *tionev20211111.CreateTrainingTaskRequest) (*tionev20211111.CreateTrainingTaskResponse, error) {
+		return &tionev20211111.CreateTrainingTaskResponse{Response: &tionev20211111.CreateTrainingTaskResponseParams{
+			Id:        tioneTrainingTaskStr(tioneTrainingTaskTestId),
+			RequestId: tioneTrainingTaskStr("fake-request-id"),
+		}}, nil
+	})
+	// the cloud reports the pod SSH address it assigned
+	patches.ApplyMethodFunc(tioneClient, "DescribeTrainingTask", func(req *tionev20211111.DescribeTrainingTaskRequest) (*tionev20211111.DescribeTrainingTaskResponse, error) {
+		return &tionev20211111.DescribeTrainingTaskResponse{Response: &tionev20211111.DescribeTrainingTaskResponseParams{
+			TrainingTaskDetail: &tionev20211111.TrainingTaskDetail{
+				Id:         req.Id,
+				Name:       tioneTrainingTaskStr(tioneTrainingTaskTestName),
+				Status:     tioneTrainingTaskStr("RUNNING"),
+				ChargeType: tioneTrainingTaskStr(tioneTrainingTaskTestChargeType),
+				ExposeNetworkConfig: &tionev20211111.ExposeNetworkConfig{
+					SSHConfig: &tionev20211111.SSHConfig{
+						Enable: tioneTrainingTaskBool(true),
+						PodSSHInfo: &tionev20211111.PodSSHInfo{
+							Host:         tioneTrainingTaskStr("172.16.32.23"),
+							Port:         func() *int64 { v := int64(12345); return &v }(),
+							LoginCommand: tioneTrainingTaskStr("ssh -p 12345 arunma@172.16.32.23"),
+						},
+					},
+				},
+			},
+			RequestId: tioneTrainingTaskStr("fake-request-id"),
+		}}, nil
+	})
+
+	// the plan configures expose_network_config.ssh_config but omits pod_ssh_info
+	model := tioneTrainingTaskTestModel()
+	model.Id = types.StringNull()
+	model.ExposeNetworkConfig = types.ObjectValueMust(svtione.TioneTrainingTaskExposeNetworkConfigAttrTypes(), map[string]attr.Value{
+		"ssh_config": types.ObjectValueMust(svtione.TioneTrainingTaskSSHConfigAttrTypes(), map[string]attr.Value{
+			"enable":                       types.BoolValue(true),
+			"public_key":                   types.StringNull(),
+			"port":                         types.Int64Null(),
+			"login_command":                types.StringNull(),
+			"is_address_changed":           types.BoolNull(),
+			"pod_ssh_info":                 types.ObjectNull(svtione.TioneTrainingTaskPodSSHInfoAttrTypes()),
+			"user_credential_id_list":      types.ListNull(types.StringType),
+			"disable_shared_public_access": types.BoolNull(),
+		}),
+		"expose_port_config": types.ObjectNull(svtione.TioneTrainingTaskExposePortConfigAttrTypes()),
+	})
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	var got svtione.TioneTrainingTaskResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	var expose svtione.TioneTrainingTaskExposeNetworkConfigModel
+	if diags := got.ExposeNetworkConfig.As(context.Background(), &expose, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("expose_network_config: %v", diags.Errors())
+	}
+	if !expose.SSHConfig.IsNull() {
+		var ssh svtione.TioneTrainingTaskSSHConfigModel
+		if diags := expose.SSHConfig.As(context.Background(), &ssh, basetypes.ObjectAsOptions{}); diags.HasError() {
+			t.Fatalf("ssh_config: %v", diags.Errors())
+		}
+		if !ssh.PodSSHInfo.IsNull() {
+			var pod svtione.TioneTrainingTaskPodSSHInfoModel
+			if diags := ssh.PodSSHInfo.As(context.Background(), &pod, basetypes.ObjectAsOptions{}); !diags.HasError() {
+				t.Errorf("pod_ssh_info = {host:%q port:%d login_command:%q}, want the planned null (known planned values stay verbatim)", pod.Host.ValueString(), pod.Port.ValueInt64(), pod.LoginCommand.ValueString())
+			}
+		}
+	}
 }
