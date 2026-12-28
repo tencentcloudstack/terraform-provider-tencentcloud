@@ -198,3 +198,42 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 
 	return
 }
+
+// CreateScanTask creates an immediate CSIP scan task via the CreateScanTask
+// API (synchronous write, no async task polling).
+func (me *CsipService) CreateScanTask(ctx context.Context, request *csip.CreateScanTaskRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *csip.CreateScanTaskResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().CreateScanTaskWithContext(ctx, request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response == nil || response.Response == nil {
+		errRet = fmt.Errorf("api %s failed, response is nil", request.GetAction())
+	}
+
+	return
+}
