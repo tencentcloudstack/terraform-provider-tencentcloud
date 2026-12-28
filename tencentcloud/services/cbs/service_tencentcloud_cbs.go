@@ -1002,3 +1002,36 @@ func (me *CbsService) DescribeDiskConfigQuota(ctx context.Context, cvmInfo map[s
 	}
 	return
 }
+
+// DescribeRemoteDisks queries the single-replica SSD disks (remote disks).
+func (me *CbsService) DescribeRemoteDisks(ctx context.Context, request *cbs.DescribeRemoteDisksRequest) (remoteDisks []*cbs.RemoteDiskDetail, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cbs.DescribeRemoteDisksResponse
+	)
+
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCbsV20170312Client().DescribeRemoteDisks(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe remote disks failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s describe remote disks failed, reason:%+v", logId, errRet)
+		return
+	}
+
+	remoteDisks = response.Response.RemoteDiskSet
+	return
+}
