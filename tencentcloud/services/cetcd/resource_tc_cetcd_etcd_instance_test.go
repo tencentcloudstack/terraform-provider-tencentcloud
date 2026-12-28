@@ -1,0 +1,878 @@
+package cetcd_test
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	"github.com/agiledragon/gomonkey/v2"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+
+	cetcdv20220325 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd/v20220325"
+
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
+	svcetcd "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cetcd"
+)
+
+const (
+	etcdInstanceTestId              = "etcd-12345"
+	etcdInstanceTestName            = "tf-example-etcd"
+	etcdInstanceTestRenamedName     = "tf-example-etcd-renamed"
+	etcdInstanceTestVpcId           = "vpc-12345"
+	etcdInstanceTestServiceSubnet   = "subnet-service-12345"
+	etcdInstanceTestSubnetA         = "subnet-a-12345"
+	etcdInstanceTestVersion         = "3.5.9"
+	etcdInstanceTestUpgradedVersion = "3.5.12"
+	etcdInstanceTestSize            = 3
+	etcdInstanceTestResizedSize     = 5
+	etcdInstanceTestDescription     = "created by terraform"
+	etcdInstanceTestStatus          = "Running"
+	etcdInstanceTestEndpoint        = "https://etcd-12345.example.com:2379"
+	etcdInstanceTestZone            = "ap-guangzhou-1"
+)
+
+func etcdInstanceStr(v string) *string { return &v }
+func etcdInstanceBool(v bool) *bool    { return &v }
+
+// etcdInstanceTestItem builds the DescribeEtcdInstances response item.
+func etcdInstanceTestItem() *cetcdv20220325.Etcd {
+	return &cetcdv20220325.Etcd{
+		InstanceId:         etcdInstanceStr(etcdInstanceTestId),
+		Name:               etcdInstanceStr(etcdInstanceTestName),
+		Description:        etcdInstanceStr(etcdInstanceTestDescription),
+		VpcId:              etcdInstanceStr(etcdInstanceTestVpcId),
+		Version:            etcdInstanceStr(etcdInstanceTestVersion),
+		Status:             etcdInstanceStr(etcdInstanceTestStatus),
+		Endpoint:           etcdInstanceStr(etcdInstanceTestEndpoint),
+		DeletionProtection: etcdInstanceBool(true),
+		Members: []*cetcdv20220325.EtcdMember{
+			{
+				Name:    etcdInstanceStr("node-0"),
+				Version: etcdInstanceStr(etcdInstanceTestVersion),
+				Zone:    etcdInstanceStr(etcdInstanceTestZone),
+				Status:  etcdInstanceStr("Running"),
+			},
+		},
+	}
+}
+
+// etcdInstanceTestModel builds the terraform model used for plan/state. Every
+// unset attribute carries an explicit typed null value.
+func etcdInstanceTestModel() svcetcd.EtcdInstanceResourceModel {
+	return svcetcd.EtcdInstanceResourceModel{
+		Id:                 types.StringValue(etcdInstanceTestId),
+		Name:               types.StringValue(etcdInstanceTestName),
+		VpcId:              types.StringValue(etcdInstanceTestVpcId),
+		ServiceSubnetId:    types.StringValue(etcdInstanceTestServiceSubnet),
+		SubnetIds:          types.ListValueMust(types.StringType, []attr.Value{types.StringValue(etcdInstanceTestSubnetA)}),
+		EtcdVersion:        types.StringValue(etcdInstanceTestVersion),
+		Size:               types.Int64Value(etcdInstanceTestSize),
+		Description:        types.StringValue(etcdInstanceTestDescription),
+		Cpu:                types.Int64Null(),
+		Mem:                types.Int64Null(),
+		StorageType:        types.StringNull(),
+		AdvancedSettings:   types.ObjectNull(svcetcd.EtcdInstanceAdvancedSettingsAttrTypes()),
+		SecurityGroupIds:   types.ListNull(types.StringType),
+		Tags:               types.ListNull(types.ObjectType{AttrTypes: svcetcd.EtcdInstanceTagAttrTypes()}),
+		ChargeType:         types.StringNull(),
+		ChargePrepaid:      types.ObjectNull(svcetcd.EtcdInstanceChargePrepaidAttrTypes()),
+		DiskSize:           types.Int64Null(),
+		DeletionProtection: types.BoolValue(true),
+		Password:           types.StringNull(),
+		EnableAuth:         types.BoolNull(),
+		EnableDeleteCos:    types.BoolNull(),
+		Status:             types.StringNull(),
+		Version:            types.StringNull(),
+		Endpoint:           types.StringNull(),
+		Members:            types.ListNull(types.ObjectType{AttrTypes: svcetcd.EtcdInstanceMemberAttrTypes()}),
+		Timeouts: resourcetimeouts.Value{Object: types.ObjectValueMust(
+			etcdInstanceTimeoutsAttrTypes(),
+			map[string]attr.Value{
+				"create": types.StringValue("5s"),
+				"update": types.StringValue("5s"),
+				"delete": types.StringValue("5s"),
+			},
+		)},
+	}
+}
+
+// etcdInstanceTestUnknownComputed marks the attributes the framework plans
+// as unknown on a create / update.
+func etcdInstanceTestUnknownComputed(m svcetcd.EtcdInstanceResourceModel) svcetcd.EtcdInstanceResourceModel {
+	m.Description = types.StringUnknown()
+	m.DeletionProtection = types.BoolUnknown()
+	m.Status = types.StringUnknown()
+	m.Version = types.StringUnknown()
+	m.Endpoint = types.StringUnknown()
+	m.Members = types.ListUnknown(types.ObjectType{AttrTypes: svcetcd.EtcdInstanceMemberAttrTypes()})
+
+	return m
+}
+
+// etcdInstanceTimeoutsAttrTypes mirrors the attribute types of the timeouts
+// block declared by the resource schema.
+func etcdInstanceTimeoutsAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"create": types.StringType,
+		"update": types.StringType,
+		"delete": types.StringType,
+	}
+}
+
+// etcdInstanceDoneTasks is the DescribeEtcdTasks answer reporting every task
+// of the instance as done.
+func etcdInstanceDoneTasks() *cetcdv20220325.DescribeEtcdTasksResponse {
+	return &cetcdv20220325.DescribeEtcdTasksResponse{Response: &cetcdv20220325.DescribeEtcdTasksResponseParams{
+		Tasks: []*cetcdv20220325.EtcdTaskInfo{
+			{TaskID: etcdInstanceStr("task-12345"), ResourceID: etcdInstanceStr(etcdInstanceTestId), LifeState: etcdInstanceStr("done")},
+		},
+		RequestId: etcdInstanceStr("fake-request-id"),
+	}}
+}
+
+// etcdInstanceRunningTasks is the DescribeEtcdTasks answer reporting a task
+// of the instance still in process.
+func etcdInstanceRunningTasks() *cetcdv20220325.DescribeEtcdTasksResponse {
+	return &cetcdv20220325.DescribeEtcdTasksResponse{Response: &cetcdv20220325.DescribeEtcdTasksResponseParams{
+		Tasks: []*cetcdv20220325.EtcdTaskInfo{
+			{TaskID: etcdInstanceStr("task-12345"), ResourceID: etcdInstanceStr(etcdInstanceTestId), LifeState: etcdInstanceStr("process")},
+		},
+		RequestId: etcdInstanceStr("fake-request-id"),
+	}}
+}
+
+// etcdInstanceEmptyTasks is the DescribeEtcdTasks answer reporting no task
+// for the instance.
+func etcdInstanceEmptyTasks() *cetcdv20220325.DescribeEtcdTasksResponse {
+	return &cetcdv20220325.DescribeEtcdTasksResponse{Response: &cetcdv20220325.DescribeEtcdTasksResponseParams{
+		RequestId: etcdInstanceStr("fake-request-id"),
+	}}
+}
+
+// etcdInstanceDescribeResponse wraps the item in a DescribeEtcdInstances answer.
+func etcdInstanceDescribeResponse(item *cetcdv20220325.Etcd) *cetcdv20220325.DescribeEtcdInstancesResponse {
+	return &cetcdv20220325.DescribeEtcdInstancesResponse{Response: &cetcdv20220325.DescribeEtcdInstancesResponseParams{
+		Etcds:     []*cetcdv20220325.Etcd{item},
+		RequestId: etcdInstanceStr("fake-request-id"),
+	}}
+}
+
+// etcdInstanceEmptyDescribeResponse is a DescribeEtcdInstances answer without
+// the instance (not found).
+func etcdInstanceEmptyDescribeResponse() *cetcdv20220325.DescribeEtcdInstancesResponse {
+	return &cetcdv20220325.DescribeEtcdInstancesResponse{Response: &cetcdv20220325.DescribeEtcdInstancesResponseParams{
+		RequestId: etcdInstanceStr("fake-request-id"),
+	}}
+}
+
+// patchEtcdInstanceSdkClient stubs the versioned client accessor and returns
+// the mock SDK client whose methods the test patches next.
+func patchEtcdInstanceSdkClient(patches *gomonkey.Patches, client *connectivity.TencentCloudClient) *cetcdv20220325.Client {
+	cetcdClient := &cetcdv20220325.Client{}
+	patches.ApplyMethodReturn(client, "UseCetcdV20220325Client", cetcdClient)
+
+	return cetcdClient
+}
+
+// etcdInstanceTestContext wires the resource to a configured client.
+type etcdInstanceTestContext struct {
+	resource resource.Resource
+	schema   schema.Schema
+	client   *connectivity.TencentCloudClient
+}
+
+func newEtcdInstanceTestContext(t *testing.T) *etcdInstanceTestContext {
+	t.Helper()
+
+	connectivityClient := &connectivity.TencentCloudClient{}
+
+	res := svcetcd.NewEtcdInstanceResource()
+	configured, ok := res.(resource.ResourceWithConfigure)
+	if !ok {
+		t.Fatalf("resource does not implement resource.ResourceWithConfigure")
+	}
+
+	var configureResp resource.ConfigureResponse
+	configured.Configure(
+		context.Background(),
+		resource.ConfigureRequest{ProviderData: &sharedmeta.ProviderMeta{Client: connectivityClient}},
+		&configureResp,
+	)
+	if configureResp.Diagnostics.HasError() {
+		t.Fatalf("failed to configure resource: %v", configureResp.Diagnostics.Errors())
+	}
+
+	var schemaResp resource.SchemaResponse
+	res.Schema(context.Background(), resource.SchemaRequest{}, &schemaResp)
+	if schemaResp.Diagnostics.HasError() {
+		t.Fatalf("failed to build schema: %v", schemaResp.Diagnostics.Errors())
+	}
+
+	return &etcdInstanceTestContext{resource: res, schema: schemaResp.Schema, client: connectivityClient}
+}
+
+func (c *etcdInstanceTestContext) plan(t *testing.T, m svcetcd.EtcdInstanceResourceModel) tfsdk.Plan {
+	t.Helper()
+
+	plan := tfsdk.Plan{Schema: c.schema}
+	if diags := plan.Set(context.Background(), m); diags.HasError() {
+		t.Fatalf("failed to build plan: %v", diags.Errors())
+	}
+
+	return plan
+}
+
+func (c *etcdInstanceTestContext) state(t *testing.T, m svcetcd.EtcdInstanceResourceModel) tfsdk.State {
+	t.Helper()
+
+	state := tfsdk.State{Schema: c.schema}
+	if diags := state.Set(context.Background(), m); diags.HasError() {
+		t.Fatalf("failed to build state: %v", diags.Errors())
+	}
+
+	return state
+}
+
+// assertEtcdInstanceModel asserts the identity and the read-back fields.
+func assertEtcdInstanceModel(t *testing.T, m svcetcd.EtcdInstanceResourceModel) {
+	t.Helper()
+
+	if m.Id.ValueString() != etcdInstanceTestId {
+		t.Errorf("id = %q, want %q", m.Id.ValueString(), etcdInstanceTestId)
+	}
+	if m.Name.ValueString() != etcdInstanceTestName {
+		t.Errorf("name = %q, want %q", m.Name.ValueString(), etcdInstanceTestName)
+	}
+	if m.Description.ValueString() != etcdInstanceTestDescription {
+		t.Errorf("description = %q, want %q", m.Description.ValueString(), etcdInstanceTestDescription)
+	}
+	if m.Status.ValueString() != etcdInstanceTestStatus {
+		t.Errorf("status = %q, want %q", m.Status.ValueString(), etcdInstanceTestStatus)
+	}
+	if m.Version.ValueString() != etcdInstanceTestVersion {
+		t.Errorf("version = %q, want %q", m.Version.ValueString(), etcdInstanceTestVersion)
+	}
+	if m.Endpoint.ValueString() != etcdInstanceTestEndpoint {
+		t.Errorf("endpoint = %q, want %q", m.Endpoint.ValueString(), etcdInstanceTestEndpoint)
+	}
+	if !m.DeletionProtection.ValueBool() {
+		t.Error("deletion_protection should be true after read-back")
+	}
+	if len(m.Members.Elements()) != 1 {
+		t.Errorf("members = %d element(s), want 1", len(m.Members.Elements()))
+	}
+}
+
+// TestEtcdInstanceCreateSuccess verifies that Create sends the request fields,
+// waits on the task, tracks the returned instance id and refreshes the state.
+func TestEtcdInstanceCreateSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+
+	var captured *cetcdv20220325.CreateEtcdInstanceRequest
+	patches.ApplyMethodFunc(cetcdClient, "CreateEtcdInstance", func(req *cetcdv20220325.CreateEtcdInstanceRequest) (*cetcdv20220325.CreateEtcdInstanceResponse, error) {
+		captured = req
+
+		return &cetcdv20220325.CreateEtcdInstanceResponse{Response: &cetcdv20220325.CreateEtcdInstanceResponseParams{
+			InstanceId: etcdInstanceStr(etcdInstanceTestId),
+			RequestId:  etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
+	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil
+	})
+
+	model := etcdInstanceTestUnknownComputed(etcdInstanceTestModel())
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("CreateEtcdInstance request is nil")
+	}
+	if captured.Name == nil || *captured.Name != etcdInstanceTestName {
+		t.Errorf("create request name = %v, want %q", captured.Name, etcdInstanceTestName)
+	}
+	if captured.VpcId == nil || *captured.VpcId != etcdInstanceTestVpcId {
+		t.Errorf("create request vpc_id = %v, want %q", captured.VpcId, etcdInstanceTestVpcId)
+	}
+	if captured.ServiceSubnetId == nil || *captured.ServiceSubnetId != etcdInstanceTestServiceSubnet {
+		t.Errorf("create request service_subnet_id = %v, want %q", captured.ServiceSubnetId, etcdInstanceTestServiceSubnet)
+	}
+	if len(captured.SubnetIds) != 1 || captured.SubnetIds[0] == nil || *captured.SubnetIds[0] != etcdInstanceTestSubnetA {
+		t.Errorf("create request subnet_ids = %v, want [%q]", captured.SubnetIds, etcdInstanceTestSubnetA)
+	}
+	if captured.EtcdVersion == nil || *captured.EtcdVersion != etcdInstanceTestVersion {
+		t.Errorf("create request etcd_version = %v, want %q", captured.EtcdVersion, etcdInstanceTestVersion)
+	}
+	if captured.Size == nil || *captured.Size != etcdInstanceTestSize {
+		t.Errorf("create request size = %v, want %d", captured.Size, etcdInstanceTestSize)
+	}
+
+	var got svcetcd.EtcdInstanceResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	assertEtcdInstanceModel(t, got)
+}
+
+// stubEtcdInstanceTasks stubs the DescribeEtcdTasks API with a fixed answer.
+func stubEtcdInstanceTasks(patches *gomonkey.Patches, cetcdClient *cetcdv20220325.Client, answer *cetcdv20220325.DescribeEtcdTasksResponse) {
+	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdTasks", func(req *cetcdv20220325.DescribeEtcdTasksRequest) (*cetcdv20220325.DescribeEtcdTasksResponse, error) {
+		return answer, nil
+	})
+}
+
+// TestEtcdInstanceCreateEmptyId verifies that Create fails loudly when the API
+// returns no instance id.
+func TestEtcdInstanceCreateEmptyId(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(cetcdClient, "CreateEtcdInstance", func(req *cetcdv20220325.CreateEtcdInstanceRequest) (*cetcdv20220325.CreateEtcdInstanceResponse, error) {
+		return &cetcdv20220325.CreateEtcdInstanceResponse{Response: &cetcdv20220325.CreateEtcdInstanceResponseParams{
+			RequestId: etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, etcdInstanceTestModel())
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, etcdInstanceTestModel())}, &createResp)
+	if !createResp.Diagnostics.HasError() {
+		t.Fatal("Create should fail when the API returns an empty instance id")
+	}
+}
+
+// TestEtcdInstanceCreateWaitTimeout verifies that a task never reaching its
+// terminal state ends the apply with an error once the short user timeout
+// elapses.
+func TestEtcdInstanceCreateWaitTimeout(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(cetcdClient, "CreateEtcdInstance", func(req *cetcdv20220325.CreateEtcdInstanceRequest) (*cetcdv20220325.CreateEtcdInstanceResponse, error) {
+		return &cetcdv20220325.CreateEtcdInstanceResponse{Response: &cetcdv20220325.CreateEtcdInstanceResponseParams{
+			InstanceId: etcdInstanceStr(etcdInstanceTestId),
+			RequestId:  etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceRunningTasks())
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, etcdInstanceTestModel())
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, etcdInstanceTestModel())}, &createResp)
+	if !createResp.Diagnostics.HasError() {
+		t.Fatal("Create should fail when the task never reaches its terminal state")
+	}
+}
+
+// TestEtcdInstanceCreateApiError verifies API failures surface as errors.
+func TestEtcdInstanceCreateApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(cetcdClient, "CreateEtcdInstance", func(req *cetcdv20220325.CreateEtcdInstanceRequest) (*cetcdv20220325.CreateEtcdInstanceResponse, error) {
+		return nil, fmt.Errorf("create failed")
+	})
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, etcdInstanceTestModel())
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, etcdInstanceTestModel())}, &createResp)
+	if !createResp.Diagnostics.HasError() {
+		t.Fatal("Create should fail on an API error")
+	}
+}
+
+// TestEtcdInstanceReadSuccess verifies Read refreshes the cloud-owned fields.
+func TestEtcdInstanceReadSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+
+	var gotInstanceId string
+	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		if len(req.InstanceIds) != 1 || req.InstanceIds[0] == nil {
+			t.Errorf("expected the instance id filter to be passed")
+		} else {
+			gotInstanceId = *req.InstanceIds[0]
+		}
+
+		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, etcdInstanceTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, etcdInstanceTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	if gotInstanceId != etcdInstanceTestId {
+		t.Errorf("DescribeEtcdInstances called with %q, want %q", gotInstanceId, etcdInstanceTestId)
+	}
+
+	var got svcetcd.EtcdInstanceResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	assertEtcdInstanceModel(t, got)
+}
+
+// TestEtcdInstanceReadDetectsDrift verifies Read records the cloud value of a
+// user-configurable attribute when it drifted.
+func TestEtcdInstanceReadDetectsDrift(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		drifted := etcdInstanceTestItem()
+		drifted.Name = etcdInstanceStr(etcdInstanceTestRenamedName)
+		drifted.DeletionProtection = etcdInstanceBool(false)
+
+		return etcdInstanceDescribeResponse(drifted), nil
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, etcdInstanceTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, etcdInstanceTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svcetcd.EtcdInstanceResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Name.ValueString() != etcdInstanceTestRenamedName {
+		t.Errorf("name = %q, want the cloud value %q", got.Name.ValueString(), etcdInstanceTestRenamedName)
+	}
+	if got.DeletionProtection.ValueBool() {
+		t.Error("deletion_protection should record the drifted cloud value false")
+	}
+}
+
+// TestEtcdInstanceReadNotFound verifies that a describe list without the
+// tracked instance drops the resource from state.
+func TestEtcdInstanceReadNotFound(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		return etcdInstanceEmptyDescribeResponse(), nil
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, etcdInstanceTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, etcdInstanceTestModel())}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read should not error on confirmed not-found: %v", readResp.Diagnostics.Errors())
+	}
+	if !readResp.State.Raw.IsNull() {
+		t.Error("state should be removed after the instance is confirmed gone")
+	}
+}
+
+// TestEtcdInstanceReadApiError verifies a transport failure surfaces as an
+// error diagnostic and keeps the resource in state.
+func TestEtcdInstanceReadApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		return nil, fmt.Errorf("describe failed")
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, etcdInstanceTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, etcdInstanceTestModel())}, &readResp)
+	if !readResp.Diagnostics.HasError() {
+		t.Fatal("Read should fail on a transport error")
+	}
+	if readResp.State.Raw.IsNull() {
+		t.Error("state must be kept on a transport error")
+	}
+}
+
+// TestEtcdInstanceUpdateAttributeSuccess verifies Update sends the planned
+// name through ModifyEtcdAttribute only, waits on the task, keeps the known
+// planned values verbatim and resolves the unknown Computed values from the
+// read-back.
+func TestEtcdInstanceUpdateAttributeSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+
+	var captured *cetcdv20220325.ModifyEtcdAttributeRequest
+	upgradeCalls := 0
+	patches.ApplyMethodFunc(cetcdClient, "ModifyEtcdAttribute", func(req *cetcdv20220325.ModifyEtcdAttributeRequest) (*cetcdv20220325.ModifyEtcdAttributeResponse, error) {
+		captured = req
+
+		return &cetcdv20220325.ModifyEtcdAttributeResponse{Response: &cetcdv20220325.ModifyEtcdAttributeResponseParams{
+			RequestId: etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(cetcdClient, "UpgradeEtcdInstance", func(req *cetcdv20220325.UpgradeEtcdInstanceRequest) (*cetcdv20220325.UpgradeEtcdInstanceResponse, error) {
+		upgradeCalls++
+
+		return nil, fmt.Errorf("UpgradeEtcdInstance must not be called")
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
+	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		normalized := etcdInstanceTestItem()
+		normalized.Name = etcdInstanceStr("cloud-normalized-name")
+
+		return etcdInstanceDescribeResponse(normalized), nil
+	})
+
+	plannedModel := etcdInstanceTestModel()
+	plannedModel.Name = types.StringValue(etcdInstanceTestRenamedName)
+	plannedModel.Status = types.StringUnknown()
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, etcdInstanceTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, etcdInstanceTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("ModifyEtcdAttribute request is nil")
+	}
+	if captured.InstanceId == nil || *captured.InstanceId != etcdInstanceTestId {
+		t.Errorf("update request instance_id = %v, want %q", captured.InstanceId, etcdInstanceTestId)
+	}
+	if captured.Name == nil || *captured.Name != etcdInstanceTestRenamedName {
+		t.Errorf("update request name = %v, want the planned %q", captured.Name, etcdInstanceTestRenamedName)
+	}
+	if upgradeCalls != 0 {
+		t.Errorf("UpgradeEtcdInstance was called %d time(s) for an attribute-only change", upgradeCalls)
+	}
+
+	var got svcetcd.EtcdInstanceResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Id.ValueString() != etcdInstanceTestId {
+		t.Errorf("id = %q, want the unchanged %q", got.Id.ValueString(), etcdInstanceTestId)
+	}
+	if got.Name.ValueString() != etcdInstanceTestRenamedName {
+		t.Errorf("name = %q, want the planned value %q (never the diverging cloud value)", got.Name.ValueString(), etcdInstanceTestRenamedName)
+	}
+	if got.Status.ValueString() != etcdInstanceTestStatus {
+		t.Errorf("status = %q, want the read-back value %q (planned unknown)", got.Status.ValueString(), etcdInstanceTestStatus)
+	}
+}
+
+// TestEtcdInstanceUpdateVersionSuccess verifies an etcd_version change goes
+// through UpgradeEtcdInstance.
+func TestEtcdInstanceUpdateVersionSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+
+	var captured *cetcdv20220325.UpgradeEtcdInstanceRequest
+	modifyCalls := 0
+	patches.ApplyMethodFunc(cetcdClient, "UpgradeEtcdInstance", func(req *cetcdv20220325.UpgradeEtcdInstanceRequest) (*cetcdv20220325.UpgradeEtcdInstanceResponse, error) {
+		captured = req
+
+		return &cetcdv20220325.UpgradeEtcdInstanceResponse{Response: &cetcdv20220325.UpgradeEtcdInstanceResponseParams{
+			RequestId: etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(cetcdClient, "ModifyEtcdAttribute", func(req *cetcdv20220325.ModifyEtcdAttributeRequest) (*cetcdv20220325.ModifyEtcdAttributeResponse, error) {
+		modifyCalls++
+
+		return nil, fmt.Errorf("ModifyEtcdAttribute must not be called")
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
+	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil
+	})
+
+	plannedModel := etcdInstanceTestModel()
+	plannedModel.EtcdVersion = types.StringValue(etcdInstanceTestUpgradedVersion)
+	plannedModel.Status = types.StringUnknown()
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, etcdInstanceTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, etcdInstanceTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("UpgradeEtcdInstance request is nil")
+	}
+	if captured.EtcdVersion == nil || *captured.EtcdVersion != etcdInstanceTestUpgradedVersion {
+		t.Errorf("upgrade request etcd_version = %v, want %q", captured.EtcdVersion, etcdInstanceTestUpgradedVersion)
+	}
+	if modifyCalls != 0 {
+		t.Errorf("ModifyEtcdAttribute was called %d time(s) for a version-only change", modifyCalls)
+	}
+
+	var got svcetcd.EtcdInstanceResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.EtcdVersion.ValueString() != etcdInstanceTestUpgradedVersion {
+		t.Errorf("etcd_version = %q, want the planned %q", got.EtcdVersion.ValueString(), etcdInstanceTestUpgradedVersion)
+	}
+}
+
+// TestEtcdInstanceUpdateSizeSuccess verifies a size change goes through
+// ResizeEtcdInstance.
+func TestEtcdInstanceUpdateSizeSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+
+	var captured *cetcdv20220325.ResizeEtcdInstanceRequest
+	patches.ApplyMethodFunc(cetcdClient, "ResizeEtcdInstance", func(req *cetcdv20220325.ResizeEtcdInstanceRequest) (*cetcdv20220325.ResizeEtcdInstanceResponse, error) {
+		captured = req
+
+		return &cetcdv20220325.ResizeEtcdInstanceResponse{Response: &cetcdv20220325.ResizeEtcdInstanceResponseParams{
+			RequestId: etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
+	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil
+	})
+
+	plannedModel := etcdInstanceTestModel()
+	plannedModel.Size = types.Int64Value(etcdInstanceTestResizedSize)
+	plannedModel.Status = types.StringUnknown()
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, etcdInstanceTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, etcdInstanceTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("ResizeEtcdInstance request is nil")
+	}
+	if captured.Size == nil || *captured.Size != uint64(etcdInstanceTestResizedSize) {
+		t.Errorf("resize request size = %v, want %d", captured.Size, etcdInstanceTestResizedSize)
+	}
+}
+
+// TestEtcdInstanceUpdateDeletionProtectionSuccess verifies a deletion_protection
+// change goes through the matching enable / disable API.
+func TestEtcdInstanceUpdateDeletionProtectionSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+
+	var captured *cetcdv20220325.DisableEtcdInstanceDeletionProtectionRequest
+	enableCalls := 0
+	patches.ApplyMethodFunc(cetcdClient, "DisableEtcdInstanceDeletionProtection", func(req *cetcdv20220325.DisableEtcdInstanceDeletionProtectionRequest) (*cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponse, error) {
+		captured = req
+
+		return &cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponse{Response: &cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponseParams{
+			RequestId: etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(cetcdClient, "EnableEtcdInstanceDeletionProtection", func(req *cetcdv20220325.EnableEtcdInstanceDeletionProtectionRequest) (*cetcdv20220325.EnableEtcdInstanceDeletionProtectionResponse, error) {
+		enableCalls++
+
+		return nil, fmt.Errorf("EnableEtcdInstanceDeletionProtection must not be called")
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
+	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		item := etcdInstanceTestItem()
+		item.DeletionProtection = etcdInstanceBool(false)
+
+		return etcdInstanceDescribeResponse(item), nil
+	})
+
+	plannedModel := etcdInstanceTestModel()
+	plannedModel.DeletionProtection = types.BoolValue(false)
+	plannedModel.Status = types.StringUnknown()
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, etcdInstanceTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, etcdInstanceTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("DisableEtcdInstanceDeletionProtection request is nil")
+	}
+	if captured.InstanceId == nil || *captured.InstanceId != etcdInstanceTestId {
+		t.Errorf("disable request instance_id = %v, want %q", captured.InstanceId, etcdInstanceTestId)
+	}
+	if enableCalls != 0 {
+		t.Errorf("EnableEtcdInstanceDeletionProtection was called %d time(s)", enableCalls)
+	}
+
+	var got svcetcd.EtcdInstanceResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.DeletionProtection.ValueBool() {
+		t.Error("deletion_protection should keep the planned false")
+	}
+}
+
+// TestEtcdInstanceUpdateTimeoutsOnly verifies that a plan differing from the
+// state in the `timeouts` block alone calls NO write API.
+func TestEtcdInstanceUpdateTimeoutsOnly(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+
+	writeCalls := 0
+	patches.ApplyMethodFunc(cetcdClient, "ModifyEtcdAttribute", func(req *cetcdv20220325.ModifyEtcdAttributeRequest) (*cetcdv20220325.ModifyEtcdAttributeResponse, error) {
+		writeCalls++
+		return nil, fmt.Errorf("write APIs must not be called")
+	})
+	patches.ApplyMethodFunc(cetcdClient, "UpgradeEtcdInstance", func(req *cetcdv20220325.UpgradeEtcdInstanceRequest) (*cetcdv20220325.UpgradeEtcdInstanceResponse, error) {
+		writeCalls++
+		return nil, fmt.Errorf("write APIs must not be called")
+	})
+	patches.ApplyMethodFunc(cetcdClient, "ModifyEtcdConfiguration", func(req *cetcdv20220325.ModifyEtcdConfigurationRequest) (*cetcdv20220325.ModifyEtcdConfigurationResponse, error) {
+		writeCalls++
+		return nil, fmt.Errorf("write APIs must not be called")
+	})
+	patches.ApplyMethodFunc(cetcdClient, "ResizeEtcdInstance", func(req *cetcdv20220325.ResizeEtcdInstanceRequest) (*cetcdv20220325.ResizeEtcdInstanceResponse, error) {
+		writeCalls++
+		return nil, fmt.Errorf("write APIs must not be called")
+	})
+	patches.ApplyMethodFunc(cetcdClient, "EnableEtcdInstanceDeletionProtection", func(req *cetcdv20220325.EnableEtcdInstanceDeletionProtectionRequest) (*cetcdv20220325.EnableEtcdInstanceDeletionProtectionResponse, error) {
+		writeCalls++
+		return nil, fmt.Errorf("write APIs must not be called")
+	})
+	patches.ApplyMethodFunc(cetcdClient, "DisableEtcdInstanceDeletionProtection", func(req *cetcdv20220325.DisableEtcdInstanceDeletionProtectionRequest) (*cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponse, error) {
+		writeCalls++
+		return nil, fmt.Errorf("write APIs must not be called")
+	})
+	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil
+	})
+
+	// With no configured attribute changing, only the Computed attributes are
+	// planned unknown; the apply path resolves them from the read-back.
+	plannedModel := etcdInstanceTestModel()
+	plannedModel.Status = types.StringUnknown()
+	plannedModel.Version = types.StringUnknown()
+	plannedModel.Endpoint = types.StringUnknown()
+	plannedModel.Members = types.ListUnknown(types.ObjectType{AttrTypes: svcetcd.EtcdInstanceMemberAttrTypes()})
+	plannedModel.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(
+		etcdInstanceTimeoutsAttrTypes(),
+		map[string]attr.Value{
+			"create": types.StringValue("5s"),
+			"update": types.StringValue("7s"),
+			"delete": types.StringValue("5s"),
+		},
+	)}
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, etcdInstanceTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, etcdInstanceTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+	if writeCalls != 0 {
+		t.Errorf("write APIs were called %d time(s) for a timeouts-only change", writeCalls)
+	}
+
+	var got svcetcd.EtcdInstanceResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	assertEtcdInstanceModel(t, got)
+}
+
+// TestEtcdInstanceDeleteSuccess verifies Delete sends the delete request with
+// the tracked id and then waits for the deletion task.
+func TestEtcdInstanceDeleteSuccess(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+
+	var captured *cetcdv20220325.DeleteEtcdInstanceRequest
+	patches.ApplyMethodFunc(cetcdClient, "DeleteEtcdInstance", func(req *cetcdv20220325.DeleteEtcdInstanceRequest) (*cetcdv20220325.DeleteEtcdInstanceResponse, error) {
+		captured = req
+
+		return &cetcdv20220325.DeleteEtcdInstanceResponse{Response: &cetcdv20220325.DeleteEtcdInstanceResponseParams{
+			RequestId: etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceEmptyTasks())
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, etcdInstanceTestModel())}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("DeleteEtcdInstance request is nil")
+	}
+	if captured.InstanceId == nil || *captured.InstanceId != etcdInstanceTestId {
+		t.Errorf("delete request instance_id = %v, want %q", captured.InstanceId, etcdInstanceTestId)
+	}
+}
