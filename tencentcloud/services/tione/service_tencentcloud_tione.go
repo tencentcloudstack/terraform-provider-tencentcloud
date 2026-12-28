@@ -28,6 +28,10 @@ const (
 	// TioneTrainingTaskStatusRunning is the DescribeTrainingTask Status value of
 	// a training task that has been started and is running.
 	TioneTrainingTaskStatusRunning = "RUNNING"
+
+	// TioneTrainingTaskStatusStopped is the DescribeTrainingTask Status value
+	// of a training task that has been stopped.
+	TioneTrainingTaskStatusStopped = "STOPPED"
 )
 
 // NewTioneService returns a TioneService bound to the given client.
@@ -1047,7 +1051,7 @@ func (me *TioneService) DescribeTrainingTask(ctx context.Context, request *tione
 
 // StartTrainingTask starts a training task. The API is asynchronous and does
 // not return a task id, so the caller waits for the task to reach the RUNNING
-// status via WaitTioneTrainingTaskRunning.
+// status via WaitTioneTrainingTaskStatus.
 func (me *TioneService) StartTrainingTask(ctx context.Context, request *tionev20211111.StartTrainingTaskRequest) (err error) {
 	logId := tccommon.GetLogId(ctx)
 	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
@@ -1073,12 +1077,40 @@ func (me *TioneService) StartTrainingTask(ctx context.Context, request *tionev20
 	return
 }
 
-// WaitTioneTrainingTaskRunning polls DescribeTrainingTask until the training
-// task reaches the RUNNING status. StartTrainingTask is asynchronous without
-// a task id, so the training task id itself is the polling key (instance
-// status wait shape). The failure statuses SUBMIT_FAILED and FAILED are
-// terminal.
-func (me *TioneService) WaitTioneTrainingTaskRunning(ctx context.Context, trainingTaskId, tiProjectId string, timeout time.Duration) (err error) {
+// StopTrainingTask stops a running training task. The API is asynchronous
+// and does not return a task id, so the caller waits for the task to reach
+// the STOPPED status via WaitTioneTrainingTaskStatus.
+func (me *TioneService) StopTrainingTask(ctx context.Context, request *tionev20211111.StopTrainingTaskRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().StopTrainingTask(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("stop tione training task failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s stop tione training task failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// WaitTioneTrainingTaskStatus polls DescribeTrainingTask until the training
+// task reaches expectedStatus (RUNNING after StartTrainingTask, STOPPED after
+// StopTrainingTask). Both write APIs are asynchronous without a task id, so
+// the training task id itself is the polling key (instance status wait
+// shape). The failure statuses SUBMIT_FAILED and FAILED are terminal.
+func (me *TioneService) WaitTioneTrainingTaskStatus(ctx context.Context, trainingTaskId, tiProjectId, expectedStatus string, timeout time.Duration) (err error) {
 	var (
 		logId   = tccommon.GetLogId(ctx)
 		request = tionev20211111.NewDescribeTrainingTaskRequest()
@@ -1104,13 +1136,15 @@ func (me *TioneService) WaitTioneTrainingTaskRunning(ctx context.Context, traini
 		}
 
 		status := fwHelper.StringOrEmpty(response.Response.TrainingTaskDetail.Status)
-		switch status {
-		case TioneTrainingTaskStatusRunning:
+		if status == expectedStatus {
 			return nil
+		}
+
+		switch status {
 		case "SUBMIT_FAILED", "FAILED":
 			return resource.NonRetryableError(fmt.Errorf("tione training task %s failed with status %s", trainingTaskId, status))
 		default:
-			return resource.RetryableError(fmt.Errorf("tione training task %s status is %s, waiting for %s", trainingTaskId, status, TioneTrainingTaskStatusRunning))
+			return resource.RetryableError(fmt.Errorf("tione training task %s status is %s, waiting for %s", trainingTaskId, status, expectedStatus))
 		}
 	})
 
