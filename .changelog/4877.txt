@@ -1,0 +1,3 @@
+```release-note:new-resource
+tencentcloud_cngw_cloud_native_api_gateway
+```
