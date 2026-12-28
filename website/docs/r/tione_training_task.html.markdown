@@ -115,12 +115,12 @@ The `data_configs` object supports the following:
 
 * `cbs_source` - (Optional, Object) CBS configuration information. Note: This field may return null, indicating that no valid values can be obtained.
 * `cfs_source` - (Optional, Object) Data from CFS. Note: This field may return null, indicating that no valid values can be obtained.
-* `cfsturbo_source` - (Optional, Object) TurboFS data. Note: This field may return null, indicating that no valid values can be obtained.
+* `cfs_turbo_source` - (Optional, Object) TurboFS data. Note: This field may return null, indicating that no valid values can be obtained.
 * `cos_source` - (Optional, Object) Data from COS. Note: This field may return null, indicating that no valid values can be obtained.
 * `data_set_source` - (Optional, Object) Data from the data set. Note: This field may return null, indicating that no valid values can be obtained.
 * `data_source_type` - (Optional, String) DATASET, COS, CFS, CFSTurbo, GooseFSx, HDFS, and WEDATA_HDFS Note: This field may return null, indicating that no valid values can be obtained.
 * `data_source_usage` - (Optional, String) Storage purpose. Valid values: BUILTIN_CODE, BUILTIN_DATA, BUILTIN_MODEL, USER_DATA, USER_CODE, USER_MODEL, OUTPUT, and OTHER. Note: This field may return null, indicating that no valid values can be obtained.
-* `goosefs_source` - (Optional, Object) GooseFS data. Note: This field may return null, indicating that no valid values can be obtained.
+* `goose_fs_source` - (Optional, Object) GooseFS data. Note: This field may return null, indicating that no valid values can be obtained.
 * `goosefsx_client_cluster_id` - (Optional, String) goosefsx client ID.
 * `hdfs_source` - (Optional, Object) Data from HDFS. Note: This field may return null, indicating that no valid values can be obtained.
 * `host_path_source` - (Optional, Object) Host path information.
@@ -142,7 +142,7 @@ The `cfs_source` object of `data_configs` supports the following:
 * `mount_type` - (Optional, String) Mounting type of CFS. Valid values: STORAGE and SOURCE, which respectively indicate the storage expansion mode and the data source mode. The default value is STORAGE.Note: This field may return null, indicating that no valid values can be obtained.
 * `protocol` - (Optional, String) Protocol. Valid values: NFS and TURBO.Note: This field may return null, indicating that no valid values can be obtained.
 
-The `cfsturbo_source` object of `data_configs` supports the following:
+The `cfs_turbo_source` object of `data_configs` supports the following:
 
 * `id` - (Optional, String) CFSTurbo instance ID. Note: This field may return null, indicating that no valid values can be obtained.
 * `path` - (Optional, String) CFSTurbo path. Note: This field may return null, indicating that no valid values can be obtained.
@@ -158,7 +158,7 @@ The `data_set_source` object of `data_configs` supports the following:
 
 * `id` - (Required, String) Data set ID.
 
-The `goosefs_source` object of `data_configs` supports the following:
+The `goose_fs_source` object of `data_configs` supports the following:
 
 * `fuse_options` - (Optional, String) GooseFS FUSE supports custom configuration; the input format is parameter names separated by spaces.
 * `id` - (Optional, String) GooseFS instance ID. Note: This field may return null, indicating that no valid values can be obtained.

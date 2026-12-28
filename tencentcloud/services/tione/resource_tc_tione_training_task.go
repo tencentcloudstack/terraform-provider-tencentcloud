@@ -162,8 +162,8 @@ type TioneTrainingTaskDataConfigModel struct {
 	CosSource               types.Object `tfsdk:"cos_source"`
 	CfsSource               types.Object `tfsdk:"cfs_source"`
 	HdfsSource              types.Object `tfsdk:"hdfs_source"`
-	GooseFsSource           types.Object `tfsdk:"goosefs_source"`
-	CfsTurboSource          types.Object `tfsdk:"cfsturbo_source"`
+	GooseFsSource           types.Object `tfsdk:"goose_fs_source"`
+	CfsTurboSource          types.Object `tfsdk:"cfs_turbo_source"`
 	LocalDiskSource         types.Object `tfsdk:"local_disk_source"`
 	CbsSource               types.Object `tfsdk:"cbs_source"`
 	HostPathSource          types.Object `tfsdk:"host_path_source"`
@@ -193,7 +193,7 @@ type TioneTrainingTaskHDFSSourceModel struct {
 	Path types.String `tfsdk:"path"`
 }
 
-// TioneTrainingTaskGooseFSSourceModel maps the goosefs_source object.
+// TioneTrainingTaskGooseFSSourceModel maps the goose_fs_source object.
 type TioneTrainingTaskGooseFSSourceModel struct {
 	Id           types.String `tfsdk:"id"`
 	Type         types.String `tfsdk:"type"`
@@ -203,7 +203,7 @@ type TioneTrainingTaskGooseFSSourceModel struct {
 	FuseOptions  types.String `tfsdk:"fuse_options"`
 }
 
-// TioneTrainingTaskCFSTurboSourceModel maps the cfsturbo_source object.
+// TioneTrainingTaskCFSTurboSourceModel maps the cfs_turbo_source object.
 type TioneTrainingTaskCFSTurboSourceModel struct {
 	Id   types.String `tfsdk:"id"`
 	Path types.String `tfsdk:"path"`
@@ -466,7 +466,7 @@ func TioneTrainingTaskHDFSSourceAttrTypes() map[string]attr.Type {
 }
 
 // TioneTrainingTaskGooseFSSourceAttrTypes returns the attribute types of the
-// goosefs_source object.
+// goose_fs_source object.
 func TioneTrainingTaskGooseFSSourceAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
 		"id":            types.StringType,
@@ -479,7 +479,7 @@ func TioneTrainingTaskGooseFSSourceAttrTypes() map[string]attr.Type {
 }
 
 // TioneTrainingTaskCFSTurboSourceAttrTypes returns the attribute types of
-// the cfsturbo_source object.
+// the cfs_turbo_source object.
 func TioneTrainingTaskCFSTurboSourceAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
 		"id":   types.StringType,
@@ -532,8 +532,8 @@ func TioneTrainingTaskDataConfigAttrTypes() map[string]attr.Type {
 		"cos_source":                 types.ObjectType{AttrTypes: TioneTrainingTaskCosPathInfoAttrTypes()},
 		"cfs_source":                 types.ObjectType{AttrTypes: TioneTrainingTaskCFSSourceAttrTypes()},
 		"hdfs_source":                types.ObjectType{AttrTypes: TioneTrainingTaskHDFSSourceAttrTypes()},
-		"goosefs_source":             types.ObjectType{AttrTypes: TioneTrainingTaskGooseFSSourceAttrTypes()},
-		"cfsturbo_source":            types.ObjectType{AttrTypes: TioneTrainingTaskCFSTurboSourceAttrTypes()},
+		"goose_fs_source":            types.ObjectType{AttrTypes: TioneTrainingTaskGooseFSSourceAttrTypes()},
+		"cfs_turbo_source":           types.ObjectType{AttrTypes: TioneTrainingTaskCFSTurboSourceAttrTypes()},
 		"local_disk_source":          types.ObjectType{AttrTypes: TioneTrainingTaskLocalDiskSourceAttrTypes()},
 		"cbs_source":                 types.ObjectType{AttrTypes: TioneTrainingTaskCBSSourceAttrTypes()},
 		"host_path_source":           types.ObjectType{AttrTypes: TioneTrainingTaskHostPathSourceAttrTypes()},
@@ -1039,7 +1039,7 @@ func (r *TioneTrainingTaskResource) Schema(ctx context.Context, _ resource.Schem
 								},
 							},
 						},
-						"goosefs_source": schema.SingleNestedAttribute{
+						"goose_fs_source": schema.SingleNestedAttribute{
 							Optional:    true,
 							Description: "GooseFS data. Note: This field may return null, indicating that no valid values can be obtained.",
 							Attributes: map[string]schema.Attribute{
@@ -1069,7 +1069,7 @@ func (r *TioneTrainingTaskResource) Schema(ctx context.Context, _ resource.Schem
 								},
 							},
 						},
-						"cfsturbo_source": schema.SingleNestedAttribute{
+						"cfs_turbo_source": schema.SingleNestedAttribute{
 							Optional:    true,
 							Description: "TurboFS data. Note: This field may return null, indicating that no valid values can be obtained.",
 							Attributes: map[string]schema.Attribute{
@@ -2604,7 +2604,7 @@ func expandTioneTrainingTaskHDFSSource(ctx context.Context, value types.Object, 
 	}
 }
 
-// expandTioneTrainingTaskGooseFSSource converts the planned goosefs_source
+// expandTioneTrainingTaskGooseFSSource converts the planned goose_fs_source
 // object into the SDK request value.
 func expandTioneTrainingTaskGooseFSSource(ctx context.Context, value types.Object, diags *diag.Diagnostics) *tionev20211111.GooseFS {
 	if value.IsNull() || value.IsUnknown() {
@@ -2628,7 +2628,7 @@ func expandTioneTrainingTaskGooseFSSource(ctx context.Context, value types.Objec
 }
 
 // expandTioneTrainingTaskCFSTurboSource converts the planned
-// cfsturbo_source object into the SDK request value.
+// cfs_turbo_source object into the SDK request value.
 func expandTioneTrainingTaskCFSTurboSource(ctx context.Context, value types.Object, diags *diag.Diagnostics) *tionev20211111.CFSTurbo {
 	if value.IsNull() || value.IsUnknown() {
 		return nil
