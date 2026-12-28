@@ -74,6 +74,7 @@ tencentcloud_alb_listener
 tencentcloud_alb_load_balancer
 tencentcloud_alb_listener_additional_certificate_attachment
 tencentcloud_alb_load_balancer_bandwidth_package_attachment
+tencentcloud_alb_rule
 tencentcloud_alb_target_group
 tencentcloud_alb_target_group_target
 
@@ -3043,4 +3044,8 @@ tencentcloud_makers_zone_custom_domain
 DataBuddy(databuddy)
 Resource
 tencentcloud_databuddy_analysis_space
+
+Cloud Native API Gateway(cngw)
+Resource
+tencentcloud_cngw_llm_model_service
 
