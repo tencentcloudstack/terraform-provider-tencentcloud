@@ -198,3 +198,141 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 
 	return
 }
+
+// DescribeLogAnalysisCLSDelivery queries the account-level CSIP log analysis
+// CLS delivery configuration. The API is synchronous and carries no pagination
+// fields, so a single retried call is enough.
+//
+// TODO(human): the vendored Go SDK response params (v1.3.240) only carry
+// RequestId — CLSConfig / DeliveryCategories / SourceAppIds / TotalCount are
+// not generated in the SDK struct even though the cloud API documents them.
+// Decide with the CSIP product team whether the SDK response model needs to be
+// regenerated; until then this method cannot detect a missing configuration.
+func (me *CsipService) DescribeLogAnalysisCLSDelivery(ctx context.Context, request *csip.DescribeLogAnalysisCLSDeliveryRequest) (ret *csip.DescribeLogAnalysisCLSDeliveryResponseParams, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	response := csip.NewDescribeLogAnalysisCLSDeliveryResponse()
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().DescribeLogAnalysisCLSDelivery(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Describe csip log analysis cls delivery failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+
+	if errRet != nil {
+		return
+	}
+
+	ret = response.Response
+	return
+}
+
+// ModifyLogAnalysisCLSDeliveryConfig writes the CLS access configuration
+// (access account and multi-account source AppIds). The API is synchronous and
+// returns no task id.
+func (me *CsipService) ModifyLogAnalysisCLSDeliveryConfig(ctx context.Context, request *csip.ModifyLogAnalysisCLSDeliveryConfigRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyLogAnalysisCLSDeliveryConfig(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Modify csip log analysis cls delivery config failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+
+	return
+}
+
+// ModifyLogAnalysisCLSDeliveryDetail writes the per-category CLS delivery
+// detail (rule groups). The request is the complete set: rule groups that
+// exist in the database but are not submitted this time are deleted by the
+// cloud side. The API is synchronous and returns no task id.
+func (me *CsipService) ModifyLogAnalysisCLSDeliveryDetail(ctx context.Context, request *csip.ModifyLogAnalysisCLSDeliveryDetailRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyLogAnalysisCLSDeliveryDetail(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Modify csip log analysis cls delivery detail failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+
+	return
+}
+
+// ModifyLogAnalysisDeliverySwitch modifies the delivery switch of the log
+// analysis categories. The API is synchronous and returns no task id.
+func (me *CsipService) ModifyLogAnalysisDeliverySwitch(ctx context.Context, request *csip.ModifyLogAnalysisDeliverySwitchRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().ModifyLogAnalysisDeliverySwitch(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Modify csip log analysis delivery switch failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+
+	return
+}

@@ -2823,6 +2823,7 @@ Data Source
 tencentcloud_csip_check_view_risks
 
 Resource
+tencentcloud_csip_log_analysis_cls_delivery_config
 tencentcloud_csip_risk_center
 
 CDC
