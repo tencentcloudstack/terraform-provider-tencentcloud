@@ -51,6 +51,11 @@ func ResourceTencentCloudLighthouseFirewallRule() *schema.Resource {
 							Optional:    true,
 							Description: "IP range or IP (mutually exclusive). Default value is 0.0.0.0/0, which indicates all sources.",
 						},
+						"ipv6_cidr_block": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: "IPv6 network segment or IPv6 address (mutually exclusive), example value `::/0`. Mutually exclusive with CidrBlock; if neither is specified and the Protocol is ICMPv6, the default value is `::/0`.",
+						},
 						"action": {
 							Type:        schema.TypeString,
 							Optional:    true,
@@ -95,6 +100,9 @@ func resourceTencentCloudLighthouseFirewallRuleCreate(d *schema.ResourceData, me
 			}
 			if v, ok := dMap["cidr_block"]; ok {
 				firewallRule.CidrBlock = helper.String(v.(string))
+			}
+			if v, ok := dMap["ipv6_cidr_block"]; ok {
+				firewallRule.Ipv6CidrBlock = helper.String(v.(string))
 			}
 			if v, ok := dMap["action"]; ok {
 				firewallRule.Action = helper.String(v.(string))
@@ -162,6 +170,10 @@ func resourceTencentCloudLighthouseFirewallRuleRead(d *schema.ResourceData, meta
 			firewallRulesMap["cidr_block"] = firewallRule.CidrBlock
 		}
 
+		if firewallRule.Ipv6CidrBlock != nil {
+			firewallRulesMap["ipv6_cidr_block"] = firewallRule.Ipv6CidrBlock
+		}
+
 		if firewallRule.Action != nil {
 			firewallRulesMap["action"] = firewallRule.Action
 		}
@@ -200,6 +212,9 @@ func resourceTencentCloudLighthouseFirewallRuleUpdate(d *schema.ResourceData, me
 				}
 				if v, ok := dMap["cidr_block"]; ok {
 					firewallRule.CidrBlock = helper.String(v.(string))
+				}
+				if v, ok := dMap["ipv6_cidr_block"]; ok {
+					firewallRule.Ipv6CidrBlock = helper.String(v.(string))
 				}
 				if v, ok := dMap["action"]; ok {
 					firewallRule.Action = helper.String(v.(string))
@@ -267,6 +282,10 @@ func resourceTencentCloudLighthouseFirewallRuleDelete(d *schema.ResourceData, me
 
 		if firewallRuleInfo.CidrBlock != nil {
 			firewallRule.CidrBlock = firewallRuleInfo.CidrBlock
+		}
+
+		if firewallRuleInfo.Ipv6CidrBlock != nil {
+			firewallRule.Ipv6CidrBlock = firewallRuleInfo.Ipv6CidrBlock
 		}
 
 		if firewallRuleInfo.Action != nil {

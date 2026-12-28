@@ -48,6 +48,7 @@ The `firewall_rules` object supports the following:
 * `action` - (Optional, String) Valid values are ACCEPT, DROP. Default value is ACCEPT.
 * `cidr_block` - (Optional, String) IP range or IP (mutually exclusive). Default value is 0.0.0.0/0, which indicates all sources.
 * `firewall_rule_description` - (Optional, String) Firewall rule description.
+* `ipv6_cidr_block` - (Optional, String) IPv6 network segment or IPv6 address (mutually exclusive), example value `::/0`. Mutually exclusive with CidrBlock; if neither is specified and the Protocol is ICMPv6, the default value is `::/0`.
 * `port` - (Optional, String) Port. Valid values are ALL, one single port, multiple ports separated by commas, or port range indicated by a minus sign.
 
 ## Attributes Reference
