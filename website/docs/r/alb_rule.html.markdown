@@ -80,7 +80,7 @@ The `fixed_response_config` object of `actions` supports the following:
 
 The `insert_header_config` object of `actions` supports the following:
 
-* `key` - (Required, String) Key of the inserted HTTP Header. Length: 1-40 characters. Supported character sets: a-z, a-z, 0-9, -, and _. Chinese characters are not allowed. No support for Cookie, Host, Content-Length, Connection, Upgrade, transfer-encoding, keep-alive, te, authority, x-forwarded-for, x-forwarded-proto, x-forwarded-host, and x-forwarded-port.
+* `key` - (Required, String) Key of the inserted HTTP Header. Length: 1-40 characters. Supported character sets: a-z, A-Z, 0-9, -, and _. Chinese characters are not allowed. No support for Cookie, Host, Content-Length, Connection, Upgrade, transfer-encoding, keep-alive, te, authority, x-forwarded-for, x-forwarded-proto, x-forwarded-host, and x-forwarded-port.
 * `value_type` - (Required, String) Type of the HTTP Header value. Value: SystemDefined: system defined header. UserDefined: user-defined header. ReferenceHeader: refers to one header in the request header.
 * `value` - (Required, String) Type of the HTTP Header value. When ValueType is SystemDefined, the value range is as follows: ClientPort: client port, ClientIp: client IP address, Protocol: protocol of client requests, CLBPort: listening port of the load balancing instance. When ValueType is UserDefined, it is a printable character of 1 to 128 characters in length. It does not support ". It cannot be space at the beginning and ending, and cannot be \ at the end. When ValueType is ReferenceHeader, refer to a header in the request header. It must be 1-128 printable characters. It does not support ". It cannot begin or end with a space, and cannot end with \.
 
@@ -88,19 +88,19 @@ The `redirect_config` object of `actions` supports the following:
 
 * `http_code` - (Required, Int) HTTP code for redirection. Supports 301, 302, 303, 307, and 308.
 * `host` - (Optional, String) Redirected host address. Default value: ${host}. Length: 3-128 characters. Supported character sets: a-z 0-9 _. -.
-* `path` - (Optional, String) Redirect path. Default value: ${path}. Length: 1-128 characters. Supported character sets: a-z A-Z 0-9? = _. - /:
+* `path` - (Optional, String) Redirect path. Default value: ${path}. Length: 1-128 characters. Supported character sets: a-z, A-Z, 0-9, ?, =, _, ., -, /, :
 * `port` - (Optional, String) The port for redirection. Default value: ${port}. Value range: 1-65535.
 * `protocol` - (Optional, String) Protocol for redirection. Valid values: HTTP and HTTPS. Default value: ${protocol}.
 * `query` - (Optional, String) Query string for redirect. Default value: ${query}. Length: 1-128 characters. Supports printable characters. Does not support #[]{}<>& and spaces.
 
 The `remove_header_config` object of `actions` supports the following:
 
-* `key` - (Required, String) Key of the HTTP Header to delete. Length: 1-40 characters. Supported character sets: a-z, a-z, 0-9, -, and _. No support for Cookie, Host, Content-Length, Connection, Upgrade, transfer-encoding, keep-alive, te, authority, x-forwarded-for, x-forwarded-proto, x-forwarded-host, x-forwarded-port, and server.
+* `key` - (Required, String) Key of the HTTP Header to delete. Length: 1-40 characters. Supported character sets: a-z, A-Z, 0-9, -, and _. No support for Cookie, Host, Content-Length, Connection, Upgrade, transfer-encoding, keep-alive, te, authority, x-forwarded-for, x-forwarded-proto, x-forwarded-host, x-forwarded-port, and server.
 
 The `rewrite_config` object of `actions` supports the following:
 
 * `host` - (Optional, String) Rewritten host address. Default value: ${host}. Length: 3-128 characters. Supported character sets: a-z 0-9 _. -.
-* `path` - (Optional, String) Rewrite path. Default value: ${path}. Length: 1-128 characters. Supported character sets: a-z A-Z 0-9? = _. - /:
+* `path` - (Optional, String) Rewrite path. Default value: ${path}. Length: 1-128 characters. Supported character sets: a-z, A-Z, 0-9, ?, =, _, ., -, /, :
 * `query` - (Optional, String) Rewritten query string. Default value: ${query}. Length: 1-128 characters. Supports printable characters. Does not support #[]{}|<>& or spaces.
 
 The `target_group_config` object of `actions` supports the following:
@@ -136,8 +136,8 @@ The `cookie_config` object of `conditions` supports the following:
 
 The `header_config` object of `conditions` supports the following:
 
-* `key` - (Required, String) Key of the HTTP Header. Length: 1-40 characters. Supported character sets: a-z a-z 0-9 - _ Chinese characters are not allowed. No support for Host and Cookie.
-* `values` - (Required, Set) Value of the HTTP Header. Length: 1-128 characters. Printable characters supported. Unsupported. It cannot begin or end with a space, and cannot end with a backslash.
+* `key` - (Required, String) Key of the HTTP Header. Length: 1-40 characters. Supported character sets: a-z, A-Z, 0-9, -, _. Chinese characters are not allowed. No support for Host and Cookie.
+* `values` - (Required, Set) Value of the HTTP Header. Length: 1-128 characters. Printable characters supported. It cannot begin or end with a space, and cannot end with a backslash.
 
 The `query_string_config` object of `conditions` supports the following:
 
@@ -179,4 +179,3 @@ ALB rule can be imported using the composite id load_balancer_id#listener_id#rul
 ```
 terraform import tencentcloud_alb_rule.example alb-12345678#lst-12345678#rule-12345678
 ```
-

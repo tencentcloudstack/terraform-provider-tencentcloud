@@ -219,9 +219,9 @@ func (r *AlbRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 					stringplanmodifier.RequiresReplace(),
 				},
 			},
-			// actions / conditions / priority / rule_name are covered by
-			// ModifyRulesAttributes, so none of them carries a replace
-			// modifier (conventions section 2 rule 9).
+			// actions / conditions / priority / rule_name are updated in place
+			// through ModifyRulesAttributes, so none of them carries a replace
+			// modifier.
 			"actions": schema.SetNestedAttribute{
 				Required:    true,
 				Description: "Action list of the forwarding rule.",
@@ -264,7 +264,7 @@ func (r *AlbRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 							Attributes: map[string]schema.Attribute{
 								"key": schema.StringAttribute{
 									Required:    true,
-									Description: "Key of the inserted HTTP Header. Length: 1-40 characters. Supported character sets: a-z, a-z, 0-9, -, and _. Chinese characters are not allowed. No support for Cookie, Host, Content-Length, Connection, Upgrade, transfer-encoding, keep-alive, te, authority, x-forwarded-for, x-forwarded-proto, x-forwarded-host, and x-forwarded-port.",
+									Description: "Key of the inserted HTTP Header. Length: 1-40 characters. Supported character sets: a-z, A-Z, 0-9, -, and _. Chinese characters are not allowed. No support for Cookie, Host, Content-Length, Connection, Upgrade, transfer-encoding, keep-alive, te, authority, x-forwarded-for, x-forwarded-proto, x-forwarded-host, and x-forwarded-port.",
 								},
 								"value": schema.StringAttribute{
 									Required:    true,
@@ -297,7 +297,7 @@ func (r *AlbRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 								"path": schema.StringAttribute{
 									Optional:    true,
 									Computed:    true,
-									Description: "Redirect path. Default value: ${path}. Length: 1-128 characters. Supported character sets: a-z A-Z 0-9? = _. - /:",
+									Description: "Redirect path. Default value: ${path}. Length: 1-128 characters. Supported character sets: a-z, A-Z, 0-9, ?, =, _, ., -, /, :",
 								},
 								"port": schema.StringAttribute{
 									Optional:    true,
@@ -322,7 +322,7 @@ func (r *AlbRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 							Attributes: map[string]schema.Attribute{
 								"key": schema.StringAttribute{
 									Required:    true,
-									Description: "Key of the HTTP Header to delete. Length: 1-40 characters. Supported character sets: a-z, a-z, 0-9, -, and _. No support for Cookie, Host, Content-Length, Connection, Upgrade, transfer-encoding, keep-alive, te, authority, x-forwarded-for, x-forwarded-proto, x-forwarded-host, x-forwarded-port, and server.",
+									Description: "Key of the HTTP Header to delete. Length: 1-40 characters. Supported character sets: a-z, A-Z, 0-9, -, and _. No support for Cookie, Host, Content-Length, Connection, Upgrade, transfer-encoding, keep-alive, te, authority, x-forwarded-for, x-forwarded-proto, x-forwarded-host, x-forwarded-port, and server.",
 								},
 							},
 						},
@@ -343,7 +343,7 @@ func (r *AlbRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 								"path": schema.StringAttribute{
 									Optional:    true,
 									Computed:    true,
-									Description: "Rewrite path. Default value: ${path}. Length: 1-128 characters. Supported character sets: a-z A-Z 0-9? = _. - /:",
+									Description: "Rewrite path. Default value: ${path}. Length: 1-128 characters. Supported character sets: a-z, A-Z, 0-9, ?, =, _, ., -, /, :",
 								},
 								"query": schema.StringAttribute{
 									Optional:    true,
@@ -428,12 +428,12 @@ func (r *AlbRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 							Attributes: map[string]schema.Attribute{
 								"key": schema.StringAttribute{
 									Required:    true,
-									Description: "Key of the HTTP Header. Length: 1-40 characters. Supported character sets: a-z a-z 0-9 - _ Chinese characters are not allowed. No support for Host and Cookie.",
+									Description: "Key of the HTTP Header. Length: 1-40 characters. Supported character sets: a-z, A-Z, 0-9, -, _. Chinese characters are not allowed. No support for Host and Cookie.",
 								},
 								"values": schema.SetAttribute{
 									Required:    true,
 									ElementType: types.StringType,
-									Description: "Value of the HTTP Header. Length: 1-128 characters. Printable characters supported. Unsupported. It cannot begin or end with a space, and cannot end with a backslash.",
+									Description: "Value of the HTTP Header. Length: 1-128 characters. Printable characters supported. It cannot begin or end with a space, and cannot end with a backslash.",
 								},
 							},
 						},
@@ -481,9 +481,8 @@ func (r *AlbRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 				Description: "Priority. A smaller value indicates higher priority. Must be unique. Value range: 1-10000.",
 			},
 			// Direction and tags are create-only (ModifyRulesAttributes
-			// carries neither), so both carry the Optional+Computed replace
-			// modifier shape (RequiresReplaceIfConfigured WITH
-			// UseStateForUnknown, conventions section 2 rules 6 and 9).
+			// carries neither), so both are Optional+Computed with
+			// RequiresReplaceIfConfigured and UseStateForUnknown.
 			// Removing a configured `tags` block is handled in ModifyPlan:
 			// RequiresReplaceIfConfigured ignores a null config, so ModifyPlan
 			// clears the planned set and marks `tags` for replacement.
@@ -612,10 +611,10 @@ func (r *AlbRuleResource) ModifyPlan(ctx context.Context, req resource.ModifyPla
 		plan.RuleName = state.RuleName
 	}
 
-	// weight and target_group_sticky_session.timeout are Optional+Computed
-	// because the cloud fills documented defaults when they are omitted.
-	// Restore the prior state value for config-omitted leaves that the plan
-	// marks unknown; a configured value still produces a real diff.
+	// Optional+Computed leaves whose cloud fills documented defaults when
+	// omitted (target group weight and sticky timeout, fixed response content
+	// and content_type, redirect/rewrite host/path/query) keep their prior
+	// state value; a configured value still produces a real diff.
 	plan.Actions = albRuleKeepPriorActionLeaves(ctx, plan.Actions, state.Actions, config.Actions, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
@@ -2627,10 +2626,9 @@ func albRuleFixedResponseLeafValue(cloud *string, prev types.String) types.Strin
 
 // flattenAlbRuleFixedResponseConfig converts the cloud answer into the
 // fixed_response_config object; a cloud object whose leaves are all empty is
-// normalized to null (conventions section 2 rule 10). The cloud returns ""
-// both for an omitted leaf and for `content = ""`, so the matching prior state
-// object supplies the context that lets Read preserve an explicit empty
-// string.
+// normalized to null. The cloud returns "" both for an omitted leaf and for
+// `content = ""`, so the matching prior state object supplies the context that
+// lets Read preserve an explicit empty string.
 func flattenAlbRuleFixedResponseConfig(ctx context.Context, cloud *albv20251030.FixedResponseInfo, prev types.Object, diags *diag.Diagnostics) types.Object {
 	if cloud == nil {
 		return types.ObjectNull(albRuleFixedResponseConfigAttrTypes())
