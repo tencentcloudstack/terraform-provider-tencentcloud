@@ -156,3 +156,137 @@ func (me *CngwService) DeleteCloudNativeAPIGatewayLLMModelService(ctx context.Co
 
 	return
 }
+
+// CreateCloudNativeAPIGateway creates a cloud native API gateway instance and
+// returns its gateway id. The API is synchronous.
+func (me *CngwService) CreateCloudNativeAPIGateway(ctx context.Context, request *cngwv20230418.CreateCloudNativeAPIGatewayRequest) (gatewayId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cngwv20230418.CreateCloudNativeAPIGatewayResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().CreateCloudNativeAPIGateway(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create cloud native api gateway failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create cloud native api gateway failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Result == nil || response.Response.Result.GatewayId == nil || *response.Response.Result.GatewayId == "" {
+		err = fmt.Errorf("api %s returns empty gateway id", request.GetAction())
+		return
+	}
+
+	gatewayId = *response.Response.Result.GatewayId
+
+	return
+}
+
+// DescribeCloudNativeAPIGateway reads one cloud native API gateway by its exact
+// identity. A null Result means the gateway does not exist.
+func (me *CngwService) DescribeCloudNativeAPIGateway(ctx context.Context, request *cngwv20230418.DescribeCloudNativeAPIGatewayRequest) (item *cngwv20230418.DescribeCloudNativeAPIGatewayResult, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cngwv20230418.DescribeCloudNativeAPIGatewayResponse
+	)
+
+	err = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().DescribeCloudNativeAPIGateway(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe cloud native api gateway failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s describe cloud native api gateway failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.Result == nil {
+		return nil, nil
+	}
+
+	item = response.Response.Result
+
+	return
+}
+
+// ModifyCloudNativeAPIGateway modifies the basic information of a cloud native
+// API gateway.
+func (me *CngwService) ModifyCloudNativeAPIGateway(ctx context.Context, request *cngwv20230418.ModifyCloudNativeAPIGatewayRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().ModifyCloudNativeAPIGateway(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify cloud native api gateway failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify cloud native api gateway failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DeleteCloudNativeAPIGateway deletes a cloud native API gateway instance.
+func (me *CngwService) DeleteCloudNativeAPIGateway(ctx context.Context, request *cngwv20230418.DeleteCloudNativeAPIGatewayRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCngwV20230418Client().DeleteCloudNativeAPIGateway(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete cloud native api gateway failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete cloud native api gateway failed, reason:%+v", logId, err)
+	}
+
+	return
+}
