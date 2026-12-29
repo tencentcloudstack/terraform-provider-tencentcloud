@@ -8,8 +8,10 @@ import (
 	"github.com/agiledragon/gomonkey/v2"
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
@@ -990,5 +992,81 @@ func TestTioneStartTrainingTaskModifyPlanAfterImport(t *testing.T) {
 	}
 	if !got.Timeouts.Equal(config.Timeouts) {
 		t.Errorf("timeouts = %v, want the configured value %v (first apply after import adds the block)", got.Timeouts, config.Timeouts)
+	}
+}
+
+// TestTioneStartTrainingTaskMetadata verifies the registered type name.
+func TestTioneStartTrainingTaskMetadata(t *testing.T) {
+	res := svtione.NewTioneStartTrainingTaskResource()
+
+	var metadataResp resource.MetadataResponse
+	res.Metadata(context.Background(), resource.MetadataRequest{}, &metadataResp)
+	if metadataResp.TypeName != "tencentcloud_tione_start_training_task" {
+		t.Errorf("TypeName = %q, want tencentcloud_tione_start_training_task", metadataResp.TypeName)
+	}
+}
+
+// TestTioneStartTrainingTaskSchema verifies the schema contract the sibling
+// documentation describes: status is Optional+Computed and only accepts the
+// requested values RUNNING / STOPPED, training_task_id is Required, and the
+// timeouts block exposes exactly the create / update stages.
+func TestTioneStartTrainingTaskSchema(t *testing.T) {
+	ctx := newTioneStartTrainingTaskTestContext(t)
+
+	statusAttr, ok := ctx.schema.Attributes["status"]
+	if !ok {
+		t.Fatal("status attribute is missing")
+	}
+	if !statusAttr.IsOptional() || !statusAttr.IsComputed() {
+		t.Errorf("status must be Optional+Computed, got optional=%v computed=%v", statusAttr.IsOptional(), statusAttr.IsComputed())
+	}
+	statusStringAttr, ok := statusAttr.(schema.StringAttribute)
+	if !ok {
+		t.Fatalf("status attribute has type %T, want schema.StringAttribute", statusAttr)
+	}
+	if len(statusStringAttr.Validators) != 1 {
+		t.Fatalf("status must carry exactly one validator, got %d", len(statusStringAttr.Validators))
+	}
+	statusValidator := statusStringAttr.Validators[0]
+	validateStatus := func(value string) bool {
+		var validateResp validator.StringResponse
+		statusValidator.ValidateString(context.Background(),
+			validator.StringRequest{Path: path.Root("status"), ConfigValue: types.StringValue(value)},
+			&validateResp,
+		)
+
+		return !validateResp.Diagnostics.HasError()
+	}
+	for _, value := range []string{"RUNNING", "STOPPED"} {
+		if !validateStatus(value) {
+			t.Errorf("status %q should be accepted by the validator", value)
+		}
+	}
+	for _, value := range []string{"STARTING", "running", "SUCCEED"} {
+		if validateStatus(value) {
+			t.Errorf("status %q should be rejected by the validator", value)
+		}
+	}
+
+	locatorAttr, ok := ctx.schema.Attributes["training_task_id"]
+	if !ok || !locatorAttr.IsRequired() {
+		t.Errorf("training_task_id must be Required, got %+v", locatorAttr)
+	}
+
+	timeoutsBlock, ok := ctx.schema.Blocks["timeouts"]
+	if !ok {
+		t.Fatal("timeouts block is missing")
+	}
+	nested, ok := timeoutsBlock.(schema.SingleNestedBlock)
+	if !ok {
+		t.Fatalf("timeouts block has type %T, want schema.SingleNestedBlock", timeoutsBlock)
+	}
+	for _, stage := range []string{"create", "update"} {
+		if _, ok := nested.Attributes[stage]; !ok {
+			t.Errorf("timeouts block is missing the %s stage", stage)
+		}
+	}
+	if _, ok := nested.Attributes["delete"]; ok {
+		t.Error("timeouts block must not expose a delete stage: Delete is a no-op")
 	}
 }
