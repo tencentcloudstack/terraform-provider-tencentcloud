@@ -156,102 +156,103 @@ type TencentCloudClient struct {
 	Domain     string
 	CosDomain  string
 
-	cosConn               *s3.S3
-	tencentCosConn        *cos.Client
-	tencentCosVectorConn  *cos.Client
-	mysqlConn             *cdb.Client
-	redisConn             *redis.Client
-	asConn                *as.Client
-	vpcConn               *vpc.Client
-	cbsConn               *cbs.Client
-	cvmv20170312Conn      *cvmv20170312.Client
-	cvmIntlConn           *cvmintl.Client
-	clbConn               *clb.Client
-	clbIntlConn           *clbintl.Client
-	dayuConn              *dayu.Client
-	dcConn                *dc.Client
-	tagConn               *tag.Client
-	mongodbConn           *mongodb.Client
-	makersConn            *makers.Client
-	tkev20180525Conn      *tkev20180525.Client
-	tdmqConn              *tdmq.Client
-	tcrConn               *tcr.Client
-	camConn               *cam.Client
-	stsConn               *sts.Client
-	gaapConn              *gaap.Client
-	sslConn               *ssl.Client
-	cfsConn               *cfs.Client
-	scfConn               *scf.Client
-	tcaplusConn           *tcaplusdb.Client
-	cdnConn               *cdn.Client
-	monitorConn           *monitor.Client
-	monitorv20230616Conn  *monitorv20230616.Client
-	esConn                *es.Client
-	sqlserverConn         *sqlserver.Client
-	postgreConn           *postgre.Client
-	ckafkaConn            *ckafka.Client
-	auditConn             *audit.Client
-	cynosConn             *cynosdb.Client
-	vodConn               *vod.Client
-	apiGatewayConn        *apigateway.Client
-	sslCertificateConn    *sslCertificate.Client
-	kmsConn               *kms.Client
-	ssmConn               *ssm.Client
-	agsConn               *agsv20250920.Client
-	apiConn               *api.Client
-	emrConn               *emr.Client
-	clsConn               *cls.Client
-	dnsPodConn            *dnspod.Client
-	dnsPodIntlConn        *dnspodintl.Client
-	privateDnsConn        *privatedns.Client
-	antiddosConn          *antiddos.Client
-	antiddosV20250903Conn *antiddosv20250903.Client
-	domainConn            *domain.Client
-	lighthouseConn        *lighthouse.Client
-	temConn               *tem.Client
-	teoConn               *teo.Client
-	tcmConn               *tcm.Client
-	cssConn               *css.Client
-	sesConn               *ses.Client
-	dcdbConn              *dcdb.Client
-	smsConn               *sms.Client
-	catConn               *cat.Client
-	mariadbConn           *mariadb.Client
-	rumConn               *rum.Client
-	ptsConn               *pts.Client
-	tatConn               *tat.Client
-	organizationConn      *organization.Client
-	tdcpgConn             *tdcpg.Client
-	dbbrainConn           *dbbrain.Client
-	dtsConn               *dts.Client
-	ciConn                *cos.Client
-	cosBatchConn          *cos.Client
-	tsfConn               *tsf.Client
-	mpsConn               *mps.Client
-	cwpConn               *cwp.Client
-	chdfsConn             *chdfs.Client
-	configv20220802Conn   *configv20220802.Client
-	mdlConn               *mdl.Client
-	apmConn               *apm.Client
-	ciamConn              *ciam.Client
-	tseConn               *tse.Client
-	cdwchConn             *cdwch.Client
-	ebConn                *eb.Client
-	dlcConn               *dlc.Client
-	captchaConn           *captchaintl.Client
-	wedataConn            *wedata.Client
-	wedatav20250806Conn   *wedatav20250806.Client
-	cetcdv20220325Conn    *cetcd.Client
-	albv20251030Conn      *albv20251030.Client
-	wafConn               *waf.Client
-	cfwConn               *cfw.Client
-	oceanusConn           *oceanus.Client
-	dasbConn              *dasb.Client
-	trocketConn           *trocket.Client
-	biConn                *bi.Client
-	cdwpgConn             *cdwpg.Client
-	csipConn              *csip.Client
-	regionConn            *region.Client
+	cosConn                   *s3.S3
+	tencentCosConn            *cos.Client
+	tencentCosVectorConn      *cos.Client
+	mysqlConn                 *cdb.Client
+	redisConn                 *redis.Client
+	asConn                    *as.Client
+	vpcConn                   *vpc.Client
+	cbsConn                   *cbs.Client
+	cvmv20170312Conn          *cvmv20170312.Client
+	cvmIntlConn               *cvmintl.Client
+	clbConn                   *clb.Client
+	clbIntlConn               *clbintl.Client
+	dayuConn                  *dayu.Client
+	dcConn                    *dc.Client
+	tagConn                   *tag.Client
+	mongodbConn               *mongodb.Client
+	makersConn                *makers.Client
+	tkev20180525Conn          *tkev20180525.Client
+	tdmqConn                  *tdmq.Client
+	tcrConn                   *tcr.Client
+	camConn                   *cam.Client
+	stsConn                   *sts.Client
+	gaapConn                  *gaap.Client
+	sslConn                   *ssl.Client
+	cfsConn                   *cfs.Client
+	scfConn                   *scf.Client
+	tcaplusConn               *tcaplusdb.Client
+	cdnConn                   *cdn.Client
+	monitorConn               *monitor.Client
+	monitorv20230616Conn      *monitorv20230616.Client
+	esConn                    *es.Client
+	sqlserverConn             *sqlserver.Client
+	postgreConn               *postgre.Client
+	ckafkaConn                *ckafka.Client
+	auditConn                 *audit.Client
+	cynosConn                 *cynosdb.Client
+	vodConn                   *vod.Client
+	apiGatewayConn            *apigateway.Client
+	sslCertificateConn        *sslCertificate.Client
+	kmsConn                   *kms.Client
+	ssmConn                   *ssm.Client
+	agsConn                   *agsv20250920.Client
+	apiConn                   *api.Client
+	emrConn                   *emr.Client
+	clsConn                   *cls.Client
+	dnsPodConn                *dnspod.Client
+	dnsPodIntlConn            *dnspodintl.Client
+	privateDnsConn            *privatedns.Client
+	antiddosConn              *antiddos.Client
+	antiddosV20250903Conn     *antiddosv20250903.Client
+	domainConn                *domain.Client
+	lighthouseConn            *lighthouse.Client
+	temConn                   *tem.Client
+	teoConn                   *teo.Client
+	tcmConn                   *tcm.Client
+	cssConn                   *css.Client
+	sesConn                   *ses.Client
+	dcdbConn                  *dcdb.Client
+	smsConn                   *sms.Client
+	catConn                   *cat.Client
+	mariadbConn               *mariadb.Client
+	rumConn                   *rum.Client
+	ptsConn                   *pts.Client
+	tatConn                   *tat.Client
+	organizationConn          *organization.Client
+	organizationv20210331Conn *organization.Client
+	tdcpgConn                 *tdcpg.Client
+	dbbrainConn               *dbbrain.Client
+	dtsConn                   *dts.Client
+	ciConn                    *cos.Client
+	cosBatchConn              *cos.Client
+	tsfConn                   *tsf.Client
+	mpsConn                   *mps.Client
+	cwpConn                   *cwp.Client
+	chdfsConn                 *chdfs.Client
+	configv20220802Conn       *configv20220802.Client
+	mdlConn                   *mdl.Client
+	apmConn                   *apm.Client
+	ciamConn                  *ciam.Client
+	tseConn                   *tse.Client
+	cdwchConn                 *cdwch.Client
+	ebConn                    *eb.Client
+	dlcConn                   *dlc.Client
+	captchaConn               *captchaintl.Client
+	wedataConn                *wedata.Client
+	wedatav20250806Conn       *wedatav20250806.Client
+	cetcdv20220325Conn        *cetcd.Client
+	albv20251030Conn          *albv20251030.Client
+	wafConn                   *waf.Client
+	cfwConn                   *cfw.Client
+	oceanusConn               *oceanus.Client
+	dasbConn                  *dasb.Client
+	trocketConn               *trocket.Client
+	biConn                    *bi.Client
+	cdwpgConn                 *cdwpg.Client
+	csipConn                  *csip.Client
+	regionConn                *region.Client
 	//internal version: replace client begin, please do not modify this annotation and refrain from inserting any code between the beginning and end lines of the annotation.
 	//internal version: replace client end, please do not modify this annotation and refrain from inserting any code between the beginning and end lines of the annotation.
 	tkev20220501Conn      *tkev20220501.Client
@@ -1523,6 +1524,19 @@ func (me *TencentCloudClient) UseOrganizationClient() *organization.Client {
 	me.organizationConn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.organizationConn
+}
+
+// UseOrganizationV20210331Client returns organization client for service
+func (me *TencentCloudClient) UseOrganizationV20210331Client() *organization.Client {
+	if me.organizationv20210331Conn != nil {
+		return me.organizationv20210331Conn
+	}
+
+	cpf := me.NewClientProfile(300)
+	me.organizationv20210331Conn, _ = organization.NewClient(me.Credential, me.Region, cpf)
+	me.organizationv20210331Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.organizationv20210331Conn
 }
 
 // UseTdcpgClient returns tdcpg client for service
