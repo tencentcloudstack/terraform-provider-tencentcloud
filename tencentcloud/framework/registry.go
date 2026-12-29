@@ -141,6 +141,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_cos_vector_indexes":                                       cos.NewCosVectorIndexesDataSource,
 	"tencentcloud_csip_check_view_risks":                                    csip.NewCsipCheckViewRisksDataSource,
 	"tencentcloud_csip_custom_risk_rules":                                   csip.NewCsipCustomRiskRulesDataSource,
+	"tencentcloud_csip_organization_user_info":                              csip.NewCsipOrganizationUserInfoDataSource,
 	"tencentcloud_makers_deployment_log":                                    makers.NewMakersDeploymentLogDataSource,
 	"tencentcloud_makers_deployments":                                       makers.NewMakersDeploymentsDataSource,
 	"tencentcloud_monitor_dispense_region":                                  monitor.NewMonitorDispenseRegionDataSource,
