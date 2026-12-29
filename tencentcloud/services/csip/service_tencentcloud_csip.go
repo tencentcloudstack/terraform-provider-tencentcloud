@@ -247,9 +247,11 @@ func (me *CsipService) CreateCFGRiskPDFReportExportJob(ctx context.Context, requ
 }
 
 // WaitCFGRiskPDFReportExportJobResult polls DescribeExportJobDownloadURL until
-// the cfg risk PDF report export job reaches the SUCCESS terminal status. The
-// FAILURE terminal status aborts the wait immediately; any other status keeps
-// polling until the given timeout is exceeded. The export job id and the
+// the cfg risk PDF report export job reaches a terminal status. SUCCESS ends
+// the wait successfully; FAILURE and USER_CANCELED are failure terminal states
+// (the USER_CANCELED value is part of the documented execution-result enum and
+// must not spin the retry loop until the timeout elapses). Any other status
+// keeps polling until the given timeout is exceeded. The export job id and the
 // member ids of the creation call address the job on the polling API.
 func (me *CsipService) WaitCFGRiskPDFReportExportJobResult(ctx context.Context, jobId string, memberIds []*string, timeout time.Duration) (errRet error) {
 	logId := tccommon.GetLogId(ctx)
@@ -273,8 +275,8 @@ func (me *CsipService) WaitCFGRiskPDFReportExportJobResult(ctx context.Context, 
 		switch *result.Response.ExportStatus {
 		case "SUCCESS":
 			return nil
-		case "FAILURE":
-			return resource.NonRetryableError(fmt.Errorf("cfg risk pdf report export job %s failed", jobId))
+		case "FAILURE", "USER_CANCELED":
+			return resource.NonRetryableError(fmt.Errorf("cfg risk pdf report export job %s ended with status %s", jobId, *result.Response.ExportStatus))
 		default:
 			return resource.RetryableError(fmt.Errorf("cfg risk pdf report export job %s status is %s", jobId, *result.Response.ExportStatus))
 		}

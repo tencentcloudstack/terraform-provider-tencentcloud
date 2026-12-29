@@ -416,6 +416,46 @@ func TestCsipCfgRiskPDFReportExportJobInvokeWaitFailed(t *testing.T) {
 	assert.Contains(t, resp.Diagnostics.Errors()[0].Summary(), "waiting for csip cfg risk pdf report export job")
 }
 
+// TestCsipCfgRiskPDFReportExportJobInvokeWaitUserCanceled verifies that the
+// USER_CANCELED status (part of the documented execution-result enum) is
+// treated as a failure terminal state: the wait aborts immediately with an
+// error instead of spinning the retry loop until the timeout elapses.
+func TestCsipCfgRiskPDFReportExportJobInvokeWaitUserCanceled(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	client := &connectivity.TencentCloudClient{}
+	csipClient := &csipv20221121.Client{}
+	patches.ApplyMethodReturn(client, "UseCsipClient", csipClient)
+
+	patches.ApplyMethodFunc(csipClient, "CreateCFGRiskPDFReportExportJob", func(request *csipv20221121.CreateCFGRiskPDFReportExportJobRequest) (*csipv20221121.CreateCFGRiskPDFReportExportJobResponse, error) {
+		return &csipv20221121.CreateCFGRiskPDFReportExportJobResponse{
+			Response: &csipv20221121.CreateCFGRiskPDFReportExportJobResponseParams{
+				JobId:     csipCfgRiskPDFReportExportJobStr(csipCfgRiskPDFReportExportJobTestJobId),
+				RequestId: csipCfgRiskPDFReportExportJobStr("fake-request-id"),
+			},
+		}, nil
+	})
+
+	patches.ApplyMethodFunc(csipClient, "DescribeExportJobDownloadURL", func(request *csipv20221121.DescribeExportJobDownloadURLRequest) (*csipv20221121.DescribeExportJobDownloadURLResponse, error) {
+		return &csipv20221121.DescribeExportJobDownloadURLResponse{
+			Response: &csipv20221121.DescribeExportJobDownloadURLResponseParams{
+				ExportStatus: csipCfgRiskPDFReportExportJobStr("USER_CANCELED"),
+				RequestId:    csipCfgRiskPDFReportExportJobStr("fake-request-id"),
+			},
+		}, nil
+	})
+
+	a := newCsipCfgRiskPDFReportExportJobTestAction(t, client)
+	resp := invokeCsipCfgRiskPDFReportExportJob(t, a, buildCsipCfgRiskPDFReportExportJobRaw(csipCfgRiskPDFReportExportJobConfigValue{
+		standardId: csipCfgRiskPDFReportExportJobInt64Ptr(6),
+		invoke:     csipCfgRiskPDFReportExportJobStr(csipCfgRiskPDFReportExportJobTestTimeoutS),
+	}))
+
+	assert.True(t, resp.Diagnostics.HasError())
+	assert.Contains(t, resp.Diagnostics.Errors()[0].Summary(), "waiting for csip cfg risk pdf report export job")
+}
+
 // TestCsipCfgRiskPDFReportExportJobInvokeWaitTimeout verifies a job that never
 // reaches its terminal state ends the action with an error once the short user
 // timeout elapses — this exercises the `timeouts` block end to end.
