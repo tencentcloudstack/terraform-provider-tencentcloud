@@ -1666,9 +1666,9 @@ func (me *AlbService) DisassociateListenerAdditionalCertificates(ctx context.Con
 		if e != nil {
 			// Detaching an already-absent binding is reported by the cloud either
 			// as ResourceNotFound or as UnsupportedOperation.CertificateNotBound
-			// (verified on the real cloud: re-detach says "证书未绑定到监听器").
-			// Both mean the binding is gone; translate both to the shared
-			// sentinel so Delete succeeds idempotently.
+			// (verified on the real cloud: re-detaching says the certificate is
+			// not bound to the listener). Both mean the binding is gone; translate
+			// both to the shared sentinel so Delete succeeds idempotently.
 			if isAlbResourceNotFoundError(e) || isAlbCertificateNotBoundError(e) {
 				return resource.NonRetryableError(fwHelper.ErrNotFound)
 			}
