@@ -131,8 +131,12 @@ The following arguments are supported:
 * `name` - (Required, String) Rule Name.
 * `sort_id` - (Required, String) Priority, value range 0-100.
 * `strategies` - (Required, List) Strategies detail.
+* `action_ratio` - (Optional, Int) Action grayscale ratio, which is the percentage of traffic that executes the action after the rule is hit. Valid values: 1-100. Default value: 100 (fully effective).
 * `job_date_time` - (Optional, List) Rule execution time.
 * `job_type` - (Optional, String) Rule execution mode: TimedJob indicates scheduled execution. CronJob indicates periodic execution.
+* `logical_op` - (Optional, String) Logical relationship of matching conditions, supports and, or, which respectively indicate that multiple logical matching conditions are in the relationship of and, or. Default value: and. Valid values: and, or (case-insensitive).
+* `page_id` - (Optional, String) ID of the blocked page.
+* `preview` - (Optional, Int) Custom rule preview switch. Valid values: 0 (disable preview, default), 1 (enable preview). After enabling, only rule hits are recorded and subsequent rules continue to be matched, without executing the protection action configured in this rule.
 * `redirect` - (Optional, String) If the action is a Redirect, it represents the redirect address; Other situations can be left blank.
 * `status` - (Optional, String) The status of the rule, 1(open), 0(close).
 
@@ -223,7 +227,7 @@ This resource interacts with the following TencentCloud APIs:
 
 ## Import
 
-waf custom rule can be imported using the id, e.g.
+waf custom rule can be imported using the domain#ruleId, e.g.
 
 ```
 terraform import tencentcloud_waf_custom_rule.example test.com#1100310609

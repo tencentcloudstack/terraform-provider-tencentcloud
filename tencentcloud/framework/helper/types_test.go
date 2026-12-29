@@ -192,6 +192,37 @@ func TestStringValueOrPrev(t *testing.T) {
 	}
 }
 
+func TestStringValueOrPrevEmptyAsNull(t *testing.T) {
+	cloud := "from-cloud"
+	empty := ""
+
+	cases := []struct {
+		name string
+		in   *string
+		prev types.String
+		want types.String
+	}{
+		{"cloud value wins", &cloud, types.StringValue("from-prev"), types.StringValue("from-cloud")},
+		{"cloud value wins over null prev", &cloud, types.StringNull(), types.StringValue("from-cloud")},
+		{"empty cloud keeps prev", &empty, types.StringValue("from-prev"), types.StringValue("from-prev")},
+		{"empty cloud and null prev becomes null", &empty, types.StringNull(), types.StringNull()},
+		{"empty cloud and empty prev becomes null", &empty, types.StringValue(""), types.StringNull()},
+		{"nil keeps prev", nil, types.StringValue("from-prev"), types.StringValue("from-prev")},
+		{"nil and null prev becomes null", nil, types.StringNull(), types.StringNull()},
+		{"nil and unknown prev becomes null", nil, types.StringUnknown(), types.StringNull()},
+	}
+
+	for _, c := range cases {
+		c := c
+
+		t.Run(c.name, func(t *testing.T) {
+			if got := StringValueOrPrevEmptyAsNull(c.in, c.prev); !got.Equal(c.want) {
+				t.Fatalf("got %s, want %s", got, c.want)
+			}
+		})
+	}
+}
+
 func TestInt64ValueOrPrev(t *testing.T) {
 	cloud := int64(2)
 

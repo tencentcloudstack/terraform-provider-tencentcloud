@@ -303,6 +303,7 @@ func (me *TagService) DescribeTagResourceById(ctx context.Context, tagKey string
 	request := tag.NewGetTagsRequest()
 	response := tag.NewGetTagsResponse()
 	request.TagKeys = []*string{&tagKey}
+	request.MaxResults = helper.IntUint64(1000)
 
 	defer func() {
 		if errRet != nil {
@@ -310,38 +311,45 @@ func (me *TagService) DescribeTagResourceById(ctx context.Context, tagKey string
 		}
 	}()
 
-	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
-		ratelimit.Check(request.GetAction())
-		result, e := me.client.UseTagClient().GetTags(request)
-		if e != nil {
-			return tccommon.RetryError(e)
-		} else {
-			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+	for {
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTagClient().GetTags(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil || result.Response.Tags == nil || len(result.Response.Tags) == 0 {
+				return resource.NonRetryableError(fmt.Errorf("Describe tags failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if err != nil {
+			errRet = err
+			return
 		}
 
-		if result == nil || result.Response == nil || result.Response.Tags == nil || len(result.Response.Tags) == 0 {
-			return resource.NonRetryableError(fmt.Errorf("Describe tags failed, Response is nil."))
-		}
-
-		response = result
-		return nil
-	})
-
-	if err != nil {
-		errRet = err
-		return
-	}
-
-	for _, v := range response.Response.Tags {
-		if v != nil && v.TagKey != nil && v.TagValue != nil {
-			if *v.TagKey == tagKey && *v.TagValue == tagValue {
-				tagRes = v
-				break
+		for _, v := range response.Response.Tags {
+			if v != nil && v.TagKey != nil && v.TagValue != nil {
+				if *v.TagKey == tagKey && *v.TagValue == tagValue {
+					tagRes = v
+					return
+				}
 			}
 		}
-	}
 
-	return
+		// All pages exhausted and the tag value is still not found.
+		if response.Response.PaginationToken == nil || *response.Response.PaginationToken == "" {
+			return
+		}
+
+		request.PaginationToken = response.Response.PaginationToken
+	}
 }
 
 func (me *TagService) DeleteTagResourceById(ctx context.Context, tagKey string, tagValue string) (errRet error) {

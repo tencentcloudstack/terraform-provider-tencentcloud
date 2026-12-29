@@ -37,10 +37,17 @@ func ResourceTencentCloudIoaCompanyDirectoryConfig() *schema.Resource {
 			},
 
 			"config": {
-				Type:        schema.TypeString,
-				Required:    true,
-				Sensitive:   true,
-				Description: "Configuration data encrypted by SM2 then Hex encoded.",
+				Type:      schema.TypeString,
+				Required:  true,
+				Sensitive: true,
+				Description: "Configuration data encrypted by SM2 then Hex encoded. " +
+					"Example value: " +
+					"{\"azure_tenant_id\":\"Directory (tenant) ID, required\"," +
+					"\"client_id\":\"Application (client) ID, required\"," +
+					"\"client_secret\":\"Client secret value, required\"," +
+					"\"cloud_type\":\"Cloud version type, required; valid values are 'Global' for the international " +
+					"version and '21Vianet' for the China version\"," +
+					"\"group_ids\":\"Add AAD Group IDs for synchronization\"}.",
 			},
 
 			"sync_enable": {

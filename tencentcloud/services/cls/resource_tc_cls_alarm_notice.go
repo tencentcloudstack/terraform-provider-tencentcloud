@@ -1,6 +1,7 @@
 package cls
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log"
@@ -11,6 +12,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	cls "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cls/v20201016"
+	tchttp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/http"
+	sdkjson "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/json"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/helper"
 )
@@ -362,11 +365,13 @@ func ResourceTencentCloudClsAlarmNotice() *schema.Resource {
 						"type": {
 							Type:        schema.TypeInt,
 							Optional:    true,
+							Computed:    true,
 							Description: "Alarm escalate condition. 1: unclaimed and unresolved (default); 2: unresolved.",
 						},
 						"interval": {
 							Type:        schema.TypeInt,
 							Optional:    true,
+							Computed:    true,
 							Description: "Alarm escalate interval in minutes. Range: [1, 14400].",
 						},
 						"escalate_notices": {
@@ -505,11 +510,13 @@ func ResourceTencentCloudClsAlarmNotice() *schema.Resource {
 									"type": {
 										Type:        schema.TypeInt,
 										Optional:    true,
+										Computed:    true,
 										Description: "Escalate condition. 1: unclaimed and unresolved (default); 2: unresolved.",
 									},
 									"interval": {
 										Type:        schema.TypeInt,
 										Optional:    true,
+										Computed:    true,
 										Description: "Escalate interval in minutes. Range: [1, 14400].",
 									},
 								},
@@ -1363,7 +1370,30 @@ func resourceTencentCloudClsAlarmNoticeUpdate(d *schema.ResourceData, meta inter
 			}
 		}
 
+		// A removed list block is dropped from the typed request: model fields are tagged
+		// `omitnil,omitempty` and the SDK encoder runs in OmitEmpty mode, so an empty slice never
+		// reaches the server, which then keeps the previous value. Send such removals through the
+		// common-request path instead, whose map body is not affected by the omit rules.
+		body, bodyJson, explicitEmpty, e := buildModifyAlarmNoticeBody(request, d)
+		if e != nil {
+			return e
+		}
+
 		err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+			if explicitEmpty {
+				action := request.GetAction()
+				commonRequest := tchttp.NewCommonRequest("cls", cls.APIVersion, action)
+				if e := commonRequest.SetActionParameters(body); e != nil {
+					return resource.NonRetryableError(e)
+				}
+				response := tchttp.NewCommonResponse()
+				if e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseOmitNilClient("cls").Send(commonRequest, response); e != nil {
+					return tccommon.RetryError(e)
+				}
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, action, bodyJson, string(response.GetBody()))
+				return nil
+			}
+
 			result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseClsClient().ModifyAlarmNotice(request)
 			if e != nil {
 				return tccommon.RetryError(e)
@@ -1408,6 +1438,148 @@ func resourceTencentCloudClsAlarmNoticeDelete(d *schema.ResourceData, meta inter
 	}
 
 	return nil
+}
+
+// buildModifyAlarmNoticeBody rebuilds the ModifyAlarmNotice request as an explicit map so removed
+// lists can be sent as empty JSON arrays.
+//
+// The typed request cannot express that: SDK model fields are tagged `omitnil,omitempty` and the
+// provider pins the SDK encoder to OmitEmpty (a package-level switch, not per-request), so a known
+// empty slice is omitted from the body. The API only clears a list when it receives `[]`, and keeps
+// the previous value when the field is absent. A map body goes through the plain map encoder, which
+// has no omit rules, hence the common-request path above.
+//
+// It returns the body map, its JSON string, and whether the explicit common-request path is needed.
+func buildModifyAlarmNoticeBody(request *cls.ModifyAlarmNoticeRequest, d *schema.ResourceData) (map[string]interface{}, string, bool, error) {
+	raw, err := sdkjson.Marshal(request)
+	if err != nil {
+		return nil, "", false, fmt.Errorf("marshal ModifyAlarmNotice request failed: %v", err)
+	}
+
+	body := make(map[string]interface{})
+	dec := sdkjson.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&body); err != nil {
+		return nil, "", false, fmt.Errorf("decode ModifyAlarmNotice request failed: %v", err)
+	}
+
+	explicitEmpty := false
+	rulesConfigured := plannedListLen(d.Get("notice_rules")) > 0
+
+	// Simple mode group (Type / NoticeReceivers / WebCallbacks). The server keeps the previous
+	// value for any field absent from the request, so a removed block must be sent as an explicit
+	// empty array. The API further requires WebCallbacks: [] to be sent together with the same
+	// group (Type / NoticeReceivers); otherwise the clear does not take effect.
+	if !rulesConfigured {
+		simpleGroupCleared := false
+		if d.HasChange("notice_receivers") && plannedListLen(d.Get("notice_receivers")) == 0 {
+			body["NoticeReceivers"] = []interface{}{}
+			simpleGroupCleared = true
+		}
+		if d.HasChange("web_callbacks") && plannedListLen(d.Get("web_callbacks")) == 0 {
+			body["WebCallbacks"] = []interface{}{}
+			simpleGroupCleared = true
+		}
+		if simpleGroupCleared {
+			explicitEmpty = true
+			if v, ok := d.Get("type").(string); ok && v != "" {
+				body["Type"] = v
+			}
+			if _, ok := body["NoticeReceivers"]; !ok {
+				body["NoticeReceivers"] = []interface{}{}
+			}
+			if _, ok := body["WebCallbacks"]; !ok {
+				body["WebCallbacks"] = []interface{}{}
+			}
+		}
+	}
+
+	// Advanced mode group (NoticeRules). A removed block, as well as any list removed from a
+	// rule or from an escalation level, must be sent as an explicit empty array.
+	if d.HasChange("notice_rules") {
+		rules, _ := d.Get("notice_rules").([]interface{})
+		if len(rules) == 0 {
+			body["NoticeRules"] = []interface{}{}
+			explicitEmpty = true
+		} else if rawRules, ok := body["NoticeRules"].([]interface{}); ok {
+			for i, item := range rules {
+				if i >= len(rawRules) {
+					break
+				}
+				ruleMap, ok := item.(map[string]interface{})
+				if !ok {
+					continue
+				}
+				ruleBody, ok := rawRules[i].(map[string]interface{})
+				if !ok {
+					continue
+				}
+				if plannedListLen(ruleMap["notice_receivers"]) == 0 {
+					ruleBody["NoticeReceivers"] = []interface{}{}
+					explicitEmpty = true
+				}
+				if plannedListLen(ruleMap["web_callbacks"]) == 0 {
+					ruleBody["WebCallbacks"] = []interface{}{}
+					explicitEmpty = true
+				}
+				if escalateList, ok := ruleMap["escalate_notices"].([]interface{}); ok {
+					if patchEscalateNoticeEmptyLists(ruleBody["EscalateNotice"], escalateList) {
+						explicitEmpty = true
+					}
+				}
+			}
+		}
+	}
+
+	if !explicitEmpty {
+		return body, string(raw), false, nil
+	}
+
+	finalRaw, err := sdkjson.Marshal(body)
+	if err != nil {
+		return nil, "", false, fmt.Errorf("marshal ModifyAlarmNotice request body failed: %v", err)
+	}
+
+	return body, string(finalRaw), true, nil
+}
+
+// plannedListLen returns the length of a planned Terraform list value; missing or nil values count as 0.
+func plannedListLen(v interface{}) int {
+	list, ok := v.([]interface{})
+	if !ok {
+		return 0
+	}
+	return len(list)
+}
+
+// patchEscalateNoticeEmptyLists sets explicit empty arrays on the marshaled EscalateNotice chain
+// for lists removed from the planned escalation levels.
+func patchEscalateNoticeEmptyLists(node interface{}, plan []interface{}) bool {
+	patched := false
+	cur := node
+	for _, item := range plan {
+		if cur == nil {
+			break
+		}
+		body, ok := cur.(map[string]interface{})
+		if !ok {
+			break
+		}
+		planMap, ok := item.(map[string]interface{})
+		if !ok {
+			break
+		}
+		if plannedListLen(planMap["notice_receivers"]) == 0 {
+			body["NoticeReceivers"] = []interface{}{}
+			patched = true
+		}
+		if plannedListLen(planMap["web_callbacks"]) == 0 {
+			body["WebCallbacks"] = []interface{}{}
+			patched = true
+		}
+		cur = body["EscalateNotice"]
+	}
+	return patched
 }
 
 // buildEscalateNoticeChain converts an ordered list (plan D) into the SDK's recursive chain structure.

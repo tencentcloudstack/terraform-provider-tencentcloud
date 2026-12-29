@@ -121,14 +121,11 @@ func TencentMongodbBasicInfo() map[string]*schema.Schema {
 		"vpc_id": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			ForceNew:    true,
-			Default:     "",
 			Description: "ID of the VPC.",
 		},
 		"subnet_id": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			ForceNew:    true,
 			Description: "ID of the subnet within this VPC. The value is required if `vpc_id` is set.",
 		},
 		"project_id": {

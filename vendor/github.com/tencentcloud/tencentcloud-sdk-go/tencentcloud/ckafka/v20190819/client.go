@@ -986,6 +986,7 @@ func NewCreateInstancePreResponse() (response *CreateInstancePreResponse) {
 //  INVALIDPARAMETERVALUE_WRONGACTION = "InvalidParameterValue.WrongAction"
 //  INVALIDPARAMETERVALUE_ZONENOTSUPPORT = "InvalidParameterValue.ZoneNotSupport"
 //  RESOURCEINSUFFICIENT = "ResourceInsufficient"
+//  RESOURCEINSUFFICIENT_ZONESOLDOUT = "ResourceInsufficient.ZoneSoldOut"
 //  RESOURCEUNAVAILABLE = "ResourceUnavailable"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
 //  UNSUPPORTEDOPERATION_OSSREJECT = "UnsupportedOperation.OssReject"
@@ -1009,6 +1010,7 @@ func (c *Client) CreateInstancePre(request *CreateInstancePreRequest) (response 
 //  INVALIDPARAMETERVALUE_WRONGACTION = "InvalidParameterValue.WrongAction"
 //  INVALIDPARAMETERVALUE_ZONENOTSUPPORT = "InvalidParameterValue.ZoneNotSupport"
 //  RESOURCEINSUFFICIENT = "ResourceInsufficient"
+//  RESOURCEINSUFFICIENT_ZONESOLDOUT = "ResourceInsufficient.ZoneSoldOut"
 //  RESOURCEUNAVAILABLE = "ResourceUnavailable"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
 //  UNSUPPORTEDOPERATION_OSSREJECT = "UnsupportedOperation.OssReject"
@@ -1333,6 +1335,8 @@ func NewCreatePostPaidInstanceResponse() (response *CreatePostPaidInstanceRespon
 //  INVALIDPARAMETERVALUE_VPCIDINVALID = "InvalidParameterValue.VpcIdInvalid"
 //  INVALIDPARAMETERVALUE_WRONGACTION = "InvalidParameterValue.WrongAction"
 //  INVALIDPARAMETERVALUE_ZONENOTSUPPORT = "InvalidParameterValue.ZoneNotSupport"
+//  RESOURCEINSUFFICIENT = "ResourceInsufficient"
+//  RESOURCEINSUFFICIENT_ZONESOLDOUT = "ResourceInsufficient.ZoneSoldOut"
 //  RESOURCEUNAVAILABLE = "ResourceUnavailable"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
 //  UNSUPPORTEDOPERATION_BATCHDELINSTANCELIMIT = "UnsupportedOperation.BatchDelInstanceLimit"
@@ -1356,6 +1360,8 @@ func (c *Client) CreatePostPaidInstance(request *CreatePostPaidInstanceRequest) 
 //  INVALIDPARAMETERVALUE_VPCIDINVALID = "InvalidParameterValue.VpcIdInvalid"
 //  INVALIDPARAMETERVALUE_WRONGACTION = "InvalidParameterValue.WrongAction"
 //  INVALIDPARAMETERVALUE_ZONENOTSUPPORT = "InvalidParameterValue.ZoneNotSupport"
+//  RESOURCEINSUFFICIENT = "ResourceInsufficient"
+//  RESOURCEINSUFFICIENT_ZONESOLDOUT = "ResourceInsufficient.ZoneSoldOut"
 //  RESOURCEUNAVAILABLE = "ResourceUnavailable"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
 //  UNSUPPORTEDOPERATION_BATCHDELINSTANCELIMIT = "UnsupportedOperation.BatchDelInstanceLimit"
@@ -1525,6 +1531,56 @@ func (c *Client) CreateRouteWithContext(ctx context.Context, request *CreateRout
     request.SetContext(ctx)
     
     response = NewCreateRouteResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewCreateSystemMaintenanceTimeRequest() (request *CreateSystemMaintenanceTimeRequest) {
+    request = &CreateSystemMaintenanceTimeRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("ckafka", APIVersion, "CreateSystemMaintenanceTime")
+    
+    
+    return
+}
+
+func NewCreateSystemMaintenanceTimeResponse() (response *CreateSystemMaintenanceTimeResponse) {
+    response = &CreateSystemMaintenanceTimeResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// CreateSystemMaintenanceTime
+// 创建，变更系统维护时间
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+func (c *Client) CreateSystemMaintenanceTime(request *CreateSystemMaintenanceTimeRequest) (response *CreateSystemMaintenanceTimeResponse, err error) {
+    return c.CreateSystemMaintenanceTimeWithContext(context.Background(), request)
+}
+
+// CreateSystemMaintenanceTime
+// 创建，变更系统维护时间
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
+func (c *Client) CreateSystemMaintenanceTimeWithContext(ctx context.Context, request *CreateSystemMaintenanceTimeRequest) (response *CreateSystemMaintenanceTimeResponse, err error) {
+    if request == nil {
+        request = NewCreateSystemMaintenanceTimeRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "ckafka", APIVersion, "CreateSystemMaintenanceTime")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("CreateSystemMaintenanceTime require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewCreateSystemMaintenanceTimeResponse()
     err = c.Send(request, response)
     return
 }
@@ -2703,7 +2759,7 @@ func NewDeleteTopicResponse() (response *DeleteTopicResponse) {
 }
 
 // DeleteTopic
-// 删除ckafka主题
+// 异步删除 Ckafka 实例主题（Topic）。接口被调用后 Topic 会先进入删除中状态，之后由后台异步删。
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
@@ -2728,7 +2784,7 @@ func (c *Client) DeleteTopic(request *DeleteTopicRequest) (response *DeleteTopic
 }
 
 // DeleteTopic
-// 删除ckafka主题
+// 异步删除 Ckafka 实例主题（Topic）。接口被调用后 Topic 会先进入删除中状态，之后由后台异步删。
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
