@@ -568,6 +568,23 @@ func resourceTencentCloudMongodbStandbyInstanceUpdate(d *schema.ResourceData, me
 		}
 	}
 
+	if d.HasChange("vpc_id") || d.HasChange("subnet_id") {
+		vpcId := d.Get("vpc_id").(string)
+		subnetId := d.Get("subnet_id").(string)
+
+		flowId, err := mongodbService.ModifyNetworkAddress(ctx, instanceId, vpcId, subnetId)
+		if err != nil {
+			return err
+		}
+
+		// wait for the network switch to take effect before reading instance info
+		if flowId != "" {
+			if err := mongodbService.DescribeAsyncRequestInfo(ctx, flowId, 20*tccommon.ReadRetryTimeout); err != nil {
+				return err
+			}
+		}
+	}
+
 	d.Partial(false)
 
 	return resourceTencentCloudMongodbStandbyInstanceRead(d, meta)

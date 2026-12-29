@@ -3312,3 +3312,40 @@ func (me *MonitorService) DeleteDispenseExternalRule(ctx context.Context, ruleId
 
 	return
 }
+
+// DescribeExporterIntegrations queries the exporter integrations of a
+// Cloud Monitor Prometheus instance.
+func (me *MonitorService) DescribeExporterIntegrations(ctx context.Context, request *monitorv20180724.DescribeExporterIntegrationsRequest) (integrations []*monitorv20180724.IntegrationConfiguration, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *monitorv20180724.DescribeExporterIntegrationsResponse
+	)
+
+	integrations = make([]*monitorv20180724.IntegrationConfiguration, 0)
+
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseMonitorV20180724Client().DescribeExporterIntegrations(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe exporter integrations failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s describe exporter integrations failed, reason:%+v", logId, errRet)
+		return nil, errRet
+	}
+
+	integrations = append(integrations, response.Response.IntegrationSet...)
+
+	return
+}

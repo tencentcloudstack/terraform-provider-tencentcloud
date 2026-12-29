@@ -54,6 +54,7 @@ The following arguments are supported:
 * `version_id` - (Required, String, ForceNew) Specifies the version ID for the newly added version. It can be up to 64 bytes in length and must consist of a combination of letters, numbers, and the characters `-`, `_`, or `.`, starting with a letter or a number.
 * `secret_binary` - (Optional, String) Binary credential information, encoded using Base64. You must set exactly one of SecretBinary or SecretString.
 * `secret_string` - (Optional, String) Text-based credential information in plaintext (Base64 encoding is not required). You must set exactly one of SecretBinary or SecretString.
+* `version_stage` - (Optional, String) Sets a version tag for the new version. Only Stage_Current is supported, and it is case-sensitive. This API supports custom secrets only. Input limits: You must specify a non-empty value for either SecretString or SecretBinary, but not both.
 
 ## Attributes Reference
 

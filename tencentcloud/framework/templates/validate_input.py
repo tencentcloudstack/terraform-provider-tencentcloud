@@ -22,7 +22,12 @@ import sys
 
 sys.dont_write_bytecode = True
 
-TYPES = ("general", "config", "attachment", "datasource", "action", "ephemeral_resource")
+# config resource_id literal declaring FORM B (account-level / global singleton
+# configuration: the update write request has no unique-instance locator): the
+# state id is minted with fwHelper.BuildToken() at the end of Create.
+FORM_B_CONFIG_ID = "fwHelper.BuildToken()"
+TYPES = ("general", "config", "attachment",
+         "datasource", "action", "ephemeral_resource")
 TOP_KEYS = {"resource_type", "service", "resource_name", "resource_id", "shipyard_authorization",
             "x_shipyard_ns", "env", "x_virtual_env", "api", "options"}
 VERBS = ("create", "read", "update", "delete")
@@ -79,7 +84,8 @@ def target_names(data):
     """Return (stem, files, factory) derived from the input (conventions section 1)."""
     stem = data["resource_name"][len("tencentcloud_"):]
     prefix = FILE_PREFIX[data["resource_type"]]
-    files = [f"{prefix}_tc_{stem}.go", f"{prefix}_tc_{stem}.md", f"{prefix}_tc_{stem}_test.go"]
+    files = [f"{prefix}_tc_{stem}.go",
+             f"{prefix}_tc_{stem}.md", f"{prefix}_tc_{stem}_test.go"]
     factory = "New" + camel(stem) + FACTORY_SUFFIX[data["resource_type"]]
     return stem, files, factory
 
@@ -107,7 +113,8 @@ def validate(data):
         errs.append("`api` must be an object")
         api = {}
     for k in sorted(set(api) - set(VERBS)):
-        errs.append(f"unknown key `api.{k}` (allowed: create/read/update/delete)")
+        errs.append(
+            f"unknown key `api.{k}` (allowed: create/read/update/delete)")
     for verb in VERBS:
         arr = api.get(verb, [])
         if not isinstance(arr, list):
@@ -124,19 +131,22 @@ def validate(data):
     # 3. top-level fields
     rt = data.get("resource_type")
     if rt not in TYPES:
-        errs.append(f"`resource_type` must be one of {', '.join(TYPES)} (got {rt!r})")
+        errs.append(
+            f"`resource_type` must be one of {', '.join(TYPES)} (got {rt!r})")
     svc = data.get("service")
     if not isinstance(svc, str) or not RX_SERVICE.match(svc):
         errs.append(f"`service` must match {RX_SERVICE.pattern} (got {svc!r})")
     rn = data.get("resource_name")
     if not isinstance(rn, str) or not RX_NAME.match(rn):
-        errs.append(f"`resource_name` must match {RX_NAME.pattern} (got {rn!r})")
+        errs.append(
+            f"`resource_name` must match {RX_NAME.pattern} (got {rn!r})")
     rid = data.get("resource_id")
     if not isinstance(rid, str) or not rid.strip():
         errs.append("`resource_id` must be a non-empty string")
     auth = data.get("shipyard_authorization")
     if not isinstance(auth, str) or not auth.startswith("token ") or not auth[6:].strip():
-        errs.append("`shipyard_authorization` must start with `token ` followed by the token")
+        errs.append(
+            "`shipyard_authorization` must start with `token ` followed by the token")
     ns = data.get("x_shipyard_ns")
     if not isinstance(ns, str) or not ns.strip():
         errs.append("`x_shipyard_ns` must be non-empty")
@@ -146,25 +156,37 @@ def validate(data):
     if env == "dev":
         vx = data.get("x_virtual_env")
         if not isinstance(vx, str) or not vx.strip():
-            errs.append("`x_virtual_env` is required (e.g. dev.<user>) when env is dev")
+            errs.append(
+                "`x_virtual_env` is required (e.g. dev.<user>) when env is dev")
 
     # 4. resource_id shape
     if isinstance(rid, str) and rid.strip():
         if rt == "datasource" and rid != "fwHelper.BuildToken()":
-            errs.append("datasource `resource_id` must be exactly `fwHelper.BuildToken()`")
+            errs.append(
+                "datasource `resource_id` must be exactly `fwHelper.BuildToken()`")
         if rt in ("action", "ephemeral_resource") and rid != "-":
             errs.append(f"{rt} `resource_id` must be exactly `-`")
         if rt == "attachment":
             segs = rid.split("#")
             if len(segs) < 2 or any(not s.strip() for s in segs):
-                errs.append("attachment `resource_id` must be `#`-joined with at least two non-empty segments")
+                errs.append(
+                    "attachment `resource_id` must be `#`-joined with at least two non-empty segments")
+            elif not all(re.match(r"^[A-Za-z][A-Za-z0-9]*$", s) for s in segs):
+                errs.append(
+                    "attachment `resource_id` segments must be SDK field names "
+                    "(a fixed literal such as `fwHelper.BuildToken()` or `-` is never accepted)")
         if rt in ("general", "config"):
-            if rid in ("-", "fwHelper.BuildToken()"):
-                errs.append(f"{rt} `resource_id` must name a field, not a placeholder literal")
-            if rt == "config" and not all(re.match(r"^[A-Za-z][A-Za-z0-9]*$", s) for s in rid.split("#")):
-                errs.append("config `resource_id` must be a locator field name (or `#`-joined names)")
+            form_b = rt == "config" and rid == FORM_B_CONFIG_ID
+            if rid == "-" or rid == "fwHelper.BuildUUID()" or (rid == FORM_B_CONFIG_ID and not form_b):
+                errs.append(
+                    f"{rt} `resource_id` must name a field, not a placeholder literal")
+            if rt == "config" and not form_b and not all(re.match(r"^[A-Za-z][A-Za-z0-9]*$", s) for s in rid.split("#")):
+                errs.append(
+                    "config `resource_id` must be a locator field name (or `#`-joined names), "
+                    "or exactly `fwHelper.BuildToken()` for an account-level / global singleton")
             if rt == "general" and not re.match(r"^[A-Za-z][A-Za-z0-9]*(#[A-Za-z][A-Za-z0-9]*)*$", rid):
-                errs.append("general `resource_id` must be an SDK field name (or `#`-joined names)")
+                errs.append(
+                    "general `resource_id` must be an SDK field name (or `#`-joined names)")
 
     # 5. entries
     uid_names = {}
@@ -172,14 +194,17 @@ def validate(data):
         loc = f"api.{verb}[{i}]"
         name, uid = e.get("name"), e.get("capi_uid")
         if not isinstance(name, str) or not RX_API.match(name):
-            errs.append(f"`{loc}.name` must match {RX_API.pattern} (got {name!r})")
+            errs.append(
+                f"`{loc}.name` must match {RX_API.pattern} (got {name!r})")
         if not isinstance(uid, str) or not RX_UID.match(uid):
-            errs.append(f"`{loc}.capi_uid` must match {RX_UID.pattern} (got {uid!r})")
+            errs.append(
+                f"`{loc}.capi_uid` must match {RX_UID.pattern} (got {uid!r})")
         if isinstance(name, str) and isinstance(uid, str):
             uid_names.setdefault(("uid", uid), set()).add(name)
             uid_names.setdefault(("name", name), set()).add(uid)
         if "async_info" not in e:
-            errs.append(f"`{loc}.async_info` is required (`{{}}` for a synchronous API)")
+            errs.append(
+                f"`{loc}.async_info` is required (`{{}}` for a synchronous API)")
             continue
         ai = e["async_info"]
         if not isinstance(ai, dict):
@@ -190,20 +215,24 @@ def validate(data):
                 errs.append(f"unknown key `{loc}.async_info.{k}`")
             an, au = ai.get("name"), ai.get("capi_uid")
             if not isinstance(an, str) or not RX_API.match(an):
-                errs.append(f"`{loc}.async_info.name` must match {RX_API.pattern} (got {an!r})")
+                errs.append(
+                    f"`{loc}.async_info.name` must match {RX_API.pattern} (got {an!r})")
             if not isinstance(au, str) or not RX_UID.match(au):
-                errs.append(f"`{loc}.async_info.capi_uid` must match {RX_UID.pattern} (got {au!r})")
+                errs.append(
+                    f"`{loc}.async_info.capi_uid` must match {RX_UID.pattern} (got {au!r})")
             if isinstance(an, str) and isinstance(au, str):
                 uid_names.setdefault(("uid", au), set()).add(an)
                 uid_names.setdefault(("name", an), set()).add(au)
             if ai.get("async_info", {}) != {}:
-                errs.append(f"`{loc}.async_info.async_info` must be `{{}}` (chained polling is not supported)")
+                errs.append(
+                    f"`{loc}.async_info.async_info` must be `{{}}` (chained polling is not supported)")
 
     # 6. consistency
     for (kind, key), others in sorted(uid_names.items()):
         if len(others) > 1:
             what = "names" if kind == "uid" else "capi_uids"
-            errs.append(f"{kind} `{key}` maps to several {what}: {sorted(others)}")
+            errs.append(
+                f"{kind} `{key}` maps to several {what}: {sorted(others)}")
     for verb in VERBS:
         arr = api.get(verb, [])
         if isinstance(arr, list):
@@ -223,7 +252,8 @@ def validate(data):
             if need is None and n > 0:
                 errs.append(f"{rt}: `api.{verb}` must be empty (has {n})")
             elif need is not None and n < need:
-                errs.append(f"{rt}: `api.{verb}` needs at least {need} entr{'y' if need == 1 else 'ies'} (has {n})")
+                errs.append(
+                    f"{rt}: `api.{verb}` needs at least {need} entr{'y' if need == 1 else 'ies'} (has {n})")
     return errs
 
 
@@ -235,22 +265,27 @@ def check_repo(data, repo):
     for rel in ("tencentcloud/framework/registry.go", "tencentcloud/provider.go"):
         f = repo / rel
         if not f.exists():
-            errs.append(f"{rel} not found under {repo}: pass the provider repository root with --repo")
+            errs.append(
+                f"{rel} not found under {repo}: pass the provider repository root with --repo")
             continue
         if re.search(r'"%s"\s*:' % re.escape(name), f.read_text()):
-            errs.append(f"resource_name `{name}` is already registered in {rel}")
+            errs.append(
+                f"resource_name `{name}` is already registered in {rel}")
     _, files, factory = target_names(data)
     pkg = repo / "tencentcloud/services" / data["service"]
     if not pkg.is_dir():
-        print(f"note: tencentcloud/services/{data['service']}/ does not exist: a NEW product (client accessor is created by the sub-skill)")
+        print(
+            f"note: tencentcloud/services/{data['service']}/ does not exist: a NEW product (client accessor is created by the sub-skill)")
         return errs
     for fn in files:
         if (pkg / fn).exists():
-            errs.append(f"target file already exists: tencentcloud/services/{data['service']}/{fn}")
+            errs.append(
+                f"target file already exists: tencentcloud/services/{data['service']}/{fn}")
     rx = re.compile(r"^func %s\(" % re.escape(factory), re.M)
     for go in sorted(pkg.glob("*.go")):
         if rx.search(go.read_text()):
-            errs.append(f"factory `{factory}` is already declared in {go.relative_to(repo)}")
+            errs.append(
+                f"factory `{factory}` is already declared in {go.relative_to(repo)}")
             break
     return errs
 
@@ -267,20 +302,25 @@ REAL_DATASOURCE = """{
   "api": {"read": [{"name": "DescribeDatabaseObjects", "capi_uid": "iacpcapi-DNF3kysLlE", "async_info": {}}]}
 }"""
 
-_FLOW = {"name": "DescribeFlow", "capi_uid": "iacpcapi-mrlBaaFrIM", "async_info": {}}
+_FLOW = {"name": "DescribeFlow",
+         "capi_uid": "iacpcapi-mrlBaaFrIM", "async_info": {}}
 REAL_GENERAL = {
     "resource_type": "general", "service": "tdmysql", "resource_name": "tencentcloud_tdmysql_db_instance_v2",
     "resource_id": "instanceId", "shipyard_authorization": "token 6b978f90caa24dfd87c82d12ecfe4e56",
     "x_shipyard_ns": "asyproj-qSP83cgZ48", "env": "prod", "x_virtual_env": "",
     "api": {
         "create": [
-            {"name": "CreateDBInstances", "capi_uid": "iacpcapi-iRLoBGMPuV", "async_info": dict(_FLOW)},
-            {"name": "ModifyAutoRenewFlag", "capi_uid": "iacpcapi-l8XAZphkvI", "async_info": {}},
+            {"name": "CreateDBInstances", "capi_uid": "iacpcapi-iRLoBGMPuV",
+                "async_info": dict(_FLOW)},
+            {"name": "ModifyAutoRenewFlag",
+                "capi_uid": "iacpcapi-l8XAZphkvI", "async_info": {}},
         ],
         "read": [{"name": "DescribeDBInstanceDetail", "capi_uid": "iacpcapi-bXmM4kbjaO", "async_info": {}}],
         "update": [
-            {"name": "ModifyDBInstance", "capi_uid": "iacpcapi-ED4AgQO6gn", "async_info": dict(_FLOW)},
-            {"name": "ModifyAutoRenewFlag", "capi_uid": "iacpcapi-l8XAZphkvI", "async_info": {}},
+            {"name": "ModifyDBInstance", "capi_uid": "iacpcapi-ED4AgQO6gn",
+                "async_info": dict(_FLOW)},
+            {"name": "ModifyAutoRenewFlag",
+                "capi_uid": "iacpcapi-l8XAZphkvI", "async_info": {}},
         ],
         "delete": [
             {"name": "IsolateDBInstance", "capi_uid": "iacpcapi-vapWaOcpYh",
@@ -299,64 +339,100 @@ def selftest():
 
     def expect(label, data, legal, needle=None):
         errs = validate(data)
-        ok = (not errs) if legal else bool(errs) and (needle is None or any(needle in e for e in errs))
+        ok = (not errs) if legal else bool(errs) and (
+            needle is None or any(needle in e for e in errs))
         if not ok:
             failures.append(f"{label}: legal={legal} errs={errs}")
         print(f"[{'ok' if ok else 'FAIL'}] {label}")
 
-    expect("real datasource JSON (x_virtual_env set while env=prod)", json.loads(strip_line_comments(REAL_DATASOURCE)), True)
-    expect("real general JSON (cross-verb reuse, nested async_info {})", REAL_GENERAL, True)
+    expect("real datasource JSON (x_virtual_env set while env=prod)",
+           json.loads(strip_line_comments(REAL_DATASOURCE)), True)
+    expect("real general JSON (cross-verb reuse, nested async_info {})",
+           REAL_GENERAL, True)
 
     def mutated(fn):
         d = copy.deepcopy(REAL_GENERAL)
         fn(d)
         return d
 
-    expect("typo top-level key", mutated(lambda d: d.update(resouce_id="x")), False, "unknown top-level key")
-    expect("typo verb key", mutated(lambda d: d["api"].update(creat=[])), False, "unknown key `api.creat`")
-    expect("bad resource_type", mutated(lambda d: d.update(resource_type="resource")), False, "resource_type")
-    expect("uppercase resource_name", mutated(lambda d: d.update(resource_name="tencentcloud_TdMysql_x")), False, "resource_name")
-    expect("resource_name without prefix", mutated(lambda d: d.update(resource_name="tdmysql_db_instance")), False, "resource_name")
-    expect("service with a dash", mutated(lambda d: d.update(service="td-mysql")), False, "service")
-    expect("token without prefix", mutated(lambda d: d.update(shipyard_authorization="abc")), False, "shipyard_authorization")
+    expect("typo top-level key", mutated(lambda d: d.update(resouce_id="x")),
+           False, "unknown top-level key")
+    expect("typo verb key", mutated(lambda d: d["api"].update(
+        creat=[])), False, "unknown key `api.creat`")
+    expect("bad resource_type", mutated(lambda d: d.update(
+        resource_type="resource")), False, "resource_type")
+    expect("uppercase resource_name", mutated(lambda d: d.update(
+        resource_name="tencentcloud_TdMysql_x")), False, "resource_name")
+    expect("resource_name without prefix", mutated(lambda d: d.update(
+        resource_name="tdmysql_db_instance")), False, "resource_name")
+    expect("service with a dash", mutated(
+        lambda d: d.update(service="td-mysql")), False, "service")
+    expect("token without prefix", mutated(lambda d: d.update(
+        shipyard_authorization="abc")), False, "shipyard_authorization")
     expect("bad env", mutated(lambda d: d.update(env="staging")), False, "env")
-    expect("dev without x_virtual_env", mutated(lambda d: d.update(env="dev", x_virtual_env="")), False, "x_virtual_env")
-    expect("lowercase api name", mutated(lambda d: d["api"]["read"][0].update(name="describeDBInstanceDetail")), False, "name")
-    expect("bad capi_uid", mutated(lambda d: d["api"]["read"][0].update(capi_uid="bXmM4kbjaO")), False, "capi_uid")
-    expect("missing async_info", mutated(lambda d: d["api"]["read"][0].pop("async_info")), False, "async_info")
-    expect("half-filled async_info", mutated(lambda d: d["api"]["create"][0].update(async_info={"name": "DescribeFlow"})), False, "async_info.capi_uid")
-    expect("chained async_info", mutated(lambda d: d["api"]["create"][0]["async_info"].update(async_info={"name": "X"})), False, "chained polling")
-    expect("same capi_uid, two names", mutated(lambda d: d["api"]["read"][0].update(capi_uid="iacpcapi-iRLoBGMPuV")), False, "maps to several")
-    expect("same name twice in one verb", mutated(lambda d: d["api"]["create"].append(copy.deepcopy(d["api"]["create"][1]))), False, "twice")
-    expect("general without read", mutated(lambda d: d["api"].update(read=[])), False, "needs at least 1")
-    expect("general with null async_info", mutated(lambda d: d["api"]["read"][0].update(async_info=None)), False, "async_info")
+    expect("dev without x_virtual_env", mutated(lambda d: d.update(
+        env="dev", x_virtual_env="")), False, "x_virtual_env")
+    expect("lowercase api name", mutated(lambda d: d["api"]["read"][0].update(
+        name="describeDBInstanceDetail")), False, "name")
+    expect("bad capi_uid", mutated(lambda d: d["api"]["read"][0].update(
+        capi_uid="bXmM4kbjaO")), False, "capi_uid")
+    expect("missing async_info", mutated(
+        lambda d: d["api"]["read"][0].pop("async_info")), False, "async_info")
+    expect("half-filled async_info", mutated(lambda d: d["api"]["create"][0].update(
+        async_info={"name": "DescribeFlow"})), False, "async_info.capi_uid")
+    expect("chained async_info", mutated(lambda d: d["api"]["create"][0]["async_info"].update(
+        async_info={"name": "X"})), False, "chained polling")
+    expect("same capi_uid, two names", mutated(lambda d: d["api"]["read"][0].update(
+        capi_uid="iacpcapi-iRLoBGMPuV")), False, "maps to several")
+    expect("same name twice in one verb", mutated(lambda d: d["api"]["create"].append(
+        copy.deepcopy(d["api"]["create"][1]))), False, "twice")
+    expect("general without read", mutated(
+        lambda d: d["api"].update(read=[])), False, "needs at least 1")
+    expect("general with null async_info", mutated(
+        lambda d: d["api"]["read"][0].update(async_info=None)), False, "async_info")
 
     cfg = {"resource_type": "config", "service": "tdmysql", "resource_name": "tencentcloud_tdmysql_x_config",
            "resource_id": "InstanceId", "shipyard_authorization": "token abc", "x_shipyard_ns": "ns", "env": "prod",
            "api": {"read": [{"name": "DescribeX", "capi_uid": "iacpcapi-aaa", "async_info": {}}],
                    "update": [{"name": "ModifyX", "capi_uid": "iacpcapi-bbb", "async_info": {}}]}}
     expect("legal config (x_virtual_env omitted)", cfg, True)
-    expect("config with create", {**cfg, "api": {**cfg["api"], "create": cfg["api"]["update"]}}, False, "must be empty")
-    expect("config fixed-constant id", {**cfg, "resource_id": "-"}, False, "placeholder")
+    expect("config with create", {
+           **cfg, "api": {**cfg["api"], "create": cfg["api"]["update"]}}, False, "must be empty")
+    expect("config fixed-constant id",
+           {**cfg, "resource_id": "-"}, False, "placeholder")
+    expect("legal form-B config (account-level singleton)",
+           {**cfg, "resource_id": "fwHelper.BuildToken()"}, True)
+    expect("form-B literal on general", {**cfg, "resource_type": "general", "resource_name": "tencentcloud_tdmysql_x",
+           "resource_id": "fwHelper.BuildToken()", "api": {"create": cfg["api"]["update"], "read": cfg["api"]["read"]}}, False, "placeholder")
+    expect("config BuildUUID id (an old, no-longer-legal literal)", {
+           **cfg, "resource_id": "fwHelper.BuildUUID()"}, False, "placeholder")
 
     att = {**cfg, "resource_type": "attachment", "resource_name": "tencentcloud_tdmysql_x_attachment",
            "resource_id": "InstanceId#SecurityGroupId",
            "api": {"create": cfg["api"]["update"], "read": cfg["api"]["read"], "delete": cfg["api"]["update"]}}
     expect("legal attachment (same API as create and delete)", att, True)
-    expect("attachment single segment id", {**att, "resource_id": "InstanceId"}, False, "at least two")
-    expect("attachment with update", {**att, "api": {**att["api"], "update": cfg["api"]["update"]}}, False, "must be empty")
+    expect("attachment single segment id", {
+           **att, "resource_id": "InstanceId"}, False, "at least two")
+    expect("attachment fixed literal segment", {
+           **att, "resource_id": "InstanceId#fwHelper.BuildToken()"}, False, "SDK field names")
+    expect("attachment with update", {
+           **att, "api": {**att["api"], "update": cfg["api"]["update"]}}, False, "must be empty")
 
     act = {**cfg, "resource_type": "action", "resource_name": "tencentcloud_tdmysql_do_x", "resource_id": "-",
            "api": {"create": cfg["api"]["update"]}}
     expect("legal action", act, True)
-    expect("action with fixed BuildToken id", {**act, "resource_id": "fwHelper.BuildToken()"}, False, "exactly `-`")
-    expect("action with read", {**act, "api": {**act["api"], "read": cfg["api"]["read"]}}, False, "must be empty")
+    expect("action with fixed BuildToken id", {
+           **act, "resource_id": "fwHelper.BuildToken()"}, False, "exactly `-`")
+    expect("action with read", {
+           **act, "api": {**act["api"], "read": cfg["api"]["read"]}}, False, "must be empty")
 
     eph = {**cfg, "resource_type": "ephemeral_resource", "resource_name": "tencentcloud_tdmysql_x_detail",
            "resource_id": "-", "api": {"read": cfg["api"]["read"]}}
     expect("legal ephemeral", eph, True)
-    expect("legal ephemeral with delete (Close)", {**eph, "api": {**eph["api"], "delete": cfg["api"]["update"]}}, True)
-    expect("datasource with literal -", {**eph, "resource_type": "datasource"}, False, "BuildToken")
+    expect("legal ephemeral with delete (Close)", {
+           **eph, "api": {**eph["api"], "delete": cfg["api"]["update"]}}, True)
+    expect("datasource with literal -",
+           {**eph, "resource_type": "datasource"}, False, "BuildToken")
 
     sink = target_names(REAL_GENERAL)
     if sink != ("tdmysql_db_instance_v2",
@@ -391,7 +467,8 @@ def main(argv):
         print(__doc__)
         return 2
     try:
-        data = json.loads(strip_line_comments(pathlib.Path(argv[0]).read_text()))
+        data = json.loads(strip_line_comments(
+            pathlib.Path(argv[0]).read_text()))
     except (OSError, ValueError) as e:
         print(f"cannot parse {argv[0]}: {e}")
         return 1

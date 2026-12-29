@@ -92,3 +92,42 @@ func TestGetIndex(t *testing.T) {
 		})
 	}
 }
+
+func TestInIndex(t *testing.T) {
+	prods := []Product{
+		{
+			Name:      "TDSQL Boundless(tdmysql)",
+			Resources: []string{"tencentcloud_tdmysql_db_instance"},
+			Actions:   []string{"tencentcloud_tdmysql_action"},
+		},
+	}
+
+	cases := []struct {
+		name  string
+		dtype fwDocType
+		want  bool
+	}{
+		{"listed resource", fwResource, true},
+		{"listed action", fwAction, true},
+		{"removed resource", fwResource, false},
+		{"resource name under another type", fwDataSrc, false},
+		{"removed action", fwAction, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			lookup := "tencentcloud_tdmysql_db_instance"
+			if c.dtype == fwAction {
+				lookup = "tencentcloud_tdmysql_action"
+			}
+			if c.name == "removed resource" {
+				lookup = "tencentcloud_tdmysql_clone_instance"
+			}
+			if c.name == "removed action" {
+				lookup = "tencentcloud_tdmysql_clone_instance"
+			}
+			if got := inIndex(prods, lookup, c.dtype); got != c.want {
+				t.Errorf("inIndex(%q, %s) = %v, want %v", lookup, c.dtype, got, c.want)
+			}
+		})
+	}
+}

@@ -7,7 +7,7 @@
 //           package as sv<product>.
 //
 // Run command (the -gcflags disable inlining, which gomonkey needs):
-//   go test ./tencentcloud/services/<product>/ -run "Test<Name>" -v -count=1 -gcflags="all=-l"
+//   go test -p 2 ./tencentcloud/services/<product>/ -run "Test<Name>" -v -count=1 -gcflags="all=-l"
 //
 // Key shape (an action has NO plan and NO state):
 //   - the input is a tfsdk.Config whose Raw value is a tftypes object
@@ -99,18 +99,30 @@ func patchDemoRestartWidgetSdkClient(patches *gomonkey.Patches, client *connecti
 	return demoClient
 }
 
-// stubDemoRestartWidgetTaskStatus stubs the async task-query API with a fixed
-// status. A stub reporting the terminal state on the FIRST call finishes
-// immediately; a stub that never does ends at the short user timeout. Stub
-// errors are plain fmt.Errorf values: tccommon.RetryError classifies them as
-// non-retryable, so error cases finish immediately too.
-func stubDemoRestartWidgetTaskStatus(patches *gomonkey.Patches, demoClient *demov20230101.Client, status string) {
+// demoRestartWidgetStatusProbe records how the async status API was polled.
+type demoRestartWidgetStatusProbe struct {
+	calls      int
+	lastTaskId string
+}
+
+// stubDemoRestartWidgetTaskStatus stubs the async status API with a fixed
+// status and returns a probe. A success case asserts on the probe: without
+// that assertion an Invoke that skips the wait entirely would still pass.
+func stubDemoRestartWidgetTaskStatus(patches *gomonkey.Patches, demoClient *demov20230101.Client, status string) *demoRestartWidgetStatusProbe {
+	probe := &demoRestartWidgetStatusProbe{}
 	patches.ApplyMethodFunc(demoClient, "GetAsyncStatus", func(request *demov20230101.GetAsyncStatusRequest) (*demov20230101.GetAsyncStatusResponse, error) {
+		probe.calls++
+		if request.TaskId != nil {
+			probe.lastTaskId = *request.TaskId
+		}
+
 		return &demov20230101.GetAsyncStatusResponse{Response: &demov20230101.GetAsyncStatusResponseParams{
 			Status:    demoRestartWidgetStr(status),
 			RequestId: demoRestartWidgetStr("fake-request-id"),
 		}}, nil
 	})
+
+	return probe
 }
 
 // demoRestartWidgetTestContext wires the action to a configured client.
@@ -199,7 +211,7 @@ func TestDemoRestartWidgetInvokeSuccess(t *testing.T) {
 			RequestId: demoRestartWidgetStr("fake-request-id"),
 		}}, nil
 	})
-	stubDemoRestartWidgetTaskStatus(patches, demoClient, "SUCCESS")
+	probe := stubDemoRestartWidgetTaskStatus(patches, demoClient, "SUCCESS")
 
 	resp := ctx.invoke(buildDemoRestartWidgetConfig(demoRestartWidgetStr(demoRestartWidgetTestWidgetId), demoRestartWidgetStr(demoRestartWidgetTestInvokeTimeout)))
 	if resp.Diagnostics.HasError() {
@@ -211,6 +223,12 @@ func TestDemoRestartWidgetInvokeSuccess(t *testing.T) {
 	}
 	if captured.WidgetId == nil || *captured.WidgetId != demoRestartWidgetTestWidgetId {
 		t.Errorf("request widget_id = %v, want %q", captured.WidgetId, demoRestartWidgetTestWidgetId)
+	}
+	if probe.calls < 1 {
+		t.Errorf("GetAsyncStatus was called %d time(s), want the async wait to poll it", probe.calls)
+	}
+	if probe.lastTaskId != demoRestartWidgetTestTaskId {
+		t.Errorf("status poll task_id = %q, want %q", probe.lastTaskId, demoRestartWidgetTestTaskId)
 	}
 }
 

@@ -289,7 +289,7 @@ func (me *MongodbService) ModifySecurityGroups(ctx context.Context, instanceId s
 	return nil
 }
 
-func (me *MongodbService) ModifyNetworkAddress(ctx context.Context, instanceId string, vpcId string, subnetId string) (errRet error) {
+func (me *MongodbService) ModifyNetworkAddress(ctx context.Context, instanceId string, vpcId string, subnetId string) (flowId string, errRet error) {
 	logId := tccommon.GetLogId(ctx)
 	request := mongodb.NewModifyDBInstanceNetworkAddressRequest()
 	request.InstanceId = &instanceId
@@ -301,11 +301,14 @@ func (me *MongodbService) ModifyNetworkAddress(ctx context.Context, instanceId s
 	if err != nil {
 		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]",
 			logId, request.GetAction(), request.ToJsonString(), err.Error())
-		return err
+		return "", err
 	}
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]",
 		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
-	return nil
+	if response != nil && response.Response != nil && response.Response.FlowId != nil {
+		flowId = helper.UInt64ToStr(*response.Response.FlowId)
+	}
+	return flowId, nil
 }
 
 func (me *MongodbService) DescribeInstancesByFilter(ctx context.Context, instanceId string,
