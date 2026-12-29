@@ -114,6 +114,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_teo_log_store":                                  teo.NewTeoLogStoreResource,
 	"tencentcloud_tione_export":                                   tione.NewTioneExportResource,
 	"tencentcloud_tione_model_service":                            tione.NewTioneModelServiceResource,
+	"tencentcloud_tione_notebook":                                 tione.NewTioneNotebookResource,
 	"tencentcloud_tokenhub_api_key":                               tokenhub.NewTokenhubApiKeyResource,
 	"tencentcloud_waf_block_page":                                 waf.NewWafBlockPageResource,
 	"tencentcloud_waf_response_page":                              waf.NewWafResponsePageResource,
