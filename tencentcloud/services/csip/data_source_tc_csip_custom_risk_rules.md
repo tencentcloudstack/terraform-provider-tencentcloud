@@ -16,7 +16,7 @@ data "tencentcloud_csip_custom_risk_rules" "example" {
   filters = [
     {
       name   = "Status"
-      values = ["CHECKING"]
+      values = ["enable"]
     }
   ]
   order = "desc"
