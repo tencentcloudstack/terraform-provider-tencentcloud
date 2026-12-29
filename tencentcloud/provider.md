@@ -2804,6 +2804,9 @@ tencentcloud_cetcd_regions
 tencentcloud_cetcd_instances
 tencentcloud_cetcd_rpc_method_list
 
+Resource
+tencentcloud_cetcd_etcd_snapshot
+
 Ephemeral Resource
 tencentcloud_cetcd_credential
 
