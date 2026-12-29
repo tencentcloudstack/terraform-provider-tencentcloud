@@ -133,6 +133,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_monitor_ext_metric":                                       monitor.NewMonitorExtMetricDataSource,
 	"tencentcloud_monitor_ext_namespace":                                    monitor.NewMonitorExtNamespaceDataSource,
 	"tencentcloud_monitor_dispense_region":                                  monitor.NewMonitorDispenseRegionDataSource,
+	"tencentcloud_monitor_exporter_integrations":                           monitor.NewMonitorExporterIntegrationsDataSource,
 	"tencentcloud_makers_deployment_log":                                    makers.NewMakersDeploymentLogDataSource,
 	"tencentcloud_makers_deployments":                                       makers.NewMakersDeploymentsDataSource,
 	"tencentcloud_tdmysql_sale_info":                                        tdmysql.NewTdmysqlSaleInfoDataSource,
