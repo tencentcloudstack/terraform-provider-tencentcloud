@@ -106,7 +106,7 @@ func resourceTencentCloudOrganizationOrgShareUnitMemberCreate(d *schema.Resource
 		return err
 	}
 	shareMemberUins := strings.Join(shareMemberUin, tccommon.COMMA_SP)
-	d.SetId(strings.Join(append([]string{area, unitId, shareMemberUins}), tccommon.FILED_SP))
+	d.SetId(strings.Join([]string{area, unitId, shareMemberUins}, tccommon.FILED_SP))
 
 	return resourceTencentCloudOrganizationOrgShareUnitMemberRead(d, meta)
 }
