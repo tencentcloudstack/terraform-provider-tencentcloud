@@ -105,9 +105,11 @@ func (me *CsipService) DescribeCheckViewRisks(ctx context.Context, request *csip
 }
 
 // DescribeCustomRiskRules queries the custom risk rule configurations.
-// The API pages (Offset/Limit), so this method carries the paging loop
-// internally and returns the complete lists; the TotalCount is an internal
-// paging detail and never part of the return value.
+// The API pages (Offset/Limit) only RiskRuleList; the enumeration and
+// statistics lists (provider/asset type/standard names and the four rule
+// statistics lists) are returned in full on every page, so they are captured
+// from the first page only to avoid page-count duplication. The TotalCount is
+// an internal paging detail and never part of the return value.
 func (me *CsipService) DescribeCustomRiskRules(ctx context.Context, request *csip.DescribeCustomRiskRulesRequest) (
 	riskRuleList []*csip.CustomRiskRuleItem,
 	providerList []*csip.AttributeOptionSet,
@@ -141,6 +143,10 @@ func (me *CsipService) DescribeCustomRiskRules(ctx context.Context, request *csi
 	classifyList = make([]*csip.RuleStatisticsItem, 0)
 	standardList = make([]*csip.RuleStatisticsItem, 0)
 
+	// The enumeration and statistics lists are only captured from the first
+	// page: the API pages (Offset/Limit) apply to RiskRuleList alone, while
+	// the other lists are returned in full on every page.
+	firstPage := true
 	for {
 		request.Offset = &offset
 		request.Limit = &limit
@@ -168,26 +174,19 @@ func (me *CsipService) DescribeCustomRiskRules(ctx context.Context, request *csi
 			logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
 
 		riskRuleList = append(riskRuleList, response.Response.RiskRuleList...)
-		if len(response.Response.ProviderList) > 0 {
+		// Only RiskRuleList is actually paginated: the enumeration and
+		// statistics lists are returned in full on every page, so appending
+		// them per page duplicates each entry once per page. Capture them
+		// from the first page only.
+		if firstPage {
 			providerList = append(providerList, response.Response.ProviderList...)
-		}
-		if len(response.Response.AssetTypeList) > 0 {
 			assetTypeList = append(assetTypeList, response.Response.AssetTypeList...)
-		}
-		if len(response.Response.StandardNameList) > 0 {
 			standardNameList = append(standardNameList, response.Response.StandardNameList...)
-		}
-		if len(response.Response.RuleSeverityList) > 0 {
 			ruleSeverityList = append(ruleSeverityList, response.Response.RuleSeverityList...)
-		}
-		if len(response.Response.CheckTypeList) > 0 {
 			checkTypeList = append(checkTypeList, response.Response.CheckTypeList...)
-		}
-		if len(response.Response.ClassifyList) > 0 {
 			classifyList = append(classifyList, response.Response.ClassifyList...)
-		}
-		if len(response.Response.StandardList) > 0 {
 			standardList = append(standardList, response.Response.StandardList...)
+			firstPage = false
 		}
 
 		if len(response.Response.RiskRuleList) < 1 {

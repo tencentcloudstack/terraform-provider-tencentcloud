@@ -608,8 +608,26 @@ func TestCsipCustomRiskRulesService_ReadAllPages(t *testing.T) {
 			return &csipv20221121.DescribeCustomRiskRulesResponse{Response: &csipv20221121.DescribeCustomRiskRulesResponseParams{
 				TotalCount:   csipCustomRiskRulesInt64(101),
 				RiskRuleList: riskList,
+				ProviderList: []*csipv20221121.AttributeOptionSet{
+					{Text: csipCustomRiskRulesStr("Tencent Cloud"), Value: csipCustomRiskRulesStr("tencent")},
+				},
+				AssetTypeList: []*csipv20221121.AttributeOptionSet{
+					{Text: csipCustomRiskRulesStr("CVM"), Value: csipCustomRiskRulesStr("cvm_instance")},
+				},
 				StandardNameList: []*csipv20221121.StandardItem{
 					{ID: csipCustomRiskRulesUint64(1), Name: csipCustomRiskRulesStr("等保三级")},
+				},
+				RuleSeverityList: []*csipv20221121.RuleStatisticsItem{
+					{Text: csipCustomRiskRulesStr("high"), Value: csipCustomRiskRulesStr("high"), Count: csipCustomRiskRulesStr("80")},
+				},
+				CheckTypeList: []*csipv20221121.RuleStatisticsItem{
+					{Text: csipCustomRiskRulesStr("Network Security"), Value: csipCustomRiskRulesStr("network_security"), Count: csipCustomRiskRulesStr("30")},
+				},
+				ClassifyList: []*csipv20221121.RuleStatisticsItem{
+					{Text: csipCustomRiskRulesStr("Emergency Risk Governance"), Value: csipCustomRiskRulesStr("emergency"), Count: csipCustomRiskRulesStr("5")},
+				},
+				StandardList: []*csipv20221121.RuleStatisticsItem{
+					{Text: csipCustomRiskRulesStr("等保三级"), Value: csipCustomRiskRulesStr("dbps3"), Count: csipCustomRiskRulesStr("12")},
 				},
 				RequestId: csipCustomRiskRulesStr("fake-request-id"),
 			}}, nil
@@ -618,10 +636,31 @@ func TestCsipCustomRiskRulesService_ReadAllPages(t *testing.T) {
 				t.Errorf("expected offset 100 on second call, got %d", offset)
 			}
 
+			// The real API returns the enumeration and statistics lists in
+			// full on every page; only RiskRuleList is paginated. Mirror that
+			// here to lock in first-page-only capture.
 			return &csipv20221121.DescribeCustomRiskRulesResponse{Response: &csipv20221121.DescribeCustomRiskRulesResponseParams{
 				TotalCount: csipCustomRiskRulesInt64(101),
 				RiskRuleList: []*csipv20221121.CustomRiskRuleItem{
 					{RuleID: csipCustomRiskRulesStr("rule-page2-0"), Severity: csipCustomRiskRulesStr("low")},
+				},
+				ProviderList: []*csipv20221121.AttributeOptionSet{
+					{Text: csipCustomRiskRulesStr("Tencent Cloud"), Value: csipCustomRiskRulesStr("tencent")},
+				},
+				AssetTypeList: []*csipv20221121.AttributeOptionSet{
+					{Text: csipCustomRiskRulesStr("CVM"), Value: csipCustomRiskRulesStr("cvm_instance")},
+				},
+				RuleSeverityList: []*csipv20221121.RuleStatisticsItem{
+					{Text: csipCustomRiskRulesStr("high"), Value: csipCustomRiskRulesStr("high"), Count: csipCustomRiskRulesStr("80")},
+				},
+				CheckTypeList: []*csipv20221121.RuleStatisticsItem{
+					{Text: csipCustomRiskRulesStr("Network Security"), Value: csipCustomRiskRulesStr("network_security"), Count: csipCustomRiskRulesStr("30")},
+				},
+				ClassifyList: []*csipv20221121.RuleStatisticsItem{
+					{Text: csipCustomRiskRulesStr("Emergency Risk Governance"), Value: csipCustomRiskRulesStr("emergency"), Count: csipCustomRiskRulesStr("5")},
+				},
+				StandardList: []*csipv20221121.RuleStatisticsItem{
+					{Text: csipCustomRiskRulesStr("等保三级"), Value: csipCustomRiskRulesStr("dbps3"), Count: csipCustomRiskRulesStr("12")},
 				},
 				RequestId: csipCustomRiskRulesStr("fake-request-id"),
 			}}, nil
@@ -656,10 +695,12 @@ func TestCsipCustomRiskRulesService_ReadAllPages(t *testing.T) {
 	if len(standardNameList) != 1 {
 		t.Errorf("expected 1 standard name, got %d", len(standardNameList))
 	}
-	if len(providerList) != 0 || len(assetTypeList) != 0 {
-		t.Errorf("expected empty provider / asset type lists, got %d / %d", len(providerList), len(assetTypeList))
+	// Enumeration and statistics lists must come from the first page only,
+	// even though the API repeats them on every page.
+	if len(providerList) != 1 || len(assetTypeList) != 1 {
+		t.Errorf("expected 1 provider / asset type entry (first page only), got %d / %d", len(providerList), len(assetTypeList))
 	}
-	if len(ruleSeverityList) != 0 || len(checkTypeList) != 0 || len(classifyList) != 0 || len(standardList) != 0 {
-		t.Errorf("expected empty statistics lists, got %d / %d / %d / %d", len(ruleSeverityList), len(checkTypeList), len(classifyList), len(standardList))
+	if len(ruleSeverityList) != 1 || len(checkTypeList) != 1 || len(classifyList) != 1 || len(standardList) != 1 {
+		t.Errorf("expected 1 entry per statistics list (first page only), got %d / %d / %d / %d", len(ruleSeverityList), len(checkTypeList), len(classifyList), len(standardList))
 	}
 }
