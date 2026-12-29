@@ -60,7 +60,10 @@ import (
 // Compile-time interface assertions. Only assert the extension interfaces;
 // the base resource.Resource interface is checked implicitly by the factory
 // return value. ResourceWithImportState is kept: attachments import by
-// their composite id.
+// their composite id. TEMPLATE: when async adds a `timeouts` block (copy
+// from the general template), also assert ResourceWithModifyPlan and add its
+// ModifyPlan method calling fw.TimeoutsModifyPlan; drop both when there is no
+// timeouts block.
 var (
 	_ resource.ResourceWithConfigure   = &DemoWidgetAttachmentResource{}
 	_ resource.ResourceWithImportState = &DemoWidgetAttachmentResource{}
@@ -226,7 +229,8 @@ func (r *DemoWidgetAttachmentResource) Create(ctx context.Context, req resource.
 	// async_info, the service method returns a task id and the wait goes
 	// HERE (after the persist above, before the read-back), with the
 	// `timeouts` block's create stage resolved exactly as in the general
-	// template (copy its compile-verified Timeouts.Create + Wait form).
+	// template (copy its compile-verified Timeouts.Create + Wait form, and
+	// its ResourceWithModifyPlan assertion + ModifyPlan method).
 	// TWO wait shapes exist — task-id polling OR instance-status polling
 	// (the polling API decides; the task id field name follows the vendored
 	// SDK, see service_template.go.tmpl).

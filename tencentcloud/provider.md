@@ -73,6 +73,8 @@ tencentcloud_alb_health_check_template
 tencentcloud_alb_listener
 tencentcloud_alb_load_balancer
 tencentcloud_alb_listener_additional_certificate_attachment
+tencentcloud_alb_load_balancer_bandwidth_package_attachment
+tencentcloud_alb_rule
 tencentcloud_alb_target_group
 tencentcloud_alb_target_group_target
 
@@ -958,6 +960,7 @@ tencentcloud_monitor_alarm_monitor_type
 tencentcloud_monitor_external_cluster_register_command
 tencentcloud_monitor_notice_content_tmpls
 tencentcloud_monitor_statistic_data
+tencentcloud_monitor_exporter_integrations
 
 Resource
 tencentcloud_monitor_binding_object
@@ -2804,6 +2807,9 @@ tencentcloud_cetcd_quota
 tencentcloud_cetcd_regions
 tencentcloud_cetcd_instances
 tencentcloud_cetcd_rpc_method_list
+
+Resource
+tencentcloud_cetcd_etcd_snapshot
 
 Ephemeral Resource
 tencentcloud_cetcd_credential
