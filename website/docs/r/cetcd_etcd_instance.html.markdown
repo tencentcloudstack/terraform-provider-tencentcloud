@@ -71,7 +71,6 @@ The following arguments are supported:
 
 * `etcd_version` - (Required, String) Etcd version.
 * `name` - (Required, String) Etcd instance name.
-* `size` - (Required, Int) Number of etcd nodes. Valid values: 1, 3, 5.
 * `vpc_id` - (Required, String) VPC to which the etcd belongs.
 * `advanced_settings` - (Optional, Object) Advanced settings.
 * `charge_prepaid` - (Optional, Object) Prepaid related configuration.
@@ -86,6 +85,7 @@ The following arguments are supported:
 * `password` - (Optional, String) Password of the root account.
 * `security_group_ids` - (Optional, List) List of security groups bound to the instance.
 * `service_subnet_id` - (Optional, String) Subnet where the ip addresses used by etcd to provide external access is located. The cloud API does not return it, so it is sent at creation only and imported configurations must supply it.
+* `size` - (Optional, Int) Number of etcd nodes. Valid values: 1, 3, 5.
 * `storage_type` - (Optional, String) Node storage type.
 * `subnet_ids` - (Optional, List) Subnets where the etcd is deployed.
 * `tags` - (Optional, List) Tencent Cloud tags.

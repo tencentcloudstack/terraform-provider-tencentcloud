@@ -186,7 +186,8 @@ func (r *EtcdInstanceResource) Schema(ctx context.Context, _ resource.SchemaRequ
 				Description: "Etcd version.",
 			},
 			"size": schema.Int64Attribute{
-				Required:    true,
+				Optional:    true,
+				Computed:    true,
 				Description: "Number of etcd nodes. Valid values: 1, 3, 5.",
 			},
 			"description": schema.StringAttribute{
@@ -692,7 +693,7 @@ func (r *EtcdInstanceResource) Update(ctx context.Context, req resource.UpdateRe
 	}
 
 	// ResizeEtcdInstance: size.
-	if !plan.Size.Equal(state.Size) {
+	if !plan.Size.IsUnknown() && !plan.Size.Equal(state.Size) {
 		resizeEtcdInstanceRequest := cetcdv20220325.NewResizeEtcdInstanceRequest()
 		resizeEtcdInstanceRequest.InstanceId = &instanceId
 		resizeEtcdInstanceRequest.Size = fwHelper.Uint64PointerFromValue(plan.Size)
@@ -1108,6 +1109,15 @@ func applyEtcdInstanceReadBack(ctx context.Context, m *EtcdInstanceResourceModel
 		m.Description = fwHelper.StringPointerValueOrNull(item.Description)
 	}
 
+	// size is Optional+Computed: an omitted size adopts the member count the
+	// cloud reports, or stays null when the cloud reports no member.
+	if m.Size.IsUnknown() {
+		m.Size = types.Int64Null()
+		if len(item.Members) > 0 {
+			m.Size = types.Int64Value(int64(len(item.Members)))
+		}
+	}
+
 	if m.DeletionProtection.IsUnknown() {
 		m.DeletionProtection = fwHelper.BoolValueOrNull(item.DeletionProtection)
 	}
@@ -1136,6 +1146,10 @@ func applyEtcdInstanceReadBack(ctx context.Context, m *EtcdInstanceResourceModel
 func normalizeEtcdInstanceComputedUnknowns(m *EtcdInstanceResourceModel) {
 	if m.Description.IsUnknown() {
 		m.Description = types.StringNull()
+	}
+
+	if m.Size.IsUnknown() {
+		m.Size = types.Int64Null()
 	}
 
 	if m.DeletionProtection.IsUnknown() {

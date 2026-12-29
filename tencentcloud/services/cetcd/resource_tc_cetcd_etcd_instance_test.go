@@ -887,3 +887,54 @@ func TestEtcdInstanceDeleteSuccess(t *testing.T) {
 		t.Errorf("delete request instance_id = %v, want %q", captured.InstanceId, etcdInstanceTestId)
 	}
 }
+
+// TestEtcdInstanceCreateOmittedSizeAdoptsCloud verifies the Optional+Computed
+// shape of size: when the config omits it the plan is unknown, the create
+// request carries none, and the state adopts the member count from the cloud.
+func TestEtcdInstanceCreateOmittedSizeAdoptsCloud(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+
+	var captured *cetcdv20220325.CreateEtcdInstanceRequest
+	patches.ApplyMethodFunc(cetcdClient, "CreateEtcdInstance", func(req *cetcdv20220325.CreateEtcdInstanceRequest) (*cetcdv20220325.CreateEtcdInstanceResponse, error) {
+		captured = req
+
+		return &cetcdv20220325.CreateEtcdInstanceResponse{Response: &cetcdv20220325.CreateEtcdInstanceResponseParams{
+			InstanceId: etcdInstanceStr(etcdInstanceTestId),
+			RequestId:  etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
+	item := etcdInstanceTestItem()
+	item.Members = []*cetcdv20220325.EtcdMember{item.Members[0], item.Members[0], item.Members[0]}
+	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		return etcdInstanceDescribeResponse(item), nil
+	})
+
+	model := etcdInstanceTestUnknownComputed(etcdInstanceTestModel())
+	model.Size = types.Int64Unknown()
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("CreateEtcdInstance request is nil")
+	}
+	if captured.Size != nil {
+		t.Errorf("create request size = %v, want none (omitted from the config)", captured.Size)
+	}
+
+	var got svcetcd.EtcdInstanceResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Size.ValueInt64() != int64(etcdInstanceTestSize) {
+		t.Errorf("size = %d, want the cloud member count %d (planned unknown)", got.Size.ValueInt64(), etcdInstanceTestSize)
+	}
+}
