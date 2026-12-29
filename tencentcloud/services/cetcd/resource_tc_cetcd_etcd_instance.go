@@ -960,7 +960,9 @@ func expandEtcdInstanceCreateRequest(ctx context.Context, plan *EtcdInstanceReso
 // expandEtcdInstanceAdvancedSettings converts the advanced_settings object
 // into the SDK structure.
 func expandEtcdInstanceAdvancedSettings(ctx context.Context, advanced EtcdInstanceAdvancedSettingsModel, diags *diag.Diagnostics) *cetcdv20220325.EtcdAdvancedSettings {
-	return &cetcdv20220325.EtcdAdvancedSettings{
+	// Sub-objects the user did not configure expand to nil, so the request
+	// never carries an object whose required members are empty.
+	expanded := &cetcdv20220325.EtcdAdvancedSettings{
 		SecuritySettings:       expandEtcdInstanceSecuritySettings(ctx, advanced.SecuritySettings, diags),
 		AutoCompactionSettings: expandEtcdInstanceAutoCompactionSettings(ctx, advanced.AutoCompactionSettings, diags),
 		MonitorSettings:        expandEtcdInstanceMonitorSettings(ctx, advanced.MonitorSettings, diags),
@@ -968,6 +970,13 @@ func expandEtcdInstanceAdvancedSettings(ctx context.Context, advanced EtcdInstan
 		CustomDomains:          fwHelper.StringPointerFromValue(advanced.CustomDomains),
 		CustomIPs:              fwHelper.StringPointerFromValue(advanced.CustomIPs),
 	}
+
+	if expanded.SecuritySettings == nil && expanded.AutoCompactionSettings == nil && expanded.MonitorSettings == nil &&
+		expanded.BackupSettings == nil && expanded.CustomDomains == nil && expanded.CustomIPs == nil {
+		return nil
+	}
+
+	return expanded
 }
 
 // expandEtcdInstanceSecuritySettings converts the security_settings object
@@ -983,9 +992,15 @@ func expandEtcdInstanceSecuritySettings(ctx context.Context, value types.Object,
 		return nil
 	}
 
+	https := fwHelper.BoolPointerFromValue(model.Https)
+	clientCertAuth := fwHelper.BoolPointerFromValue(model.ClientCertAuth)
+	if https == nil && clientCertAuth == nil {
+		return nil
+	}
+
 	return &cetcdv20220325.EtcdSecuritySettings{
-		Https:          fwHelper.BoolPointerFromValue(model.Https),
-		ClientCertAuth: fwHelper.BoolPointerFromValue(model.ClientCertAuth),
+		Https:          https,
+		ClientCertAuth: clientCertAuth,
 	}
 }
 
@@ -1002,9 +1017,14 @@ func expandEtcdInstanceAutoCompactionSettings(ctx context.Context, value types.O
 		return nil
 	}
 
+	mode, retention := fwHelper.StringPointerFromValue(model.AutoCompactionMode), fwHelper.StringPointerFromValue(model.AutoCompactionRetention)
+	if mode == nil && retention == nil {
+		return nil
+	}
+
 	return &cetcdv20220325.EtcdAutoCompactionSettings{
-		AutoCompactionMode:      fwHelper.StringPointerFromValue(model.AutoCompactionMode),
-		AutoCompactionRetention: fwHelper.StringPointerFromValue(model.AutoCompactionRetention),
+		AutoCompactionMode:      mode,
+		AutoCompactionRetention: retention,
 	}
 }
 
@@ -1021,9 +1041,15 @@ func expandEtcdInstanceMonitorSettings(ctx context.Context, value types.Object, 
 		return nil
 	}
 
+	prometheusCreationParam := expandEtcdInstancePrometheusCreationParam(ctx, model.PrometheusCreationParam, diags)
+	existedPrometheusInstanceId := fwHelper.StringPointerFromValue(model.ExistedPrometheusInstanceId)
+	if prometheusCreationParam == nil && existedPrometheusInstanceId == nil {
+		return nil
+	}
+
 	return &cetcdv20220325.EtcdMonitorSettings{
-		PrometheusCreationParam:     expandEtcdInstancePrometheusCreationParam(ctx, model.PrometheusCreationParam, diags),
-		ExistedPrometheusInstanceId: fwHelper.StringPointerFromValue(model.ExistedPrometheusInstanceId),
+		PrometheusCreationParam:     prometheusCreationParam,
+		ExistedPrometheusInstanceId: existedPrometheusInstanceId,
 	}
 }
 

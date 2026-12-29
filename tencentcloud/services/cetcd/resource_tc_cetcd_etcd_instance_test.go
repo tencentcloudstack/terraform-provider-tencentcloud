@@ -1434,3 +1434,68 @@ func TestEtcdInstanceCreateWaitAbortedFailsFast(t *testing.T) {
 		t.Errorf("Create took %s, want an immediate failure on abort", elapsed)
 	}
 }
+
+// TestEtcdInstanceCreateSendsNoEmptyAdvancedSubObjects verifies that the
+// advanced_settings sub-objects the user left out are not sent as objects
+// with empty required members: only the configured backup_settings reaches
+// the CreateEtcdInstance request.
+func TestEtcdInstanceCreateSendsNoEmptyAdvancedSubObjects(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+
+	var captured *cetcdv20220325.CreateEtcdInstanceRequest
+	patches.ApplyMethodFunc(cetcdClient, "CreateEtcdInstance", func(req *cetcdv20220325.CreateEtcdInstanceRequest) (*cetcdv20220325.CreateEtcdInstanceResponse, error) {
+		captured = req
+
+		return &cetcdv20220325.CreateEtcdInstanceResponse{Response: &cetcdv20220325.CreateEtcdInstanceResponseParams{
+			InstanceId: etcdInstanceStr(etcdInstanceTestId),
+			RequestId:  etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil
+	})
+
+	model := etcdInstanceTestUnknownComputed(etcdInstanceTestModel())
+	model.AdvancedSettings = types.ObjectValueMust(svcetcd.EtcdInstanceAdvancedSettingsAttrTypes(), map[string]attr.Value{
+		"security_settings":        types.ObjectNull(svcetcd.EtcdInstanceSecuritySettingsAttrTypes()),
+		"auto_compaction_settings": types.ObjectNull(svcetcd.EtcdInstanceAutoCompactionSettingsAttrTypes()),
+		"monitor_settings":         types.ObjectNull(svcetcd.EtcdInstanceMonitorSettingsAttrTypes()),
+		"backup_settings": types.ObjectValueMust(svcetcd.EtcdInstanceBackupSettingsAttrTypes(), map[string]attr.Value{
+			"backup_interval":  types.Int64Value(86400),
+			"max_backup_count": types.Int64Value(7),
+			"user":             types.StringNull(),
+			"password":         types.StringNull(),
+			"cos_bucket_name":  types.StringValue("tf-example-bucket"),
+		}),
+		"custom_domains": types.StringNull(),
+		"custom_ips":     types.StringNull(),
+	})
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, model)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	if captured == nil || captured.AdvancedSettings == nil {
+		t.Fatal("CreateEtcdInstance request or AdvancedSettings is nil")
+	}
+	if captured.AdvancedSettings.SecuritySettings != nil {
+		t.Errorf("SecuritySettings = %v, want nil (not configured)", captured.AdvancedSettings.SecuritySettings)
+	}
+	if captured.AdvancedSettings.AutoCompactionSettings != nil {
+		t.Errorf("AutoCompactionSettings = %v, want nil (not configured)", captured.AdvancedSettings.AutoCompactionSettings)
+	}
+	if captured.AdvancedSettings.MonitorSettings != nil {
+		t.Errorf("MonitorSettings = %v, want nil (not configured)", captured.AdvancedSettings.MonitorSettings)
+	}
+	if captured.AdvancedSettings.BackupSettings == nil || captured.AdvancedSettings.BackupSettings.BackupInterval == nil {
+		t.Errorf("BackupSettings = %v, want the configured backup settings", captured.AdvancedSettings.BackupSettings)
+	}
+}
