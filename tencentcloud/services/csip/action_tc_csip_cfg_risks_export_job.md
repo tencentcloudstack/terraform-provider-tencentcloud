@@ -13,9 +13,8 @@ action "tencentcloud_csip_cfg_risks_export_job" "example" {
     asset_tag_ids = [1]
 
     filters {
-      name        = "Status"
-      values      = ["SUCCESS", "FAILED"]
-      exact_match = "1"
+      name   = "Status"
+      values = ["SUCCESS", "FAILED"]
     }
 
     timeouts {
