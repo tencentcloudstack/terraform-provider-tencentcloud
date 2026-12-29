@@ -95,7 +95,7 @@ The `deletion_protection` object supports the following:
 The `load_balancer_billing_config` object supports the following:
 
 * `charge_type` - (Required, String) Billing type of the instance. Valid value: `POSTPAID_BY_HOUR` (pay as you go). Note: this field may return null, indicating that no valid value can be obtained.
-* `bandwidth_package_id` - (Optional, String) ID of the bandwidth package.
+* `bandwidth_package_id` - (Optional, String) ID of the bandwidth package. The cloud answers the bound package id, so the attribute is Optional+Computed: a configuration that omits it keeps the cloud value instead of planning a diff back to null. A configured change forces recreation.
 
 The `modification_protection` object supports the following:
 
