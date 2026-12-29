@@ -8,10 +8,8 @@ import (
 	"github.com/agiledragon/gomonkey/v2"
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
@@ -63,15 +61,15 @@ func tioneStartTrainingTaskTestModel() svtione.TioneStartTrainingTaskResourceMod
 		Id:             types.StringValue(tioneStartTrainingTaskTestId),
 		TrainingTaskId: types.StringValue(tioneStartTrainingTaskTestId),
 		TiProjectId:    types.StringValue(tioneStartTrainingTaskTestProject),
+		Enable:         types.BoolValue(true),
 		Status:         types.StringValue(svtione.TioneTrainingTaskStatusRunning),
 		Timeouts:       tioneStartTrainingTaskTestTimeouts(),
 	}
 }
 
-// tioneStartTrainingTaskTestCreatePlan is the plan of a real CREATE: `id` is
-// UNKNOWN and an omitted status is UNKNOWN too (UseStateForUnknown has no
-// prior state on create); the plain Optional ti_project_id keeps its
-// configured value.
+// tioneStartTrainingTaskTestCreatePlan is the plan of a real CREATE: the
+// Computed attributes (`id`, `status`) are UNKNOWN; the configured enable and
+// ti_project_id keep their values.
 func tioneStartTrainingTaskTestCreatePlan() svtione.TioneStartTrainingTaskResourceModel {
 	m := tioneStartTrainingTaskTestModel()
 	m.Id = types.StringUnknown()
@@ -80,12 +78,14 @@ func tioneStartTrainingTaskTestCreatePlan() svtione.TioneStartTrainingTaskResour
 	return m
 }
 
-// tioneStartTrainingTaskTestUpdatePlan is the plan of a real UPDATE with the
-// status attribute omitted: UseStateForUnknown keeps the prior state value
-// (not unknown, so Update must not treat it as a request); `id` and the
-// configured ti_project_id keep their known values.
+// tioneStartTrainingTaskTestUpdatePlan is the plan of a real UPDATE: the
+// Computed `status` is planned UNKNOWN (the configuration leaves it out);
+// `id`, `enable` and `ti_project_id` keep their configured values.
 func tioneStartTrainingTaskTestUpdatePlan() svtione.TioneStartTrainingTaskResourceModel {
-	return tioneStartTrainingTaskTestModel()
+	m := tioneStartTrainingTaskTestModel()
+	m.Status = types.StringUnknown()
+
+	return m
 }
 
 // patchTioneStartTrainingTaskSdkClient stubs the versioned client accessor
@@ -214,7 +214,6 @@ func TestTioneStartTrainingTaskCreateSuccess(t *testing.T) {
 	})
 
 	model := tioneStartTrainingTaskTestCreatePlan()
-	model.Status = types.StringValue(svtione.TioneTrainingTaskStatusRunning)
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
@@ -267,7 +266,6 @@ func TestTioneStartTrainingTaskCreateWarnsWhenRunning(t *testing.T) {
 	stubTioneStartTrainingTaskDescribe(patches, tioneClient, svtione.TioneTrainingTaskStatusRunning)
 
 	model := tioneStartTrainingTaskTestCreatePlan()
-	model.Status = types.StringValue(svtione.TioneTrainingTaskStatusRunning)
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
@@ -308,7 +306,6 @@ func TestTioneStartTrainingTaskCreateOmitsUnsetProject(t *testing.T) {
 
 	model := tioneStartTrainingTaskTestCreatePlan()
 	model.TiProjectId = types.StringNull()
-	model.Status = types.StringValue(svtione.TioneTrainingTaskStatusRunning)
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
@@ -349,7 +346,6 @@ func TestTioneStartTrainingTaskCreateWaitTimeout(t *testing.T) {
 	stubTioneStartTrainingTaskDescribe(patches, tioneClient, "STARTING")
 
 	model := tioneStartTrainingTaskTestCreatePlan()
-	model.Status = types.StringValue(svtione.TioneTrainingTaskStatusRunning)
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
@@ -448,6 +444,7 @@ func TestTioneStartTrainingTaskReadAfterImport(t *testing.T) {
 		Id:             types.StringValue(tioneStartTrainingTaskTestId),
 		TrainingTaskId: types.StringNull(),
 		TiProjectId:    types.StringNull(),
+		Enable:         types.BoolNull(),
 		Status:         types.StringNull(),
 		Timeouts:       tioneStartTrainingTaskTestTimeouts(),
 	}
@@ -569,8 +566,8 @@ func TestTioneStartTrainingTaskUpdateRestartsOnProjectChange(t *testing.T) {
 }
 
 // TestTioneStartTrainingTaskUpdateSkipsWriteWhenUnchanged verifies Update
-// only reads the task back (no start request) when no covered field changed,
-// and still resolves the unknown status.
+// only reads the task back (no start or stop request) when no field the write
+// APIs cover changed, and still resolves the unknown status.
 func TestTioneStartTrainingTaskUpdateSkipsWriteWhenUnchanged(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
@@ -578,20 +575,28 @@ func TestTioneStartTrainingTaskUpdateSkipsWriteWhenUnchanged(t *testing.T) {
 	ctx := newTioneStartTrainingTaskTestContext(t)
 	tioneClient := patchTioneStartTrainingTaskSdkClient(patches, ctx.client)
 
-	startCalls := 0
+	var writeCalls int
 	patches.ApplyMethodFunc(tioneClient, "StartTrainingTask", func(request *tionev20211111.StartTrainingTaskRequest) (*tionev20211111.StartTrainingTaskResponse, error) {
-		startCalls++
+		writeCalls++
 
 		return &tionev20211111.StartTrainingTaskResponse{Response: &tionev20211111.StartTrainingTaskResponseParams{
+			RequestId: tioneStartTrainingTaskStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(tioneClient, "StopTrainingTask", func(request *tionev20211111.StopTrainingTaskRequest) (*tionev20211111.StopTrainingTaskResponse, error) {
+		writeCalls++
+
+		return &tionev20211111.StopTrainingTaskResponse{Response: &tionev20211111.StopTrainingTaskResponseParams{
 			RequestId: tioneStartTrainingTaskStr("fake-request-id"),
 		}}, nil
 	})
 	stubTioneStartTrainingTaskDescribe(patches, tioneClient, svtione.TioneTrainingTaskStatusRunning)
 
 	state := tioneStartTrainingTaskTestModel()
+	state.Enable = types.BoolNull()
 	state.Status = types.StringValue("STARTING")
 	plan := tioneStartTrainingTaskTestUpdatePlan()
-	plan.Status = types.StringValue("STARTING")
+	plan.Enable = types.BoolNull()
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, state)
@@ -600,24 +605,21 @@ func TestTioneStartTrainingTaskUpdateSkipsWriteWhenUnchanged(t *testing.T) {
 		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
 	}
 
-	if startCalls != 0 {
-		t.Errorf("StartTrainingTask called %d times, want 0 when no covered field changed", startCalls)
+	if writeCalls != 0 {
+		t.Errorf("write API called %d times, want 0 when no covered field changed", writeCalls)
 	}
 
 	var got svtione.TioneStartTrainingTaskResourceModel
 	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	// status was configured in the plan, so the apply read-back keeps the
-	// planned value verbatim (plan-equality); only a value planned unknown
-	// would adopt the cloud-reported one.
-	if got.Status.ValueString() != "STARTING" {
-		t.Errorf("status = %q, want the planned value STARTING kept verbatim", got.Status.ValueString())
+	if got.Status.ValueString() != svtione.TioneTrainingTaskStatusRunning {
+		t.Errorf("status = %q, want the read-back value %q", got.Status.ValueString(), svtione.TioneTrainingTaskStatusRunning)
 	}
 }
 
 // TestTioneStartTrainingTaskDeleteIsNoop verifies Delete calls no API: start
-// and stop are both driven by the status attribute through Update.
+// and stop are both driven by the enable attribute through Update.
 func TestTioneStartTrainingTaskDeleteIsNoop(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
@@ -661,10 +663,10 @@ func TestTioneStartTrainingTaskDeleteIsNoop(t *testing.T) {
 	}
 }
 
-// TestTioneStartTrainingTaskUpdateStopsWhenStatusStopped verifies Update calls
-// StopTrainingTask (never StartTrainingTask) when the status attribute is
-// set to STOPPED, and records STOPPED.
-func TestTioneStartTrainingTaskUpdateStopsWhenStatusStopped(t *testing.T) {
+// TestTioneStartTrainingTaskUpdateStopsWhenEnableFalse verifies Update calls
+// StopTrainingTask (never StartTrainingTask) when enable is set to false,
+// and records the STOPPED status.
+func TestTioneStartTrainingTaskUpdateStopsWhenEnableFalse(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
@@ -690,8 +692,8 @@ func TestTioneStartTrainingTaskUpdateStopsWhenStatusStopped(t *testing.T) {
 	})
 	stubTioneStartTrainingTaskDescribe(patches, tioneClient, svtione.TioneTrainingTaskStatusStopped)
 
-	plan := tioneStartTrainingTaskTestModel()
-	plan.Status = types.StringValue(svtione.TioneTrainingTaskStatusStopped)
+	plan := tioneStartTrainingTaskTestUpdatePlan()
+	plan.Enable = types.BoolValue(false)
 	state := tioneStartTrainingTaskTestModel()
 
 	var updateResp resource.UpdateResponse
@@ -713,14 +715,14 @@ func TestTioneStartTrainingTaskUpdateStopsWhenStatusStopped(t *testing.T) {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
 	if got.Status.ValueString() != svtione.TioneTrainingTaskStatusStopped {
-		t.Errorf("status = %q, want the requested value %q", got.Status.ValueString(), svtione.TioneTrainingTaskStatusStopped)
+		t.Errorf("status = %q, want the read-back value %q", got.Status.ValueString(), svtione.TioneTrainingTaskStatusStopped)
 	}
 }
 
-// TestTioneStartTrainingTaskUpdateRestartsWhenStatusRunning verifies Update
-// calls StartTrainingTask (never StopTrainingTask) when the status attribute
-// is set back to RUNNING from a STOPPED state.
-func TestTioneStartTrainingTaskUpdateRestartsWhenStatusRunning(t *testing.T) {
+// TestTioneStartTrainingTaskUpdateStartsWhenEnableTrue verifies Update calls
+// StartTrainingTask (never StopTrainingTask) when enable is set back to true
+// from a stopped state.
+func TestTioneStartTrainingTaskUpdateStartsWhenEnableTrue(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
@@ -744,8 +746,9 @@ func TestTioneStartTrainingTaskUpdateRestartsWhenStatusRunning(t *testing.T) {
 	})
 	stubTioneStartTrainingTaskDescribe(patches, tioneClient, svtione.TioneTrainingTaskStatusRunning)
 
-	plan := tioneStartTrainingTaskTestModel()
+	plan := tioneStartTrainingTaskTestUpdatePlan()
 	state := tioneStartTrainingTaskTestModel()
+	state.Enable = types.BoolValue(false)
 	state.Status = types.StringValue(svtione.TioneTrainingTaskStatusStopped)
 
 	var updateResp resource.UpdateResponse
@@ -764,13 +767,13 @@ func TestTioneStartTrainingTaskUpdateRestartsWhenStatusRunning(t *testing.T) {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
 	if got.Status.ValueString() != svtione.TioneTrainingTaskStatusRunning {
-		t.Errorf("status = %q, want the requested value %q", got.Status.ValueString(), svtione.TioneTrainingTaskStatusRunning)
+		t.Errorf("status = %q, want the read-back value %q", got.Status.ValueString(), svtione.TioneTrainingTaskStatusRunning)
 	}
 }
 
-// TestTioneStartTrainingTaskCreateStopsWhenStatusStopped verifies Create with
-// status = STOPPED calls StopTrainingTask and waits for STOPPED.
-func TestTioneStartTrainingTaskCreateStopsWhenStatusStopped(t *testing.T) {
+// TestTioneStartTrainingTaskCreateStopsWhenEnableFalse verifies Create with
+// enable = false calls StopTrainingTask and waits for STOPPED.
+func TestTioneStartTrainingTaskCreateStopsWhenEnableFalse(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
@@ -807,7 +810,7 @@ func TestTioneStartTrainingTaskCreateStopsWhenStatusStopped(t *testing.T) {
 	})
 
 	model := tioneStartTrainingTaskTestCreatePlan()
-	model.Status = types.StringValue(svtione.TioneTrainingTaskStatusStopped)
+	model.Enable = types.BoolValue(false)
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
@@ -824,14 +827,14 @@ func TestTioneStartTrainingTaskCreateStopsWhenStatusStopped(t *testing.T) {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
 	if got.Status.ValueString() != svtione.TioneTrainingTaskStatusStopped {
-		t.Errorf("status = %q, want the requested value %q", got.Status.ValueString(), svtione.TioneTrainingTaskStatusStopped)
+		t.Errorf("status = %q, want the read-back value %q", got.Status.ValueString(), svtione.TioneTrainingTaskStatusStopped)
 	}
 }
 
-// TestTioneStartTrainingTaskCreateOmitsStatusCallsNoWrite verifies Create with
-// the status attribute omitted calls no write API and only reads the task
-// back (the status attribute is not required).
-func TestTioneStartTrainingTaskCreateOmitsStatusCallsNoWrite(t *testing.T) {
+// TestTioneStartTrainingTaskCreateOmitsEnableCallsNoWrite verifies Create with
+// the enable attribute omitted calls no write API and only reads the task
+// back (enable is optional).
+func TestTioneStartTrainingTaskCreateOmitsEnableCallsNoWrite(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
@@ -856,6 +859,7 @@ func TestTioneStartTrainingTaskCreateOmitsStatusCallsNoWrite(t *testing.T) {
 	stubTioneStartTrainingTaskDescribe(patches, tioneClient, svtione.TioneTrainingTaskStatusStopped)
 
 	model := tioneStartTrainingTaskTestCreatePlan()
+	model.Enable = types.BoolNull()
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)
 	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
@@ -863,7 +867,7 @@ func TestTioneStartTrainingTaskCreateOmitsStatusCallsNoWrite(t *testing.T) {
 		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
 	}
 	if calls != 0 {
-		t.Errorf("write API called %d times, want 0 when status is omitted", calls)
+		t.Errorf("write API called %d times, want 0 when enable is omitted", calls)
 	}
 
 	var got svtione.TioneStartTrainingTaskResourceModel
@@ -1007,45 +1011,29 @@ func TestTioneStartTrainingTaskMetadata(t *testing.T) {
 }
 
 // TestTioneStartTrainingTaskSchema verifies the schema contract the sibling
-// documentation describes: status is Optional+Computed and only accepts the
-// requested values RUNNING / STOPPED, training_task_id is Required, and the
-// timeouts block exposes exactly the create / update stages.
+// documentation describes: enable is an Optional control attribute, status is
+// Computed-only, training_task_id is Required, and the timeouts block exposes
+// exactly the create / update stages.
 func TestTioneStartTrainingTaskSchema(t *testing.T) {
 	ctx := newTioneStartTrainingTaskTestContext(t)
+
+	enableAttr, ok := ctx.schema.Attributes["enable"]
+	if !ok {
+		t.Fatal("enable attribute is missing")
+	}
+	if !enableAttr.IsOptional() || enableAttr.IsComputed() || enableAttr.IsRequired() {
+		t.Errorf("enable must be plain Optional, got optional=%v computed=%v required=%v", enableAttr.IsOptional(), enableAttr.IsComputed(), enableAttr.IsRequired())
+	}
+	if _, ok := enableAttr.(schema.BoolAttribute); !ok {
+		t.Errorf("enable attribute has type %T, want schema.BoolAttribute", enableAttr)
+	}
 
 	statusAttr, ok := ctx.schema.Attributes["status"]
 	if !ok {
 		t.Fatal("status attribute is missing")
 	}
-	if !statusAttr.IsOptional() || !statusAttr.IsComputed() {
-		t.Errorf("status must be Optional+Computed, got optional=%v computed=%v", statusAttr.IsOptional(), statusAttr.IsComputed())
-	}
-	statusStringAttr, ok := statusAttr.(schema.StringAttribute)
-	if !ok {
-		t.Fatalf("status attribute has type %T, want schema.StringAttribute", statusAttr)
-	}
-	if len(statusStringAttr.Validators) != 1 {
-		t.Fatalf("status must carry exactly one validator, got %d", len(statusStringAttr.Validators))
-	}
-	statusValidator := statusStringAttr.Validators[0]
-	validateStatus := func(value string) bool {
-		var validateResp validator.StringResponse
-		statusValidator.ValidateString(context.Background(),
-			validator.StringRequest{Path: path.Root("status"), ConfigValue: types.StringValue(value)},
-			&validateResp,
-		)
-
-		return !validateResp.Diagnostics.HasError()
-	}
-	for _, value := range []string{"RUNNING", "STOPPED"} {
-		if !validateStatus(value) {
-			t.Errorf("status %q should be accepted by the validator", value)
-		}
-	}
-	for _, value := range []string{"STARTING", "running", "SUCCEED"} {
-		if validateStatus(value) {
-			t.Errorf("status %q should be rejected by the validator", value)
-		}
+	if !statusAttr.IsComputed() || statusAttr.IsOptional() || statusAttr.IsRequired() {
+		t.Errorf("status must be Computed-only, got optional=%v computed=%v required=%v", statusAttr.IsOptional(), statusAttr.IsComputed(), statusAttr.IsRequired())
 	}
 
 	locatorAttr, ok := ctx.schema.Attributes["training_task_id"]

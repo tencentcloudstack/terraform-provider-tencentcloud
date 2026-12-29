@@ -7,13 +7,11 @@ import (
 	"time"
 
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	tionev20211111 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tione/v20211111"
@@ -49,6 +47,7 @@ type TioneStartTrainingTaskResourceModel struct {
 	Id             types.String           `tfsdk:"id"`
 	TrainingTaskId types.String           `tfsdk:"training_task_id"`
 	TiProjectId    types.String           `tfsdk:"ti_project_id"`
+	Enable         types.Bool             `tfsdk:"enable"`
 	Status         types.String           `tfsdk:"status"`
 	Timeouts       resourcetimeouts.Value `tfsdk:"timeouts"`
 }
@@ -62,8 +61,8 @@ func (r *TioneStartTrainingTaskResource) Metadata(_ context.Context, _ resource.
 func (r *TioneStartTrainingTaskResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Provides a resource to start or stop a TI-ONE training task. " +
-			"The status attribute selects the operation: RUNNING calls StartTrainingTask, STOPPED calls StopTrainingTask, and both wait for the task to reach the requested status through DescribeTrainingTask. " +
-			"When status is not configured the task keeps its cloud-side status and no write API is called. " +
+			"The enable attribute selects the operation: true calls StartTrainingTask, false calls StopTrainingTask, and both wait for the task to reach the RUNNING / STOPPED status through DescribeTrainingTask. " +
+			"When enable is not configured the task keeps its cloud-side status and no write API is called. " +
 			"Destroying this resource only removes it from state; the cloud-side training task is not changed.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -90,24 +89,24 @@ func (r *TioneStartTrainingTaskResource) Schema(ctx context.Context, _ resource.
 				Optional:    true,
 				Description: "TI workspace ID. A non-default workspace requires the workspace ID, while the default workspace does not.",
 			},
-			// The control field: configured as RUNNING the task is started,
-			// configured as STOPPED it is stopped, left out (null or unknown in
-			// the plan) the task keeps its cloud-side status, so a configuration
-			// without it still plans. Read refreshes it with the value reported
-			// by DescribeTrainingTask; no UseStateForUnknown (plain
-			// Optional+Computed): an omitted value may show "(known after
-			// apply)" and the apply read-back resolves it to the cloud value.
-			// Covered by the write APIs, so no replace modifier.
-			// desc-override: when configured the attribute is the REQUESTED
-			// status (only RUNNING / STOPPED can be requested), which the
-			// official enum description of Status cannot express.
-			"status": schema.StringAttribute{
+			// The start / stop control: true starts the task through
+			// StartTrainingTask, false stops it through StopTrainingTask, and
+			// an omitted value keeps the cloud-side status (no write API is
+			// called). There is no cloud-side field behind it, so it is a plain
+			// Optional attribute: Read never refreshes it and the state always
+			// holds the configured value. Covered by the write APIs, so no
+			// replace modifier.
+			// desc-override: provider-specific control attribute without an
+			// official API description.
+			"enable": schema.BoolAttribute{
 				Optional:    true,
+				Description: "Start or stop the training task: `true` calls StartTrainingTask and waits for the RUNNING status, `false` calls StopTrainingTask and waits for the STOPPED status. When omitted, the task keeps its current status.",
+			},
+			// Cloud-reported task status refreshed by Read (100% direct
+			// conversion of the DescribeTrainingTask Status field).
+			"status": schema.StringAttribute{
 				Computed:    true,
-				Description: "Training task status. Set `RUNNING` to start the task through StartTrainingTask or `STOPPED` to stop it through StopTrainingTask; when omitted, the status reported by the cloud is kept.",
-				Validators: []validator.String{
-					stringvalidator.OneOf(TioneTrainingTaskStatusRunning, TioneTrainingTaskStatusStopped),
-				},
+				Description: "Task status. Valid values: `SUBMITTING` (submitting), `PENDING` (queued), `STARTING` (starting), `RUNNING` (running), `STOPPING` (stopping), `STOPPED` (stopped), `SUCCEED` (completed), `FAILED` (abnormal), `SUBMIT_FAILED` (submit failed).",
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -140,9 +139,9 @@ func tioneStartTrainingTaskTimeoutsBlock(ctx context.Context) schema.Block {
 	return block
 }
 
-// Create applies the requested status for the first time (RUNNING starts the
-// task, STOPPED stops it, omitted leaves the task untouched). It shares the
-// write path with Update.
+// Create applies the requested start / stop for the first time (enable true
+// starts the task, false stops it, omitted leaves the task untouched). It
+// shares the write path with Update.
 func (r *TioneStartTrainingTaskResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan TioneStartTrainingTaskResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -206,9 +205,9 @@ func (r *TioneStartTrainingTaskResource) Create(ctx context.Context, req resourc
 // `~ timeouts` in-place diff. The helper keeps the state spelling for a stage
 // whose configured duration equals the recorded one and leaves everything
 // else (an absent block, a genuinely different duration, create and destroy)
-// to the normal plan. No other attribute needs restoring here: `ti_project_id`
-// keeps its configured value, `id` carries UseStateForUnknown, and `status`
-// is a plain Optional+Computed control field resolved by the apply read-back.
+// to the normal plan. No other attribute needs restoring here: `enable` and
+// `ti_project_id` keep their configured values, `id` carries
+// UseStateForUnknown, and `status` is a plain Computed value refreshed by Read.
 func (r *TioneStartTrainingTaskResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	resp.Diagnostics.Append(fw.TimeoutsModifyPlan(ctx, req, resp)...)
 }
@@ -250,11 +249,11 @@ func (r *TioneStartTrainingTaskResource) Read(ctx context.Context, req resource.
 
 	// Read uses the REFRESH semantics (cloud truth, drift visible, import
 	// fills every leaf): the Computed-only status takes the cloud value
-	// as-is; ti_project_id is write-only on the cloud side and keeps its
-	// configured state value.
+	// as-is; enable and ti_project_id are write-only on the cloud side and
+	// keep their configured state values.
 	state.TrainingTaskId = types.StringValue(trainingTaskId)
 	if trainingTaskDetail != nil {
-		state.Status = fwHelper.StringValueOrPrev(trainingTaskDetail.Status, state.Status)
+		state.Status = fwHelper.StringPointerValueOrNull(trainingTaskDetail.Status)
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
@@ -284,7 +283,7 @@ func (r *TioneStartTrainingTaskResource) Update(ctx context.Context, req resourc
 	// that differs from the state in the `timeouts` block alone must not send
 	// a meaningless start or stop request to the cloud. When status is not
 	// configured the task is only read back.
-	if _, ok := tioneTrainingTaskRequestedStatus(&plan); !ok || (plan.TiProjectId.Equal(state.TiProjectId) && plan.Status.Equal(state.Status)) {
+	if _, ok := tioneTrainingTaskRequestedStatus(&plan); !ok || (plan.TiProjectId.Equal(state.TiProjectId) && plan.Enable.Equal(state.Enable)) {
 		r.refreshTioneStartTrainingTask(ctx, service, &plan, &resp.Diagnostics)
 	} else {
 		r.applyTrainingTaskStatus(ctx, service, &plan, &resp.Diagnostics)
@@ -365,21 +364,25 @@ func (r *TioneStartTrainingTaskResource) refreshTioneStartTrainingTask(ctx conte
 		return
 	}
 
-	if trainingTaskDetail != nil && plan.Status.IsUnknown() {
+	if trainingTaskDetail != nil {
 		plan.Status = fwHelper.StringPointerValueOrNull(trainingTaskDetail.Status)
 	}
 }
 
 // tioneTrainingTaskRequestedStatus returns the status the practitioner asked
-// for through the status attribute (RUNNING / STOPPED) and whether it was
-// configured at all. A null or unknown plan value means "not configured":
-// the task keeps its cloud-side status.
+// for through the enable attribute (true -> RUNNING, false -> STOPPED) and
+// whether it was configured at all. A null or unknown plan value means "not
+// configured": the task keeps its cloud-side status.
 func tioneTrainingTaskRequestedStatus(plan *TioneStartTrainingTaskResourceModel) (string, bool) {
-	if plan.Status.IsNull() || plan.Status.IsUnknown() {
+	if plan.Enable.IsNull() || plan.Enable.IsUnknown() {
 		return "", false
 	}
 
-	return plan.Status.ValueString(), true
+	if plan.Enable.ValueBool() {
+		return TioneTrainingTaskStatusRunning, true
+	}
+
+	return TioneTrainingTaskStatusStopped, true
 }
 
 // tioneTrainingTaskWriteAction names the write API that applies the requested

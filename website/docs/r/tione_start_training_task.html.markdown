@@ -4,12 +4,12 @@ layout: "tencentcloud"
 page_title: "TencentCloud: tencentcloud_tione_start_training_task"
 sidebar_current: "docs-tencentcloud-resource-tione_start_training_task"
 description: |-
-  Provides a resource to start or stop a TI-ONE training task. The status attribute selects the operation: RUNNING calls StartTrainingTask, STOPPED calls StopTrainingTask, and both wait for the task to reach the requested status through DescribeTrainingTask. When status is not configured the task keeps its cloud-side status and no write API is called. Destroying this resource only removes it from state; the cloud-side training task is not changed.
+  Provides a resource to start or stop a TI-ONE training task. The enable attribute selects the operation: true calls StartTrainingTask, false calls StopTrainingTask, and both wait for the task to reach the RUNNING / STOPPED status through DescribeTrainingTask. When enable is not configured the task keeps its cloud-side status and no write API is called. Destroying this resource only removes it from state; the cloud-side training task is not changed.
 ---
 
 # tencentcloud_tione_start_training_task
 
-Provides a resource to start or stop a TI-ONE training task. The status attribute selects the operation: RUNNING calls StartTrainingTask, STOPPED calls StopTrainingTask, and both wait for the task to reach the requested status through DescribeTrainingTask. When status is not configured the task keeps its cloud-side status and no write API is called. Destroying this resource only removes it from state; the cloud-side training task is not changed.
+Provides a resource to start or stop a TI-ONE training task. The enable attribute selects the operation: true calls StartTrainingTask, false calls StopTrainingTask, and both wait for the task to reach the RUNNING / STOPPED status through DescribeTrainingTask. When enable is not configured the task keeps its cloud-side status and no write API is called. Destroying this resource only removes it from state; the cloud-side training task is not changed.
 
 ## Example Usage
 
@@ -17,7 +17,7 @@ Provides a resource to start or stop a TI-ONE training task. The status attribut
 resource "tencentcloud_tione_start_training_task" "example" {
   training_task_id = "task-12345"
   ti_project_id    = "proj-12345"
-  status           = "RUNNING"
+  enable           = true
   timeouts {
     create = "30m"
     update = "30m"
@@ -30,7 +30,7 @@ resource "tencentcloud_tione_start_training_task" "example" {
 The following arguments are supported:
 
 * `training_task_id` - (Required, String) Training task ID.
-* `status` - (Optional, String) Training task status. Set `RUNNING` to start the task through StartTrainingTask or `STOPPED` to stop it through StopTrainingTask; when omitted, the status reported by the cloud is kept.
+* `enable` - (Optional, Bool) Start or stop the training task: `true` calls StartTrainingTask and waits for the RUNNING status, `false` calls StopTrainingTask and waits for the STOPPED status. When omitted, the task keeps its current status.
 * `ti_project_id` - (Optional, String) TI workspace ID. A non-default workspace requires the workspace ID, while the default workspace does not.
 * `timeouts` - (Optional, Object) The timeouts block allows you to specify the timeout for the create/update operations.
 
@@ -39,6 +39,7 @@ The following arguments are supported:
 In addition to all arguments above, the following attributes are exported:
 
 * `id` - ID of the resource, same as the training task id.
+* `status` - Task status. Valid values: `SUBMITTING` (submitting), `PENDING` (queued), `STARTING` (starting), `RUNNING` (running), `STOPPING` (stopping), `STOPPED` (stopped), `SUCCEED` (completed), `FAILED` (abnormal), `SUBMIT_FAILED` (submit failed).
 
 ## API Reference
 
