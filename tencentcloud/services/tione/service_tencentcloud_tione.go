@@ -1506,3 +1506,88 @@ func (me *TioneService) WaitTioneNotebookDestroyed(ctx context.Context, notebook
 
 	return
 }
+
+// StopTrainingTask calls the StopTrainingTask write API. The API is
+// asynchronous and its response carries no task id: the caller polls the
+// training task instance status through DescribeTrainingTask
+// (WaitTioneTrainingTaskStoppedResult).
+func (me *TioneService) StopTrainingTask(ctx context.Context, request *tionev20211111.StopTrainingTaskRequest) (err error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().StopTrainingTask(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("stop training task failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s stop training task failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// WaitTioneTrainingTaskStoppedResult is the INSTANCE-STATUS wait shape: the
+// async_info polling API (DescribeTrainingTask) takes the RESOURCE id, and the
+// StopTrainingTask response carries no task id at all. The wait polls the task
+// status until the stop is settled.
+// The vendored SDK documents the task status values as SUBMITTING / PENDING /
+// STARTING / RUNNING / STOPPING / STOPPED / SUCCEED / FAILED / SUBMIT_FAILED:
+// STOPPED and SUCCEED are the settled terminal states, FAILED and
+// SUBMIT_FAILED mean the task cannot be stopped any more and end the wait with
+// an error, and every other status keeps polling.
+func (me *TioneService) WaitTioneTrainingTaskStoppedResult(ctx context.Context, trainingTaskId string, tiProjectId string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tionev20211111.NewDescribeTrainingTaskRequest()
+	)
+
+	request.Id = fwHelper.String(trainingTaskId)
+	if tiProjectId != "" {
+		request.TiProjectId = fwHelper.String(tiProjectId)
+	}
+
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTioneV20211111Client().DescribeTrainingTask(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil || response.Response.TrainingTaskDetail == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe training task failed, TrainingTaskDetail is nil."))
+		}
+
+		detail := response.Response.TrainingTaskDetail
+		if detail.Status == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe training task %s returns empty status", trainingTaskId))
+		}
+
+		switch *detail.Status {
+		case "STOPPED", "SUCCEED":
+			return nil
+		case "FAILED", "SUBMIT_FAILED":
+			return resource.NonRetryableError(fmt.Errorf("training task %s status is %s", trainingTaskId, *detail.Status))
+		default:
+			return resource.RetryableError(fmt.Errorf("training task %s status is %s, waiting for STOPPED", trainingTaskId, *detail.Status))
+		}
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, training task[%s], reason[%s]\n", logId, request.GetAction(), trainingTaskId, err.Error())
+	}
+
+	return
+}

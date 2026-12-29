@@ -335,11 +335,13 @@ In addition to all arguments above, the following attributes are exported:
 This resource interacts with the following TencentCloud APIs:
 
 * Create:
-  - [CreateTrainingTask](https://www.tencentcloud.com/document/api/1141/83379)
-  - [DescribeTrainingTask](https://www.tencentcloud.com/search/?wd=DescribeTrainingTask&type=document&lang=en)
-* Read: [DescribeTrainingTask](https://www.tencentcloud.com/search/?wd=DescribeTrainingTask&type=document&lang=en)
-* Update: [DescribeTrainingTask](https://www.tencentcloud.com/search/?wd=DescribeTrainingTask&type=document&lang=en)
-* Delete: [DeleteTrainingTask](https://www.tencentcloud.com/search/?wd=DeleteTrainingTask&type=document&lang=en)
+  - [DescribeSandboxInstances](https://www.tencentcloud.com/search/?wd=DescribeSandboxInstances&type=document&lang=en)
+  - [StartSandboxInstance](https://www.tencentcloud.com/search/?wd=StartSandboxInstance&type=document&lang=en)
+* Read: [DescribeSandboxInstances](https://www.tencentcloud.com/search/?wd=DescribeSandboxInstances&type=document&lang=en)
+* Update:
+  - [DescribeSandboxInstances](https://www.tencentcloud.com/search/?wd=DescribeSandboxInstances&type=document&lang=en)
+  - [UpdateSandboxInstance](https://www.tencentcloud.com/search/?wd=UpdateSandboxInstance&type=document&lang=en)
+* Delete: [StopSandboxInstance](https://www.tencentcloud.com/search/?wd=StopSandboxInstance&type=document&lang=en)
 
 ## Import
 
