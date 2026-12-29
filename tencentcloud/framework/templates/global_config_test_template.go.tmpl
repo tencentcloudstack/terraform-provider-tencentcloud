@@ -18,7 +18,11 @@
 //     a no-op;
 //   - every package-level name carries the RESOURCE-qualified prefix
 //     (demoAccountQuota...): the product directory shares one external test
-//     package across all generated resources, bare names collide.
+//     package across all generated resources, bare names collide;
+//   - when async adds a `timeouts` block (and the resource implements
+//     ModifyPlan), add the ModifyPlan timeouts case from the general test
+//     template: equivalent durations keep the state spelling, and an imported
+//     state without `timeouts` keeps the configured plan values.
 //
 // Stubbing mode (MANDATORY): the versioned client accessor + the SDK client
 // method are stubbed in TWO levels — the service method itself is NEVER

@@ -73,6 +73,7 @@ tencentcloud_alb_health_check_template
 tencentcloud_alb_listener
 tencentcloud_alb_load_balancer
 tencentcloud_alb_listener_additional_certificate_attachment
+tencentcloud_alb_load_balancer_bandwidth_package_attachment
 tencentcloud_alb_rule
 tencentcloud_alb_target_group
 tencentcloud_alb_target_group_target
@@ -959,6 +960,8 @@ tencentcloud_monitor_alarm_monitor_type
 tencentcloud_monitor_external_cluster_register_command
 tencentcloud_monitor_notice_content_tmpls
 tencentcloud_monitor_statistic_data
+tencentcloud_monitor_prometheus_targets_tmp
+tencentcloud_monitor_exporter_integrations
 
 Resource
 tencentcloud_monitor_binding_object
@@ -2133,6 +2136,7 @@ tencentcloud_tione_billing_resource_group_attached_workspaces
 Resource
 tencentcloud_tione_model_service
 tencentcloud_tione_export
+tencentcloud_tione_notebook
 tencentcloud_tione_start_training_task
 
 TencentDB for DBbrain(dbbrain)
@@ -2797,6 +2801,11 @@ tencentcloud_bi_embed_token_apply
 tencentcloud_bi_embed_interval_apply
 
 Cloud Native Etcd(CETCD)
+Resource
+tencentcloud_cetcd_etcd_instance
+tencentcloud_cetcd_etcd_snapshot
+tencentcloud_cetcd_etcd_snapshot_policy
+
 Data Source
 tencentcloud_cetcd_available_versions
 tencentcloud_cetcd_quota

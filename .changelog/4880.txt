@@ -1,0 +1,3 @@
+```release-note:new-resource
+tencentcloud_cetcd_etcd_snapshot_policy
+```

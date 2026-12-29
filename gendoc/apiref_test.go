@@ -260,3 +260,62 @@ func TestRenderAPIRefsGroupsMultiItemPhases(t *testing.T) {
 		t.Errorf("renderAPIRefs mismatch:\ngot:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+// TestAnalyzeLifecycleSkipsUnpassedVariadicGuard guards the false-positive fix
+// for the API Reference section: a shared wait helper with an optional
+// variadic `checks ...*jobCheck` parameter only calls the describe-side
+// verification API (DescribeTargetGroupTargets) when a check is passed.
+// Callers that pass no check must not inherit that API, while callers that do
+// pass one must still report it.
+func TestAnalyzeLifecycleSkipsUnpassedVariadicGuard(t *testing.T) {
+	repoRoot, err := filepath.Abs("..")
+	if err != nil {
+		t.Skip("no repo root")
+	}
+	if _, err := os.Stat(filepath.Join(repoRoot, "tencentcloud", "services")); err != nil {
+		t.Skip("not run from gendoc dir")
+	}
+	analyzer, err := newAPIAnalyzer(repoRoot, loadSnapshotCatalogOnly())
+	if err != nil {
+		t.Fatalf("newAPIAnalyzer: %v", err)
+	}
+
+	lifecycleActions := func(resName string) map[string]map[string]bool {
+		resFile := findResourceFile(repoRoot, resName)
+		if resFile == "" {
+			t.Fatalf("resource file not found for %s", resName)
+		}
+		recv := frameworkResourceRecvType(analyzer, resFile, resName)
+		out := map[string]map[string]bool{}
+		for _, verb := range []string{"Create", "Read", "Update", "Delete"} {
+			fd := analyzer.lookupMethodByReceiver(recv, verb)
+			if fd == nil {
+				continue
+			}
+			out[verb] = map[string]bool{}
+			for _, ref := range analyzer.analyzeLifecycle(fd) {
+				out[verb][ref.Action] = true
+			}
+		}
+		return out
+	}
+
+	// Caller passing no variadic check: the check-only API must not appear.
+	attachment := lifecycleActions("tencentcloud_alb_load_balancer_bandwidth_package_attachment")
+	for _, verb := range []string{"Create", "Delete"} {
+		if attachment[verb]["DescribeTargetGroupTargets"] {
+			t.Errorf("%s of alb_load_balancer_bandwidth_package_attachment reports DescribeTargetGroupTargets, but it passes no variadic check", verb)
+		}
+		if !attachment[verb]["DescribeAsyncJobs"] {
+			t.Errorf("%s of alb_load_balancer_bandwidth_package_attachment is missing DescribeAsyncJobs", verb)
+		}
+	}
+
+	// Caller passing a variadic check: the guarded API must still appear.
+	target := lifecycleActions("tencentcloud_alb_target_group_target")
+	for _, verb := range []string{"Create", "Update", "Delete"} {
+		if !target[verb]["DescribeTargetGroupTargets"] {
+			t.Errorf("%s of alb_target_group_target is missing DescribeTargetGroupTargets", verb)
+		}
+	}
+}

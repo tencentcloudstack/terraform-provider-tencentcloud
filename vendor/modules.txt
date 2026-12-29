@@ -1288,7 +1288,7 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwdoris/v20211228
 # github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwpg v1.0.1126
 ## explicit; go 1.14
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwpg/v20201230
-# github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd v1.3.231
+# github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd v1.3.240
 ## explicit; go 1.14
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd/v20220325
 # github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cfs v1.3.224
