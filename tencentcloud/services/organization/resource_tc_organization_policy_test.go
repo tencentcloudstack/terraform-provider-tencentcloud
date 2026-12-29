@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	organizationPolicyTestId          = "1001"
+	organizationPolicyTestId          = "1001#SERVICE_CONTROL_POLICY"
 	organizationPolicyTestNumericId   = uint64(1001)
 	organizationPolicyTestName        = "tf-example-policy"
 	organizationPolicyTestRenamedName = "tf-example-policy-renamed"
@@ -500,5 +500,38 @@ func TestOrganizationPolicyDeleteSuccess(t *testing.T) {
 	}
 	if captured.Type == nil || *captured.Type != organizationPolicyTestType {
 		t.Errorf("delete request type = %v, want %q", captured.Type, organizationPolicyTestType)
+	}
+}
+
+// TestOrganizationPolicyImportState verifies the composite id
+// `policy_id#type` is split into the id and type attributes.
+func TestOrganizationPolicyImportState(t *testing.T) {
+	ctx := newOrganizationPolicyTestContext(t)
+	importer, ok := ctx.resource.(resource.ResourceWithImportState)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithImportState")
+	}
+
+	importResp := resource.ImportStateResponse{State: ctx.state(t, organizationPolicyTestModel())}
+	importer.ImportState(context.Background(), resource.ImportStateRequest{ID: organizationPolicyTestId}, &importResp)
+	if importResp.Diagnostics.HasError() {
+		t.Fatalf("ImportState failed: %v", importResp.Diagnostics.Errors())
+	}
+
+	var got svorganization.OrganizationPolicyResourceModel
+	if diags := importResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.Id.ValueString() != organizationPolicyTestId {
+		t.Errorf("id = %q, want %q", got.Id.ValueString(), organizationPolicyTestId)
+	}
+	if got.Type.ValueString() != organizationPolicyTestType {
+		t.Errorf("type = %q, want %q", got.Type.ValueString(), organizationPolicyTestType)
+	}
+
+	invalidResp := resource.ImportStateResponse{State: ctx.state(t, organizationPolicyTestModel())}
+	importer.ImportState(context.Background(), resource.ImportStateRequest{ID: "1001"}, &invalidResp)
+	if !invalidResp.Diagnostics.HasError() {
+		t.Fatal("ImportState should fail on an id without the `policy_id#type` shape")
 	}
 }

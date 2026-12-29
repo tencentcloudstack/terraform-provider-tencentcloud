@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -35,7 +36,6 @@ func NewOrganizationPolicyResource() resource.Resource {
 // tencentcloud_organization_policy.
 type OrganizationPolicyResource struct {
 	fw.ResourceWithConfigure
-	fw.WithImportByID
 }
 
 // OrganizationPolicyResourceModel maps the schema attributes; each attribute
@@ -57,8 +57,9 @@ func (r *OrganizationPolicyResource) Schema(_ context.Context, _ resource.Schema
 		Description: "Provides a resource to manage an Organization policy.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
+				// desc-override: the composite id policy_id#type is provider-side semantics.
 				Computed:    true,
-				Description: "ID of the policy.",
+				Description: "ID of the policy, in the form `policy_id#type`.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
@@ -74,6 +75,9 @@ func (r *OrganizationPolicyResource) Schema(_ context.Context, _ resource.Schema
 			"type": schema.StringAttribute{
 				Required:    true,
 				Description: "Policy type. Valid values: SERVICE_CONTROL_POLICY: service control policy; TAG_POLICY: tag policy. The default value is SERVICE_CONTROL_POLICY.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
 			},
 			"description": schema.StringAttribute{
 				Optional:    true,
@@ -82,6 +86,28 @@ func (r *OrganizationPolicyResource) Schema(_ context.Context, _ resource.Schema
 			},
 		},
 	}
+}
+
+// ImportState supports `terraform import` with the composite id
+// `policy_id#type`, setting the id and the type attribute.
+func (r *OrganizationPolicyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	parts, err := fwHelper.IdParseErr(req.ID, 2)
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid Organization policy id", err.Error())
+		return
+	}
+
+	if _, err := strconv.ParseUint(parts[0], 10, 64); err != nil {
+		resp.Diagnostics.AddError(
+			"Invalid Organization policy id",
+			fmt.Sprintf("expected a numeric policy id in the first segment: %v", err),
+		)
+
+		return
+	}
+
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("type"), parts[1])...)
 }
 
 // Create handles `terraform apply` for new resources.
@@ -119,7 +145,8 @@ func (r *OrganizationPolicyResource) Create(ctx context.Context, req resource.Cr
 		return
 	}
 
-	plan.Id = types.StringValue(strconv.FormatUint(policyId, 10))
+	policyIdStr := strconv.FormatUint(policyId, 10)
+	plan.Id = types.StringValue(fwHelper.IdFormat(policyIdStr, plan.Type.ValueString()))
 
 	// Normalize unknown computed attributes before persisting the identity so
 	// a partial failure still leaves a destroyable resource in state.
@@ -130,7 +157,7 @@ func (r *OrganizationPolicyResource) Create(ctx context.Context, req resource.Cr
 		return
 	}
 
-	item, err := service.DescribePolicy(ctx, buildOrganizationPolicyDescribeRequest(&plan))
+	item, err := service.DescribePolicy(ctx, buildOrganizationPolicyDescribeRequest(policyId, plan.Type.ValueString()))
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading Organization policy after create", err.Error())
 		return
@@ -157,23 +184,15 @@ func (r *OrganizationPolicyResource) Read(ctx context.Context, req resource.Read
 		return
 	}
 
-	service := NewOrganizationService(r.Client())
-
-	policyId, err := strconv.ParseUint(state.Id.ValueString(), 10, 64)
+	policyId, policyType, err := parseOrganizationPolicyId(state.Id.ValueString())
 	if err != nil {
-		resp.Diagnostics.AddError(
-			"Invalid Organization policy id",
-			fmt.Sprintf("expected a numeric policy id: %v", err),
-		)
-
+		resp.Diagnostics.AddError("Invalid Organization policy id", err.Error())
 		return
 	}
 
-	describePolicyRequest := organizationv20210331.NewDescribePolicyRequest()
-	describePolicyRequest.PolicyId = fwHelper.Uint64(policyId)
-	describePolicyRequest.PolicyType = fwHelper.StringPointerFromValue(state.Type)
+	service := NewOrganizationService(r.Client())
 
-	item, err := service.DescribePolicy(ctx, describePolicyRequest)
+	item, err := service.DescribePolicy(ctx, buildOrganizationPolicyDescribeRequest(policyId, policyType))
 	if err != nil {
 		// Confirmed "not found" on the cloud side => drop it from state so
 		// Terraform plans a recreation.
@@ -205,9 +224,10 @@ func (r *OrganizationPolicyResource) Read(ctx context.Context, req resource.Read
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-// Update handles in-place modifications. UpdatePolicy covers name, content,
-// type and description, so the write API is called only when one of them
-// changed.
+// Update handles in-place modifications. UpdatePolicy covers name, content
+// and description, so the write API is called only when one of them changed.
+// `type` is part of the composite resource id and carries RequiresReplace, so
+// it is only passed to UpdatePolicy as addressing context.
 func (r *OrganizationPolicyResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan OrganizationPolicyResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -221,19 +241,15 @@ func (r *OrganizationPolicyResource) Update(ctx context.Context, req resource.Up
 		return
 	}
 
-	policyId, err := strconv.ParseUint(state.Id.ValueString(), 10, 64)
+	policyId, policyType, err := parseOrganizationPolicyId(state.Id.ValueString())
 	if err != nil {
-		resp.Diagnostics.AddError(
-			"Invalid Organization policy id",
-			fmt.Sprintf("expected a numeric policy id: %v", err),
-		)
-
+		resp.Diagnostics.AddError("Invalid Organization policy id", err.Error())
 		return
 	}
 
 	service := NewOrganizationService(r.Client())
 
-	if !plan.Name.Equal(state.Name) || !plan.Content.Equal(state.Content) || !plan.Type.Equal(state.Type) || (!plan.Description.IsUnknown() && !plan.Description.Equal(state.Description)) {
+	if !plan.Name.Equal(state.Name) || !plan.Content.Equal(state.Content) || (!plan.Description.IsUnknown() && !plan.Description.Equal(state.Description)) {
 		updatePolicyRequest := organizationv20210331.NewUpdatePolicyRequest()
 		updatePolicyRequest.PolicyId = fwHelper.Int64(int64(policyId))
 		updatePolicyRequest.Name = fwHelper.StringPointerFromValue(plan.Name)
@@ -251,7 +267,7 @@ func (r *OrganizationPolicyResource) Update(ctx context.Context, req resource.Up
 		}
 	}
 
-	item, err := service.DescribePolicy(ctx, buildOrganizationPolicyDescribeRequest(&plan))
+	item, err := service.DescribePolicy(ctx, buildOrganizationPolicyDescribeRequest(policyId, policyType))
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading Organization policy after update", err.Error())
 		return
@@ -279,19 +295,15 @@ func (r *OrganizationPolicyResource) Delete(ctx context.Context, req resource.De
 		return
 	}
 
-	policyId, err := strconv.ParseUint(state.Id.ValueString(), 10, 64)
+	policyId, policyType, err := parseOrganizationPolicyId(state.Id.ValueString())
 	if err != nil {
-		resp.Diagnostics.AddError(
-			"Invalid Organization policy id",
-			fmt.Sprintf("expected a numeric policy id: %v", err),
-		)
-
+		resp.Diagnostics.AddError("Invalid Organization policy id", err.Error())
 		return
 	}
 
 	deletePolicyRequest := organizationv20210331.NewDeletePolicyRequest()
 	deletePolicyRequest.PolicyId = fwHelper.Uint64(policyId)
-	deletePolicyRequest.Type = fwHelper.StringPointerFromValue(state.Type)
+	deletePolicyRequest.Type = fwHelper.String(policyType)
 
 	service := NewOrganizationService(r.Client())
 
@@ -305,15 +317,28 @@ func (r *OrganizationPolicyResource) Delete(ctx context.Context, req resource.De
 	}
 }
 
-// buildOrganizationPolicyDescribeRequest builds the DescribePolicy request
-// from the tracked state id and the policy type attribute.
-func buildOrganizationPolicyDescribeRequest(m *OrganizationPolicyResourceModel) *organizationv20210331.DescribePolicyRequest {
-	describePolicyRequest := organizationv20210331.NewDescribePolicyRequest()
-	if policyId, err := strconv.ParseUint(m.Id.ValueString(), 10, 64); err == nil {
-		describePolicyRequest.PolicyId = fwHelper.Uint64(policyId)
+// parseOrganizationPolicyId splits the composite resource id `policy_id#type`
+// into its numeric policy id and policy type segments.
+func parseOrganizationPolicyId(id string) (uint64, string, error) {
+	parts, err := fwHelper.IdParseErr(id, 2)
+	if err != nil {
+		return 0, "", err
 	}
 
-	describePolicyRequest.PolicyType = fwHelper.StringPointerFromValue(m.Type)
+	policyId, err := strconv.ParseUint(parts[0], 10, 64)
+	if err != nil {
+		return 0, "", fmt.Errorf("expected a numeric policy id in the first segment: %v", err)
+	}
+
+	return policyId, parts[1], nil
+}
+
+// buildOrganizationPolicyDescribeRequest builds the DescribePolicy request
+// from the policy id and type segments of the resource id.
+func buildOrganizationPolicyDescribeRequest(policyId uint64, policyType string) *organizationv20210331.DescribePolicyRequest {
+	describePolicyRequest := organizationv20210331.NewDescribePolicyRequest()
+	describePolicyRequest.PolicyId = fwHelper.Uint64(policyId)
+	describePolicyRequest.PolicyType = fwHelper.String(policyType)
 
 	return describePolicyRequest
 }

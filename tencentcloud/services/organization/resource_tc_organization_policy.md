@@ -13,8 +13,8 @@ resource "tencentcloud_organization_policy" "example" {
 
 Import
 
-Organization policy can be imported using the id, e.g.
+Organization policy can be imported using the composite id policy_id#type, e.g.
 
 ```
-terraform import tencentcloud_organization_policy.example 1001
+terraform import tencentcloud_organization_policy.example 1001#SERVICE_CONTROL_POLICY
 ```
