@@ -1435,3 +1435,36 @@ func TestAlbListenerDeleteApiError(t *testing.T) {
 		t.Fatal("Delete should fail on an API error")
 	}
 }
+
+// TestAlbListenerDeleteNotFound verifies that deleting an already-absent
+// listener (the cloud answers ResourceNotFound, verified on the real cloud
+// as `Resource `Listener` not found`) succeeds idempotently instead of
+// surfacing the raw SDK error, and that no async job wait runs.
+func TestAlbListenerDeleteNotFound(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbListenerTestContext(t)
+	albClient := patchAlbListenerSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(albClient, "DeleteListenerWithContext", func(_ context.Context, req *albv20251030.DeleteListenerRequest) (*albv20251030.DeleteListenerResponse, error) {
+		return nil, sdkErrors.NewTencentCloudSDKError(albv20251030.RESOURCENOTFOUND, "Resource `Listener` not found.", albListenerTestRequest)
+	})
+
+	jobCalls := 0
+	patches.ApplyMethodFunc(albClient, "DescribeAsyncJobsWithContext", func(_ context.Context, req *albv20251030.DescribeAsyncJobsRequest) (*albv20251030.DescribeAsyncJobsResponse, error) {
+		jobCalls++
+		return &albv20251030.DescribeAsyncJobsResponse{Response: &albv20251030.DescribeAsyncJobsResponseParams{
+			RequestId: albListenerStr("fake-request-id"),
+		}}, nil
+	})
+
+	model := albListenerTestModel()
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, model)}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete should succeed when the listener is already gone: %v", deleteResp.Diagnostics.Errors())
+	}
+	if jobCalls != 0 {
+		t.Errorf("DescribeAsyncJobs was called %d time(s) for a not-found delete, want 0", jobCalls)
+	}
+}
