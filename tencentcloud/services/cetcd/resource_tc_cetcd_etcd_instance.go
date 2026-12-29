@@ -429,19 +429,19 @@ func (r *EtcdInstanceResource) Schema(ctx context.Context, _ resource.SchemaRequ
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"name": schema.StringAttribute{
-							Required:    true,
+							Computed:    true,
 							Description: "Node name.",
 						},
 						"version": schema.StringAttribute{
-							Required:    true,
+							Computed:    true,
 							Description: "Current version of the node.",
 						},
 						"zone": schema.StringAttribute{
-							Required:    true,
+							Computed:    true,
 							Description: "Availability zone.",
 						},
 						"status": schema.StringAttribute{
-							Required:    true,
+							Computed:    true,
 							Description: "Node status.",
 						},
 					},
