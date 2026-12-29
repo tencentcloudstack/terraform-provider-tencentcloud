@@ -2037,6 +2037,7 @@ tencentcloud_tat_invocation_command_attachment
 
 Tencent Cloud Organization (TCO)
 Data Source
+tencentcloud_organization_list_targets_for_policy
 tencentcloud_organization_members
 tencentcloud_organization_org_auth_node
 tencentcloud_organization_org_financial_by_member
