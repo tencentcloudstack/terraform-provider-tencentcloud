@@ -736,6 +736,13 @@ The following arguments are supported:
 * `security_policy` - (Optional, List) Security policy configuration. it is recommended to use for custom policies and managed rule configurations of Web protection. it supports configuring security policies with expression grammar.
 * `template_id` - (Optional, String, ForceNew) Specify the policy Template ID. use this parameter to specify the ID of the policy Template when the Entity parameter value is Template.
 
+The `account_protection_settings` object of `client_attestation_rules` supports the following:
+
+* `enabled` - (Optional, String) Whether the account protection feature is enabled. Valid values: `on`, `off`. Defaults to `off`.
+* `request_purpose` - (Optional, String) The request purpose, used to identify the business operation scenario of the request, e.g. `ACCOUNT.LOGIN`, `ACCOUNT.REGISTER`, `PAYMENT.MAKE_PAYMENT`.
+* `user_id_source` - (Optional, String) The location of the user identifier in the request source, where key is replaced by the actual parameter name, e.g. `http.request.cookies["key"]`, `http.request.headers["key"]`, `http.request.uri.args["key"]`.
+* `user_risk_profile` - (Optional, List) User risk level configuration.
+
 The `acl_conditions` object of `acl_user_rules` supports the following:
 
 * `match_content` - (Optional, String) Match content.
@@ -955,6 +962,14 @@ RedirectActionParameters supports the following extra handling actions:
 
 The `action` object of `rule_actions` supports the following:
 
+* `allow_action_parameters` - (Optional, List) Additional parameters when Name is Allow.
+* `challenge_action_parameters` - (Optional, List) Additional parameters when Name is Challenge.
+* `deny_action_parameters` - (Optional, List) Additional parameters when Name is Deny.
+* `name` - (Optional, String) Action name. Valid values: `Deny`, `Monitor`, `Allow`, `Challenge`, `Disabled`.
+* `redirect_action_parameters` - (Optional, List) Additional parameters when Name is Redirect.
+
+The `action` object of `rule_actions` supports the following:
+
 * `name` - (Required, String) Specific actions for safe execution. valid values:.
 <li>Deny: block</li> <li>Monitor: Monitor</li> <li>ReturnCustomPage: use specified page to block</li> <li>Redirect: Redirect to URL</li> <li>BlockIP: IP block</li> <li>JSChallenge: JavaScript challenge</li> <li>ManagedChallenge: managed challenge</li> <li>Disabled: Disabled</li> <li>Allow: Allow</li>.
 * `block_ip_action_parameters` - (Optional, List) Additional parameter when Name is BlockIP.
@@ -1028,6 +1043,7 @@ The `adaptive_frequency_control` object of `http_ddos_protection` supports the f
 
 * `enabled` - (Required, String) Whether adaptive frequency control is enabled. The possible values are: <li>on: enabled; </li><li>off: disabled. </li>.
 * `action` - (Optional, List) The handling method of adaptive frequency control. When Enabled is on, this field is required. SecurityAction's Name value supports: <li>Monitor: Observe; </li><li>Deny: Intercept; </li><li>Challenge: Challenge, where ChallengeActionParameters.Name only supports JSChallenge. </li>.
+* `id` - (Optional, String) Rule ID of adaptive frequency control, output only.
 * `sensitivity` - (Optional, String) The restriction level of adaptive frequency control. When Enabled is on, this field is required. The values are: <li>Loose: loose; </li><li>Moderate: moderate; </li><li>Strict: strict. </li>.
 
 The `ai_crawler_detection` object of `bot_management_lite` supports the following:
@@ -1163,6 +1179,7 @@ The `bandwidth_abuse_defense` object of `http_ddos_protection` supports the foll
 
 * `enabled` - (Required, String) Whether the anti-theft feature (only applicable to mainland China) is enabled. The possible values are: <li>on: enabled; </li><li>off: disabled. </li>.
 * `action` - (Optional, List) The method for preventing traffic fraud (only applicable to mainland China). When Enabled is on, this field is required. SecurityAction Name value supports: <li>Monitor: Observe; </li><li>Deny: Intercept; </li><li>Challenge: Challenge, where ChallengeActionParameters.Name only supports JSChallenge. </li>.
+* `id` - (Optional, String) Rule ID of traffic anti-theft protection, output only.
 
 The `base_action` object of `ip_reputation_group` supports the following:
 
@@ -1450,6 +1467,7 @@ The `client_attestation_rules` object of `bot_management` supports the following
 * `condition` - (Required, String) Rule condition in expression syntax.
 * `enabled` - (Required, String) Whether the rule is enabled. Valid values: `on`, `off`.
 * `name` - (Required, String) Rule name.
+* `account_protection_settings` - (Optional, List) Account protection configuration.
 * `attester_id` - (Optional, String) Client authentication method ID.
 * `device_profiles` - (Optional, List) Client device configurations. One profile per client type.
 * `id` - (Optional, String) Rule ID.
@@ -1470,6 +1488,7 @@ The `client_filtering` object of `http_ddos_protection` supports the following:
 
 * `enabled` - (Required, String) Whether smart client filtering is enabled. The possible values are: <li>on: enabled; </li><li>off: disabled. </li>.
 * `action` - (Optional, List) The method of intelligent client filtering. When Enabled is on, this field is required. SecurityAction Name value supports: <li>Monitor: Observe; </li><li>Deny: Intercept; </li><li>Challenge: Challenge, where ChallengeActionParameters.Name only supports JSChallenge. </li>.
+* `id` - (Optional, String) Rule ID of intelligent client filtering, output only.
 
 The `conditions` object of `detect_length_limit_rules` supports the following:
 
@@ -1807,6 +1826,14 @@ The `high_risk_request_action` object of `device_profiles` supports the followin
 * `name` - (Optional, String) Action name. Valid values: `Deny`, `Monitor`, `Allow`, `Challenge`, `Disabled`.
 * `redirect_action_parameters` - (Optional, List) Additional parameters when Name is Redirect.
 
+The `high_risk_request_action` object of `user_risk_profile` supports the following:
+
+* `allow_action_parameters` - (Optional, List) Additional parameters when Name is Allow.
+* `challenge_action_parameters` - (Optional, List) Additional parameters when Name is Challenge.
+* `deny_action_parameters` - (Optional, List) Additional parameters when Name is Deny.
+* `name` - (Optional, String) Action name. Valid values: `Deny`, `Monitor`, `Allow`, `Challenge`, `Disabled`.
+* `redirect_action_parameters` - (Optional, List) Additional parameters when Name is Redirect.
+
 The `http_ddos_protection` object of `security_policy` supports the following:
 
 * `adaptive_frequency_control` - (Optional, List) Specific configuration of adaptive frequency control.
@@ -1908,6 +1935,7 @@ The `managed_rules` object of `security_policy` supports the following:
 * `auto_update` - (Optional, List) Managed rule automatic update option.
 * `frequent_scanning_protection` - (Optional, List) High-frequency scan protection configuration option. When a visitor's frequent requests hit the managed rule configured as block within a period of time, all requests from that visitor are blocked.
 * `managed_rule_groups` - (Optional, Set) Configuration of the managed rule group. if this structure is passed as an empty array or the GroupId is not included in the list, it will be processed based on the default method.
+* `semantic_analysis_rules` - (Optional, List) Semantic analysis rules configuration. Identifies malicious behaviors in requests (such as SQL injection and XSS attacks) and records logs and blocks malicious requests.
 * `semantic_analysis` - (Optional, String) Whether the managed rule semantic analysis option is Enabled is valid only when the Enabled parameter is on. valid values: <li>on: enable. perform semantic analysis on requests before processing them;</li> <li>off: disable. process requests directly without semantic analysis.</li> <br/>default off.
 
 The `max_new_session_trigger_config` object of `bot_session_validation` supports the following:
@@ -1923,7 +1951,18 @@ The `medium_risk_request_action` object of `device_profiles` supports the follow
 * `name` - (Optional, String) Action name. Valid values: `Deny`, `Monitor`, `Allow`, `Challenge`, `Disabled`.
 * `redirect_action_parameters` - (Optional, List) Additional parameters when Name is Redirect.
 
+The `medium_risk_request_action` object of `user_risk_profile` supports the following:
+
+* `allow_action_parameters` - (Optional, List) Additional parameters when Name is Allow.
+* `challenge_action_parameters` - (Optional, List) Additional parameters when Name is Challenge.
+* `deny_action_parameters` - (Optional, List) Additional parameters when Name is Deny.
+* `name` - (Optional, String) Action name. Valid values: `Deny`, `Monitor`, `Allow`, `Challenge`, `Disabled`.
+* `redirect_action_parameters` - (Optional, List) Additional parameters when Name is Redirect.
+
 The `meta_data` object of `managed_rule_groups` supports the following:
+
+
+The `meta_data` object of `semantic_analysis_rules` supports the following:
 
 
 The `mid_rate_session_action` object of `session_rate_control` supports the following:
@@ -2135,6 +2174,11 @@ The `rule_actions` object of `managed_rule_groups` supports the following:
 * `action` - (Required, List) Specify the handling action for the managed rule item in RuleId. the Name parameter value of SecurityAction supports: <li>Deny: block and respond with an interception page;</li> <li>Monitor: observe, do not process the request and record the security event in logs;</li> <li>Disabled: Disabled, do not scan the request and skip this rule.</li>.
 * `rule_id` - (Required, String) Specific items under the managed rule group, which are used to rewrite the configuration content of this individual rule item. refer to product documentation for details.
 
+The `rule_actions` object of `semantic_analysis_rules` supports the following:
+
+* `action` - (Required, List) Handling action for the managed rule item in RuleId. SecurityAction's Name value supports: <li>Deny: block and respond with an interception page; </li><li>Monitor: observe, do not process requests and record security events in logs; </li><li>Disabled: not enabled, do not scan requests and skip this rule. </li>.
+* `rule_id` - (Required, String) Specific items under the managed rule group, which are used to rewrite the configuration content of this individual rule item. Refer to product documentation for details.
+
 The `rule_details` object of `meta_data` supports the following:
 
 
@@ -2172,6 +2216,7 @@ The `rules` object of `rate_limiting_rules` supports the following:
 * `enabled` - (Optional, String) Whether the precise rate limit rule is enabled. The possible values are: <li>on: enabled; </li><li>off: disabled. </li>.
 * `id` - (Optional, String) The ID of the precise rate limit. <br>The rule ID can support different rule configuration operations: <br> <li> <b>Add</b> a new rule: the ID is empty or the ID parameter is not specified; </li><li> <b>Modify</b> an existing rule: specify the rule ID to be updated/modified; </li><li> <b>Delete</b> an existing rule: in the RateLimitingRules parameter, the existing rules not included in the Rules list will be deleted. </li>.
 * `max_request_threshold` - (Optional, Int) The cumulative number of interceptions within the time range of the precise rate limit, ranging from 1 to 100000.
+* `mode` - (Optional, String) Rate limit mode. Valid values: <li>Block: block the access source; </li><li>Throttle: only dispose of excess requests. </li>Defaults to `Block`.
 * `name` - (Optional, String) The name of the precise rate limit.
 * `priority` - (Optional, Int) The priority of precise rate limiting ranges from 0 to 100, and the default is 0.
 
@@ -2192,6 +2237,12 @@ The `security_config` object supports the following:
 * `switch_config` - (Optional, List) Security switch configuration.
 * `waf_config` - (Optional, List) Managed rules configuration.
 
+The `security_headers_to_origin` object of `security_policy` supports the following:
+
+* `bot_identification_headers` - (Optional, Set) Bot identification headers carried in origin requests. Valid values: `EO-Bot-Botnet-ID`.
+* `bot_management_headers` - (Optional, Set) Advanced bot management module identification result headers carried in origin requests. Valid values: `EO-Bot-Client-Attestation`, `EO-Bot-Client-Risk`, `EO-Bot-Intelligence`, `EO-Bot-IP-Reputation`, `EO-Bot-Known-Tool`, `EO-Bot-Search-Engine`, `EO-Bot-Source-IDC`, `EO-Bot-User-Risk`.
+* `client_fingerprint_headers` - (Optional, Set) Client fingerprint headers carried in origin requests. Valid values: `EO-Bot-Fingerprint`.
+
 The `security_policy` object supports the following:
 
 * `bot_management_lite` - (Optional, List) Basic Bot management configuration.
@@ -2202,6 +2253,12 @@ The `security_policy` object supports the following:
 * `http_ddos_protection` - (Optional, List) HTTP DDOS protection configuration.
 * `managed_rules` - (Optional, List) Managed rule configuration.
 * `rate_limiting_rules` - (Optional, List) Rate limiting rule configuration.
+* `security_headers_to_origin` - (Optional, List) Security headers carried in origin requests. Once configured, requests will carry the corresponding headers back to the origin.
+
+The `semantic_analysis_rules` object of `managed_rules` supports the following:
+
+* `enabled` - (Optional, String) Whether the semantic analysis rule is enabled. Valid values: `on`, `off`.
+* `rule_actions` - (Optional, List) Specific configuration of rule items under semantic analysis.
 
 The `session_expired_action` object of `bot_session_validation` supports the following:
 
@@ -2239,6 +2296,7 @@ The `slow_attack_defense` object of `http_ddos_protection` supports the followin
 
 * `enabled` - (Required, String) Whether slow attack protection is enabled. The possible values are: <li>on: enabled; </li><li>off: disabled. </li>.
 * `action` - (Optional, List) The handling method of slow attack protection. When Enabled is on, this field is required. SecurityAction Name value supports: <li>Monitor: Observe; </li><li>Deny: Intercept; </li>.
+* `id` - (Optional, String) Rule ID of slow attack protection, output only.
 * `minimal_request_body_transfer_rate` - (Optional, List) Specific configuration of the minimum rate threshold for text transmission. This field is required when Enabled is on.
 * `request_body_transfer_timeout` - (Optional, List) Specific configuration of the text transmission timeout. When Enabled is on, this field is required.
 
@@ -2266,6 +2324,13 @@ The `switch_config` object of `security_config` supports the following:
 
 The `template_config` object of `security_config` supports the following:
 
+
+The `user_risk_profile` object of `account_protection_settings` supports the following:
+
+* `high_risk_min_score` - (Optional, Int) The minimum risk score for a high-risk request. Range [2, 99]. Defaults to 50.
+* `high_risk_request_action` - (Optional, List) The handling action for high-risk requests. Defaults to `Monitor`.
+* `medium_risk_min_score` - (Optional, Int) The minimum risk score for a medium-risk request. Range [1, 98]. Defaults to 15.
+* `medium_risk_request_action` - (Optional, List) The handling action for medium-risk requests. Defaults to `Monitor`.
 
 The `verified_bot_requests_action` object of `bot_ratings` supports the following:
 
@@ -2418,6 +2483,18 @@ The `security_config` object exports the following:
 * `template_config` - Template configuration.
   * `template_id` - Template ID.
   * `template_name` - Template name.
+
+The `semantic_analysis_rules` object of `managed_rules` exports the following:
+
+* `meta_data` - Semantic analysis configuration information, for output only.
+  * `group_detail` - Managed rule group description, for output only.
+  * `group_name` - Managed rule group name, for output only.
+  * `rule_details` - All sub-rule information under the current managed rule group, for output only.
+    * `description` - Rule description.
+    * `risk_level` - Protection level of managed rules. Valid values: <li>low: low risk; </li><li>medium: medium risk; </li><li>high: high risk; </li><li>extreme: ultra-high risk. </li>.
+    * `rule_id` - Managed rule Id.
+    * `rule_version` - Rule ownership version.
+    * `tags` - Rule tag. Some types of rules do not have tags.
 
 The `slow_post_config` object of `security_config` exports the following:
 

@@ -14,6 +14,7 @@ import (
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
@@ -815,7 +816,7 @@ func (me *CkafkaService) DeleteCkafkaTopic(ctx context.Context, instanceId strin
 	if errRet != nil {
 		return
 	}
-	//重试超时时间
+	// retry timeout for the delete confirmation loop
 	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
 		topicList, err := me.DescribeCkafkaTopics(ctx, instanceId, name)
 		if err != nil {
@@ -2051,6 +2052,92 @@ func (me *CkafkaService) DescribeInstancesByFilter(ctx context.Context, param ma
 		}
 
 		offset += limit
+	}
+
+	return
+}
+
+// DescribeInstanceAttributes reads the attributes of one ckafka instance
+// through DescribeInstanceAttributes. A response without a Result object is
+// reported as the shared fwHelper.ErrNotFound sentinel.
+func (me *CkafkaService) DescribeInstanceAttributes(ctx context.Context, request *ckafka.DescribeInstanceAttributesRequest) (ret *ckafka.InstanceAttributesResponse, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	response := ckafka.NewDescribeInstanceAttributesResponse()
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCkafkaV20190819Client().DescribeInstanceAttributes(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Describe ckafka instance attributes failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response.Response.Result == nil {
+		errRet = fwHelper.ErrNotFound
+		return
+	}
+
+	ret = response.Response.Result
+	return
+}
+
+// CreateSystemMaintenanceTime writes the system maintenance time window of
+// one ckafka instance. Synchronous write: no task id is returned, the caller
+// reads the instance attributes back through DescribeInstanceAttributes.
+func (me *CkafkaService) CreateSystemMaintenanceTime(ctx context.Context, request *ckafka.CreateSystemMaintenanceTimeRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCkafkaV20190819Client().CreateSystemMaintenanceTime(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Create ckafka system maintenance time failed, Response is nil."))
+		}
+
+		if result.Response.Result == nil || fwHelper.StringOrEmpty(result.Response.Result.ReturnCode) != "0" {
+			var returnCode, returnMessage string
+			if result.Response.Result != nil {
+				returnCode = fwHelper.StringOrEmpty(result.Response.Result.ReturnCode)
+				returnMessage = fwHelper.StringOrEmpty(result.Response.Result.ReturnMessage)
+			}
+
+			return resource.NonRetryableError(fmt.Errorf("Create ckafka system maintenance time failed, ReturnCode=%s, ReturnMessage=%s", returnCode, returnMessage))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
 	}
 
 	return

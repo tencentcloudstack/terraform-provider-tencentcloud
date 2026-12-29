@@ -70,6 +70,7 @@ func NewCreateProductSecretResponse() (response *CreateProductSecretResponse) {
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
 //  FAILEDOPERATION_ACCESSKMSERROR = "FailedOperation.AccessKmsError"
+//  FAILEDOPERATION_CREATEMEMBERSERVICEROLEERROR = "FailedOperation.CreateMemberServiceRoleError"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETER = "InvalidParameter"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
@@ -79,6 +80,7 @@ func NewCreateProductSecretResponse() (response *CreateProductSecretResponse) {
 //  MISSINGPARAMETER = "MissingParameter"
 //  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
 //  RESOURCEINUSE = "ResourceInUse"
 //  RESOURCEINUSE_SECRETEXISTS = "ResourceInUse.SecretExists"
@@ -95,6 +97,7 @@ func NewCreateProductSecretResponse() (response *CreateProductSecretResponse) {
 //  UNAUTHORIZEDOPERATION_ACCESSKMSERROR = "UnauthorizedOperation.AccessKmsError"
 //  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) CreateProductSecret(request *CreateProductSecretRequest) (response *CreateProductSecretResponse, err error) {
     return c.CreateProductSecretWithContext(context.Background(), request)
 }
@@ -105,6 +108,7 @@ func (c *Client) CreateProductSecret(request *CreateProductSecretRequest) (respo
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
 //  FAILEDOPERATION_ACCESSKMSERROR = "FailedOperation.AccessKmsError"
+//  FAILEDOPERATION_CREATEMEMBERSERVICEROLEERROR = "FailedOperation.CreateMemberServiceRoleError"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETER = "InvalidParameter"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
@@ -114,6 +118,7 @@ func (c *Client) CreateProductSecret(request *CreateProductSecretRequest) (respo
 //  MISSINGPARAMETER = "MissingParameter"
 //  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
 //  RESOURCEINUSE = "ResourceInUse"
 //  RESOURCEINUSE_SECRETEXISTS = "ResourceInUse.SecretExists"
@@ -130,6 +135,7 @@ func (c *Client) CreateProductSecret(request *CreateProductSecretRequest) (respo
 //  UNAUTHORIZEDOPERATION_ACCESSKMSERROR = "UnauthorizedOperation.AccessKmsError"
 //  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) CreateProductSecretWithContext(ctx context.Context, request *CreateProductSecretRequest) (response *CreateProductSecretResponse, err error) {
     if request == nil {
         request = NewCreateProductSecretRequest()
@@ -172,6 +178,7 @@ func NewCreateSSHKeyPairSecretResponse() (response *CreateSSHKeyPairSecretRespon
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
 //  FAILEDOPERATION_ACCESSKMSERROR = "FailedOperation.AccessKmsError"
+//  FAILEDOPERATION_CREATEMEMBERSERVICEROLEERROR = "FailedOperation.CreateMemberServiceRoleError"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETER = "InvalidParameter"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
@@ -180,6 +187,7 @@ func NewCreateSSHKeyPairSecretResponse() (response *CreateSSHKeyPairSecretRespon
 //  LIMITEXCEEDED = "LimitExceeded"
 //  MISSINGPARAMETER = "MissingParameter"
 //  OPERATIONDENIED = "OperationDenied"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
 //  RESOURCEINUSE_SECRETEXISTS = "ResourceInUse.SecretExists"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
@@ -187,6 +195,7 @@ func NewCreateSSHKeyPairSecretResponse() (response *CreateSSHKeyPairSecretRespon
 //  UNAUTHORIZEDOPERATION_ACCESSKMSERROR = "UnauthorizedOperation.AccessKmsError"
 //  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) CreateSSHKeyPairSecret(request *CreateSSHKeyPairSecretRequest) (response *CreateSSHKeyPairSecretResponse, err error) {
     return c.CreateSSHKeyPairSecretWithContext(context.Background(), request)
 }
@@ -197,6 +206,7 @@ func (c *Client) CreateSSHKeyPairSecret(request *CreateSSHKeyPairSecretRequest) 
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
 //  FAILEDOPERATION_ACCESSKMSERROR = "FailedOperation.AccessKmsError"
+//  FAILEDOPERATION_CREATEMEMBERSERVICEROLEERROR = "FailedOperation.CreateMemberServiceRoleError"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETER = "InvalidParameter"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
@@ -205,6 +215,7 @@ func (c *Client) CreateSSHKeyPairSecret(request *CreateSSHKeyPairSecretRequest) 
 //  LIMITEXCEEDED = "LimitExceeded"
 //  MISSINGPARAMETER = "MissingParameter"
 //  OPERATIONDENIED = "OperationDenied"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
 //  RESOURCEINUSE_SECRETEXISTS = "ResourceInUse.SecretExists"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
@@ -212,6 +223,7 @@ func (c *Client) CreateSSHKeyPairSecret(request *CreateSSHKeyPairSecretRequest) 
 //  UNAUTHORIZEDOPERATION_ACCESSKMSERROR = "UnauthorizedOperation.AccessKmsError"
 //  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) CreateSSHKeyPairSecretWithContext(ctx context.Context, request *CreateSSHKeyPairSecretRequest) (response *CreateSSHKeyPairSecretResponse, err error) {
     if request == nil {
         request = NewCreateSSHKeyPairSecretRequest()
@@ -252,15 +264,19 @@ func NewCreateSecretResponse() (response *CreateSecretResponse) {
 // 创建新的凭据信息，通过KMS进行加密保护。每个Region最多可创建存储1000个凭据信息。
 //
 // 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
 //  FAILEDOPERATION_ACCESSKMSERROR = "FailedOperation.AccessKmsError"
+//  FAILEDOPERATION_CREATEMEMBERSERVICEROLEERROR = "FailedOperation.CreateMemberServiceRoleError"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  INVALIDPARAMETERVALUE_TAGKEYSDUPLICATED = "InvalidParameterValue.TagKeysDuplicated"
 //  INVALIDPARAMETERVALUE_TAGSNOTEXISTED = "InvalidParameterValue.TagsNotExisted"
 //  LIMITEXCEEDED = "LimitExceeded"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCEINUSE_SECRETEXISTS = "ResourceInUse.SecretExists"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) CreateSecret(request *CreateSecretRequest) (response *CreateSecretResponse, err error) {
     return c.CreateSecretWithContext(context.Background(), request)
 }
@@ -269,15 +285,19 @@ func (c *Client) CreateSecret(request *CreateSecretRequest) (response *CreateSec
 // 创建新的凭据信息，通过KMS进行加密保护。每个Region最多可创建存储1000个凭据信息。
 //
 // 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
 //  FAILEDOPERATION_ACCESSKMSERROR = "FailedOperation.AccessKmsError"
+//  FAILEDOPERATION_CREATEMEMBERSERVICEROLEERROR = "FailedOperation.CreateMemberServiceRoleError"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  INVALIDPARAMETERVALUE_TAGKEYSDUPLICATED = "InvalidParameterValue.TagKeysDuplicated"
 //  INVALIDPARAMETERVALUE_TAGSNOTEXISTED = "InvalidParameterValue.TagsNotExisted"
 //  LIMITEXCEEDED = "LimitExceeded"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCEINUSE_SECRETEXISTS = "ResourceInUse.SecretExists"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) CreateSecretWithContext(ctx context.Context, request *CreateSecretRequest) (response *CreateSecretResponse, err error) {
     if request == nil {
         request = NewCreateSecretRequest()
@@ -321,6 +341,7 @@ func NewCreateServiceResponse() (response *CreateServiceResponse) {
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED = "OperationDenied"
 //  RESOURCEINUSE_SERVICEALREADYENABLED = "ResourceInUse.ServiceAlreadyEnabled"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
 func (c *Client) CreateService(request *CreateServiceRequest) (response *CreateServiceResponse, err error) {
@@ -334,6 +355,7 @@ func (c *Client) CreateService(request *CreateServiceRequest) (response *CreateS
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED = "OperationDenied"
 //  RESOURCEINUSE_SERVICEALREADYENABLED = "ResourceInUse.ServiceAlreadyEnabled"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
 func (c *Client) CreateServiceWithContext(ctx context.Context, request *CreateServiceRequest) (response *CreateServiceResponse, err error) {
@@ -379,10 +401,12 @@ func NewDeleteSecretResponse() (response *DeleteSecretResponse) {
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  RESOURCEUNAVAILABLE_RESOURCEUNINITIALIZED = "ResourceUnavailable.ResourceUninitialized"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) DeleteSecret(request *DeleteSecretRequest) (response *DeleteSecretResponse, err error) {
     return c.DeleteSecretWithContext(context.Background(), request)
 }
@@ -394,10 +418,12 @@ func (c *Client) DeleteSecret(request *DeleteSecretRequest) (response *DeleteSec
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  RESOURCEUNAVAILABLE_RESOURCEUNINITIALIZED = "ResourceUnavailable.ResourceUninitialized"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) DeleteSecretWithContext(ctx context.Context, request *DeleteSecretRequest) (response *DeleteSecretResponse, err error) {
     if request == nil {
         request = NewDeleteSecretRequest()
@@ -435,35 +461,37 @@ func NewDeleteSecretVersionResponse() (response *DeleteSecretVersionResponse) {
 }
 
 // DeleteSecretVersion
-// 该接口用于直接删除指定凭据下的单个版本凭据，删除操作立即生效，对所有状态下的凭据版本都可以删除。
-//
-// 本接口仅适用于用户自定义凭据，本接口不能对云产品凭据进行操作。
+// 删除指定的自定义凭据版本，删除操作立即生效。绑定 Stage_Current 标签的版本不能删除，请先通过 UpdateSecret 将该标签迁移到其他版本。
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED = "OperationDenied"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  RESOURCEUNAVAILABLE_RESOURCEUNINITIALIZED = "ResourceUnavailable.ResourceUninitialized"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) DeleteSecretVersion(request *DeleteSecretVersionRequest) (response *DeleteSecretVersionResponse, err error) {
     return c.DeleteSecretVersionWithContext(context.Background(), request)
 }
 
 // DeleteSecretVersion
-// 该接口用于直接删除指定凭据下的单个版本凭据，删除操作立即生效，对所有状态下的凭据版本都可以删除。
-//
-// 本接口仅适用于用户自定义凭据，本接口不能对云产品凭据进行操作。
+// 删除指定的自定义凭据版本，删除操作立即生效。绑定 Stage_Current 标签的版本不能删除，请先通过 UpdateSecret 将该标签迁移到其他版本。
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED = "OperationDenied"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  RESOURCEUNAVAILABLE_RESOURCEUNINITIALIZED = "ResourceUnavailable.ResourceUninitialized"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) DeleteSecretVersionWithContext(ctx context.Context, request *DeleteSecretVersionRequest) (response *DeleteSecretVersionResponse, err error) {
     if request == nil {
         request = NewDeleteSecretVersionRequest()
@@ -517,6 +545,7 @@ func NewDescribeAsyncRequestInfoResponse() (response *DescribeAsyncRequestInfoRe
 //  MISSINGPARAMETER = "MissingParameter"
 //  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
 //  RESOURCEINUSE = "ResourceInUse"
 //  RESOURCEINUSE_SECRETEXISTS = "ResourceInUse.SecretExists"
@@ -533,6 +562,7 @@ func NewDescribeAsyncRequestInfoResponse() (response *DescribeAsyncRequestInfoRe
 //  UNAUTHORIZEDOPERATION_ACCESSKMSERROR = "UnauthorizedOperation.AccessKmsError"
 //  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) DescribeAsyncRequestInfo(request *DescribeAsyncRequestInfoRequest) (response *DescribeAsyncRequestInfoResponse, err error) {
     return c.DescribeAsyncRequestInfoWithContext(context.Background(), request)
 }
@@ -554,6 +584,7 @@ func (c *Client) DescribeAsyncRequestInfo(request *DescribeAsyncRequestInfoReque
 //  MISSINGPARAMETER = "MissingParameter"
 //  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
 //  RESOURCEINUSE = "ResourceInUse"
 //  RESOURCEINUSE_SECRETEXISTS = "ResourceInUse.SecretExists"
@@ -570,6 +601,7 @@ func (c *Client) DescribeAsyncRequestInfo(request *DescribeAsyncRequestInfoReque
 //  UNAUTHORIZEDOPERATION_ACCESSKMSERROR = "UnauthorizedOperation.AccessKmsError"
 //  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) DescribeAsyncRequestInfoWithContext(ctx context.Context, request *DescribeAsyncRequestInfoRequest) (response *DescribeAsyncRequestInfoResponse, err error) {
     if request == nil {
         request = NewDescribeAsyncRequestInfoRequest()
@@ -625,6 +657,7 @@ func NewDescribeRotationDetailResponse() (response *DescribeRotationDetailRespon
 //  MISSINGPARAMETER = "MissingParameter"
 //  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
 //  RESOURCEINUSE = "ResourceInUse"
 //  RESOURCEINUSE_SECRETEXISTS = "ResourceInUse.SecretExists"
@@ -641,6 +674,7 @@ func NewDescribeRotationDetailResponse() (response *DescribeRotationDetailRespon
 //  UNAUTHORIZEDOPERATION_ACCESSKMSERROR = "UnauthorizedOperation.AccessKmsError"
 //  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) DescribeRotationDetail(request *DescribeRotationDetailRequest) (response *DescribeRotationDetailResponse, err error) {
     return c.DescribeRotationDetailWithContext(context.Background(), request)
 }
@@ -664,6 +698,7 @@ func (c *Client) DescribeRotationDetail(request *DescribeRotationDetailRequest) 
 //  MISSINGPARAMETER = "MissingParameter"
 //  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
 //  RESOURCEINUSE = "ResourceInUse"
 //  RESOURCEINUSE_SECRETEXISTS = "ResourceInUse.SecretExists"
@@ -680,6 +715,7 @@ func (c *Client) DescribeRotationDetail(request *DescribeRotationDetailRequest) 
 //  UNAUTHORIZEDOPERATION_ACCESSKMSERROR = "UnauthorizedOperation.AccessKmsError"
 //  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) DescribeRotationDetailWithContext(ctx context.Context, request *DescribeRotationDetailRequest) (response *DescribeRotationDetailResponse, err error) {
     if request == nil {
         request = NewDescribeRotationDetailRequest()
@@ -735,6 +771,7 @@ func NewDescribeRotationHistoryResponse() (response *DescribeRotationHistoryResp
 //  MISSINGPARAMETER = "MissingParameter"
 //  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
 //  RESOURCEINUSE = "ResourceInUse"
 //  RESOURCEINUSE_SECRETEXISTS = "ResourceInUse.SecretExists"
@@ -751,6 +788,7 @@ func NewDescribeRotationHistoryResponse() (response *DescribeRotationHistoryResp
 //  UNAUTHORIZEDOPERATION_ACCESSKMSERROR = "UnauthorizedOperation.AccessKmsError"
 //  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) DescribeRotationHistory(request *DescribeRotationHistoryRequest) (response *DescribeRotationHistoryResponse, err error) {
     return c.DescribeRotationHistoryWithContext(context.Background(), request)
 }
@@ -774,6 +812,7 @@ func (c *Client) DescribeRotationHistory(request *DescribeRotationHistoryRequest
 //  MISSINGPARAMETER = "MissingParameter"
 //  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
 //  RESOURCEINUSE = "ResourceInUse"
 //  RESOURCEINUSE_SECRETEXISTS = "ResourceInUse.SecretExists"
@@ -790,6 +829,7 @@ func (c *Client) DescribeRotationHistory(request *DescribeRotationHistoryRequest
 //  UNAUTHORIZEDOPERATION_ACCESSKMSERROR = "UnauthorizedOperation.AccessKmsError"
 //  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) DescribeRotationHistoryWithContext(ctx context.Context, request *DescribeRotationHistoryRequest) (response *DescribeRotationHistoryResponse, err error) {
     if request == nil {
         request = NewDescribeRotationHistoryRequest()
@@ -830,6 +870,7 @@ func NewDescribeSecretResponse() (response *DescribeSecretResponse) {
 // 获取凭据的详细属性信息。
 //
 // 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
@@ -837,6 +878,7 @@ func NewDescribeSecretResponse() (response *DescribeSecretResponse) {
 //  RESOURCEUNAVAILABLE = "ResourceUnavailable"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) DescribeSecret(request *DescribeSecretRequest) (response *DescribeSecretResponse, err error) {
     return c.DescribeSecretWithContext(context.Background(), request)
 }
@@ -845,6 +887,7 @@ func (c *Client) DescribeSecret(request *DescribeSecretRequest) (response *Descr
 // 获取凭据的详细属性信息。
 //
 // 可能返回的错误码:
+//  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
@@ -852,6 +895,7 @@ func (c *Client) DescribeSecret(request *DescribeSecretRequest) (response *Descr
 //  RESOURCEUNAVAILABLE = "ResourceUnavailable"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) DescribeSecretWithContext(ctx context.Context, request *DescribeSecretRequest) (response *DescribeSecretResponse, err error) {
     if request == nil {
         request = NewDescribeSecretRequest()
@@ -1001,10 +1045,13 @@ func NewDisableSecretResponse() (response *DisableSecretResponse) {
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  RESOURCEUNAVAILABLE_RESOURCEUNINITIALIZED = "ResourceUnavailable.ResourceUninitialized"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) DisableSecret(request *DisableSecretRequest) (response *DisableSecretResponse, err error) {
     return c.DisableSecretWithContext(context.Background(), request)
 }
@@ -1016,10 +1063,13 @@ func (c *Client) DisableSecret(request *DisableSecretRequest) (response *Disable
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  RESOURCEUNAVAILABLE_RESOURCEUNINITIALIZED = "ResourceUnavailable.ResourceUninitialized"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) DisableSecretWithContext(ctx context.Context, request *DisableSecretRequest) (response *DisableSecretResponse, err error) {
     if request == nil {
         request = NewDisableSecretRequest()
@@ -1063,10 +1113,13 @@ func NewEnableSecretResponse() (response *EnableSecretResponse) {
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  RESOURCEUNAVAILABLE_RESOURCEUNINITIALIZED = "ResourceUnavailable.ResourceUninitialized"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) EnableSecret(request *EnableSecretRequest) (response *EnableSecretResponse, err error) {
     return c.EnableSecretWithContext(context.Background(), request)
 }
@@ -1078,10 +1131,13 @@ func (c *Client) EnableSecret(request *EnableSecretRequest) (response *EnableSec
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  RESOURCEUNAVAILABLE_RESOURCEUNINITIALIZED = "ResourceUnavailable.ResourceUninitialized"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) EnableSecretWithContext(ctx context.Context, request *EnableSecretRequest) (response *EnableSecretResponse, err error) {
     if request == nil {
         request = NewEnableSecretRequest()
@@ -1327,7 +1383,7 @@ func NewGetServiceStatusResponse() (response *GetServiceStatusResponse) {
 }
 
 // GetServiceStatus
-// 该接口用户获取用户SecretsManager服务开通状态。
+// 该接口用于获取用户SecretsManager服务开通状态。
 //
 // 可能返回的错误码:
 //  INTERNALERROR = "InternalError"
@@ -1337,7 +1393,7 @@ func (c *Client) GetServiceStatus(request *GetServiceStatusRequest) (response *G
 }
 
 // GetServiceStatus
-// 该接口用户获取用户SecretsManager服务开通状态。
+// 该接口用于获取用户SecretsManager服务开通状态。
 //
 // 可能返回的错误码:
 //  INTERNALERROR = "InternalError"
@@ -1385,9 +1441,11 @@ func NewListSecretVersionIdsResponse() (response *ListSecretVersionIdsResponse) 
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) ListSecretVersionIds(request *ListSecretVersionIdsRequest) (response *ListSecretVersionIdsResponse, err error) {
     return c.ListSecretVersionIdsWithContext(context.Background(), request)
 }
@@ -1399,9 +1457,11 @@ func (c *Client) ListSecretVersionIds(request *ListSecretVersionIdsRequest) (res
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) ListSecretVersionIdsWithContext(ctx context.Context, request *ListSecretVersionIdsRequest) (response *ListSecretVersionIdsResponse, err error) {
     if request == nil {
         request = NewListSecretVersionIdsRequest()
@@ -1445,8 +1505,12 @@ func NewListSecretsResponse() (response *ListSecretsResponse) {
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
+//  UNSUPPORTEDOPERATION_SERVICETEMPORARYUNAVAILABLE = "UnsupportedOperation.ServiceTemporaryUnavailable"
 func (c *Client) ListSecrets(request *ListSecretsRequest) (response *ListSecretsResponse, err error) {
     return c.ListSecretsWithContext(context.Background(), request)
 }
@@ -1458,8 +1522,12 @@ func (c *Client) ListSecrets(request *ListSecretsRequest) (response *ListSecrets
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
+//  UNSUPPORTEDOPERATION_SERVICETEMPORARYUNAVAILABLE = "UnsupportedOperation.ServiceTemporaryUnavailable"
 func (c *Client) ListSecretsWithContext(ctx context.Context, request *ListSecretsRequest) (response *ListSecretsResponse, err error) {
     if request == nil {
         request = NewListSecretsRequest()
@@ -1497,9 +1565,9 @@ func NewPutSecretValueResponse() (response *PutSecretValueResponse) {
 }
 
 // PutSecretValue
-// 该接口在指定名称的凭据下增加新版本的凭据内容，一个凭据下最多可以支持10个版本。只能对处于Enabled 和 Disabled 状态的凭据添加新的版本。
+// 该接口用于在指定凭据下新增版本，支持自定义凭据。未指定 VersionId 时，系统生成版本号并在响应中返回。可指定 Stage_Current，将标签绑定到新版本。
 //
-// 本接口仅适用于用户自定义凭据，对云产品凭据不能操作。
+// 一个凭据下最多支持 10 个版本。SecretBinary 和 SecretString 必须且只能指定一个。
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
@@ -1507,19 +1575,23 @@ func NewPutSecretValueResponse() (response *PutSecretValueResponse) {
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  LIMITEXCEEDED = "LimitExceeded"
+//  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCEINUSE_VERSIONIDEXISTS = "ResourceInUse.VersionIdExists"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) PutSecretValue(request *PutSecretValueRequest) (response *PutSecretValueResponse, err error) {
     return c.PutSecretValueWithContext(context.Background(), request)
 }
 
 // PutSecretValue
-// 该接口在指定名称的凭据下增加新版本的凭据内容，一个凭据下最多可以支持10个版本。只能对处于Enabled 和 Disabled 状态的凭据添加新的版本。
+// 该接口用于在指定凭据下新增版本，支持自定义凭据。未指定 VersionId 时，系统生成版本号并在响应中返回。可指定 Stage_Current，将标签绑定到新版本。
 //
-// 本接口仅适用于用户自定义凭据，对云产品凭据不能操作。
+// 一个凭据下最多支持 10 个版本。SecretBinary 和 SecretString 必须且只能指定一个。
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
@@ -1527,11 +1599,15 @@ func (c *Client) PutSecretValue(request *PutSecretValueRequest) (response *PutSe
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
 //  LIMITEXCEEDED = "LimitExceeded"
+//  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCEINUSE_VERSIONIDEXISTS = "ResourceInUse.VersionIdExists"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) PutSecretValueWithContext(ctx context.Context, request *PutSecretValueRequest) (response *PutSecretValueResponse, err error) {
     if request == nil {
         request = NewPutSecretValueRequest()
@@ -1575,9 +1651,12 @@ func NewRestoreSecretResponse() (response *RestoreSecretResponse) {
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) RestoreSecret(request *RestoreSecretRequest) (response *RestoreSecretResponse, err error) {
     return c.RestoreSecretWithContext(context.Background(), request)
 }
@@ -1589,9 +1668,12 @@ func (c *Client) RestoreSecret(request *RestoreSecretRequest) (response *Restore
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) RestoreSecretWithContext(ctx context.Context, request *RestoreSecretRequest) (response *RestoreSecretResponse, err error) {
     if request == nil {
         request = NewRestoreSecretRequest()
@@ -1649,6 +1731,7 @@ func NewRotateProductSecretResponse() (response *RotateProductSecretResponse) {
 //  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_ACCESSKEYOVERLIMIT = "OperationDenied.AccessKeyOverLimit"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  OPERATIONDENIED_UINNOTMATCH = "OperationDenied.UinNotMatch"
 //  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
 //  RESOURCEINUSE = "ResourceInUse"
@@ -1666,6 +1749,7 @@ func NewRotateProductSecretResponse() (response *RotateProductSecretResponse) {
 //  UNAUTHORIZEDOPERATION_ACCESSKMSERROR = "UnauthorizedOperation.AccessKmsError"
 //  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) RotateProductSecret(request *RotateProductSecretRequest) (response *RotateProductSecretResponse, err error) {
     return c.RotateProductSecretWithContext(context.Background(), request)
 }
@@ -1691,6 +1775,7 @@ func (c *Client) RotateProductSecret(request *RotateProductSecretRequest) (respo
 //  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_ACCESSKEYOVERLIMIT = "OperationDenied.AccessKeyOverLimit"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  OPERATIONDENIED_UINNOTMATCH = "OperationDenied.UinNotMatch"
 //  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
 //  RESOURCEINUSE = "ResourceInUse"
@@ -1708,6 +1793,7 @@ func (c *Client) RotateProductSecret(request *RotateProductSecretRequest) (respo
 //  UNAUTHORIZEDOPERATION_ACCESSKMSERROR = "UnauthorizedOperation.AccessKmsError"
 //  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) RotateProductSecretWithContext(ctx context.Context, request *RotateProductSecretRequest) (response *RotateProductSecretResponse, err error) {
     if request == nil {
         request = NewRotateProductSecretRequest()
@@ -1750,9 +1836,13 @@ func NewUpdateDescriptionResponse() (response *UpdateDescriptionResponse) {
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) UpdateDescription(request *UpdateDescriptionRequest) (response *UpdateDescriptionResponse, err error) {
     return c.UpdateDescriptionWithContext(context.Background(), request)
 }
@@ -1763,9 +1853,13 @@ func (c *Client) UpdateDescription(request *UpdateDescriptionRequest) (response 
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
 //  INTERNALERROR = "InternalError"
+//  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) UpdateDescriptionWithContext(ctx context.Context, request *UpdateDescriptionRequest) (response *UpdateDescriptionResponse, err error) {
     if request == nil {
         request = NewUpdateDescriptionRequest()
@@ -1826,6 +1920,7 @@ func NewUpdateRotationStatusResponse() (response *UpdateRotationStatusResponse) 
 //  MISSINGPARAMETER = "MissingParameter"
 //  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
 //  RESOURCEINUSE = "ResourceInUse"
 //  RESOURCEINUSE_SECRETEXISTS = "ResourceInUse.SecretExists"
@@ -1842,6 +1937,7 @@ func NewUpdateRotationStatusResponse() (response *UpdateRotationStatusResponse) 
 //  UNAUTHORIZEDOPERATION_ACCESSKMSERROR = "UnauthorizedOperation.AccessKmsError"
 //  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) UpdateRotationStatus(request *UpdateRotationStatusRequest) (response *UpdateRotationStatusResponse, err error) {
     return c.UpdateRotationStatusWithContext(context.Background(), request)
 }
@@ -1870,6 +1966,7 @@ func (c *Client) UpdateRotationStatus(request *UpdateRotationStatusRequest) (res
 //  MISSINGPARAMETER = "MissingParameter"
 //  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  REQUESTLIMITEXCEEDED = "RequestLimitExceeded"
 //  RESOURCEINUSE = "ResourceInUse"
 //  RESOURCEINUSE_SECRETEXISTS = "ResourceInUse.SecretExists"
@@ -1886,6 +1983,7 @@ func (c *Client) UpdateRotationStatus(request *UpdateRotationStatusRequest) (res
 //  UNAUTHORIZEDOPERATION_ACCESSKMSERROR = "UnauthorizedOperation.AccessKmsError"
 //  UNKNOWNPARAMETER = "UnknownParameter"
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) UpdateRotationStatusWithContext(ctx context.Context, request *UpdateRotationStatusRequest) (response *UpdateRotationStatusResponse, err error) {
     if request == nil {
         request = NewUpdateRotationStatusRequest()
@@ -1923,37 +2021,43 @@ func NewUpdateSecretResponse() (response *UpdateSecretResponse) {
 }
 
 // UpdateSecret
-// 该接口用于更新指定凭据名称和版本号的内容，调用该接口会对新的凭据内容加密后覆盖旧的内容。仅允许更新Enabled 和 Disabled 状态的凭据。
+// 本接口用于更新指定凭据版本的内容，或设置、迁移已有版本的 Stage_Current 标签。
 //
-// 本接口仅适用于用户自定义凭据，不能对云产品凭据操作。
+// 更新凭据内容支持自定义凭据，新的内容加密后覆盖原内容。设置版本标签支持自定义、云产品及 Redis/MongoDB 凭据；云产品及 Redis/MongoDB 凭据仅支持设置或迁移标签。
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
 //  FAILEDOPERATION_ACCESSKMSERROR = "FailedOperation.AccessKmsError"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) UpdateSecret(request *UpdateSecretRequest) (response *UpdateSecretResponse, err error) {
     return c.UpdateSecretWithContext(context.Background(), request)
 }
 
 // UpdateSecret
-// 该接口用于更新指定凭据名称和版本号的内容，调用该接口会对新的凭据内容加密后覆盖旧的内容。仅允许更新Enabled 和 Disabled 状态的凭据。
+// 本接口用于更新指定凭据版本的内容，或设置、迁移已有版本的 Stage_Current 标签。
 //
-// 本接口仅适用于用户自定义凭据，不能对云产品凭据操作。
+// 更新凭据内容支持自定义凭据，新的内容加密后覆盖原内容。设置版本标签支持自定义、云产品及 Redis/MongoDB 凭据；云产品及 Redis/MongoDB 凭据仅支持设置或迁移标签。
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION = "FailedOperation"
 //  FAILEDOPERATION_ACCESSKMSERROR = "FailedOperation.AccessKmsError"
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETERVALUE = "InvalidParameterValue"
+//  OPERATIONDENIED = "OperationDenied"
 //  OPERATIONDENIED_AUTOROTATEDRESOURCE = "OperationDenied.AutoRotatedResource"
+//  OPERATIONDENIED_ROLENOTEXIST = "OperationDenied.RoleNotExist"
 //  RESOURCENOTFOUND = "ResourceNotFound"
 //  RESOURCEUNAVAILABLE_NOTPURCHASED = "ResourceUnavailable.NotPurchased"
 //  UNAUTHORIZEDOPERATION = "UnauthorizedOperation"
+//  UNSUPPORTEDOPERATION_NOTROLEOPERATION = "UnsupportedOperation.NotRoleOperation"
 func (c *Client) UpdateSecretWithContext(ctx context.Context, request *UpdateSecretRequest) (response *UpdateSecretResponse, err error) {
     if request == nil {
         request = NewUpdateSecretRequest()

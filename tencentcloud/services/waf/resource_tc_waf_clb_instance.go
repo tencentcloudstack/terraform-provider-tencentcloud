@@ -144,11 +144,11 @@ func resourceTencentCloudWafClbInstanceCreate(d *schema.ResourceData, meta inter
 	if region == REGION_GZ {
 		mainlandMode = REGION_ID_MAINLAND
 
-	} else if region == REGION_KR {
+	} else if region == REGION_KR || region == REGION_SG {
 		mainlandMode = REGION_ID_NON_MAINLAND
 
 	} else {
-		return fmt.Errorf("Region only supports `ap-guangzhou` and `ap-seoul`.")
+		return fmt.Errorf("Region only supports `ap-guangzhou`, `ap-seoul`, and `ap-singapore`.")
 	}
 
 	goods := []*waf.GoodNews{}
@@ -162,6 +162,9 @@ func resourceTencentCloudWafClbInstanceCreate(d *schema.ResourceData, meta inter
 		goodsCategoryId := int64(WAF_CATEGORY_ID_CLB[goodsCategory])
 		subProductCode := SUB_PRODUCT_CODE_CLB[goodsCategory]
 		labelTypes := LABEL_TYPES_CLB[goodsCategory]
+		if mainlandMode == REGION_ID_NON_MAINLAND {
+			labelTypes = LABEL_TYPES_CLB_INTL[goodsCategory]
+		}
 		pid := int64(PID_CLB[goodsCategory])
 		labelCounts := int64(1)
 

@@ -1548,7 +1548,6 @@ func resourceTencentCloudCosBucketUpdate(d *schema.ResourceData, meta interface{
 	if d.HasChange("tags") {
 		bucket := d.Id()
 
-		cosService := CosService{client: meta.(tccommon.ProviderMeta).GetAPIV3Conn()}
 		if err := cosService.SetBucketTags(ctx, bucket, helper.GetTags(d, "tags"), cdcId); err != nil {
 			return err
 		}

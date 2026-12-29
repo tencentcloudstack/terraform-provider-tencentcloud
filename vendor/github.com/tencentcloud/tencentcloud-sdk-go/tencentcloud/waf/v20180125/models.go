@@ -157,7 +157,7 @@ type AddAntiFakeUrlRequestParams struct {
 	// 名称
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// uri
+	// 需要防护的 URL 路径
 	Uri *string `json:"Uri,omitnil,omitempty" name:"Uri"`
 }
 
@@ -170,7 +170,7 @@ type AddAntiFakeUrlRequest struct {
 	// 名称
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// uri
+	// 需要防护的 URL 路径
 	Uri *string `json:"Uri,omitnil,omitempty" name:"Uri"`
 }
 
@@ -316,7 +316,7 @@ type AddAreaBanAreasRequestParams struct {
 	// 需要新增的封禁地域
 	Areas []*string `json:"Areas,omitnil,omitempty" name:"Areas"`
 
-	// waf版本信息，spart-waf或者clb-waf，其他无效，请一定填写
+	// waf版本信息，sparta-waf或者clb-waf，其他无效，请一定填写
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
 	// 规则执行的方式，TimedJob为定时执行，CronJob为周期执行
@@ -335,7 +335,7 @@ type AddAreaBanAreasRequest struct {
 	// 需要新增的封禁地域
 	Areas []*string `json:"Areas,omitnil,omitempty" name:"Areas"`
 
-	// waf版本信息，spart-waf或者clb-waf，其他无效，请一定填写
+	// waf版本信息，sparta-waf或者clb-waf，其他无效，请一定填写
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
 	// 规则执行的方式，TimedJob为定时执行，CronJob为周期执行
@@ -395,7 +395,7 @@ type AddAttackWhiteRuleRequestParams struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 规则状态
+	// 规则状态，0表示关闭，1表示开启
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 匹配规则项列表
@@ -426,7 +426,7 @@ type AddAttackWhiteRuleRequest struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 规则状态
+	// 规则状态，0表示关闭，1表示开启
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 匹配规则项列表
@@ -552,6 +552,14 @@ type AddBatchCustomRuleRequestParams struct {
 
 	// <p>绑定的防护组ID</p>
 	GroupIds []*uint64 `json:"GroupIds,omitnil,omitempty" name:"GroupIds"`
+
+	// 自定义规则预览开关
+	// 枚举值：
+	// 0：关闭预览
+	// 1：开启预览
+	// 默认值：0
+	// 开启后仅记录规则命中并继续匹配后续规则，不执行本规则配置的防护动作。仅支持自定义规则，启用时动作灰度比例须为100；不支持精准白名单和小程序规则。仅支持CNAME接入或云原生清洗接入，启用预览前须开启规则。
+	Preview *int64 `json:"Preview,omitnil,omitempty" name:"Preview"`
 }
 
 type AddBatchCustomRuleRequest struct {
@@ -604,6 +612,14 @@ type AddBatchCustomRuleRequest struct {
 
 	// <p>绑定的防护组ID</p>
 	GroupIds []*uint64 `json:"GroupIds,omitnil,omitempty" name:"GroupIds"`
+
+	// 自定义规则预览开关
+	// 枚举值：
+	// 0：关闭预览
+	// 1：开启预览
+	// 默认值：0
+	// 开启后仅记录规则命中并继续匹配后续规则，不执行本规则配置的防护动作。仅支持自定义规则，启用时动作灰度比例须为100；不支持精准白名单和小程序规则。仅支持CNAME接入或云原生清洗接入，启用预览前须开启规则。
+	Preview *int64 `json:"Preview,omitnil,omitempty" name:"Preview"`
 }
 
 func (r *AddBatchCustomRuleRequest) ToJsonString() string {
@@ -634,6 +650,7 @@ func (r *AddBatchCustomRuleRequest) FromJsonString(s string) error {
 	delete(f, "PageId")
 	delete(f, "ActionRatio")
 	delete(f, "GroupIds")
+	delete(f, "Preview")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "AddBatchCustomRuleRequest has unknown keys!", "")
 	}
@@ -779,6 +796,112 @@ func (r *AddBatchCustomWhiteRuleResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type AddBlockPageRequestParams struct {
+	// <p>展示的名称，长度不能超过30个字符</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>HTTP状态码，可选的为2XX、4XX、624（CLB-WAF类型的域名只允许应用状态码为624的自定义拦截页面）</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>HTTP返回的Content-Type，可选的为application/json、application/html、text/html</p>
+	ContentType *string `json:"ContentType,omitnil,omitempty" name:"ContentType"`
+
+	// <p>自定义页面的HTML代码，长度不能超过10240个字符</p>
+	Html *string `json:"Html,omitnil,omitempty" name:"Html"`
+
+	// <p>自定义头部信息</p>
+	CustomHeaders []*CustomHeader `json:"CustomHeaders,omitnil,omitempty" name:"CustomHeaders"`
+
+	// <p>记录ID，新增传空；编辑则传对应ID接口</p>
+	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// <p>页面描述</p>
+	Desc *string `json:"Desc,omitnil,omitempty" name:"Desc"`
+
+	// <p>标签信息</p>
+	Tags []*TagInfo `json:"Tags,omitnil,omitempty" name:"Tags"`
+}
+
+type AddBlockPageRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>展示的名称，长度不能超过30个字符</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>HTTP状态码，可选的为2XX、4XX、624（CLB-WAF类型的域名只允许应用状态码为624的自定义拦截页面）</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>HTTP返回的Content-Type，可选的为application/json、application/html、text/html</p>
+	ContentType *string `json:"ContentType,omitnil,omitempty" name:"ContentType"`
+
+	// <p>自定义页面的HTML代码，长度不能超过10240个字符</p>
+	Html *string `json:"Html,omitnil,omitempty" name:"Html"`
+
+	// <p>自定义头部信息</p>
+	CustomHeaders []*CustomHeader `json:"CustomHeaders,omitnil,omitempty" name:"CustomHeaders"`
+
+	// <p>记录ID，新增传空；编辑则传对应ID接口</p>
+	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// <p>页面描述</p>
+	Desc *string `json:"Desc,omitnil,omitempty" name:"Desc"`
+
+	// <p>标签信息</p>
+	Tags []*TagInfo `json:"Tags,omitnil,omitempty" name:"Tags"`
+}
+
+func (r *AddBlockPageRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *AddBlockPageRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Name")
+	delete(f, "Status")
+	delete(f, "ContentType")
+	delete(f, "Html")
+	delete(f, "CustomHeaders")
+	delete(f, "Id")
+	delete(f, "Desc")
+	delete(f, "Tags")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "AddBlockPageRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type AddBlockPageResponseParams struct {
+	// <p>页面id</p>
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type AddBlockPageResponse struct {
+	*tchttp.BaseResponse
+	Response *AddBlockPageResponseParams `json:"Response"`
+}
+
+func (r *AddBlockPageResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *AddBlockPageResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type AddBypassAllRuleRequestParams struct {
 
 }
@@ -832,9 +955,11 @@ func (r *AddBypassAllRuleResponse) FromJsonString(s string) error {
 // Predefined struct for user
 type AddCustomRuleRequestParams struct {
 	// 规则名称
+	// 入参限制：1-128个字符，不允许特殊字符
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 优先级
+	// 优先级，0-100的整数，数字越小，代表这条规则的执行优先级越高
+	// 默认值：0
 	SortId *string `json:"SortId,omitnil,omitempty" name:"SortId"`
 
 	// 策略详情
@@ -843,13 +968,18 @@ type AddCustomRuleRequestParams struct {
 	// 需要添加策略的域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 动作类型，1代表阻断，2代表人机识别，3代表观察，4代表重定向，5代表JS校验
+	// 动作类型
+	// 取值说明：1-阻断，2-人机识别（滑块），3-观察，4-重定向，5-JS校验，6-人机识别（无感验证-拦截），7-人机识别（无感验证-观察），8-语音验证码
+	// 入参限制：必填，取值范围为1-8
+	// 约束条件：当ActionType为4（重定向）时，Redirect参数不能为空
 	ActionType *string `json:"ActionType,omitnil,omitempty" name:"ActionType"`
 
 	// 如果动作是重定向，则表示重定向的地址；其他情况可以为空
 	Redirect *string `json:"Redirect,omitnil,omitempty" name:"Redirect"`
 
-	// 过期时间，单位为秒级时间戳，例如1677254399表示过期时间为2023-02-24 23:59:59. 0表示永不过期
+	// 过期时间，单位为秒级时间戳，例如1677254399表示过期时间为2023-02-24 23:59:59
+	// 取值说明：0表示永不过期
+	// 默认值：0（解析失败时也默认为0）
 	ExpireTime *string `json:"ExpireTime,omitnil,omitempty" name:"ExpireTime"`
 
 	// WAF实例类型，sparta-waf表示SAAS型WAF，clb-waf表示负载均衡型WAF
@@ -875,26 +1005,40 @@ type AddCustomRuleRequestParams struct {
 	// 规则标签，小程序规则用，标识是内置规则还是自定义规则
 	Label *string `json:"Label,omitnil,omitempty" name:"Label"`
 
-	// 开关状态，小程序风控规则的时候传该值
+	// 规则开关状态，0表示关闭，1表示开启，小程序风控规则传该值
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 拦截页面id
 	PageId *string `json:"PageId,omitnil,omitempty" name:"PageId"`
 
 	// 匹配条件的逻辑关系，支持and、or，分别表示多个逻辑匹配条件是与、或的关系
+	// 默认值：and
+	// 入参限制：不区分大小写，仅支持and或or
 	LogicalOp *string `json:"LogicalOp,omitnil,omitempty" name:"LogicalOp"`
 
-	// 按照动作灰度的比例，默认是100
+	// 动作灰度比例，即规则命中后执行动作的流量百分比
+	// 取值范围：1-100
+	// 默认值：100（全量生效）
 	ActionRatio *uint64 `json:"ActionRatio,omitnil,omitempty" name:"ActionRatio"`
+
+	// 自定义规则预览开关
+	// 枚举值：
+	// 0：关闭预览
+	// 1：开启预览
+	// 默认值：0
+	// 开启后仅记录规则命中并继续匹配后续规则，不执行本规则配置的防护动作。仅支持自定义规则，启用时动作灰度比例须为100；不支持精准白名单和小程序规则。仅支持CNAME接入或云原生清洗接入，启用预览前须开启规则。
+	Preview *int64 `json:"Preview,omitnil,omitempty" name:"Preview"`
 }
 
 type AddCustomRuleRequest struct {
 	*tchttp.BaseRequest
 	
 	// 规则名称
+	// 入参限制：1-128个字符，不允许特殊字符
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 优先级
+	// 优先级，0-100的整数，数字越小，代表这条规则的执行优先级越高
+	// 默认值：0
 	SortId *string `json:"SortId,omitnil,omitempty" name:"SortId"`
 
 	// 策略详情
@@ -903,13 +1047,18 @@ type AddCustomRuleRequest struct {
 	// 需要添加策略的域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 动作类型，1代表阻断，2代表人机识别，3代表观察，4代表重定向，5代表JS校验
+	// 动作类型
+	// 取值说明：1-阻断，2-人机识别（滑块），3-观察，4-重定向，5-JS校验，6-人机识别（无感验证-拦截），7-人机识别（无感验证-观察），8-语音验证码
+	// 入参限制：必填，取值范围为1-8
+	// 约束条件：当ActionType为4（重定向）时，Redirect参数不能为空
 	ActionType *string `json:"ActionType,omitnil,omitempty" name:"ActionType"`
 
 	// 如果动作是重定向，则表示重定向的地址；其他情况可以为空
 	Redirect *string `json:"Redirect,omitnil,omitempty" name:"Redirect"`
 
-	// 过期时间，单位为秒级时间戳，例如1677254399表示过期时间为2023-02-24 23:59:59. 0表示永不过期
+	// 过期时间，单位为秒级时间戳，例如1677254399表示过期时间为2023-02-24 23:59:59
+	// 取值说明：0表示永不过期
+	// 默认值：0（解析失败时也默认为0）
 	ExpireTime *string `json:"ExpireTime,omitnil,omitempty" name:"ExpireTime"`
 
 	// WAF实例类型，sparta-waf表示SAAS型WAF，clb-waf表示负载均衡型WAF
@@ -933,17 +1082,29 @@ type AddCustomRuleRequest struct {
 	// 规则标签，小程序规则用，标识是内置规则还是自定义规则
 	Label *string `json:"Label,omitnil,omitempty" name:"Label"`
 
-	// 开关状态，小程序风控规则的时候传该值
+	// 规则开关状态，0表示关闭，1表示开启，小程序风控规则传该值
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 拦截页面id
 	PageId *string `json:"PageId,omitnil,omitempty" name:"PageId"`
 
 	// 匹配条件的逻辑关系，支持and、or，分别表示多个逻辑匹配条件是与、或的关系
+	// 默认值：and
+	// 入参限制：不区分大小写，仅支持and或or
 	LogicalOp *string `json:"LogicalOp,omitnil,omitempty" name:"LogicalOp"`
 
-	// 按照动作灰度的比例，默认是100
+	// 动作灰度比例，即规则命中后执行动作的流量百分比
+	// 取值范围：1-100
+	// 默认值：100（全量生效）
 	ActionRatio *uint64 `json:"ActionRatio,omitnil,omitempty" name:"ActionRatio"`
+
+	// 自定义规则预览开关
+	// 枚举值：
+	// 0：关闭预览
+	// 1：开启预览
+	// 默认值：0
+	// 开启后仅记录规则命中并继续匹配后续规则，不执行本规则配置的防护动作。仅支持自定义规则，启用时动作灰度比例须为100；不支持精准白名单和小程序规则。仅支持CNAME接入或云原生清洗接入，启用预览前须开启规则。
+	Preview *int64 `json:"Preview,omitnil,omitempty" name:"Preview"`
 }
 
 func (r *AddCustomRuleRequest) ToJsonString() string {
@@ -976,6 +1137,7 @@ func (r *AddCustomRuleRequest) FromJsonString(s string) error {
 	delete(f, "PageId")
 	delete(f, "LogicalOp")
 	delete(f, "ActionRatio")
+	delete(f, "Preview")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "AddCustomRuleRequest has unknown keys!", "")
 	}
@@ -1212,6 +1374,183 @@ func (r *AddDomainWhiteRuleResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type AddLLMSdkAccessRequestParams struct {
+	// 要接入的应用名称
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 实例id
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 备注
+	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
+}
+
+type AddLLMSdkAccessRequest struct {
+	*tchttp.BaseRequest
+	
+	// 要接入的应用名称
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 实例id
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 备注
+	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
+}
+
+func (r *AddLLMSdkAccessRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *AddLLMSdkAccessRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Name")
+	delete(f, "InstanceId")
+	delete(f, "Remark")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "AddLLMSdkAccessRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type AddLLMSdkAccessResponseParams struct {
+	// 服务id
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type AddLLMSdkAccessResponse struct {
+	*tchttp.BaseResponse
+	Response *AddLLMSdkAccessResponseParams `json:"Response"`
+}
+
+func (r *AddLLMSdkAccessResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *AddLLMSdkAccessResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type AddResponsePageRequestParams struct {
+	// <p>展示的名称，长度不能超过30个字符</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>HTTP状态码，可选的为5XX</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>HTTP返回的Content-Type，可选的为application/json、application/html、text/html</p>
+	ContentType *string `json:"ContentType,omitnil,omitempty" name:"ContentType"`
+
+	// <p>自定义页面的HTML代码，长度不能超过10240个字符</p>
+	Html *string `json:"Html,omitnil,omitempty" name:"Html"`
+
+	// <p>自定义头部信息</p>
+	CustomHeaders []*CustomHeader `json:"CustomHeaders,omitnil,omitempty" name:"CustomHeaders"`
+
+	// <p>记录ID，新增传空；编辑则传对应ID接口</p>
+	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// <p>页面描述</p>
+	Desc *string `json:"Desc,omitnil,omitempty" name:"Desc"`
+
+	// <p>标签信息</p>
+	Tags []*TagInfo `json:"Tags,omitnil,omitempty" name:"Tags"`
+}
+
+type AddResponsePageRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>展示的名称，长度不能超过30个字符</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>HTTP状态码，可选的为5XX</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>HTTP返回的Content-Type，可选的为application/json、application/html、text/html</p>
+	ContentType *string `json:"ContentType,omitnil,omitempty" name:"ContentType"`
+
+	// <p>自定义页面的HTML代码，长度不能超过10240个字符</p>
+	Html *string `json:"Html,omitnil,omitempty" name:"Html"`
+
+	// <p>自定义头部信息</p>
+	CustomHeaders []*CustomHeader `json:"CustomHeaders,omitnil,omitempty" name:"CustomHeaders"`
+
+	// <p>记录ID，新增传空；编辑则传对应ID接口</p>
+	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// <p>页面描述</p>
+	Desc *string `json:"Desc,omitnil,omitempty" name:"Desc"`
+
+	// <p>标签信息</p>
+	Tags []*TagInfo `json:"Tags,omitnil,omitempty" name:"Tags"`
+}
+
+func (r *AddResponsePageRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *AddResponsePageRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Name")
+	delete(f, "Status")
+	delete(f, "ContentType")
+	delete(f, "Html")
+	delete(f, "CustomHeaders")
+	delete(f, "Id")
+	delete(f, "Desc")
+	delete(f, "Tags")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "AddResponsePageRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type AddResponsePageResponseParams struct {
+	// <p>页面id</p>
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type AddResponsePageResponse struct {
+	*tchttp.BaseResponse
+	Response *AddResponsePageResponseParams `json:"Response"`
+}
+
+func (r *AddResponsePageResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *AddResponsePageResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type AddSpartaProtectionRequestParams struct {
 	// <p>需要防护的域名</p>
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
@@ -1363,7 +1702,7 @@ type AddSpartaProtectionRequestParams struct {
 	// <p>GmCertType为2时，需要填充此参数，表示腾讯云SSL平台托管的证书id</p>
 	GmSSLId *string `json:"GmSSLId,omitnil,omitempty" name:"GmSSLId"`
 
-	// <p>回源策略，支持负载均衡回源和分流回源两种方式。0：默认值，负载均衡回源；1：分流回源</p>
+	// <p>回源策略。<br>枚举值：<br>0：负载均衡回源（默认值）<br>1：分流回源<br>2：五元组精准回源，每个服务端口通过 UpstreamIps 单独配置回源 IP。仅高级版及以上可用，且仅支持 IP 回源</p>
 	UpstreamPolicy *int64 `json:"UpstreamPolicy,omitnil,omitempty" name:"UpstreamPolicy"`
 
 	// <p>分流回源时生效，分流回源的规则。</p>
@@ -1520,7 +1859,7 @@ type AddSpartaProtectionRequest struct {
 	// <p>GmCertType为2时，需要填充此参数，表示腾讯云SSL平台托管的证书id</p>
 	GmSSLId *string `json:"GmSSLId,omitnil,omitempty" name:"GmSSLId"`
 
-	// <p>回源策略，支持负载均衡回源和分流回源两种方式。0：默认值，负载均衡回源；1：分流回源</p>
+	// <p>回源策略。<br>枚举值：<br>0：负载均衡回源（默认值）<br>1：分流回源<br>2：五元组精准回源，每个服务端口通过 UpstreamIps 单独配置回源 IP。仅高级版及以上可用，且仅支持 IP 回源</p>
 	UpstreamPolicy *int64 `json:"UpstreamPolicy,omitnil,omitempty" name:"UpstreamPolicy"`
 
 	// <p>分流回源时生效，分流回源的规则。</p>
@@ -1627,11 +1966,205 @@ func (r *AddSpartaProtectionResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
+type AfterPayInstanceInfo struct {
+	// <p>用户appid</p>
+	AppId *uint64 `json:"AppId,omitnil,omitempty" name:"AppId"`
+
+	// <p>实例唯一ID</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>实例名称</p>
+	InstanceName *string `json:"InstanceName,omitnil,omitempty" name:"InstanceName"`
+
+	// <p>实例对应资源ID，计费使用</p>
+	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
+
+	// <p>实例版本，后付费实例固定为 llm-sdk-waf</p>
+	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
+
+	// <p>实例所属地域</p>
+	Region *string `json:"Region,omitnil,omitempty" name:"Region"`
+
+	// <p>付费模式，后付费实例为 0</p>
+	PayMode *uint64 `json:"PayMode,omitnil,omitempty" name:"PayMode"`
+
+	// <p>实例过期时间</p>
+	ValidTime *string `json:"ValidTime,omitnil,omitempty" name:"ValidTime"`
+
+	// <p>实例开始时间</p>
+	BeginTime *string `json:"BeginTime,omitnil,omitempty" name:"BeginTime"`
+
+	// <p>计费项</p>
+	BillingItem *string `json:"BillingItem,omitnil,omitempty" name:"BillingItem"`
+
+	// <p>自动续费标识。<br>0：关闭<br>1：开启</p>
+	RenewFlag *uint64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
+
+	// <p>实例套餐版本</p>
+	Level *uint64 `json:"Level,omitnil,omitempty" name:"Level"`
+
+	// <p>实例修改时间</p>
+	ModifyTime *string `json:"ModifyTime,omitnil,omitempty" name:"ModifyTime"`
+
+	// <p>域名数量上限</p>
+	SubDomainLimit *uint64 `json:"SubDomainLimit,omitnil,omitempty" name:"SubDomainLimit"`
+
+	// <p>主域名数量上限</p>
+	MainDomainLimit *uint64 `json:"MainDomainLimit,omitnil,omitempty" name:"MainDomainLimit"`
+
+	// <p>qps弹性计费上限</p>
+	ElasticBilling *uint64 `json:"ElasticBilling,omitnil,omitempty" name:"ElasticBilling"`
+
+	// <p>攻击日志投递开关</p>
+	AttackLogPost *int64 `json:"AttackLogPost,omitnil,omitempty" name:"AttackLogPost"`
+
+	// <p>api安全是否购买</p>
+	APISecurity *uint64 `json:"APISecurity,omitnil,omitempty" name:"APISecurity"`
+
+	// <p>是否api 安全试用</p>
+	IsAPISecurityTrial *uint64 `json:"IsAPISecurityTrial,omitnil,omitempty" name:"IsAPISecurityTrial"`
+
+	// <p>实例延期释放标识</p>
+	FreeDelayFlag *uint64 `json:"FreeDelayFlag,omitnil,omitempty" name:"FreeDelayFlag"`
+
+	// <p>1是基础2025版本；0不是</p>
+	BasicFlag *uint64 `json:"BasicFlag,omitnil,omitempty" name:"BasicFlag"`
+
+	// <p>大模型安全「后付费」资源信息，结构与内容与 DescribeInstances 的 InstanceDetail.LLMPkg 保持一致</p>
+	LLMPkg *LLMPkg `json:"LLMPkg,omitnil,omitempty" name:"LLMPkg"`
+
+	// <p>LLM实例当天4个计费模块token消耗量及近7天趋势（仅后付费llm-sdk-waf实例返回）</p>
+	LLMTokenUsage *LLMTokenUsage `json:"LLMTokenUsage,omitnil,omitempty" name:"LLMTokenUsage"`
+
+	// <p>弹性计费开关。<br>0：关闭<br>1：开启</p>
+	Mode *uint64 `json:"Mode,omitnil,omitempty" name:"Mode"`
+
+	// <p>已配置域名个数。</p><p>按量后付费基础安全实例（Edition为sparta-waf或clb-waf）返回实时去重后的接入域名数，统计范围覆盖SaaS接入域名、云原生防护对象（含默认虚拟域名）与四层REIP接入域名，同一域名多条接入记录只计一次。</p>
+	DomainCount *uint64 `json:"DomainCount,omitnil,omitempty" name:"DomainCount"`
+
+	// <p>已配置主域名个数。</p><p>按接入域名归属的主域名去重统计；未接入任何域名时为0。</p>
+	MainDomainCount *uint64 `json:"MainDomainCount,omitnil,omitempty" name:"MainDomainCount"`
+
+	// <p>实例当前实时开启的专家规则数量。统计口径：接入一个防护对象（域名）即默认计1个专家规则，即等于该实例的实时接入域名数DomainCount；未接入任何对象时为0。</p><p>仅按量后付费基础安全实例（Edition为sparta-waf或clb-waf）返回，其余实例类型固定为0。</p><p>该值为实时快照，与账单接口DescribeWafPostpaidBillDetail返回的小时计量值ExpertUsage可能存在差异。</p>
+	ExpertRuleCount *uint64 `json:"ExpertRuleCount,omitnil,omitempty" name:"ExpertRuleCount"`
+
+	// <p>实例下所有接入域名的实时自定义规则条数之和。统计范围包含自定义策略、规则白名单、IP封禁、自定义CC、紧急CC、地域封禁、防信息泄露、防篡改、IP黑白名单等模块；同一条批量规则命中该实例下N个域名时计N条。</p><p>仅按量后付费基础安全实例（Edition为sparta-waf或clb-waf）返回，其余实例类型固定为0。</p><p>该值为实时快照且不做多实例平分，与账单接口DescribeWafPostpaidBillDetail返回的小时计量值CustomUsage可能存在差异。</p>
+	CustomRuleCount *uint64 `json:"CustomRuleCount,omitnil,omitempty" name:"CustomRuleCount"`
+
+	// <p>实例30天内QPS峰值</p>
+	MaxQPS *uint64 `json:"MaxQPS,omitnil,omitempty" name:"MaxQPS"`
+
+	// <p>qps扩展包信息</p>
+	QPS *QPSPackageNew `json:"QPS,omitnil,omitempty" name:"QPS"`
+
+	// <p>域名扩展包信息</p>
+	DomainPkg *DomainPackageNew `json:"DomainPkg,omitnil,omitempty" name:"DomainPkg"`
+
+	// <p>业务安全包</p>
+	FraudPkg *FraudPkg `json:"FraudPkg,omitnil,omitempty" name:"FraudPkg"`
+
+	// <p>Bot资源包</p>
+	BotPkg *BotPkg `json:"BotPkg,omitnil,omitempty" name:"BotPkg"`
+
+	// <p>bot的qps详情</p>
+	BotQPS *BotQPS `json:"BotQPS,omitnil,omitempty" name:"BotQPS"`
+
+	// <p>带宽峰值，单位为B/s(字节每秒)</p>
+	MaxBandwidth *uint64 `json:"MaxBandwidth,omitnil,omitempty" name:"MaxBandwidth"`
+
+	// <p>购买的qps规格</p>
+	QpsStandard *uint64 `json:"QpsStandard,omitnil,omitempty" name:"QpsStandard"`
+
+	// <p>购买的带宽规格</p>
+	BandwidthStandard *uint64 `json:"BandwidthStandard,omitnil,omitempty" name:"BandwidthStandard"`
+
+	// <p>实例状态</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>实例沙箱qps值</p>
+	SandboxQps *uint64 `json:"SandboxQps,omitnil,omitempty" name:"SandboxQps"`
+
+	// <p>重保包</p>
+	MajorEventsPkg *MajorEventsPkg `json:"MajorEventsPkg,omitnil,omitempty" name:"MajorEventsPkg"`
+
+	// <p>混合云子节点包</p>
+	HybridPkg *HybridPkg `json:"HybridPkg,omitnil,omitempty" name:"HybridPkg"`
+
+	// <p>API安全资源包</p>
+	ApiPkg *ApiPkg `json:"ApiPkg,omitnil,omitempty" name:"ApiPkg"`
+
+	// <p>小程序安全加速包</p>
+	MiniPkg *MiniPkg `json:"MiniPkg,omitnil,omitempty" name:"MiniPkg"`
+
+	// <p>小程序qps规格</p>
+	MiniQpsStandard *uint64 `json:"MiniQpsStandard,omitnil,omitempty" name:"MiniQpsStandard"`
+
+	// <p>小程序qps峰值</p>
+	MiniMaxQPS *uint64 `json:"MiniMaxQPS,omitnil,omitempty" name:"MiniMaxQPS"`
+
+	// <p>最近一次超量时间</p>
+	LastQpsExceedTime *string `json:"LastQpsExceedTime,omitnil,omitempty" name:"LastQpsExceedTime"`
+
+	// <p>小程序安全接入ID数量扩张包</p>
+	MiniExtendPkg *MiniExtendPkg `json:"MiniExtendPkg,omitnil,omitempty" name:"MiniExtendPkg"`
+
+	// <p>最近3天最大qps</p>
+	Last3MaxQPS *uint64 `json:"Last3MaxQPS,omitnil,omitempty" name:"Last3MaxQPS"`
+
+	// <p>最近3天最大带宽</p>
+	Last3MaxBandwidth *uint64 `json:"Last3MaxBandwidth,omitnil,omitempty" name:"Last3MaxBandwidth"`
+
+	// <p>过去7天小程序流量最大带宽，单位Byte/s，仅开启小程序安全时有值。转换为Mbps请使用 *8/1000/1000（十进制），不要使用MaxBandwidth所用的*8/1024/1024（二进制），否则会有约4.63%的偏差</p>
+	Last7MaxMiniBandwidth *uint64 `json:"Last7MaxMiniBandwidth,omitnil,omitempty" name:"Last7MaxMiniBandwidth"`
+
+	// <p>小程序带宽上限，单位Mbps，仅开启小程序安全时有值</p>
+	MiniBandwidthStandard *uint64 `json:"MiniBandwidthStandard,omitnil,omitempty" name:"MiniBandwidthStandard"`
+
+	// <p>重保增强包</p>
+	MajorEventsProPkg *MajorEventsProPkg `json:"MajorEventsProPkg,omitnil,omitempty" name:"MajorEventsProPkg"`
+
+	// <p>实例的网络配置</p>
+	NetworkConfig *NetworkConfig `json:"NetworkConfig,omitnil,omitempty" name:"NetworkConfig"`
+
+	// <p>RCE设备安全信息包</p>
+	RCEPkg *RCEPkg `json:"RCEPkg,omitnil,omitempty" name:"RCEPkg"`
+
+	// <p>超量策略。0：超量沙箱<br>1：超量限流</p>
+	ExceedPolicy *int64 `json:"ExceedPolicy,omitnil,omitempty" name:"ExceedPolicy"`
+
+	// <p>弹性资源Id</p>
+	ElasticResourceId *string `json:"ElasticResourceId,omitnil,omitempty" name:"ElasticResourceId"`
+
+	// <p>预付费大模型安全信息包</p>
+	LLMMonPkg *LLMMonPkg `json:"LLMMonPkg,omitnil,omitempty" name:"LLMMonPkg"`
+
+	// <p>地域id</p>
+	RegionId *uint64 `json:"RegionId,omitnil,omitempty" name:"RegionId"`
+
+	// <p>BOT安全护航信息</p>
+	BotSecurityPkg *BotSecurityPkg `json:"BotSecurityPkg,omitnil,omitempty" name:"BotSecurityPkg"`
+
+	// <p>BOT安全监测资源信息</p>
+	BotMonitorPkg *BotMonitorPkg `json:"BotMonitorPkg,omitnil,omitempty" name:"BotMonitorPkg"`
+
+	// <p>独享ip资源信息</p>
+	DedicatedIPPkg *DedicatedIPPkg `json:"DedicatedIPPkg,omitnil,omitempty" name:"DedicatedIPPkg"`
+
+	// <p>已经配置独享ip的数量</p>
+	DedicatedIPCount *int64 `json:"DedicatedIPCount,omitnil,omitempty" name:"DedicatedIPCount"`
+
+	// <p>标签结构体</p>
+	TagInfos []*TagInfo `json:"TagInfos,omitnil,omitempty" name:"TagInfos"`
+
+	// <p>RCE QPS扩展包</p>
+	RCEExtendPkg *RCEExtendPkg `json:"RCEExtendPkg,omitnil,omitempty" name:"RCEExtendPkg"`
+}
+
 type AnonymousInfo struct {
-	// 操作列表，支持trackLog(JS/HTTP上传日志  )和realtimeProducer(kafka协议上传日志)
+	// <p>操作列表，支持trackLog(JS/HTTP上传日志  )和realtimeProducer(kafka协议上传日志)</p>
 	Operations []*string `json:"Operations,omitnil,omitempty" name:"Operations"`
 
-	// 条件列表
+	// <p>条件列表</p>
 	Conditions []*ConditionInfo `json:"Conditions,omitnil,omitempty" name:"Conditions"`
 }
 
@@ -1819,7 +2352,7 @@ type ApiPkg struct {
 	// 资源id
 	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// 状态
+	// 状态，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 地域
@@ -1837,7 +2370,7 @@ type ApiPkg struct {
 	// 使用数量
 	UsedNum *int64 `json:"UsedNum,omitnil,omitempty" name:"UsedNum"`
 
-	// 续费标志
+	// 续费标识，0表示手动续费，1表示自动续费，2表示到期不续
 	RenewFlag *uint64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 
 	// 计费项
@@ -2158,16 +2691,16 @@ type AreaBanRule struct {
 }
 
 type AttackLogInfo struct {
-	// 攻击日志的详情内容
+	// <p>攻击日志的详情内容</p>
 	Content *string `json:"Content,omitnil,omitempty" name:"Content"`
 
-	// CLS返回内容
+	// <p>日志文件名称</p>
 	FileName *string `json:"FileName,omitnil,omitempty" name:"FileName"`
 
-	// CLS返回内容
+	// <p>日志来源</p>
 	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
 
-	// CLS返回内容
+	// <p>日志时间</p>
 	TimeStamp *string `json:"TimeStamp,omitnil,omitempty" name:"TimeStamp"`
 }
 
@@ -2268,6 +2801,12 @@ type BatchCustomRuleListItem struct {
 
 	// <p>防护对象组ID</p>
 	GroupIds []*uint64 `json:"GroupIds,omitnil,omitempty" name:"GroupIds"`
+
+	// 自定义规则预览开关
+	// 枚举值：
+	// 0：关闭预览
+	// 1：开启预览
+	Preview *int64 `json:"Preview,omitnil,omitempty" name:"Preview"`
 }
 
 type BatchCustomWhiteRule struct {
@@ -2362,7 +2901,7 @@ type BatchIpAccessControlItem struct {
 	// 域名列表
 	Hosts []*string `json:"Hosts,omitnil,omitempty" name:"Hosts"`
 
-	// 55101145
+	// 黑白名单规则 ID
 	RuleId *uint64 `json:"RuleId,omitnil,omitempty" name:"RuleId"`
 
 	// IP列表
@@ -2603,7 +3142,7 @@ type BotMonitorPkg struct {
 	// 资源id
 	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// 状态
+	// 状态，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 地域
@@ -2621,7 +3160,7 @@ type BotMonitorPkg struct {
 	// 使用数量
 	UsedNum *int64 `json:"UsedNum,omitnil,omitempty" name:"UsedNum"`
 
-	// 续费标志
+	// 续费标识，0表示手动续费，1表示自动续费，2表示到期不续
 	RenewFlag *uint64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 
 	// 计费项
@@ -2632,7 +3171,7 @@ type BotPkg struct {
 	// 资源id
 	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// 状态
+	// 状态，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 地域
@@ -2653,7 +3192,7 @@ type BotPkg struct {
 	// 子产品code
 	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
 
-	// 续费标志	
+	// 续费标识，0表示手动续费，1表示自动续费，2表示到期不续
 	RenewFlag *uint64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 
 	// 购买页bot6折
@@ -2682,7 +3221,7 @@ type BotQPS struct {
 	// 使用qps的最大值
 	MaxBotQPS *uint64 `json:"MaxBotQPS,omitnil,omitempty" name:"MaxBotQPS"`
 
-	// 续费标志
+	// 续费标识，0表示手动续费，1表示自动续费，2表示到期不续
 	RenewFlag *uint64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 }
 
@@ -2857,7 +3396,7 @@ type BotSecurityPkg struct {
 	// 资源id
 	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// 状态
+	// 状态，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 地域
@@ -2875,7 +3414,7 @@ type BotSecurityPkg struct {
 	// 使用数量
 	UsedNum *int64 `json:"UsedNum,omitnil,omitempty" name:"UsedNum"`
 
-	// 续费标志
+	// 续费标识，0表示手动续费，1表示自动续费，2表示到期不续
 	RenewFlag *uint64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 
 	// 计费项
@@ -3135,6 +3674,17 @@ type CacheUrlItems struct {
 	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
 }
 
+type CategoryGroup struct {
+	// <p>分类</p>
+	Category *string `json:"Category,omitnil,omitempty" name:"Category"`
+
+	// <p>总数</p>
+	Count *int64 `json:"Count,omitnil,omitempty" name:"Count"`
+
+	// <p>规则列表</p>
+	Rules []*RuleDetail `json:"Rules,omitnil,omitempty" name:"Rules"`
+}
+
 type CdcCluster struct {
 	// cdc的集群id
 	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
@@ -3267,8 +3817,59 @@ type ClbObject struct {
 	// <p>对象类型：CLB:负载均衡器，TSE:云原生网关</p>
 	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
 
-	// <p>对象地域</p>
+	// <p>对象地域<br>对象地域，地域缩写，例如 gz。与 ApRegion 表达同一含义、格式不同</p>
 	Region *string `json:"Region,omitnil,omitempty" name:"Region"`
+
+	// 对象所在地域，腾讯云标准地域格式
+	// 参数格式：形如 ap-guangzhou
+	// 与 Region 表达同一含义、格式不同。对象恒为单地域，数组长度恒为 0 或 1
+	// 出参在可识别时填充，无法识别时为空
+	// 枚举值：
+	// ap-guangzhou：广州
+	// ap-shanghai：上海
+	// ap-beijing：北京
+	// ap-chengdu：成都
+	// ap-chongqing：重庆
+	// ap-hongkong：中国香港
+	// ap-nanjing：南京
+	// ap-tianjin：天津
+	// ap-shenzhen：深圳
+	// ap-qingyuan：清远
+	// ap-guangzhou-open：广州Open
+	// ap-shenzhen-fsi：深圳金融
+	// ap-beijing-fsi：北京金融
+	// ap-shanghai-fsi：上海金融
+	// ap-hangzhou-ec：杭州
+	// ap-fuzhou-ec：福州
+	// ap-jinan-ec：济南
+	// ap-wuhan-ec：武汉
+	// ap-changsha-ec：长沙
+	// ap-hefei-ec：合肥
+	// ap-shenyang-ec：沈阳
+	// ap-xian-ec：西安
+	// ap-xibei-ec：西北
+	// ap-shijiazhuang-ec：石家庄
+	// ap-zhengzhou-ec：郑州
+	// ap-qingyuan-xinan：清远信安
+	// ap-shanghai-adc：上海ADC
+	// ap-shanghai-wxp-ops：上海无线城市运营
+	// ap-singapore：新加坡
+	// ap-seoul：首尔
+	// ap-tokyo：东京
+	// ap-osaka：大阪
+	// ap-mumbai：孟买
+	// ap-bangkok：曼谷
+	// ap-jakarta：雅加达
+	// ap-taipei：台北
+	// ap-johorbahru：柔佛巴鲁
+	// eu-frankfurt：法兰克福
+	// eu-moscow：莫斯科
+	// na-ashburn：弗吉尼亚
+	// na-siliconvalley：硅谷
+	// na-toronto：多伦多
+	// sa-saopaulo：圣保罗
+	// me-saudi-arabia：沙特阿拉伯
+	ApRegion []*string `json:"ApRegion,omitnil,omitempty" name:"ApRegion"`
 
 	// <p>代理状态: 0:不开启,1:以XFF的第一个IP地址作为客户端IP,2:以remote_addr作为客户端IP,3:从指定的头部字段获取客户端IP，字段通过IpHeaders字段给出</p>
 	Proxy *uint64 `json:"Proxy,omitnil,omitempty" name:"Proxy"`
@@ -3281,6 +3882,9 @@ type ClbObject struct {
 
 	// <p>api防护开关</p>
 	ApiStatus *int64 `json:"ApiStatus,omitnil,omitempty" name:"ApiStatus"`
+
+	// <p>LLMWAF开关</p>
+	LLMStatus *int64 `json:"LLMStatus,omitnil,omitempty" name:"LLMStatus"`
 
 	// <p>对象接入模式，0表示镜像模式，1表示清洗模式，2表示体检模式，默认为清洗模式</p>
 	ObjectFlowMode *int64 `json:"ObjectFlowMode,omitnil,omitempty" name:"ObjectFlowMode"`
@@ -3457,6 +4061,255 @@ func (r *CreateAccessExportResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type CreateAndUpdateBatchCCRuleRequestParams struct {
+	// 名称
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 规则ID，新增时填0	
+	RuleId *int64 `json:"RuleId,omitnil,omitempty" name:"RuleId"`
+
+	// 状态
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// 高级模式（是否使用Session检测），0表示不启用，1表示启用
+	Advance *string `json:"Advance,omitnil,omitempty" name:"Advance"`
+
+	// CC检测阈值	
+	Limit *string `json:"Limit,omitnil,omitempty" name:"Limit"`
+
+	// CC检测周期	
+	Interval *string `json:"Interval,omitnil,omitempty" name:"Interval"`
+
+	// 动作，20表示观察，21表示人机识别，22表示拦截，23表示精准拦截，26表示精准人机识别，27表示JS校验
+	ActionType *string `json:"ActionType,omitnil,omitempty" name:"ActionType"`
+
+	// 优先级	
+	Priority *int64 `json:"Priority,omitnil,omitempty" name:"Priority"`
+
+	// 动作有效时间	
+	ValidTime *int64 `json:"ValidTime,omitnil,omitempty" name:"ValidTime"`
+
+	// 检测Url	
+	Url *string `json:"Url,omitnil,omitempty" name:"Url"`
+
+	// url长度	
+	Length *int64 `json:"Length,omitnil,omitempty" name:"Length"`
+
+	// 匹配方法，0表示等于，1表示前缀匹配，2表示包含，3表示不等于，6表示后缀匹配，7表示不包含
+	MatchFunc *int64 `json:"MatchFunc,omitnil,omitempty" name:"MatchFunc"`
+
+	// CC的匹配条件JSON序列化的字符串，示例：[{"key":"Method","args":["=R0VU"],"match":"0","encodeflag":true}] Key可选值为 Method、Post、Referer、Cookie、User-Agent、CustomHeader、CaptchaRisk、CaptchaDeviceRisk、CaptchaScore match可选值为，当Key为Method的时候可选值为0（等于）、3（不等于）。 Key为Post的时候可选值为0（等于）、3（不等于），Key为Cookie的时候可选值为0（等于）、2（包含），3（不等于）、7（不包含）、 当Key为Referer的时候可选值为0（等于）、3（不等于）、1（前缀匹配）、6（后缀匹配）、2（包含）、7（不包含）、12（存在）、5（不存在）、4（内容为空）， 当Key为Cookie的时候可选值为0（等于）、3（不等于）、2（包含）、7（不包含）、12（存在）、5（不存在）、4（内容为空）， 当Key为User-Agent的时候可选值为0（等于）、3（不等于）、1（前缀匹配）、6（后缀匹配）、2（包含）、7（不包含）、12（存在）、5（不存在）、4（内容为空）， 当Key为CustomHeader的时候可选值为0（等于）、3（不等于）、2（包含）、7（不包含）、12（存在）、5（不存在）、4（内容为空）。 Key为IPLocation时，可选值为13（属于）、14（不属于）。 Key为CaptchaRisk时，可选值为0（等于）、3（不等于）、13（属于）、14（不属于）、12（存在）、5（不存在）。 Key为CaptchaDeviceRisk时，可选值为0（等于）、3（不等于）、13（属于）、14（不属于）、12（存在）、5（不存在）。 Key为CaptchaScore时，可选值为15（数值等于）、16（数值不等于）、17（数值大于）、18（数值小于）、19（数值大于等于）、20（数值小于等于）、12（存在）、5（不存在）。args用来表示匹配内容，需要设置encodeflag为true，当Key为Post、Cookie、CustomHeader时，用等号=来分别串接Key和Value，并分别用Base64编码，类似YWJj=YWJj。当Key为Referer、User-Agent时，用等号=来串接Value，类似=YWJj。
+	OptionsArr *string `json:"OptionsArr,omitnil,omitempty" name:"OptionsArr"`
+
+	// waf版本，sparta-waf或者clb-waf	
+	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
+
+	// 操作类型	
+	Type *int64 `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// 添加规则的来源事件id
+	EventId *string `json:"EventId,omitnil,omitempty" name:"EventId"`
+
+	// 规则需要启用的SessionID
+	SessionApplied []*int64 `json:"SessionApplied,omitnil,omitempty" name:"SessionApplied"`
+
+	// 限频方式	
+	LimitMethod *string `json:"LimitMethod,omitnil,omitempty" name:"LimitMethod"`
+
+	// 配置方式的逻辑操作符，and或者or
+	LogicalOp *string `json:"LogicalOp,omitnil,omitempty" name:"LogicalOp"`
+
+	// cel表达式
+	CelRule *string `json:"CelRule,omitnil,omitempty" name:"CelRule"`
+
+	// 动作灰度比例，默认值100
+	ActionRatio *int64 `json:"ActionRatio,omitnil,omitempty" name:"ActionRatio"`
+
+	// 页面ID
+	PageId *string `json:"PageId,omitnil,omitempty" name:"PageId"`
+
+	// 批量规则配置的域名
+	Domains []*string `json:"Domains,omitnil,omitempty" name:"Domains"`
+
+	// 批量规则配置的防护组
+	GroupIds []*uint64 `json:"GroupIds,omitnil,omitempty" name:"GroupIds"`
+
+	// 定时生效类型
+	JobType *string `json:"JobType,omitnil,omitempty" name:"JobType"`
+
+	// 定时生效配置
+	JobDateTime *JobDateTime `json:"JobDateTime,omitnil,omitempty" name:"JobDateTime"`
+
+	// 定时生效类型：month or week
+	CronType *string `json:"CronType,omitnil,omitempty" name:"CronType"`
+
+	// 过期时间
+	ExpireTime *uint64 `json:"ExpireTime,omitnil,omitempty" name:"ExpireTime"`
+}
+
+type CreateAndUpdateBatchCCRuleRequest struct {
+	*tchttp.BaseRequest
+	
+	// 名称
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 规则ID，新增时填0	
+	RuleId *int64 `json:"RuleId,omitnil,omitempty" name:"RuleId"`
+
+	// 状态
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// 高级模式（是否使用Session检测），0表示不启用，1表示启用
+	Advance *string `json:"Advance,omitnil,omitempty" name:"Advance"`
+
+	// CC检测阈值	
+	Limit *string `json:"Limit,omitnil,omitempty" name:"Limit"`
+
+	// CC检测周期	
+	Interval *string `json:"Interval,omitnil,omitempty" name:"Interval"`
+
+	// 动作，20表示观察，21表示人机识别，22表示拦截，23表示精准拦截，26表示精准人机识别，27表示JS校验
+	ActionType *string `json:"ActionType,omitnil,omitempty" name:"ActionType"`
+
+	// 优先级	
+	Priority *int64 `json:"Priority,omitnil,omitempty" name:"Priority"`
+
+	// 动作有效时间	
+	ValidTime *int64 `json:"ValidTime,omitnil,omitempty" name:"ValidTime"`
+
+	// 检测Url	
+	Url *string `json:"Url,omitnil,omitempty" name:"Url"`
+
+	// url长度	
+	Length *int64 `json:"Length,omitnil,omitempty" name:"Length"`
+
+	// 匹配方法，0表示等于，1表示前缀匹配，2表示包含，3表示不等于，6表示后缀匹配，7表示不包含
+	MatchFunc *int64 `json:"MatchFunc,omitnil,omitempty" name:"MatchFunc"`
+
+	// CC的匹配条件JSON序列化的字符串，示例：[{"key":"Method","args":["=R0VU"],"match":"0","encodeflag":true}] Key可选值为 Method、Post、Referer、Cookie、User-Agent、CustomHeader、CaptchaRisk、CaptchaDeviceRisk、CaptchaScore match可选值为，当Key为Method的时候可选值为0（等于）、3（不等于）。 Key为Post的时候可选值为0（等于）、3（不等于），Key为Cookie的时候可选值为0（等于）、2（包含），3（不等于）、7（不包含）、 当Key为Referer的时候可选值为0（等于）、3（不等于）、1（前缀匹配）、6（后缀匹配）、2（包含）、7（不包含）、12（存在）、5（不存在）、4（内容为空）， 当Key为Cookie的时候可选值为0（等于）、3（不等于）、2（包含）、7（不包含）、12（存在）、5（不存在）、4（内容为空）， 当Key为User-Agent的时候可选值为0（等于）、3（不等于）、1（前缀匹配）、6（后缀匹配）、2（包含）、7（不包含）、12（存在）、5（不存在）、4（内容为空）， 当Key为CustomHeader的时候可选值为0（等于）、3（不等于）、2（包含）、7（不包含）、12（存在）、5（不存在）、4（内容为空）。 Key为IPLocation时，可选值为13（属于）、14（不属于）。 Key为CaptchaRisk时，可选值为0（等于）、3（不等于）、13（属于）、14（不属于）、12（存在）、5（不存在）。 Key为CaptchaDeviceRisk时，可选值为0（等于）、3（不等于）、13（属于）、14（不属于）、12（存在）、5（不存在）。 Key为CaptchaScore时，可选值为15（数值等于）、16（数值不等于）、17（数值大于）、18（数值小于）、19（数值大于等于）、20（数值小于等于）、12（存在）、5（不存在）。args用来表示匹配内容，需要设置encodeflag为true，当Key为Post、Cookie、CustomHeader时，用等号=来分别串接Key和Value，并分别用Base64编码，类似YWJj=YWJj。当Key为Referer、User-Agent时，用等号=来串接Value，类似=YWJj。
+	OptionsArr *string `json:"OptionsArr,omitnil,omitempty" name:"OptionsArr"`
+
+	// waf版本，sparta-waf或者clb-waf	
+	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
+
+	// 操作类型	
+	Type *int64 `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// 添加规则的来源事件id
+	EventId *string `json:"EventId,omitnil,omitempty" name:"EventId"`
+
+	// 规则需要启用的SessionID
+	SessionApplied []*int64 `json:"SessionApplied,omitnil,omitempty" name:"SessionApplied"`
+
+	// 限频方式	
+	LimitMethod *string `json:"LimitMethod,omitnil,omitempty" name:"LimitMethod"`
+
+	// 配置方式的逻辑操作符，and或者or
+	LogicalOp *string `json:"LogicalOp,omitnil,omitempty" name:"LogicalOp"`
+
+	// cel表达式
+	CelRule *string `json:"CelRule,omitnil,omitempty" name:"CelRule"`
+
+	// 动作灰度比例，默认值100
+	ActionRatio *int64 `json:"ActionRatio,omitnil,omitempty" name:"ActionRatio"`
+
+	// 页面ID
+	PageId *string `json:"PageId,omitnil,omitempty" name:"PageId"`
+
+	// 批量规则配置的域名
+	Domains []*string `json:"Domains,omitnil,omitempty" name:"Domains"`
+
+	// 批量规则配置的防护组
+	GroupIds []*uint64 `json:"GroupIds,omitnil,omitempty" name:"GroupIds"`
+
+	// 定时生效类型
+	JobType *string `json:"JobType,omitnil,omitempty" name:"JobType"`
+
+	// 定时生效配置
+	JobDateTime *JobDateTime `json:"JobDateTime,omitnil,omitempty" name:"JobDateTime"`
+
+	// 定时生效类型：month or week
+	CronType *string `json:"CronType,omitnil,omitempty" name:"CronType"`
+
+	// 过期时间
+	ExpireTime *uint64 `json:"ExpireTime,omitnil,omitempty" name:"ExpireTime"`
+}
+
+func (r *CreateAndUpdateBatchCCRuleRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateAndUpdateBatchCCRuleRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Name")
+	delete(f, "RuleId")
+	delete(f, "Status")
+	delete(f, "Advance")
+	delete(f, "Limit")
+	delete(f, "Interval")
+	delete(f, "ActionType")
+	delete(f, "Priority")
+	delete(f, "ValidTime")
+	delete(f, "Url")
+	delete(f, "Length")
+	delete(f, "MatchFunc")
+	delete(f, "OptionsArr")
+	delete(f, "Edition")
+	delete(f, "Type")
+	delete(f, "EventId")
+	delete(f, "SessionApplied")
+	delete(f, "LimitMethod")
+	delete(f, "LogicalOp")
+	delete(f, "CelRule")
+	delete(f, "ActionRatio")
+	delete(f, "PageId")
+	delete(f, "Domains")
+	delete(f, "GroupIds")
+	delete(f, "JobType")
+	delete(f, "JobDateTime")
+	delete(f, "CronType")
+	delete(f, "ExpireTime")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateAndUpdateBatchCCRuleRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateAndUpdateBatchCCRuleResponseParams struct {
+	// cc规则id
+	RuleId *int64 `json:"RuleId,omitnil,omitempty" name:"RuleId"`
+
+	// 响应数据
+	Data *string `json:"Data,omitnil,omitempty" name:"Data"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type CreateAndUpdateBatchCCRuleResponse struct {
+	*tchttp.BaseResponse
+	Response *CreateAndUpdateBatchCCRuleResponseParams `json:"Response"`
+}
+
+func (r *CreateAndUpdateBatchCCRuleResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateAndUpdateBatchCCRuleResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type CreateAreaBanRuleRequestParams struct {
 	// 需要修改的域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
@@ -3549,7 +4402,7 @@ type CreateBatchIpAccessControlRequestParams struct {
 	// 定时任务配置
 	JobDateTime *JobDateTime `json:"JobDateTime,omitnil,omitempty" name:"JobDateTime"`
 
-	// 42为黑名单，40为白名单
+	// IP黑白名单类型，40表示白名单，42表示黑名单
 	ActionType *int64 `json:"ActionType,omitnil,omitempty" name:"ActionType"`
 
 	// 防护对象组ID列表，如果绑定的是防护对象组，和Domains参数二选一
@@ -3574,7 +4427,7 @@ type CreateBatchIpAccessControlRequest struct {
 	// 定时任务配置
 	JobDateTime *JobDateTime `json:"JobDateTime,omitnil,omitempty" name:"JobDateTime"`
 
-	// 42为黑名单，40为白名单
+	// IP黑白名单类型，40表示白名单，42表示黑名单
 	ActionType *int64 `json:"ActionType,omitnil,omitempty" name:"ActionType"`
 
 	// 防护对象组ID列表，如果绑定的是防护对象组，和Domains参数二选一
@@ -4002,7 +4855,7 @@ type CreateIpAccessControlRequestParams struct {
 	// ip参数列表
 	IpList []*string `json:"IpList,omitnil,omitempty" name:"IpList"`
 
-	// 42为黑名单，40为白名单
+	// IP黑白名单类型，40表示白名单，42表示黑名单
 	ActionType *int64 `json:"ActionType,omitnil,omitempty" name:"ActionType"`
 
 	// valid_ts为有效日期，值为秒级时间戳（（如1680570420代表2023-04-04 09:07:00））
@@ -4022,7 +4875,7 @@ type CreateIpAccessControlRequestParams struct {
 	// 备注
 	Note *string `json:"Note,omitnil,omitempty" name:"Note"`
 
-	// 规则执行的方式，TimedJob为定时执行，CronJob为周期执行
+	// 规则执行的方式，TimedJob为定时执行，CronJob为周期执行，JobType为空时，永久生效
 	JobType *string `json:"JobType,omitnil,omitempty" name:"JobType"`
 
 	// 定时配置详情
@@ -4039,7 +4892,7 @@ type CreateIpAccessControlRequest struct {
 	// ip参数列表
 	IpList []*string `json:"IpList,omitnil,omitempty" name:"IpList"`
 
-	// 42为黑名单，40为白名单
+	// IP黑白名单类型，40表示白名单，42表示黑名单
 	ActionType *int64 `json:"ActionType,omitnil,omitempty" name:"ActionType"`
 
 	// valid_ts为有效日期，值为秒级时间戳（（如1680570420代表2023-04-04 09:07:00））
@@ -4057,7 +4910,7 @@ type CreateIpAccessControlRequest struct {
 	// 备注
 	Note *string `json:"Note,omitnil,omitempty" name:"Note"`
 
-	// 规则执行的方式，TimedJob为定时执行，CronJob为周期执行
+	// 规则执行的方式，TimedJob为定时执行，CronJob为周期执行，JobType为空时，永久生效
 	JobType *string `json:"JobType,omitnil,omitempty" name:"JobType"`
 
 	// 定时配置详情
@@ -4588,6 +5441,12 @@ type CreateRateLimitV2RequestParams struct {
 
 	// 限流执行顺序，0：默认情况，限流优先，1：安全防护优先
 	Order *int64 `json:"Order,omitnil,omitempty" name:"Order"`
+
+	// 统一匹配条件列表，复用ACL自定义策略结构，条件数量上限10条。MatchConditions非空时引擎只走新字段
+	MatchConditions []*Strategy `json:"MatchConditions,omitnil,omitempty" name:"MatchConditions"`
+
+	// 条件间逻辑：and(默认)/or
+	ConditionLogic *string `json:"ConditionLogic,omitnil,omitempty" name:"ConditionLogic"`
 }
 
 type CreateRateLimitV2Request struct {
@@ -4658,6 +5517,12 @@ type CreateRateLimitV2Request struct {
 
 	// 限流执行顺序，0：默认情况，限流优先，1：安全防护优先
 	Order *int64 `json:"Order,omitnil,omitempty" name:"Order"`
+
+	// 统一匹配条件列表，复用ACL自定义策略结构，条件数量上限10条。MatchConditions非空时引擎只走新字段
+	MatchConditions []*Strategy `json:"MatchConditions,omitnil,omitempty" name:"MatchConditions"`
+
+	// 条件间逻辑：and(默认)/or
+	ConditionLogic *string `json:"ConditionLogic,omitnil,omitempty" name:"ConditionLogic"`
 }
 
 func (r *CreateRateLimitV2Request) ToJsonString() string {
@@ -4694,6 +5559,8 @@ func (r *CreateRateLimitV2Request) FromJsonString(s string) error {
 	delete(f, "QuotaShare")
 	delete(f, "PathsOption")
 	delete(f, "Order")
+	delete(f, "MatchConditions")
+	delete(f, "ConditionLogic")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateRateLimitV2Request has unknown keys!", "")
 	}
@@ -4743,6 +5610,72 @@ type CronJob struct {
 
 	// 结束时间戳
 	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
+}
+
+type CustomHeader struct {
+	// 自定义头部Key信息
+	Key *string `json:"Key,omitnil,omitempty" name:"Key"`
+
+	// 自定义头部Value信息
+	Value *string `json:"Value,omitnil,omitempty" name:"Value"`
+
+	// 自定义头部类型：default: 内置; custom: 自定义
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+}
+
+type CustomPageItem struct {
+	// <p>自定义页面ID</p>
+	ID *string `json:"ID,omitnil,omitempty" name:"ID"`
+
+	// <p>页面名</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>拦截或响应</p>
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// <p>系统默认或自定义</p>
+	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
+
+	// <p>响应码</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>HTTP返回的Content-Type，可选的为application/json、application/html、text/html</p>
+	ContentType *string `json:"ContentType,omitnil,omitempty" name:"ContentType"`
+
+	// <p>自定义页面的HTML代码，长度不能超过10240个字符</p>
+	Html *string `json:"Html,omitnil,omitempty" name:"Html"`
+
+	// <p>自定义头部信息</p>
+	CustomHeaders []*CustomHeader `json:"CustomHeaders,omitnil,omitempty" name:"CustomHeaders"`
+
+	// <p>0待审核，1审核通过，2审核拒绝</p>
+	Mode *uint64 `json:"Mode,omitnil,omitempty" name:"Mode"`
+
+	// <p>页面描述</p>
+	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
+
+	// <p>页面的引用次数</p>
+	PageRuleCount *uint64 `json:"PageRuleCount,omitnil,omitempty" name:"PageRuleCount"`
+
+	// <p>插入时间</p>
+	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
+
+	// <p>标签信息</p>
+	TagInfos []*TagInfo `json:"TagInfos,omitnil,omitempty" name:"TagInfos"`
+}
+
+type CustomPageRuleItem struct {
+	// 域名
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+
+	// 规则属于哪个模块，可选值为：domain、bot、api_limit、applet、acl、cc
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// 规则ID，为空表示应用在整个域名
+	RuleID *string `json:"RuleID,omitnil,omitempty" name:"RuleID"`
+
+	// 场景ID，如果是bot自定义规则，则返回场景ID用于跳转查询
+	SceneID *string `json:"SceneID,omitnil,omitempty" name:"SceneID"`
 }
 
 type DealData struct {
@@ -5219,14 +6152,14 @@ func (r *DeleteBatchCustomWhiteRuleResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteBatchIpAccessControlRequestParams struct {
-	// 规则ID列表，支持批量删除
+	// 规则ID列表，支持批量删除，可通过查询批量IP黑白名单接口（DescribeBatchIpAccessControl）获取或在控制台查看
 	Ids []*uint64 `json:"Ids,omitnil,omitempty" name:"Ids"`
 }
 
 type DeleteBatchIpAccessControlRequest struct {
 	*tchttp.BaseRequest
 	
-	// 规则ID列表，支持批量删除
+	// 规则ID列表，支持批量删除，可通过查询批量IP黑白名单接口（DescribeBatchIpAccessControl）获取或在控制台查看
 	Ids []*uint64 `json:"Ids,omitnil,omitempty" name:"Ids"`
 }
 
@@ -5268,6 +6201,60 @@ func (r *DeleteBatchIpAccessControlResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DeleteBatchIpAccessControlResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteBlockPageRequestParams struct {
+	// <p>拦截页面的Id</p>
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+}
+
+type DeleteBlockPageRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>拦截页面的Id</p>
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+}
+
+func (r *DeleteBlockPageRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteBlockPageRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Id")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DeleteBlockPageRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteBlockPageResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DeleteBlockPageResponse struct {
+	*tchttp.BaseResponse
+	Response *DeleteBlockPageResponseParams `json:"Response"`
+}
+
+func (r *DeleteBlockPageResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteBlockPageResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -5397,7 +6384,7 @@ func (r *DeleteCCRuleRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteCCRuleResponseParams struct {
-	// 一般为null
+	// 删除结果信息，正常情况下为null
 	Data *string `json:"Data,omitnil,omitempty" name:"Data"`
 
 	// 操作的规则Id
@@ -5428,13 +6415,16 @@ type DeleteCustomRuleRequestParams struct {
 	// 删除的域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 删除的规则ID
+	// 删除的规则ID，可通过查询自定义规则列表接口（DescribeCustomRuleList）获取或在控制台查看
+	// 说明：支持批量删除，多个规则ID用英文逗号分隔
+	// 与DomainRuleIdList二选一，优先使用DomainRuleIdList
 	RuleId *string `json:"RuleId,omitnil,omitempty" name:"RuleId"`
 
 	// WAF的版本，clb-waf代表负载均衡WAF、sparta-waf代表SaaS WAF，默认是sparta-waf。
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
 	// 批量删除的规则列表
+	// 说明：支持跨域名批量删除，每个元素指定域名和规则ID。如果不为空则忽略Domain和RuleId字段
 	DomainRuleIdList []*DomainRuleId `json:"DomainRuleIdList,omitnil,omitempty" name:"DomainRuleIdList"`
 }
 
@@ -5444,13 +6434,16 @@ type DeleteCustomRuleRequest struct {
 	// 删除的域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 删除的规则ID
+	// 删除的规则ID，可通过查询自定义规则列表接口（DescribeCustomRuleList）获取或在控制台查看
+	// 说明：支持批量删除，多个规则ID用英文逗号分隔
+	// 与DomainRuleIdList二选一，优先使用DomainRuleIdList
 	RuleId *string `json:"RuleId,omitnil,omitempty" name:"RuleId"`
 
 	// WAF的版本，clb-waf代表负载均衡WAF、sparta-waf代表SaaS WAF，默认是sparta-waf。
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
 	// 批量删除的规则列表
+	// 说明：支持跨域名批量删除，每个元素指定域名和规则ID。如果不为空则忽略Domain和RuleId字段
 	DomainRuleIdList []*DomainRuleId `json:"DomainRuleIdList,omitnil,omitempty" name:"DomainRuleIdList"`
 }
 
@@ -5606,7 +6599,7 @@ func (r *DeleteDomainWhiteRulesRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteDomainWhiteRulesResponseParams struct {
-	// 出参
+	// 删除结果信息，正常情况下为null
 	Data *string `json:"Data,omitnil,omitempty" name:"Data"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -5631,14 +6624,14 @@ func (r *DeleteDomainWhiteRulesResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteExportRequestParams struct {
-	// 日志导出ID
+	// <p>日志导出ID，可以通过DescribeExports接口获取</p>
 	ExportId *string `json:"ExportId,omitnil,omitempty" name:"ExportId"`
 }
 
 type DeleteExportRequest struct {
 	*tchttp.BaseRequest
 	
-	// 日志导出ID
+	// <p>日志导出ID，可以通过DescribeExports接口获取</p>
 	ExportId *string `json:"ExportId,omitnil,omitempty" name:"ExportId"`
 }
 
@@ -5754,7 +6747,7 @@ type DeleteIpAccessControlRequestParams struct {
 	// 是否删除对应的域名下的所有黑/白IP名单，true表示全部删除，false表示只删除指定ip名单
 	DeleteAll *bool `json:"DeleteAll,omitnil,omitempty" name:"DeleteAll"`
 
-	// 用于按数据来源删除黑白名单记录，非必填，默认为custom。 custom（自定义），用户在控制台手动添加的黑白名单规则 cc（CC 防护	），由 CC 防护模块自动添加的 IP 黑白名单 bot（Bot 防护），由 Bot 防护模块自动添加的 IP 黑白名单 batch（批量域名防护），批量域名维度添加的黑白名单规则
+	// 数据来源，'batch'表示批量黑白名单规则，空/不传表示单域名黑白名单规则
 	SourceType *string `json:"SourceType,omitnil,omitempty" name:"SourceType"`
 
 	// IP黑白名单类型，40为IP白名单，42为IP黑名单
@@ -5776,7 +6769,7 @@ type DeleteIpAccessControlRequest struct {
 	// 是否删除对应的域名下的所有黑/白IP名单，true表示全部删除，false表示只删除指定ip名单
 	DeleteAll *bool `json:"DeleteAll,omitnil,omitempty" name:"DeleteAll"`
 
-	// 用于按数据来源删除黑白名单记录，非必填，默认为custom。 custom（自定义），用户在控制台手动添加的黑白名单规则 cc（CC 防护	），由 CC 防护模块自动添加的 IP 黑白名单 bot（Bot 防护），由 Bot 防护模块自动添加的 IP 黑白名单 batch（批量域名防护），批量域名维度添加的黑白名单规则
+	// 数据来源，'batch'表示批量黑白名单规则，空/不传表示单域名黑白名单规则
 	SourceType *string `json:"SourceType,omitnil,omitempty" name:"SourceType"`
 
 	// IP黑白名单类型，40为IP白名单，42为IP黑名单
@@ -5846,7 +6839,7 @@ type DeleteIpAccessControlV2RequestParams struct {
 	// 是否删除对应的域名下的所有黑/白IP名单，true表示全部删除，false表示只删除指定IP名单，批量防护不支持
 	DeleteAll *bool `json:"DeleteAll,omitnil,omitempty" name:"DeleteAll"`
 
-	// 用于按数据来源删除黑白名单记录，非必填，默认为custom。 custom（自定义），用户在控制台手动添加的黑白名单规则 cc（CC 防护	），由 CC 防护模块自动添加的 IP 黑白名单 bot（Bot 防护），由 Bot 防护模块自动添加的 IP 黑白名单 batch（批量域名防护），批量域名维度添加的黑白名单规则
+	// 数据来源，'batch'表示批量黑白名单规则，'custom'或空/不传表示单域名黑白名单规则
 	SourceType *string `json:"SourceType,omitnil,omitempty" name:"SourceType"`
 
 	// IP黑白名单类型，40为IP白名单，42为IP黑名单，在DeleteAll为true的时候必传此参数
@@ -5865,7 +6858,7 @@ type DeleteIpAccessControlV2Request struct {
 	// 是否删除对应的域名下的所有黑/白IP名单，true表示全部删除，false表示只删除指定IP名单，批量防护不支持
 	DeleteAll *bool `json:"DeleteAll,omitnil,omitempty" name:"DeleteAll"`
 
-	// 用于按数据来源删除黑白名单记录，非必填，默认为custom。 custom（自定义），用户在控制台手动添加的黑白名单规则 cc（CC 防护	），由 CC 防护模块自动添加的 IP 黑白名单 bot（Bot 防护），由 Bot 防护模块自动添加的 IP 黑白名单 batch（批量域名防护），批量域名维度添加的黑白名单规则
+	// 数据来源，'batch'表示批量黑白名单规则，'custom'或空/不传表示单域名黑白名单规则
 	SourceType *string `json:"SourceType,omitnil,omitempty" name:"SourceType"`
 
 	// IP黑白名单类型，40为IP白名单，42为IP黑名单，在DeleteAll为true的时候必传此参数
@@ -5917,6 +6910,175 @@ func (r *DeleteIpAccessControlV2Response) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DeleteIpAccessControlV2Response) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteLLMContentRuleRequestParams struct {
+	// <p>Id列表</p>
+	Ids []*string `json:"Ids,omitnil,omitempty" name:"Ids"`
+
+	// <p>域名</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+type DeleteLLMContentRuleRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>Id列表</p>
+	Ids []*string `json:"Ids,omitnil,omitempty" name:"Ids"`
+
+	// <p>域名</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+func (r *DeleteLLMContentRuleRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteLLMContentRuleRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Ids")
+	delete(f, "Domain")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DeleteLLMContentRuleRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteLLMContentRuleResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DeleteLLMContentRuleResponse struct {
+	*tchttp.BaseResponse
+	Response *DeleteLLMContentRuleResponseParams `json:"Response"`
+}
+
+func (r *DeleteLLMContentRuleResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteLLMContentRuleResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteLLMKeywordLibraryRequestParams struct {
+	// 要删除的词库 id 列表
+	Ids []*string `json:"Ids,omitnil,omitempty" name:"Ids"`
+}
+
+type DeleteLLMKeywordLibraryRequest struct {
+	*tchttp.BaseRequest
+	
+	// 要删除的词库 id 列表
+	Ids []*string `json:"Ids,omitnil,omitempty" name:"Ids"`
+}
+
+func (r *DeleteLLMKeywordLibraryRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteLLMKeywordLibraryRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Ids")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DeleteLLMKeywordLibraryRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteLLMKeywordLibraryResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DeleteLLMKeywordLibraryResponse struct {
+	*tchttp.BaseResponse
+	Response *DeleteLLMKeywordLibraryResponseParams `json:"Response"`
+}
+
+func (r *DeleteLLMKeywordLibraryResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteLLMKeywordLibraryResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteLLMSdkAccessRequestParams struct {
+	// 要删除的应用id
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+type DeleteLLMSdkAccessRequest struct {
+	*tchttp.BaseRequest
+	
+	// 要删除的应用id
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+func (r *DeleteLLMSdkAccessRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteLLMSdkAccessRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Domain")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DeleteLLMSdkAccessRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteLLMSdkAccessResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DeleteLLMSdkAccessResponse struct {
+	*tchttp.BaseResponse
+	Response *DeleteLLMSdkAccessResponseParams `json:"Response"`
+}
+
+func (r *DeleteLLMSdkAccessResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteLLMSdkAccessResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -5983,7 +7145,7 @@ func (r *DeleteOwaspRuleStatusResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteOwaspWhiteRuleRequestParams struct {
-	// 规则白名单ID列表
+	// 规则白名单ID列表，可通过 [DescribeOwaspWhiteRule](https://cloud.tencent.com/document/product/627/122155) 接口获取
 	Ids []*uint64 `json:"Ids,omitnil,omitempty" name:"Ids"`
 
 	// 域名
@@ -5993,7 +7155,7 @@ type DeleteOwaspWhiteRuleRequestParams struct {
 type DeleteOwaspWhiteRuleRequest struct {
 	*tchttp.BaseRequest
 	
-	// 规则白名单ID列表
+	// 规则白名单ID列表，可通过 [DescribeOwaspWhiteRule](https://cloud.tencent.com/document/product/627/122155) 接口获取
 	Ids []*uint64 `json:"Ids,omitnil,omitempty" name:"Ids"`
 
 	// 域名
@@ -6222,11 +7384,65 @@ func (r *DeleteRateLimitsV2Response) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type DeleteResponsePageRequestParams struct {
+	// 响应页面的Id
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+}
+
+type DeleteResponsePageRequest struct {
+	*tchttp.BaseRequest
+	
+	// 响应页面的Id
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+}
+
+func (r *DeleteResponsePageRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteResponsePageRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Id")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DeleteResponsePageRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteResponsePageResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DeleteResponsePageResponse struct {
+	*tchttp.BaseResponse
+	Response *DeleteResponsePageResponseParams `json:"Response"`
+}
+
+func (r *DeleteResponsePageResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteResponsePageResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type DeleteSessionRequestParams struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// clb-waf 或者 sprta-waf
+	// clb-waf 或者 sparta-waf
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
 	// 要删除的SessionID
@@ -6239,7 +7455,7 @@ type DeleteSessionRequest struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// clb-waf 或者 sprta-waf
+	// clb-waf 或者 sparta-waf
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
 	// 要删除的SessionID
@@ -6540,38 +7756,38 @@ func (r *DescribeAccessFastAnalysisResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeAccessHistogramRequestParams struct {
-	// 老版本查询的日志主题ID，新版本传空字符串即可
+	// <p>老版本查询的日志主题ID，新版本传空字符串即可</p><p>可通过查询日志主题列表接口 DescribeTopics 获取或在控制台查看</p>
 	TopicId *string `json:"TopicId,omitnil,omitempty" name:"TopicId"`
 
-	// 要查询的日志的起始时间，Unix时间戳，单位ms
+	// <p>要查询的日志的起始时间，Unix时间戳，单位ms</p>
 	From *int64 `json:"From,omitnil,omitempty" name:"From"`
 
-	// 要查询的日志的结束时间，Unix时间戳，单位ms
+	// <p>要查询的日志的结束时间，Unix时间戳，单位ms</p>
 	To *int64 `json:"To,omitnil,omitempty" name:"To"`
 
-	// 查询语句，语句长度最大为4096
+	// <p>查询语句，语句长度最大为4096</p>
 	Query *string `json:"Query,omitnil,omitempty" name:"Query"`
 
-	// 柱状图间隔时间差，单位ms
+	// <p>柱状图间隔时间差，单位ms</p>
 	Interval *int64 `json:"Interval,omitnil,omitempty" name:"Interval"`
 }
 
 type DescribeAccessHistogramRequest struct {
 	*tchttp.BaseRequest
 	
-	// 老版本查询的日志主题ID，新版本传空字符串即可
+	// <p>老版本查询的日志主题ID，新版本传空字符串即可</p><p>可通过查询日志主题列表接口 DescribeTopics 获取或在控制台查看</p>
 	TopicId *string `json:"TopicId,omitnil,omitempty" name:"TopicId"`
 
-	// 要查询的日志的起始时间，Unix时间戳，单位ms
+	// <p>要查询的日志的起始时间，Unix时间戳，单位ms</p>
 	From *int64 `json:"From,omitnil,omitempty" name:"From"`
 
-	// 要查询的日志的结束时间，Unix时间戳，单位ms
+	// <p>要查询的日志的结束时间，Unix时间戳，单位ms</p>
 	To *int64 `json:"To,omitnil,omitempty" name:"To"`
 
-	// 查询语句，语句长度最大为4096
+	// <p>查询语句，语句长度最大为4096</p>
 	Query *string `json:"Query,omitnil,omitempty" name:"Query"`
 
-	// 柱状图间隔时间差，单位ms
+	// <p>柱状图间隔时间差，单位ms</p>
 	Interval *int64 `json:"Interval,omitnil,omitempty" name:"Interval"`
 }
 
@@ -6600,13 +7816,13 @@ func (r *DescribeAccessHistogramRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeAccessHistogramResponseParams struct {
-	// 柱状图间隔时间差，单位ms
+	// <p>柱状图间隔时间差，单位ms</p>
 	Interval *int64 `json:"Interval,omitnil,omitempty" name:"Interval"`
 
-	// 满足条件的日志条数
+	// <p>满足条件的日志条数</p>
 	TotalCount *int64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
 
-	// 注意：此字段可能返回 null，表示取不到有效值
+	// <p>注意：此字段可能返回 null，表示取不到有效值</p>
 	HistogramInfos []*AccessHistogramItem `json:"HistogramInfos,omitnil,omitempty" name:"HistogramInfos"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -6687,6 +7903,87 @@ func (r *DescribeAccessIndexResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DescribeAccessIndexResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeAfterPayInstancesRequestParams struct {
+	// 偏移量
+	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// 容量
+	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+
+	// 过滤数组
+	Filters []*FiltersItemNew `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// 释放延期标识
+	FreeDelayFlag *uint64 `json:"FreeDelayFlag,omitnil,omitempty" name:"FreeDelayFlag"`
+}
+
+type DescribeAfterPayInstancesRequest struct {
+	*tchttp.BaseRequest
+	
+	// 偏移量
+	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// 容量
+	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+
+	// 过滤数组
+	Filters []*FiltersItemNew `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// 释放延期标识
+	FreeDelayFlag *uint64 `json:"FreeDelayFlag,omitnil,omitempty" name:"FreeDelayFlag"`
+}
+
+func (r *DescribeAfterPayInstancesRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeAfterPayInstancesRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Offset")
+	delete(f, "Limit")
+	delete(f, "Filters")
+	delete(f, "FreeDelayFlag")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeAfterPayInstancesRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeAfterPayInstancesResponseParams struct {
+	// 总数
+	Total *uint64 `json:"Total,omitnil,omitempty" name:"Total"`
+
+	// 后付费实例列表（结构与 DescribeInstances 的 InstanceInfo 一致，全量返回实例字段含各类套餐包信息，额外填充 LLMTokenUsage）
+	Instances []*AfterPayInstanceInfo `json:"Instances,omitnil,omitempty" name:"Instances"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeAfterPayInstancesResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeAfterPayInstancesResponseParams `json:"Response"`
+}
+
+func (r *DescribeAfterPayInstancesResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeAfterPayInstancesResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -8274,7 +9571,7 @@ func (r *DescribeBatchCustomRuleListRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeBatchCustomRuleListResponseParams struct {
-	// 操作成功
+	// 批量自定义规则列表数据
 	Data *BatchCustomRuleListData `json:"Data,omitnil,omitempty" name:"Data"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -9340,6 +10637,161 @@ func (r *DescribeCiphersDetailResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type DescribeCustomPageRequestParams struct {
+	// <p>过滤条件，支持Type、Source、ContentType、Mode进行过滤</p>
+	Filters []*FiltersItemNew `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// <p>偏移</p>
+	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// <p>容量</p>
+	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+type DescribeCustomPageRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>过滤条件，支持Type、Source、ContentType、Mode进行过滤</p>
+	Filters []*FiltersItemNew `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// <p>偏移</p>
+	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// <p>容量</p>
+	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+func (r *DescribeCustomPageRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeCustomPageRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Filters")
+	delete(f, "Offset")
+	delete(f, "Limit")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeCustomPageRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeCustomPageResponseParams struct {
+	// <p>用户自定义页面</p>
+	Pages []*CustomPageItem `json:"Pages,omitnil,omitempty" name:"Pages"`
+
+	// <p>此appid支持的自定义拦截页面数量上限</p>
+	TotalCount *uint64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeCustomPageResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeCustomPageResponseParams `json:"Response"`
+}
+
+func (r *DescribeCustomPageResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeCustomPageResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeCustomPageRuleRequestParams struct {
+	// 自定义页面ID
+	PageId *string `json:"PageId,omitnil,omitempty" name:"PageId"`
+
+	// 支持Domain、RuleID进行过滤
+	Filters []*FiltersItemNew `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// 偏移
+	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// 容量
+	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+type DescribeCustomPageRuleRequest struct {
+	*tchttp.BaseRequest
+	
+	// 自定义页面ID
+	PageId *string `json:"PageId,omitnil,omitempty" name:"PageId"`
+
+	// 支持Domain、RuleID进行过滤
+	Filters []*FiltersItemNew `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// 偏移
+	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// 容量
+	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+func (r *DescribeCustomPageRuleRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeCustomPageRuleRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "PageId")
+	delete(f, "Filters")
+	delete(f, "Offset")
+	delete(f, "Limit")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeCustomPageRuleRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeCustomPageRuleResponseParams struct {
+	// 页面引用的规则列表
+	RuleList []*CustomPageRuleItem `json:"RuleList,omitnil,omitempty" name:"RuleList"`
+
+	// 规则条数
+	TotalCount *uint64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeCustomPageRuleResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeCustomPageRuleResponseParams `json:"Response"`
+}
+
+func (r *DescribeCustomPageRuleResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeCustomPageRuleResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type DescribeCustomRuleListRequestParams struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
@@ -9507,6 +10959,12 @@ type DescribeCustomRulesRspRuleListItem struct {
 
 	// 规则灰度的比例，默认是100，不灰度
 	ActionRatio *uint64 `json:"ActionRatio,omitnil,omitempty" name:"ActionRatio"`
+
+	// 自定义规则预览开关
+	// 枚举值：
+	// 0：关闭预览
+	// 1：开启预览
+	Preview *int64 `json:"Preview,omitnil,omitempty" name:"Preview"`
 }
 
 // Predefined struct for user
@@ -9672,26 +11130,26 @@ func (r *DescribeDomainCountInfoResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeDomainDetailsClbRequestParams struct {
-	// 域名
+	// <p>域名</p>
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 域名id
+	// <p>域名id</p>
 	DomainId *string `json:"DomainId,omitnil,omitempty" name:"DomainId"`
 
-	// 实例id
+	// <p>实例id</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 }
 
 type DescribeDomainDetailsClbRequest struct {
 	*tchttp.BaseRequest
 	
-	// 域名
+	// <p>域名</p>
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 域名id
+	// <p>域名id</p>
 	DomainId *string `json:"DomainId,omitnil,omitempty" name:"DomainId"`
 
-	// 实例id
+	// <p>实例id</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 }
 
@@ -9718,7 +11176,7 @@ func (r *DescribeDomainDetailsClbRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeDomainDetailsClbResponseParams struct {
-	// clb域名详情
+	// <p>clb域名详情</p>
 	DomainsClbPartInfo *ClbDomainsInfo `json:"DomainsClbPartInfo,omitnil,omitempty" name:"DomainsClbPartInfo"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -10347,56 +11805,56 @@ func (r *DescribeFlowTrendResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeHistogramRequestParams struct {
-	// 起始时间
+	// <p>起始时间</p>
 	FromTime *string `json:"FromTime,omitnil,omitempty" name:"FromTime"`
 
-	// 结束时间
+	// <p>结束时间</p>
 	ToTime *string `json:"ToTime,omitnil,omitempty" name:"ToTime"`
 
-	// 聚类字段，ip为ip聚合，art为响应耗时聚合，url为url聚合，local为ip转化的城市聚合,qps为每秒请求数峰值的聚合，up为上行带宽峰值聚合，down为下行带峰值聚合
+	// <p>聚类字段，ip为ip聚合，art为响应耗时聚合，url为url聚合，local为ip转化的城市聚合,qps为每秒请求数峰值的聚合，up为上行带宽峰值聚合，down为下行带峰值聚合</p>
 	QueryField *string `json:"QueryField,omitnil,omitempty" name:"QueryField"`
 
-	// 条件，access为访问日志，attack为攻击日志
+	// <p>条件，access为访问日志，attack为攻击日志</p>
 	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
 
-	// 兼容Host，逐步淘汰Host字段
+	// <p>兼容Host，逐步淘汰Host字段</p>
 	Host *string `json:"Host,omitnil,omitempty" name:"Host"`
 
-	// 只有两个值有效，sparta-waf，clb-waf，不传则不过滤
+	// <p>只有两个值有效，sparta-waf，clb-waf，不传则不过滤</p>
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
-	// WAF实例ID，不传则不过滤
+	// <p>WAF实例ID，不传则不过滤</p>
 	InstanceID *string `json:"InstanceID,omitnil,omitempty" name:"InstanceID"`
 
-	// 域名过滤，不传则不过滤，用于替代Host字段，逐步淘汰Host
+	// <p>域名过滤，不传则不过滤，用于替代Host字段，逐步淘汰Host</p>
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 }
 
 type DescribeHistogramRequest struct {
 	*tchttp.BaseRequest
 	
-	// 起始时间
+	// <p>起始时间</p>
 	FromTime *string `json:"FromTime,omitnil,omitempty" name:"FromTime"`
 
-	// 结束时间
+	// <p>结束时间</p>
 	ToTime *string `json:"ToTime,omitnil,omitempty" name:"ToTime"`
 
-	// 聚类字段，ip为ip聚合，art为响应耗时聚合，url为url聚合，local为ip转化的城市聚合,qps为每秒请求数峰值的聚合，up为上行带宽峰值聚合，down为下行带峰值聚合
+	// <p>聚类字段，ip为ip聚合，art为响应耗时聚合，url为url聚合，local为ip转化的城市聚合,qps为每秒请求数峰值的聚合，up为上行带宽峰值聚合，down为下行带峰值聚合</p>
 	QueryField *string `json:"QueryField,omitnil,omitempty" name:"QueryField"`
 
-	// 条件，access为访问日志，attack为攻击日志
+	// <p>条件，access为访问日志，attack为攻击日志</p>
 	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
 
-	// 兼容Host，逐步淘汰Host字段
+	// <p>兼容Host，逐步淘汰Host字段</p>
 	Host *string `json:"Host,omitnil,omitempty" name:"Host"`
 
-	// 只有两个值有效，sparta-waf，clb-waf，不传则不过滤
+	// <p>只有两个值有效，sparta-waf，clb-waf，不传则不过滤</p>
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
-	// WAF实例ID，不传则不过滤
+	// <p>WAF实例ID，不传则不过滤</p>
 	InstanceID *string `json:"InstanceID,omitnil,omitempty" name:"InstanceID"`
 
-	// 域名过滤，不传则不过滤，用于替代Host字段，逐步淘汰Host
+	// <p>域名过滤，不传则不过滤，用于替代Host字段，逐步淘汰Host</p>
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 }
 
@@ -10428,7 +11886,7 @@ func (r *DescribeHistogramRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeHistogramResponseParams struct {
-	// 统计数据
+	// <p>统计数据</p>
 	Histogram []*string `json:"Histogram,omitnil,omitempty" name:"Histogram"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -10459,7 +11917,7 @@ type DescribeHostLimitRequestParams struct {
 	// 实例id
 	InstanceID *string `json:"InstanceID,omitnil,omitempty" name:"InstanceID"`
 
-	// 流量来源
+	// 流量来源类型，'clb'表示CLB负载均衡，'apisix'表示自建网关（含Kong），'tsegw'表示TSE云原生网关
 	AlbType *string `json:"AlbType,omitnil,omitempty" name:"AlbType"`
 }
 
@@ -10472,7 +11930,7 @@ type DescribeHostLimitRequest struct {
 	// 实例id
 	InstanceID *string `json:"InstanceID,omitnil,omitempty" name:"InstanceID"`
 
-	// 流量来源
+	// 流量来源类型，'clb'表示CLB负载均衡，'apisix'表示自建网关（含Kong），'tsegw'表示TSE云原生网关
 	AlbType *string `json:"AlbType,omitnil,omitempty" name:"AlbType"`
 }
 
@@ -10692,7 +12150,7 @@ type DescribeInstancesRequestParams struct {
 	// 过滤数组
 	Filters []*FiltersItemNew `json:"Filters,omitnil,omitempty" name:"Filters"`
 
-	// 释放延期标识
+	// 释放延期标识，0表示不延期，1表示延期释放
 	FreeDelayFlag *uint64 `json:"FreeDelayFlag,omitnil,omitempty" name:"FreeDelayFlag"`
 }
 
@@ -10708,7 +12166,7 @@ type DescribeInstancesRequest struct {
 	// 过滤数组
 	Filters []*FiltersItemNew `json:"Filters,omitnil,omitempty" name:"Filters"`
 
-	// 释放延期标识
+	// 释放延期标识，0表示不延期，1表示延期释放
 	FreeDelayFlag *uint64 `json:"FreeDelayFlag,omitnil,omitempty" name:"FreeDelayFlag"`
 }
 
@@ -11098,6 +12556,57 @@ func (r *DescribeIpHitItemsResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type DescribeLLMContentRuleListRequestParams struct {
+
+}
+
+type DescribeLLMContentRuleListRequest struct {
+	*tchttp.BaseRequest
+	
+}
+
+func (r *DescribeLLMContentRuleListRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeLLMContentRuleListRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeLLMContentRuleListRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeLLMContentRuleListResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeLLMContentRuleListResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeLLMContentRuleListResponseParams `json:"Response"`
+}
+
+func (r *DescribeLLMContentRuleListResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeLLMContentRuleListResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type DescribeLLMContentSecCheckRequestParams struct {
 	// <p>服务id，使用哪一套防护策略，就需要传哪一套服务id，模型会检测该服务id下的所有规则</p>
 	ServiceId *string `json:"ServiceId,omitnil,omitempty" name:"ServiceId"`
@@ -11134,6 +12643,17 @@ type DescribeLLMContentSecCheckRequestParams struct {
 
 	// <p>意图检测请求内容</p>
 	IntentContent *IntentContent `json:"IntentContent,omitnil,omitempty" name:"IntentContent"`
+
+	// <p>客户端来源IP地址，用于白名单匹配等场景，支持IPv4和IPv6格式</p>
+	ClientIP *string `json:"ClientIP,omitnil,omitempty" name:"ClientIP"`
+
+	// 多轮历史用户输入，按时间旧到新排列，仅用于提示词注入检测
+	// 入参限制：最多10条，超出保留最新10条；History + Content 拼接后不超过6K字符，超限从最早History开始丢弃
+	History []*string `json:"History,omitnil,omitempty" name:"History"`
+
+	// 待检测的URL列表，用于恶意URL检测
+	// 入参限制：最多50个，单个URL长度不超过2048字符，超出截断
+	Urls []*string `json:"Urls,omitnil,omitempty" name:"Urls"`
 }
 
 type DescribeLLMContentSecCheckRequest struct {
@@ -11174,6 +12694,17 @@ type DescribeLLMContentSecCheckRequest struct {
 
 	// <p>意图检测请求内容</p>
 	IntentContent *IntentContent `json:"IntentContent,omitnil,omitempty" name:"IntentContent"`
+
+	// <p>客户端来源IP地址，用于白名单匹配等场景，支持IPv4和IPv6格式</p>
+	ClientIP *string `json:"ClientIP,omitnil,omitempty" name:"ClientIP"`
+
+	// 多轮历史用户输入，按时间旧到新排列，仅用于提示词注入检测
+	// 入参限制：最多10条，超出保留最新10条；History + Content 拼接后不超过6K字符，超限从最早History开始丢弃
+	History []*string `json:"History,omitnil,omitempty" name:"History"`
+
+	// 待检测的URL列表，用于恶意URL检测
+	// 入参限制：最多50个，单个URL长度不超过2048字符，超出截断
+	Urls []*string `json:"Urls,omitnil,omitempty" name:"Urls"`
 }
 
 func (r *DescribeLLMContentSecCheckRequest) ToJsonString() string {
@@ -11200,6 +12731,9 @@ func (r *DescribeLLMContentSecCheckRequest) FromJsonString(s string) error {
 	delete(f, "ToolArgs")
 	delete(f, "SessionId")
 	delete(f, "IntentContent")
+	delete(f, "ClientIP")
+	delete(f, "History")
+	delete(f, "Urls")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeLLMContentSecCheckRequest has unknown keys!", "")
 	}
@@ -11228,6 +12762,535 @@ func (r *DescribeLLMContentSecCheckResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DescribeLLMContentSecCheckResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeLLMHourBillDetailRequestParams struct {
+	// 实例ID
+	// 参数格式：形如 waf_xxxxxxxx
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 查询日期，仅支持单日
+	// 参数格式：YYYY-MM-DD 或 YYYYMMDD
+	Date *string `json:"Date,omitnil,omitempty" name:"Date"`
+}
+
+type DescribeLLMHourBillDetailRequest struct {
+	*tchttp.BaseRequest
+	
+	// 实例ID
+	// 参数格式：形如 waf_xxxxxxxx
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 查询日期，仅支持单日
+	// 参数格式：YYYY-MM-DD 或 YYYYMMDD
+	Date *string `json:"Date,omitnil,omitempty" name:"Date"`
+}
+
+func (r *DescribeLLMHourBillDetailRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeLLMHourBillDetailRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "InstanceId")
+	delete(f, "Date")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeLLMHourBillDetailRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeLLMHourBillDetailResponseParams struct {
+	// 实例ID
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 查询日期，归一化为YYYY-MM-DD格式
+	Date *string `json:"Date,omitnil,omitempty" name:"Date"`
+
+	// 当日账单预估总额（元，扣减免费额度后的净费用）
+	EstimatedTotalFee *string `json:"EstimatedTotalFee,omitnil,omitempty" name:"EstimatedTotalFee"`
+
+	// 当日按计费项拆分的费用
+	ItemFees *LLMBillItemFee `json:"ItemFees,omitnil,omitempty" name:"ItemFees"`
+
+	// 24小时账单趋势，固定24条，无数据补0
+	HourlyTrend []*LLMHourBillTrendItem `json:"HourlyTrend,omitnil,omitempty" name:"HourlyTrend"`
+
+	// 24小时账单明细，固定24条，无数据补0
+	HourlyDetail []*LLMHourBillDetailItem `json:"HourlyDetail,omitnil,omitempty" name:"HourlyDetail"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeLLMHourBillDetailResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeLLMHourBillDetailResponseParams `json:"Response"`
+}
+
+func (r *DescribeLLMHourBillDetailResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeLLMHourBillDetailResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeLLMKeywordLibraryRequestParams struct {
+	// 词库类型筛选
+	// 枚举值：
+	// custom：自定义黑库
+	// builtin：内置词库
+	// all：全部词库
+	// white：自定义白库
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// 分页偏移量
+	// 取值范围：[0, +∞)
+	// 默认值：0
+	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// 每页返回数量
+	// 取值范围：[1, 1000]
+	// 默认值：10
+	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+
+	// 排序字段
+	// 枚举值：
+	// UpdateTime：按更新时间排序
+	// CreateTime：按创建时间排序
+	// Name：按名称排序
+	// 默认值：UpdateTime
+	By *string `json:"By,omitnil,omitempty" name:"By"`
+
+	// 排序方向
+	// 枚举值：
+	// ASC：升序
+	// DESC：降序
+	// 默认值：DESC
+	Order *string `json:"Order,omitnil,omitempty" name:"Order"`
+}
+
+type DescribeLLMKeywordLibraryRequest struct {
+	*tchttp.BaseRequest
+	
+	// 词库类型筛选
+	// 枚举值：
+	// custom：自定义黑库
+	// builtin：内置词库
+	// all：全部词库
+	// white：自定义白库
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// 分页偏移量
+	// 取值范围：[0, +∞)
+	// 默认值：0
+	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// 每页返回数量
+	// 取值范围：[1, 1000]
+	// 默认值：10
+	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+
+	// 排序字段
+	// 枚举值：
+	// UpdateTime：按更新时间排序
+	// CreateTime：按创建时间排序
+	// Name：按名称排序
+	// 默认值：UpdateTime
+	By *string `json:"By,omitnil,omitempty" name:"By"`
+
+	// 排序方向
+	// 枚举值：
+	// ASC：升序
+	// DESC：降序
+	// 默认值：DESC
+	Order *string `json:"Order,omitnil,omitempty" name:"Order"`
+}
+
+func (r *DescribeLLMKeywordLibraryRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeLLMKeywordLibraryRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Type")
+	delete(f, "Offset")
+	delete(f, "Limit")
+	delete(f, "By")
+	delete(f, "Order")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeLLMKeywordLibraryRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeLLMKeywordLibraryResponseParams struct {
+	// 关键词库列表
+	LibList []*LLMKeywordLibrary `json:"LibList,omitnil,omitempty" name:"LibList"`
+
+	// 词库总数
+	Total *uint64 `json:"Total,omitnil,omitempty" name:"Total"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeLLMKeywordLibraryResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeLLMKeywordLibraryResponseParams `json:"Response"`
+}
+
+func (r *DescribeLLMKeywordLibraryResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeLLMKeywordLibraryResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeLLMSdkAccessRequestParams struct {
+	// 实例id
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 分页的起始位置
+	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// 每页行数
+	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+
+	// 过滤器
+	Filters []*FiltersItemNew `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// 支持根据ts排序
+	By *string `json:"By,omitnil,omitempty" name:"By"`
+
+	// asc或者desc
+	Order *string `json:"Order,omitnil,omitempty" name:"Order"`
+}
+
+type DescribeLLMSdkAccessRequest struct {
+	*tchttp.BaseRequest
+	
+	// 实例id
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// 分页的起始位置
+	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// 每页行数
+	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+
+	// 过滤器
+	Filters []*FiltersItemNew `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// 支持根据ts排序
+	By *string `json:"By,omitnil,omitempty" name:"By"`
+
+	// asc或者desc
+	Order *string `json:"Order,omitnil,omitempty" name:"Order"`
+}
+
+func (r *DescribeLLMSdkAccessRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeLLMSdkAccessRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "InstanceId")
+	delete(f, "Offset")
+	delete(f, "Limit")
+	delete(f, "Filters")
+	delete(f, "By")
+	delete(f, "Order")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeLLMSdkAccessRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeLLMSdkAccessResponseParams struct {
+	// 查询结果中规则数量
+	Total *int64 `json:"Total,omitnil,omitempty" name:"Total"`
+
+	// 操作结果
+	Data []*LLMSdkAccessItem `json:"Data,omitnil,omitempty" name:"Data"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeLLMSdkAccessResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeLLMSdkAccessResponseParams `json:"Response"`
+}
+
+func (r *DescribeLLMSdkAccessResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeLLMSdkAccessResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeLLMWafDLPRulesRequestParams struct {
+	// <p>SDK 模式传 ServiceId（与 Domain 二选一）</p>
+	ServiceId *string `json:"ServiceId,omitnil,omitempty" name:"ServiceId"`
+
+	// <p>实例id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>排序字段，当前仅支持 UpdateTime；为空则按规则默认顺序返回</p>
+	By *string `json:"By,omitnil,omitempty" name:"By"`
+
+	// <p>排序方向：asc(升序)/desc(降序)，默认 desc</p>
+	Order *string `json:"Order,omitnil,omitempty" name:"Order"`
+
+	// <p>域名模式传 Domain（与 ServiceId 二选一）</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+type DescribeLLMWafDLPRulesRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>SDK 模式传 ServiceId（与 Domain 二选一）</p>
+	ServiceId *string `json:"ServiceId,omitnil,omitempty" name:"ServiceId"`
+
+	// <p>实例id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>排序字段，当前仅支持 UpdateTime；为空则按规则默认顺序返回</p>
+	By *string `json:"By,omitnil,omitempty" name:"By"`
+
+	// <p>排序方向：asc(升序)/desc(降序)，默认 desc</p>
+	Order *string `json:"Order,omitnil,omitempty" name:"Order"`
+
+	// <p>域名模式传 Domain（与 ServiceId 二选一）</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+func (r *DescribeLLMWafDLPRulesRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeLLMWafDLPRulesRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ServiceId")
+	delete(f, "InstanceId")
+	delete(f, "By")
+	delete(f, "Order")
+	delete(f, "Domain")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeLLMWafDLPRulesRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeLLMWafDLPRulesResponseParams struct {
+	// <p>规则列表</p>
+	Rules []*RuleDetail `json:"Rules,omitnil,omitempty" name:"Rules"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeLLMWafDLPRulesResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeLLMWafDLPRulesResponseParams `json:"Response"`
+}
+
+func (r *DescribeLLMWafDLPRulesResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeLLMWafDLPRulesResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeLLMWafProtectRulesRequestParams struct {
+	// <p>SDK 模式传 ServiceId（与 Domain 二选一）</p>
+	ServiceId *string `json:"ServiceId,omitnil,omitempty" name:"ServiceId"`
+
+	// <p>实例id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>规则类型</p>
+	RuleType *string `json:"RuleType,omitnil,omitempty" name:"RuleType"`
+
+	// <p>域名模式传 Domain（与 ServiceId 二选一）</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+type DescribeLLMWafProtectRulesRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>SDK 模式传 ServiceId（与 Domain 二选一）</p>
+	ServiceId *string `json:"ServiceId,omitnil,omitempty" name:"ServiceId"`
+
+	// <p>实例id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>规则类型</p>
+	RuleType *string `json:"RuleType,omitnil,omitempty" name:"RuleType"`
+
+	// <p>域名模式传 Domain（与 ServiceId 二选一）</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+func (r *DescribeLLMWafProtectRulesRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeLLMWafProtectRulesRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ServiceId")
+	delete(f, "InstanceId")
+	delete(f, "RuleType")
+	delete(f, "Domain")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeLLMWafProtectRulesRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeLLMWafProtectRulesResponseParams struct {
+	// <p>类别列表</p>
+	Categories []*CategoryGroup `json:"Categories,omitnil,omitempty" name:"Categories"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeLLMWafProtectRulesResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeLLMWafProtectRulesResponseParams `json:"Response"`
+}
+
+func (r *DescribeLLMWafProtectRulesResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeLLMWafProtectRulesResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeLLMWafToolCallRulesRequestParams struct {
+	// <p>服务ID</p>
+	ServiceId *string `json:"ServiceId,omitnil,omitempty" name:"ServiceId"`
+
+	// <p>实例id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+}
+
+type DescribeLLMWafToolCallRulesRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>服务ID</p>
+	ServiceId *string `json:"ServiceId,omitnil,omitempty" name:"ServiceId"`
+
+	// <p>实例id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+}
+
+func (r *DescribeLLMWafToolCallRulesRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeLLMWafToolCallRulesRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ServiceId")
+	delete(f, "InstanceId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeLLMWafToolCallRulesRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeLLMWafToolCallRulesResponseParams struct {
+	// <p>类别列表</p>
+	Categories []*CategoryGroup `json:"Categories,omitnil,omitempty" name:"Categories"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeLLMWafToolCallRulesResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeLLMWafToolCallRulesResponseParams `json:"Response"`
+}
+
+func (r *DescribeLLMWafToolCallRulesResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeLLMWafToolCallRulesResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -11335,14 +13398,14 @@ func (r *DescribeLogHistogramResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeModuleStatusRequestParams struct {
-	// 要查询状态的域名
+	// <p>要查询状态的域名</p>
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 }
 
 type DescribeModuleStatusRequest struct {
 	*tchttp.BaseRequest
 	
-	// 要查询状态的域名
+	// <p>要查询状态的域名</p>
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 }
 
@@ -11367,28 +13430,31 @@ func (r *DescribeModuleStatusRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeModuleStatusResponseParams struct {
-	// WEB安全规则是否开启
+	// <p>WEB安全规则是否开启</p>
 	WebSecurity *uint64 `json:"WebSecurity,omitnil,omitempty" name:"WebSecurity"`
 
-	// 访问控制规则是否开启
+	// <p>访问控制规则是否开启</p>
 	AccessControl *int64 `json:"AccessControl,omitnil,omitempty" name:"AccessControl"`
 
-	// CC防护是否开启
+	// <p>CC防护是否开启</p>
 	CcProtection *uint64 `json:"CcProtection,omitnil,omitempty" name:"CcProtection"`
 
-	// 网页防篡改是否开启
+	// <p>网页防篡改是否开启</p>
 	AntiTamper *uint64 `json:"AntiTamper,omitnil,omitempty" name:"AntiTamper"`
 
-	// 信息防泄漏是否开启
+	// <p>信息防泄漏是否开启</p>
 	AntiLeakage *uint64 `json:"AntiLeakage,omitnil,omitempty" name:"AntiLeakage"`
 
-	// API安全是否开启
+	// <p>API安全是否开启</p>
 	ApiProtection *uint64 `json:"ApiProtection,omitnil,omitempty" name:"ApiProtection"`
 
-	// 限流模块开关
+	// <p>API安全检测开关是否开启</p>
+	ApiDetect *uint64 `json:"ApiDetect,omitnil,omitempty" name:"ApiDetect"`
+
+	// <p>限流模块开关，0表示关闭，1表示开启</p>
 	RateLimit *uint64 `json:"RateLimit,omitnil,omitempty" name:"RateLimit"`
 
-	// gzip 开关
+	// <p>gzip 开关</p>
 	GzipAnalysis *uint64 `json:"GzipAnalysis,omitnil,omitempty" name:"GzipAnalysis"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -12002,7 +14068,7 @@ type DescribePolicyStatusRequestParams struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// clb-waf或者saas-waf
+	// clb-waf或者sparta-waf
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 }
 
@@ -12012,7 +14078,7 @@ type DescribePolicyStatusRequest struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// clb-waf或者saas-waf
+	// clb-waf或者sparta-waf
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 }
 
@@ -12190,14 +14256,14 @@ func (r *DescribePostCKafkaFlowsResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribePostCLSFlowsRequestParams struct {
-	// 1-访问日志，2-攻击日志，默认为访问日志。
+	// <p>1-访问日志，2-攻击日志，默认为访问日志。</p>
 	LogType *int64 `json:"LogType,omitnil,omitempty" name:"LogType"`
 }
 
 type DescribePostCLSFlowsRequest struct {
 	*tchttp.BaseRequest
 	
-	// 1-访问日志，2-攻击日志，默认为访问日志。
+	// <p>1-访问日志，2-攻击日志，默认为访问日志。</p>
 	LogType *int64 `json:"LogType,omitnil,omitempty" name:"LogType"`
 }
 
@@ -12222,7 +14288,7 @@ func (r *DescribePostCLSFlowsRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribePostCLSFlowsResponseParams struct {
-	// 客户的投递流列表
+	// <p>客户的投递流列表</p>
 	PostCLSFlows []*PostCLSFlowInfo `json:"PostCLSFlows,omitnil,omitempty" name:"PostCLSFlows"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -13202,22 +15268,16 @@ type DescribeTopicsRequestParams struct {
 	// <ul><li>topicName 按照【日志主题名称】进行过滤，默认为模糊匹配，Filter.Values 当要查询访问日志时为access，查询攻击日志时为attack</li></ul>注意：每次请求的 Filters 的上限为10，Filter.Values 的上限为100。
 	Filters []*FilterCls `json:"Filters,omitnil,omitempty" name:"Filters"`
 
-	// 分页的偏移量，默认值为0。
+	// <p>分页的偏移量，默认值为0。</p>
 	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 
-	// 分页单页限制数目，默认值为20，最大值100。
+	// <p>分页单页限制数目，默认值为20，最大值100。</p>
 	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 控制Filters相关字段是否为精确匹配。
-	// <ul><li>0: 默认值，topicName 和 logsetName 模糊匹配</li>
-	// <li>1: topicName   精确匹配</li>
-	// <li>2: logsetName精确匹配</li>
-	// <li>3: topicName 和logsetName 都精确匹配</li></ul>
+	// <p>控制Filters相关字段是否为精确匹配。</p><ul><li>0: 默认值，topicName 和 logsetName 模糊匹配</li><li>1: topicName   精确匹配</li><li>2: logsetName精确匹配</li><li>3: topicName 和logsetName 都精确匹配</li></ul>
 	PreciseSearch *uint64 `json:"PreciseSearch,omitnil,omitempty" name:"PreciseSearch"`
 
-	// 主题类型
-	// <ul><li>0:日志主题，默认值</li>
-	// <li>1:指标主题</li></ul>
+	// <p>主题类型</p><ul><li>0:日志主题，默认值</li><li>1:指标主题</li></ul>
 	BizType *uint64 `json:"BizType,omitnil,omitempty" name:"BizType"`
 }
 
@@ -13227,22 +15287,16 @@ type DescribeTopicsRequest struct {
 	// <ul><li>topicName 按照【日志主题名称】进行过滤，默认为模糊匹配，Filter.Values 当要查询访问日志时为access，查询攻击日志时为attack</li></ul>注意：每次请求的 Filters 的上限为10，Filter.Values 的上限为100。
 	Filters []*FilterCls `json:"Filters,omitnil,omitempty" name:"Filters"`
 
-	// 分页的偏移量，默认值为0。
+	// <p>分页的偏移量，默认值为0。</p>
 	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 
-	// 分页单页限制数目，默认值为20，最大值100。
+	// <p>分页单页限制数目，默认值为20，最大值100。</p>
 	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 控制Filters相关字段是否为精确匹配。
-	// <ul><li>0: 默认值，topicName 和 logsetName 模糊匹配</li>
-	// <li>1: topicName   精确匹配</li>
-	// <li>2: logsetName精确匹配</li>
-	// <li>3: topicName 和logsetName 都精确匹配</li></ul>
+	// <p>控制Filters相关字段是否为精确匹配。</p><ul><li>0: 默认值，topicName 和 logsetName 模糊匹配</li><li>1: topicName   精确匹配</li><li>2: logsetName精确匹配</li><li>3: topicName 和logsetName 都精确匹配</li></ul>
 	PreciseSearch *uint64 `json:"PreciseSearch,omitnil,omitempty" name:"PreciseSearch"`
 
-	// 主题类型
-	// <ul><li>0:日志主题，默认值</li>
-	// <li>1:指标主题</li></ul>
+	// <p>主题类型</p><ul><li>0:日志主题，默认值</li><li>1:指标主题</li></ul>
 	BizType *uint64 `json:"BizType,omitnil,omitempty" name:"BizType"`
 }
 
@@ -13271,10 +15325,10 @@ func (r *DescribeTopicsRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeTopicsResponseParams struct {
-	// 日志主题列表
+	// <p>日志主题列表</p>
 	Topics []*TopicInfo `json:"Topics,omitnil,omitempty" name:"Topics"`
 
-	// 总数目
+	// <p>总数目</p>
 	TotalCount *int64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -14078,20 +16132,20 @@ func (r *DescribeWebshellStatusResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DestroyPostCKafkaFlowRequestParams struct {
-	// 投递流的流ID
+	// <p>投递流的流ID，可以通过DescribePostCKafkaFlows接口获取</p>
 	FlowId *int64 `json:"FlowId,omitnil,omitempty" name:"FlowId"`
 
-	// 1-访问日志，2-攻击日志，默认为访问日志。
+	// <p>1-访问日志，2-攻击日志，默认为访问日志。</p>
 	LogType *int64 `json:"LogType,omitnil,omitempty" name:"LogType"`
 }
 
 type DestroyPostCKafkaFlowRequest struct {
 	*tchttp.BaseRequest
 	
-	// 投递流的流ID
+	// <p>投递流的流ID，可以通过DescribePostCKafkaFlows接口获取</p>
 	FlowId *int64 `json:"FlowId,omitnil,omitempty" name:"FlowId"`
 
-	// 1-访问日志，2-攻击日志，默认为访问日志。
+	// <p>1-访问日志，2-攻击日志，默认为访问日志。</p>
 	LogType *int64 `json:"LogType,omitnil,omitempty" name:"LogType"`
 }
 
@@ -14214,7 +16268,7 @@ type DomainInfo struct {
 	// <p>域名所属实例类型。<br>sparta-waf：SaaS型WAF实例<br>clb-waf：负载均衡型WAF实例<br>cdc-clb-waf：CDC环境下负载均衡型WAF实例</p>
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
-	// <p>地域。<br>&quot;多伦多&quot;: &quot;ca&quot;<br>&quot;广州&quot;: &quot;gz&quot;<br>&quot;成都&quot;: &quot;cd&quot;<br>&quot;福州&quot;: &quot;fzec&quot;<br>&quot;深圳&quot;: &quot;szx&quot;<br>&quot;印度&quot;: &quot;in&quot;<br>&quot;济南&quot;: &quot;jnec&quot;<br>&quot;重庆&quot;: &quot;cq&quot;<br>&quot;天津&quot;: &quot;tsn&quot;<br>&quot;欧洲东北&quot;: &quot;ru&quot;<br>&quot;南京&quot;: &quot;nj&quot;<br>&quot;美国硅谷&quot;: &quot;usw&quot;<br>&quot;泰国&quot;: &quot;th&quot;<br>&quot;广州Open&quot;: &quot;gzopen&quot;<br>&quot;深圳金融&quot;: &quot;szjr&quot;<br>&quot;法兰克福&quot;: &quot;de&quot;<br>&quot;日本&quot;: &quot;jp&quot;<br>&quot;弗吉尼亚&quot;: &quot;use&quot;<br>&quot;北京&quot;: &quot;bj&quot;<br>&quot;中国香港&quot;: &quot;hk&quot;<br>&quot;杭州&quot;: &quot;hzec&quot;<br>&quot;北京金融&quot;: &quot;bjjr&quot;<br>&quot;上海金融&quot;: &quot;shjr&quot;<br>&quot;台北&quot;: &quot;tpe&quot;<br>&quot;首尔&quot;: &quot;kr&quot;<br>&quot;上海&quot;: &quot;sh&quot;<br>&quot;新加坡&quot;: &quot;sg&quot;<br>&quot;清远&quot;: &quot;qy&quot;</p>
+	// <p>地域。<br>&quot;多伦多&quot;: &quot;ca&quot;<br>&quot;广州&quot;: &quot;gz&quot;<br>&quot;成都&quot;: &quot;cd&quot;<br>&quot;福州&quot;: &quot;fzec&quot;<br>&quot;深圳&quot;: &quot;szx&quot;<br>&quot;印度&quot;: &quot;in&quot;<br>&quot;济南&quot;: &quot;jnec&quot;<br>&quot;重庆&quot;: &quot;cq&quot;<br>&quot;天津&quot;: &quot;tsn&quot;<br>&quot;欧洲东北&quot;: &quot;ru&quot;<br>&quot;南京&quot;: &quot;nj&quot;<br>&quot;美国硅谷&quot;: &quot;usw&quot;<br>&quot;泰国&quot;: &quot;th&quot;<br>&quot;广州Open&quot;: &quot;gzopen&quot;<br>&quot;深圳金融&quot;: &quot;szjr&quot;<br>&quot;法兰克福&quot;: &quot;de&quot;<br>&quot;日本&quot;: &quot;jp&quot;<br>&quot;弗吉尼亚&quot;: &quot;use&quot;<br>&quot;北京&quot;: &quot;bj&quot;<br>&quot;中国香港&quot;: &quot;hk&quot;<br>&quot;杭州&quot;: &quot;hzec&quot;<br>&quot;北京金融&quot;: &quot;bjjr&quot;<br>&quot;上海金融&quot;: &quot;shjr&quot;<br>&quot;台北&quot;: &quot;tpe&quot;<br>&quot;首尔&quot;: &quot;kr&quot;<br>&quot;上海&quot;: &quot;sh&quot;<br>&quot;新加坡&quot;: &quot;sg&quot;<br>&quot;清远&quot;: &quot;qy&quot;<br>与 ApRegion 表达同一含义、格式不同：本字段为地域缩写，ApRegion 为腾讯云标准 ap-xxx 格式</p>
 	Region *string `json:"Region,omitnil,omitempty" name:"Region"`
 
 	// <p>实例名</p>
@@ -14252,6 +16306,61 @@ type DomainInfo struct {
 
 	// <p>SAAS型WAF域名状态：<br>-2：配置下发失败<br>-1：配置下发中<br>0：DNS解析中<br>1：无DNS解析记录，请接入WAF<br>10：DNS解析未知，域名启用了代理<br>11：DNS解析异常，使用A记录接入WAF IP<br>200：检测源站不可达<br>220：源站不支持长连接<br>311：证书过期<br>312：证书即将过期<br>310：证书异常<br>316：备案异常<br>5：WAF回源已变更<br>负载均衡型WAF域名LB监听器状态：<br>0：操作成功<br>4：正在绑定LB<br>6：正在解绑LB<br>7：解绑LB失败<br>8：绑定LB失败<br>10：内部错误</p>
 	State *int64 `json:"State,omitnil,omitempty" name:"State"`
+
+	// 域名所在地域，腾讯云标准地域格式
+	// 参数格式：形如 ap-guangzhou
+	// 与 Region 表达同一含义、格式不同：Region 为地域缩写，本字段为标准地域名数组。负载均衡型多地域接入时数组可含多个元素
+	// 出参在可识别时填充，无法识别的地域不返回对应元素
+	// 枚举值：
+	// ap-guangzhou：广州
+	// ap-shanghai：上海
+	// ap-beijing：北京
+	// ap-chengdu：成都
+	// ap-chongqing：重庆
+	// ap-hongkong：中国香港
+	// ap-nanjing：南京
+	// ap-tianjin：天津
+	// ap-shenzhen：深圳
+	// ap-qingyuan：清远
+	// ap-guangzhou-open：广州Open
+	// ap-shenzhen-fsi：深圳金融
+	// ap-beijing-fsi：北京金融
+	// ap-shanghai-fsi：上海金融
+	// ap-hangzhou-ec：杭州
+	// ap-fuzhou-ec：福州
+	// ap-jinan-ec：济南
+	// ap-wuhan-ec：武汉
+	// ap-changsha-ec：长沙
+	// ap-hefei-ec：合肥
+	// ap-shenyang-ec：沈阳
+	// ap-xian-ec：西安
+	// ap-xibei-ec：西北
+	// ap-shijiazhuang-ec：石家庄
+	// ap-zhengzhou-ec：郑州
+	// ap-qingyuan-xinan：清远信安
+	// ap-shanghai-adc：上海ADC
+	// ap-shanghai-wxp-ops：上海无线城市运营
+	// ap-singapore：新加坡
+	// ap-seoul：首尔
+	// ap-tokyo：东京
+	// ap-osaka：大阪
+	// ap-mumbai：孟买
+	// ap-bangkok：曼谷
+	// ap-jakarta：雅加达
+	// ap-taipei：台北
+	// ap-johorbahru：柔佛巴鲁
+	// eu-frankfurt：法兰克福
+	// eu-moscow：莫斯科
+	// na-ashburn：弗吉尼亚
+	// na-siliconvalley：硅谷
+	// na-toronto：多伦多
+	// sa-saopaulo：圣保罗
+	// me-saudi-arabia：沙特阿拉伯
+	ApRegion []*string `json:"ApRegion,omitnil,omitempty" name:"ApRegion"`
+
+	// DNSSEC CNAME 地址。客户开启 DNSSEC CNAME 校验后，将业务域名 CNAME 到该地址即可接入。开关关闭、非 SaaS CNAME 接入或无法映射时为空字符串。
+	// 默认值：""
+	DnssecCname *string `json:"DnssecCname,omitnil,omitempty" name:"DnssecCname"`
 
 	// <p>创建时间</p>
 	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
@@ -14446,6 +16555,9 @@ type DomainsPartInfo struct {
 	// <p>接入Cname，SaaS型域名使用此Cname进行接入</p>
 	Cname *string `json:"Cname,omitnil,omitempty" name:"Cname"`
 
+	// <p>DNSSEC CNAME 地址。客户开启 DNSSEC CNAME 校验后，将业务域名 CNAME 到该地址即可接入。开关关闭、非 SaaS CNAME 接入或无法映射时为空字符串。<br>默认值：&quot;&quot;</p>
+	DnssecCname *string `json:"DnssecCname,omitnil,omitempty" name:"DnssecCname"`
+
 	// <p>是否开启长连接。<br>0： 短连接<br>1： 长连接</p>
 	IsKeepAlive *uint64 `json:"IsKeepAlive,omitnil,omitempty" name:"IsKeepAlive"`
 
@@ -14584,6 +16696,70 @@ type DownloadAttackRecordInfo struct {
 	TotalCount *uint64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
 }
 
+// Predefined struct for user
+type EnableClientMsgRequestParams struct {
+	// 0表示关闭1表示开启
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// 域名
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+type EnableClientMsgRequest struct {
+	*tchttp.BaseRequest
+	
+	// 0表示关闭1表示开启
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// 域名
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+func (r *EnableClientMsgRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *EnableClientMsgRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Status")
+	delete(f, "Domain")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "EnableClientMsgRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type EnableClientMsgResponseParams struct {
+	// 0：成功，1：失败
+	RetCode *int64 `json:"RetCode,omitnil,omitempty" name:"RetCode"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type EnableClientMsgResponse struct {
+	*tchttp.BaseResponse
+	Response *EnableClientMsgResponseParams `json:"Response"`
+}
+
+func (r *EnableClientMsgResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *EnableClientMsgResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
 type EnableLimitRuleItem struct {
 	// 规则ID
 	LimitRuleId *int64 `json:"LimitRuleId,omitnil,omitempty" name:"LimitRuleId"`
@@ -14695,52 +16871,108 @@ type ExportAccessInfo struct {
 }
 
 type ExportInfo struct {
-	// 日志主题ID
+	// <p>日志主题ID</p>
 	TopicId *string `json:"TopicId,omitnil,omitempty" name:"TopicId"`
 
-	// 日志导出任务ID
+	// <p>日志导出任务ID</p>
 	ExportId *string `json:"ExportId,omitnil,omitempty" name:"ExportId"`
 
-	// 日志导出查询语句
+	// <p>日志导出查询语句</p>
 	Query *string `json:"Query,omitnil,omitempty" name:"Query"`
 
-	// 日志导出文件名
+	// <p>日志导出文件名</p>
 	FileName *string `json:"FileName,omitnil,omitempty" name:"FileName"`
 
-	// 日志文件大小
+	// <p>日志文件大小</p><p>单位：字节</p>
 	FileSize *uint64 `json:"FileSize,omitnil,omitempty" name:"FileSize"`
 
-	// 日志导出时间排序
+	// <p>日志导出时间排序</p>
 	Order *string `json:"Order,omitnil,omitempty" name:"Order"`
 
-	// 日志导出格式
+	// <p>日志导出格式</p>
 	Format *string `json:"Format,omitnil,omitempty" name:"Format"`
 
-	// 日志导出数量
+	// <p>日志导出数量</p>
 	Count *uint64 `json:"Count,omitnil,omitempty" name:"Count"`
 
-	// 日志下载状态。Processing:导出正在进行中，Completed:导出完成，Failed:导出失败，Expired:日志导出已过期(三天有效期), Queuing 排队中
+	// <p>日志下载状态。Processing:导出正在进行中，Completed:导出完成，Failed:导出失败，Expired:日志导出已过期(三天有效期), Queuing 排队中</p>
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
 
-	// 日志导出起始时间
+	// <p>日志导出起始时间</p>
 	From *int64 `json:"From,omitnil,omitempty" name:"From"`
 
-	// 日志导出结束时间
+	// <p>日志导出结束时间</p>
 	To *int64 `json:"To,omitnil,omitempty" name:"To"`
 
-	// 日志导出路径,有效期一个小时，请尽快使用该路径下载。
+	// <p>日志导出路径,有效期一个小时，请尽快使用该路径下载。</p>
 	CosPath *string `json:"CosPath,omitnil,omitempty" name:"CosPath"`
 
-	// 日志导出创建时间
+	// <p>日志导出创建时间</p>
 	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
 
-	// 语法规则。 默认值为0。
-	// 0：Lucene语法，1：CQL语法。
+	// <p>语法规则。 默认值为0。<br>0：Lucene语法，1：CQL语法。</p>
 	SyntaxRule *uint64 `json:"SyntaxRule,omitnil,omitempty" name:"SyntaxRule"`
 
-	// 导出字段
+	// <p>导出字段</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	DerivedFields []*string `json:"DerivedFields,omitnil,omitempty" name:"DerivedFields"`
+}
+
+// Predefined struct for user
+type ExportLLMKeywordLibRequestParams struct {
+	// 要导出的词库id列表
+	RuleIds []*string `json:"RuleIds,omitnil,omitempty" name:"RuleIds"`
+}
+
+type ExportLLMKeywordLibRequest struct {
+	*tchttp.BaseRequest
+	
+	// 要导出的词库id列表
+	RuleIds []*string `json:"RuleIds,omitnil,omitempty" name:"RuleIds"`
+}
+
+func (r *ExportLLMKeywordLibRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ExportLLMKeywordLibRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "RuleIds")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ExportLLMKeywordLibRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ExportLLMKeywordLibResponseParams struct {
+	// 导出的文件url
+	Url *string `json:"Url,omitnil,omitempty" name:"Url"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ExportLLMKeywordLibResponse struct {
+	*tchttp.BaseResponse
+	Response *ExportLLMKeywordLibResponseParams `json:"Response"`
+}
+
+func (r *ExportLLMKeywordLibResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ExportLLMKeywordLibResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
 }
 
 type FieldWriteConfig struct {
@@ -14750,11 +16982,29 @@ type FieldWriteConfig struct {
 	// <p>1:开启 0:不开启</p>
 	EnableBody *int64 `json:"EnableBody,omitnil,omitempty" name:"EnableBody"`
 
+	// <p>仅当该条访问日志命中攻击规则时，是否额外存储 attack_body 字段（取值与 body 字段相同）。1:开启 0/不填:不开启。与 EnableBody 完全独立，互不影响。仅在存储查询链路（DescribeAccessMeta/ModifyAccessPeriod）中生效，不影响 CLS/CKafka 自定义投递（CreatePostCLSFlow/CreatePostCKafkaFlow）配置。</p>
+	EnableAttackBody *int64 `json:"EnableAttackBody,omitnil,omitempty" name:"EnableAttackBody"`
+
 	// <p>1:开启 0:不开启</p>
 	EnableBot *int64 `json:"EnableBot,omitnil,omitempty" name:"EnableBot"`
 
 	// <p>响应方向body<br>1:开启 0:不开启</p>
 	EnableResponse *int64 `json:"EnableResponse,omitnil,omitempty" name:"EnableResponse"`
+
+	// <p>是否投递 response_headers（响应头，完整键值对，原样投递不做过滤/脱敏，超过2KB截断）。1:开启 0/不填:不开启。与 EnableResponse（响应体）完全独立，互不影响。</p>
+	EnableResponseHeaders *int64 `json:"EnableResponseHeaders,omitnil,omitempty" name:"EnableResponseHeaders"`
+
+	// <p>是否投递 response_length（响应包长度，单位字节）。1:开启 0/不填:不开启。与 EnableResponse 完全独立，互不影响。</p>
+	EnableResponseLength *int64 `json:"EnableResponseLength,omitnil,omitempty" name:"EnableResponseLength"`
+
+	// <p>是否投递 response_status_line（客户端可见 HTTP 状态行，如 HTTP/1.1 200 OK，超过1KB截断）。1:开启 0/不填:不开启。与 EnableResponse 完全独立，互不影响。拦截/未回源时也会有值，记录的是 WAF 返回给客户端的状态行。</p>
+	EnableResponseStatusLine *int64 `json:"EnableResponseStatusLine,omitnil,omitempty" name:"EnableResponseStatusLine"`
+
+	// <p>大模型安全防护详情字段，用;分割，仅对 SDK 访问日志生效。不传表示全部写入；传空字符串表示只写必填字段（uuid、appid、instance、timestamp、llm_service_id）。</p>
+	LlmItem *string `json:"LlmItem,omitnil,omitempty" name:"LlmItem"`
+
+	// <p>headers 字段中10个通用冗余子字段（accept/accept-encoding/accept-language/connection/content-type/cookie/host/referer/x-forwarded-for/user-agent）剔除开关。1:剔除 0/不填:不剔除。仅在CLS/CKafka自定义投递（CreatePostCLSFlow/CreatePostCKafkaFlow及对应Describe接口）中生效，不影响原有存储日志配置。</p>
+	FilterPlusEnableHeaderFilter *int64 `json:"FilterPlusEnableHeaderFilter,omitnil,omitempty" name:"FilterPlusEnableHeaderFilter"`
 }
 
 type FilterCls struct {
@@ -14807,7 +17057,7 @@ type FraudPkg struct {
 	// 资源id
 	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// 状态
+	// 状态，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 地域
@@ -14825,7 +17075,7 @@ type FraudPkg struct {
 	// 使用数量
 	UsedNum *int64 `json:"UsedNum,omitnil,omitempty" name:"UsedNum"`
 
-	// 续费标志
+	// 续费标识，0表示手动续费，1表示自动续费，2表示到期不续
 	RenewFlag *uint64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 }
 
@@ -14834,7 +17084,7 @@ type FreshAntiFakeUrlRequestParams struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// Id
+	// 防篡改配置记录 ID，可通过查询防篡改规则列表接口（DescribeAntiFakeRules）获取或在控制台查看
 	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
 }
 
@@ -14844,7 +17094,7 @@ type FreshAntiFakeUrlRequest struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// Id
+	// 防篡改配置记录 ID，可通过查询防篡改规则列表接口（DescribeAntiFakeRules）获取或在控制台查看
 	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
 }
 
@@ -15076,32 +17326,32 @@ func (r *GetAttackDownloadRecordsResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type GetAttackHistogramRequestParams struct {
-	// 查询的域名，所有域名使用all
+	// <p>查询的域名，所有域名使用all</p>
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 查询起始时间
+	// <p>查询起始时间</p>
 	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
 
-	// 查询结束时间
+	// <p>查询结束时间</p>
 	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
 
-	// Lucene语法
+	// <p>Lucene语法</p>
 	QueryString *string `json:"QueryString,omitnil,omitempty" name:"QueryString"`
 }
 
 type GetAttackHistogramRequest struct {
 	*tchttp.BaseRequest
 	
-	// 查询的域名，所有域名使用all
+	// <p>查询的域名，所有域名使用all</p>
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 查询起始时间
+	// <p>查询起始时间</p>
 	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
 
-	// 查询结束时间
+	// <p>查询结束时间</p>
 	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
 
-	// Lucene语法
+	// <p>Lucene语法</p>
 	QueryString *string `json:"QueryString,omitnil,omitempty" name:"QueryString"`
 }
 
@@ -15129,13 +17379,13 @@ func (r *GetAttackHistogramRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type GetAttackHistogramResponseParams struct {
-	// 统计详情
+	// <p>统计详情</p>
 	Data []*LogHistogramInfo `json:"Data,omitnil,omitempty" name:"Data"`
 
-	// 时间段大小
+	// <p>时间段大小</p><p>单位：秒</p>
 	Period *uint64 `json:"Period,omitnil,omitempty" name:"Period"`
 
-	// 统计的条目数
+	// <p>统计的条目数</p>
 	TotalCount *uint64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -15557,13 +17807,13 @@ type HistogramInfo struct {
 }
 
 type HostDel struct {
-	// 域名
+	// <p>域名</p>
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 域名ID
+	// <p>域名ID，使用DescribeDomains接口可以查询获取</p>
 	DomainId *string `json:"DomainId,omitnil,omitempty" name:"DomainId"`
 
-	// 实例类型
+	// <p>实例类型</p>
 	InstanceID *string `json:"InstanceID,omitnil,omitempty" name:"InstanceID"`
 }
 
@@ -15613,6 +17863,7 @@ type HostRecord struct {
 	LoadBalancerSet []*LoadBalancer `json:"LoadBalancerSet,omitnil,omitempty" name:"LoadBalancerSet"`
 
 	// 域名绑定的LB的地域，以逗号分割多个地域
+	// 与 ApRegion 表达同一含义、格式不同。本字段为地域缩写，多个地域以英文逗号拼接；入参与 ApRegion 同时传入时以 ApRegion 为准
 	Region *string `json:"Region,omitnil,omitempty" name:"Region"`
 
 	// 域名所属实例类型。负载均衡型WAF为"clb-waf"
@@ -15627,6 +17878,58 @@ type HostRecord struct {
 	// 1：开启
 	// 0：关闭
 	ClsStatus *uint64 `json:"ClsStatus,omitnil,omitempty" name:"ClsStatus"`
+
+	// 域名绑定的负载均衡所在地域，腾讯云标准地域格式
+	// 参数格式：形如 ap-guangzhou
+	// 与 Region 表达同一含义、格式不同：Region 为地域缩写且多个地域以英文逗号拼接，本字段为标准地域名数组
+	// 入参可选；与 Region 同时传入时以本字段为准；取值不在枚举范围内时返回 UnsupportedRegion
+	// 出参在可识别时填充，无法识别的地域不返回对应元素
+	// 枚举值：
+	// ap-guangzhou：广州
+	// ap-shanghai：上海
+	// ap-beijing：北京
+	// ap-chengdu：成都
+	// ap-chongqing：重庆
+	// ap-hongkong：中国香港
+	// ap-nanjing：南京
+	// ap-tianjin：天津
+	// ap-shenzhen：深圳
+	// ap-qingyuan：清远
+	// ap-guangzhou-open：广州Open
+	// ap-shenzhen-fsi：深圳金融
+	// ap-beijing-fsi：北京金融
+	// ap-shanghai-fsi：上海金融
+	// ap-hangzhou-ec：杭州
+	// ap-fuzhou-ec：福州
+	// ap-jinan-ec：济南
+	// ap-wuhan-ec：武汉
+	// ap-changsha-ec：长沙
+	// ap-hefei-ec：合肥
+	// ap-shenyang-ec：沈阳
+	// ap-xian-ec：西安
+	// ap-xibei-ec：西北
+	// ap-shijiazhuang-ec：石家庄
+	// ap-zhengzhou-ec：郑州
+	// ap-qingyuan-xinan：清远信安
+	// ap-shanghai-adc：上海ADC
+	// ap-shanghai-wxp-ops：上海无线城市运营
+	// ap-singapore：新加坡
+	// ap-seoul：首尔
+	// ap-tokyo：东京
+	// ap-osaka：大阪
+	// ap-mumbai：孟买
+	// ap-bangkok：曼谷
+	// ap-jakarta：雅加达
+	// ap-taipei：台北
+	// ap-johorbahru：柔佛巴鲁
+	// eu-frankfurt：法兰克福
+	// eu-moscow：莫斯科
+	// na-ashburn：弗吉尼亚
+	// na-siliconvalley：硅谷
+	// na-toronto：多伦多
+	// sa-saopaulo：圣保罗
+	// me-saudi-arabia：沙特阿拉伯
+	ApRegion []*string `json:"ApRegion,omitnil,omitempty" name:"ApRegion"`
 
 	// 防护等级，可选值100,200,300
 	Level *uint64 `json:"Level,omitnil,omitempty" name:"Level"`
@@ -15677,7 +17980,7 @@ type HybridPkg struct {
 	// 资源id
 	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// 状态
+	// 状态，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 地域
@@ -15695,8 +17998,11 @@ type HybridPkg struct {
 	// 使用数量
 	UsedNum *int64 `json:"UsedNum,omitnil,omitempty" name:"UsedNum"`
 
-	// 续费标志
+	// 续费标识，0表示手动续费，1表示自动续费，2表示到期不续
 	RenewFlag *uint64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
+
+	// 可接入弹性节点数。仅 Edition 为 clb-waf 的实例有混合云接入节点；弹性关闭或不满足版本、已购混合云节点条件时为 0；满足时为 1 + floor(弹性计费 QPS 上限 / 5000)，不含已购买节点数
+	ElasticNodeNum *int64 `json:"ElasticNodeNum,omitnil,omitempty" name:"ElasticNodeNum"`
 }
 
 type ImageResult struct {
@@ -15926,7 +18232,7 @@ type InstanceInfo struct {
 	// <p>实例所属地域</p>
 	Region *string `json:"Region,omitnil,omitempty" name:"Region"`
 
-	// <p>付费模式</p>
+	// 付费模式，0表示后付费（按量计费），1表示预付费（包年包月）
 	PayMode *uint64 `json:"PayMode,omitnil,omitempty" name:"PayMode"`
 
 	// <p>自动续费标识。<br>0：关闭<br>1：开启</p>
@@ -15968,7 +18274,7 @@ type InstanceInfo struct {
 	// <p>用户appid</p>
 	AppId *uint64 `json:"AppId,omitnil,omitempty" name:"AppId"`
 
-	// <p>clb或saas</p>
+	// <p>实例接入类型</p><p>枚举值：<br>sparta-waf：SaaS型WAF实例<br>clb-waf：负载均衡型WAF实例<br>cdn-waf：CDN上的Web防护实例<br>cdc-clb-waf：CDC环境下负载均衡型WAF实例<br>llm-sdk-waf：大模型SDK WAF实例</p>
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
 	// <p>业务安全包</p>
@@ -15995,10 +18301,10 @@ type InstanceInfo struct {
 	// <p>购买的qps规格</p>
 	QpsStandard *uint64 `json:"QpsStandard,omitnil,omitempty" name:"QpsStandard"`
 
-	// <p>购买的带宽规格</p>
+	// 购买的带宽规格上限，单位：Mbps
 	BandwidthStandard *uint64 `json:"BandwidthStandard,omitnil,omitempty" name:"BandwidthStandard"`
 
-	// <p>实例状态</p>
+	// 实例状态，0表示正常，1表示正常使用，2表示隔离期，3表示已销毁
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// <p>实例沙箱qps值</p>
@@ -16016,7 +18322,7 @@ type InstanceInfo struct {
 	// <p>API安全资源包</p>
 	ApiPkg *ApiPkg `json:"ApiPkg,omitnil,omitempty" name:"ApiPkg"`
 
-	// <p>小程序安全加速包</p>
+	// <p>小程序安全防护包</p>
 	MiniPkg *MiniPkg `json:"MiniPkg,omitnil,omitempty" name:"MiniPkg"`
 
 	// <p>小程序qps规格</p>
@@ -16034,7 +18340,7 @@ type InstanceInfo struct {
 	// <p>计费项</p>
 	BillingItem *string `json:"BillingItem,omitnil,omitempty" name:"BillingItem"`
 
-	// <p>实例延期释放标识</p>
+	// 实例延期释放标识，0表示不延期，1表示延期释放
 	FreeDelayFlag *uint64 `json:"FreeDelayFlag,omitnil,omitempty" name:"FreeDelayFlag"`
 
 	// <p>最近3天最大qps</p>
@@ -16042,6 +18348,12 @@ type InstanceInfo struct {
 
 	// <p>最近3天最大带宽</p>
 	Last3MaxBandwidth *uint64 `json:"Last3MaxBandwidth,omitnil,omitempty" name:"Last3MaxBandwidth"`
+
+	// <p>过去7天小程序流量最大带宽，单位Byte/s，仅开启小程序安全时有值。转换为Mbps请使用 *8/1000/1000（十进制），不要使用MaxBandwidth所用的*8/1024/1024（二进制），否则会有约4.63%的偏差</p>
+	Last7MaxMiniBandwidth *uint64 `json:"Last7MaxMiniBandwidth,omitnil,omitempty" name:"Last7MaxMiniBandwidth"`
+
+	// <p>小程序带宽上限，单位Mbps，仅开启小程序安全时有值</p>
+	MiniBandwidthStandard *uint64 `json:"MiniBandwidthStandard,omitnil,omitempty" name:"MiniBandwidthStandard"`
 
 	// <p>重保增强包</p>
 	MajorEventsProPkg *MajorEventsProPkg `json:"MajorEventsProPkg,omitnil,omitempty" name:"MajorEventsProPkg"`
@@ -16054,6 +18366,9 @@ type InstanceInfo struct {
 
 	// <p>RCE设备安全信息包</p>
 	RCEPkg *RCEPkg `json:"RCEPkg,omitnil,omitempty" name:"RCEPkg"`
+
+	// <p>RCE QPS扩展包</p>
+	RCEExtendPkg *RCEExtendPkg `json:"RCEExtendPkg,omitnil,omitempty" name:"RCEExtendPkg"`
 
 	// <p>超量策略。0：超量沙箱<br>1：超量限流</p>
 	ExceedPolicy *int64 `json:"ExceedPolicy,omitnil,omitempty" name:"ExceedPolicy"`
@@ -16132,7 +18447,7 @@ type IpAccessControlItem struct {
 	// 生效状态
 	ValidStatus *int64 `json:"ValidStatus,omitnil,omitempty" name:"ValidStatus"`
 
-	// 55000001
+	// 黑白名单规则ID
 	RuleId *uint64 `json:"RuleId,omitnil,omitempty" name:"RuleId"`
 
 	// IP列表
@@ -16237,6 +18552,20 @@ type KeyWordInfo struct {
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 }
 
+type LLMBillItemFee struct {
+	// 提示词攻击防护费用（元）
+	PromptAttackFee *string `json:"PromptAttackFee,omitnil,omitempty" name:"PromptAttackFee"`
+
+	// 内容合规检测（文本）费用（元）
+	ContentTextFee *string `json:"ContentTextFee,omitnil,omitempty" name:"ContentTextFee"`
+
+	// 内容合规检测（图片）费用（元）
+	ContentImageFee *string `json:"ContentImageFee,omitnil,omitempty" name:"ContentImageFee"`
+
+	// 敏感数据检测费用（元）
+	SensitiveDataFee *string `json:"SensitiveDataFee,omitnil,omitempty" name:"SensitiveDataFee"`
+}
+
 type LLMDetectResult struct {
 	// <p>仅输出侧：涉敏信息</p>
 	SensitiveResult []*LLMSensitiveValueLevel `json:"SensitiveResult,omitnil,omitempty" name:"SensitiveResult"`
@@ -16262,6 +18591,9 @@ type LLMDetectResult struct {
 	// <p>攻击payload</p>
 	Payload *string `json:"Payload,omitnil,omitempty" name:"Payload"`
 
+	// <p>脱敏后的内容。Action为mask时返回；如果未生成脱敏证据，则返回原文。</p>
+	Desensitization *string `json:"Desensitization,omitnil,omitempty" name:"Desensitization"`
+
 	// <p>图片检测结果</p>
 	ImageResult []*ImageResult `json:"ImageResult,omitnil,omitempty" name:"ImageResult"`
 
@@ -16273,13 +18605,90 @@ type LLMDetectResult struct {
 
 	// <p>意图检测结果</p>
 	IntentDetectResult *IntentDetectResult `json:"IntentDetectResult,omitnil,omitempty" name:"IntentDetectResult"`
+
+	// <p>恶意URL检测结果</p>
+	UrlDetectResult *UrlDetectResult `json:"UrlDetectResult,omitnil,omitempty" name:"UrlDetectResult"`
+}
+
+type LLMHourBillDetailItem struct {
+	// 小时区间，如00:00-01:00
+	TimeRange *string `json:"TimeRange,omitnil,omitempty" name:"TimeRange"`
+
+	// 提示词攻击防护计量值（token）
+	PromptAttackUsage *int64 `json:"PromptAttackUsage,omitnil,omitempty" name:"PromptAttackUsage"`
+
+	// 内容合规检测（文本）计量值（token）
+	ContentTextUsage *int64 `json:"ContentTextUsage,omitnil,omitempty" name:"ContentTextUsage"`
+
+	// 内容合规检测（图片）计量值（张）
+	ContentImageUsage *int64 `json:"ContentImageUsage,omitnil,omitempty" name:"ContentImageUsage"`
+
+	// 敏感数据检测计量值（token）
+	SensitiveDataUsage *int64 `json:"SensitiveDataUsage,omitnil,omitempty" name:"SensitiveDataUsage"`
+
+	// 该小时提示词攻击防护费用（元）
+	PromptAttackFee *string `json:"PromptAttackFee,omitnil,omitempty" name:"PromptAttackFee"`
+
+	// 该小时内容合规检测（文本）费用（元）
+	ContentTextFee *string `json:"ContentTextFee,omitnil,omitempty" name:"ContentTextFee"`
+
+	// 该小时内容合规检测（图片）费用（元）
+	ContentImageFee *string `json:"ContentImageFee,omitnil,omitempty" name:"ContentImageFee"`
+
+	// 该小时敏感数据检测费用（元）
+	SensitiveDataFee *string `json:"SensitiveDataFee,omitnil,omitempty" name:"SensitiveDataFee"`
+
+	// 该小时账单总额（元，净费用）
+	TotalFee *string `json:"TotalFee,omitnil,omitempty" name:"TotalFee"`
+}
+
+type LLMHourBillTrendItem struct {
+	// 小时，取值00到23
+	Hour *string `json:"Hour,omitnil,omitempty" name:"Hour"`
+
+	// 该小时账单总额（元，净费用）
+	Fee *string `json:"Fee,omitnil,omitempty" name:"Fee"`
+}
+
+type LLMImageTrendItem struct {
+	// <p>YYYYMMDD 格式日期</p>
+	DayTime *string `json:"DayTime,omitnil,omitempty" name:"DayTime"`
+
+	// <p>当日图片送检量（单位：张）</p>
+	ImageUsage *int64 `json:"ImageUsage,omitnil,omitempty" name:"ImageUsage"`
+}
+
+type LLMKeywordLibrary struct {
+	// 词库名
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 词库描述
+	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
+
+	// 词库类型，custom 或 builtin
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// 关键词列表
+	Keywords []*string `json:"Keywords,omitnil,omitempty" name:"Keywords"`
+
+	// 词库规则 id
+	RuleId *string `json:"RuleId,omitnil,omitempty" name:"RuleId"`
+
+	// 被引用的规则 id 列表
+	ReferencedRules []*string `json:"ReferencedRules,omitnil,omitempty" name:"ReferencedRules"`
+
+	// 更新时间
+	UpdateTime *uint64 `json:"UpdateTime,omitnil,omitempty" name:"UpdateTime"`
+
+	// 词库类别：black-黑库(默认)，white-白库；空值按黑库处理
+	Category *string `json:"Category,omitnil,omitempty" name:"Category"`
 }
 
 type LLMMonPkg struct {
 	// 资源id
 	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// 状态
+	// 状态，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 地域
@@ -16305,11 +18714,28 @@ type LLMMonPkg struct {
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
 }
 
+type LLMOptionsItem struct {
+	// 键
+	Key *string `json:"Key,omitnil,omitempty" name:"Key"`
+
+	// 操作符
+	Op *string `json:"Op,omitnil,omitempty" name:"Op"`
+
+	// 值
+	Value []*string `json:"Value,omitnil,omitempty" name:"Value"`
+
+	// Header参数值时使用
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 区域选择
+	Areas []*Area `json:"Areas,omitnil,omitempty" name:"Areas"`
+}
+
 type LLMPkg struct {
 	// <p>资源id</p>
 	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// <p>状态</p>
+	// 状态，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// <p>地域</p>
@@ -16333,12 +18759,99 @@ type LLMRisks struct {
 	Risks []*ClawRiskItem `json:"Risks,omitnil,omitempty" name:"Risks"`
 }
 
+type LLMSdkAccessItem struct {
+	// <p>服务id</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+
+	// <p>服务名称</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>备注</p>
+	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
+
+	// <p>SDK接入来源，可不填</p>
+	SdkSource *string `json:"SdkSource,omitnil,omitempty" name:"SdkSource"`
+
+	// <p>总开关</p>
+	MainStatus *bool `json:"MainStatus,omitnil,omitempty" name:"MainStatus"`
+
+	// <p>限速开关</p>
+	LimitRuleStatus *bool `json:"LimitRuleStatus,omitnil,omitempty" name:"LimitRuleStatus"`
+
+	// <p>内容安全开关</p>
+	ContentRuleStatus *bool `json:"ContentRuleStatus,omitnil,omitempty" name:"ContentRuleStatus"`
+
+	// <p>创建时间</p>
+	CreateTime *uint64 `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
+
+	// <p>修改时间</p>
+	UpdateTime *uint64 `json:"UpdateTime,omitnil,omitempty" name:"UpdateTime"`
+
+	// <p>限流规则数量</p>
+	LimitRuleCount *uint64 `json:"LimitRuleCount,omitnil,omitempty" name:"LimitRuleCount"`
+
+	// <p>内容安全规则数量</p>
+	ContentRuleCount *uint64 `json:"ContentRuleCount,omitnil,omitempty" name:"ContentRuleCount"`
+
+	// <p>toolcall防护开关</p>
+	ToolCallStatus *bool `json:"ToolCallStatus,omitnil,omitempty" name:"ToolCallStatus"`
+
+	// <p>llm推理防护开关</p>
+	LLMProtectStatus *bool `json:"LLMProtectStatus,omitnil,omitempty" name:"LLMProtectStatus"`
+
+	// <p>内容合规检测开关</p>
+	ContentComplianceStatus *bool `json:"ContentComplianceStatus,omitnil,omitempty" name:"ContentComplianceStatus"`
+
+	// <p>dlp防护开关</p>
+	DLPStatus *bool `json:"DLPStatus,omitnil,omitempty" name:"DLPStatus"`
+
+	// <p>skills防护开关</p>
+	SkillsStatus *bool `json:"SkillsStatus,omitnil,omitempty" name:"SkillsStatus"`
+
+	// <p>意图识别检测开关</p>
+	IntentStatus *bool `json:"IntentStatus,omitnil,omitempty" name:"IntentStatus"`
+
+	// <p>恶意URL检测开关</p>
+	UrlDetectStatus *bool `json:"UrlDetectStatus,omitnil,omitempty" name:"UrlDetectStatus"`
+
+	// <p>生效规则数量</p>
+	EffectiveRules *int64 `json:"EffectiveRules,omitnil,omitempty" name:"EffectiveRules"`
+}
+
 type LLMSensitiveValueLevel struct {
 	// 敏感数据标签，如政治、色情
 	Label *string `json:"Label,omitnil,omitempty" name:"Label"`
 
 	// 敏感数据等级，250,300，400分别代表超严格、严格、标准等级
 	Level *uint64 `json:"Level,omitnil,omitempty" name:"Level"`
+}
+
+type LLMTokenTrendItem struct {
+	// <p>YYYYMMDD 格式日期</p>
+	DayTime *string `json:"DayTime,omitnil,omitempty" name:"DayTime"`
+
+	// <p>当日token总用量</p>
+	TokenUsage *int64 `json:"TokenUsage,omitnil,omitempty" name:"TokenUsage"`
+}
+
+type LLMTokenUsage struct {
+	// <p>今日提示词攻击防护 token 消耗量</p>
+	PromptUsage *int64 `json:"PromptUsage,omitnil,omitempty" name:"PromptUsage"`
+
+	// <p>今日内容安全文本检测 token 消耗量</p>
+	ContentTextUsage *int64 `json:"ContentTextUsage,omitnil,omitempty" name:"ContentTextUsage"`
+
+	// <p>今日敏感数据检测 token 消耗量</p>
+	SensitiveDataUsage *int64 `json:"SensitiveDataUsage,omitnil,omitempty" name:"SensitiveDataUsage"`
+
+	// <p>今日图片送检量（单位：张）</p>
+	ContentImageUsage *int64 `json:"ContentImageUsage,omitnil,omitempty" name:"ContentImageUsage"`
+
+	// <p>该实例近7天token总量趋势（按天，缺失日期补0）</p>
+	TokenTrend []*LLMTokenTrendItem `json:"TokenTrend,omitnil,omitempty" name:"TokenTrend"`
+
+	// <p>该实例近7天图片送检趋势（按天，缺失日期补0）</p>
+	ImageTrend []*LLMImageTrendItem `json:"ImageTrend,omitnil,omitempty" name:"ImageTrend"`
 }
 
 type LimitHeader struct {
@@ -16465,6 +18978,12 @@ type LimitRuleV2 struct {
 
 	// 574新增需求，限流执行顺序，0：默认情况，限流优先，1：安全防护优先
 	Order *int64 `json:"Order,omitnil,omitempty" name:"Order"`
+
+	// 统一匹配条件列表，复用ACL自定义策略结构，条件数量上限10条
+	MatchConditions []*Strategy `json:"MatchConditions,omitnil,omitempty" name:"MatchConditions"`
+
+	// 条件间逻辑：and(默认)/or
+	ConditionLogic *string `json:"ConditionLogic,omitnil,omitempty" name:"ConditionLogic"`
 }
 
 type LimitWindow struct {
@@ -16486,46 +19005,49 @@ type LimitWindow struct {
 }
 
 type LoadBalancer struct {
-	// 负载均衡LD的ID
+	// <p>负载均衡LD的ID</p>
 	LoadBalancerId *string `json:"LoadBalancerId,omitnil,omitempty" name:"LoadBalancerId"`
 
-	// 负载均衡LD的名称
+	// <p>负载均衡LD的名称</p>
 	LoadBalancerName *string `json:"LoadBalancerName,omitnil,omitempty" name:"LoadBalancerName"`
 
-	// 负载均衡监听器的ID
+	// <p>负载均衡监听器的ID</p>
 	ListenerId *string `json:"ListenerId,omitnil,omitempty" name:"ListenerId"`
 
-	// 负载均衡监听器的名称
+	// <p>负载均衡监听器的名称</p>
 	ListenerName *string `json:"ListenerName,omitnil,omitempty" name:"ListenerName"`
 
-	// 负载均衡实例的端口
+	// <p>负载均衡实例的端口</p>
 	Vport *uint64 `json:"Vport,omitnil,omitempty" name:"Vport"`
 
-	// 负载均衡LD的地域
+	// <p>负载均衡LD的地域<br>与 ApRegion 表达同一含义、格式不同。本字段为地域缩写；入参与 ApRegion 同时传入时以 ApRegion 为准</p>
 	Region *string `json:"Region,omitnil,omitempty" name:"Region"`
 
-	// 监听器协议，http、https
+	// <p>监听器协议，http、https</p>
 	Protocol *string `json:"Protocol,omitnil,omitempty" name:"Protocol"`
 
-	// 负载均衡监听器所在的zone
+	// <p>负载均衡监听器所在的zone</p>
 	Zone *string `json:"Zone,omitnil,omitempty" name:"Zone"`
 
-	// 负载均衡实例的IP。域名化CLB VIP可填空。
+	// <p>负载均衡实例所在地域，腾讯云标准地域格式<br>参数格式：形如 ap-guangzhou<br>与 Region 表达同一含义、格式不同。监听器恒为单地域，数组长度恒为 0 或 1<br>入参可选；与 Region 同时传入时以本字段为准；取值不在枚举范围内时返回 UnsupportedRegion<br>出参在可识别时填充，无法识别时为空数组<br>枚举值：<br>ap-guangzhou：广州<br>ap-shanghai：上海<br>ap-beijing：北京<br>ap-chengdu：成都<br>ap-chongqing：重庆<br>ap-hongkong：中国香港<br>ap-nanjing：南京<br>ap-tianjin：天津<br>ap-shenzhen：深圳<br>ap-qingyuan：清远<br>ap-guangzhou-open：广州Open<br>ap-shenzhen-fsi：深圳金融<br>ap-beijing-fsi：北京金融<br>ap-shanghai-fsi：上海金融<br>ap-hangzhou-ec：杭州<br>ap-fuzhou-ec：福州<br>ap-jinan-ec：济南<br>ap-wuhan-ec：武汉<br>ap-changsha-ec：长沙<br>ap-hefei-ec：合肥<br>ap-shenyang-ec：沈阳<br>ap-xian-ec：西安<br>ap-xibei-ec：西北<br>ap-shijiazhuang-ec：石家庄<br>ap-zhengzhou-ec：郑州<br>ap-qingyuan-xinan：清远信安<br>ap-shanghai-adc：上海ADC<br>ap-shanghai-wxp-ops：上海无线城市运营<br>ap-singapore：新加坡<br>ap-seoul：首尔<br>ap-tokyo：东京<br>ap-osaka：大阪<br>ap-mumbai：孟买<br>ap-bangkok：曼谷<br>ap-jakarta：雅加达<br>ap-taipei：台北<br>ap-johorbahru：柔佛巴鲁<br>eu-frankfurt：法兰克福<br>eu-moscow：莫斯科<br>na-ashburn：弗吉尼亚<br>na-siliconvalley：硅谷<br>na-toronto：多伦多<br>sa-saopaulo：圣保罗<br>me-saudi-arabia：沙特阿拉伯</p>
+	ApRegion []*string `json:"ApRegion,omitnil,omitempty" name:"ApRegion"`
+
+	// <p>负载均衡实例的IP。域名化CLB VIP可填空。</p>
 	Vip *string `json:"Vip,omitnil,omitempty" name:"Vip"`
 
-	// 负载均衡的VPCID，公网为-1，内网按实际填写
+	// <p>负载均衡的VPCID，公网为-1，内网按实际填写</p>
 	NumericalVpcId *int64 `json:"NumericalVpcId,omitnil,omitempty" name:"NumericalVpcId"`
 
-	// 负载均衡的网络类型。OPEN： 公网 INTERNAL ：内网
+	// <p>负载均衡的网络类型。OPEN： 公网 INTERNAL ：内网</p>
 	LoadBalancerType *string `json:"LoadBalancerType,omitnil,omitempty" name:"LoadBalancerType"`
 
-	// 负载均衡的域名
+	// <p>负载均衡的域名</p>
 	LoadBalancerDomain *string `json:"LoadBalancerDomain,omitnil,omitempty" name:"LoadBalancerDomain"`
 
-	// 监听器所属成员id
+	// <p>监听器所属成员id</p>
 	MemberAppId *uint64 `json:"MemberAppId,omitnil,omitempty" name:"MemberAppId"`
 
-	// 监听器所属成员的uin
+	// <p>监听器所属成员的uin</p>
 	MemberUin *string `json:"MemberUin,omitnil,omitempty" name:"MemberUin"`
 }
 
@@ -16575,6 +19097,7 @@ type LoadBalancerPackageNew struct {
 	//     "新加坡": "sg",
 	//     "清远": "qy",
 	//     "雅加达": "jkt"
+	// 与 ApRegion 表达同一含义、格式不同：本字段为地域缩写，ApRegion 为腾讯云标准 ap-xxx 格式
 	Region *string `json:"Region,omitnil,omitempty" name:"Region"`
 
 	// 接入IP
@@ -16591,6 +19114,57 @@ type LoadBalancerPackageNew struct {
 
 	// CLB类型
 	LoadBalancerType *string `json:"LoadBalancerType,omitnil,omitempty" name:"LoadBalancerType"`
+
+	// 负载均衡实例所在地域，腾讯云标准地域格式
+	// 参数格式：形如 ap-guangzhou
+	// 与 Region 表达同一含义、格式不同。监听器恒为单地域，数组长度恒为 0 或 1
+	// 出参在可识别时填充，无法识别时为空数组
+	// 枚举值：
+	// ap-guangzhou：广州
+	// ap-shanghai：上海
+	// ap-beijing：北京
+	// ap-chengdu：成都
+	// ap-chongqing：重庆
+	// ap-hongkong：中国香港
+	// ap-nanjing：南京
+	// ap-tianjin：天津
+	// ap-shenzhen：深圳
+	// ap-qingyuan：清远
+	// ap-guangzhou-open：广州Open
+	// ap-shenzhen-fsi：深圳金融
+	// ap-beijing-fsi：北京金融
+	// ap-shanghai-fsi：上海金融
+	// ap-hangzhou-ec：杭州
+	// ap-fuzhou-ec：福州
+	// ap-jinan-ec：济南
+	// ap-wuhan-ec：武汉
+	// ap-changsha-ec：长沙
+	// ap-hefei-ec：合肥
+	// ap-shenyang-ec：沈阳
+	// ap-xian-ec：西安
+	// ap-xibei-ec：西北
+	// ap-shijiazhuang-ec：石家庄
+	// ap-zhengzhou-ec：郑州
+	// ap-qingyuan-xinan：清远信安
+	// ap-shanghai-adc：上海ADC
+	// ap-shanghai-wxp-ops：上海无线城市运营
+	// ap-singapore：新加坡
+	// ap-seoul：首尔
+	// ap-tokyo：东京
+	// ap-osaka：大阪
+	// ap-mumbai：孟买
+	// ap-bangkok：曼谷
+	// ap-jakarta：雅加达
+	// ap-taipei：台北
+	// ap-johorbahru：柔佛巴鲁
+	// eu-frankfurt：法兰克福
+	// eu-moscow：莫斯科
+	// na-ashburn：弗吉尼亚
+	// na-siliconvalley：硅谷
+	// na-toronto：多伦多
+	// sa-saopaulo：圣保罗
+	// me-saudi-arabia：沙特阿拉伯
+	ApRegion []*string `json:"ApRegion,omitnil,omitempty" name:"ApRegion"`
 
 	// 负载均衡器的域名
 	LoadBalancerDomain *string `json:"LoadBalancerDomain,omitnil,omitempty" name:"LoadBalancerDomain"`
@@ -16672,7 +19246,7 @@ type MajorEventsPkg struct {
 	// 资源id
 	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// 状态
+	// 状态，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 地域
@@ -16690,7 +19264,7 @@ type MajorEventsPkg struct {
 	// 使用数量
 	UsedNum *int64 `json:"UsedNum,omitnil,omitempty" name:"UsedNum"`
 
-	// 续费标志
+	// 续费标识，0表示手动续费，1表示自动续费，2表示到期不续
 	RenewFlag *uint64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 
 	// 计费项
@@ -16704,7 +19278,7 @@ type MajorEventsProPkg struct {
 	// 资源id
 	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// 状态
+	// 状态，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 地域
@@ -16722,7 +19296,7 @@ type MajorEventsProPkg struct {
 	// 使用数量
 	UsedNum *int64 `json:"UsedNum,omitnil,omitempty" name:"UsedNum"`
 
-	// 续费标志
+	// 续费标识，0表示手动续费，1表示自动续费，2表示到期不续
 	RenewFlag *uint64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 
 	// 计费项
@@ -16747,7 +19321,7 @@ type MiniExtendPkg struct {
 	// 资源id
 	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// 状态
+	// 状态，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 地域
@@ -16762,7 +19336,7 @@ type MiniExtendPkg struct {
 	// 购买数量
 	Count *int64 `json:"Count,omitnil,omitempty" name:"Count"`
 
-	// 续费标志
+	// 续费标识，0表示手动续费，1表示自动续费，2表示到期不续
 	RenewFlag *uint64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 
 	// 计费项
@@ -16773,7 +19347,7 @@ type MiniPkg struct {
 	// 资源id
 	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// 状态
+	// 状态，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 地域
@@ -16788,7 +19362,7 @@ type MiniPkg struct {
 	// 购买数量
 	Count *int64 `json:"Count,omitnil,omitempty" name:"Count"`
 
-	// 续费标志
+	// 续费标识，0表示手动续费，1表示自动续费，2表示到期不续
 	RenewFlag *uint64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 
 	// 计费项
@@ -16881,7 +19455,7 @@ type ModifyAntiFakeUrlStatusRequestParams struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 状态
+	// 防篡改规则状态，0或2表示关闭，1或3表示开启
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// Id列表
@@ -16894,7 +19468,7 @@ type ModifyAntiFakeUrlStatusRequest struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 状态
+	// 防篡改规则状态，0或2表示关闭，1或3表示开启
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// Id列表
@@ -16952,7 +19526,7 @@ type ModifyAntiInfoLeakRuleStatusRequestParams struct {
 	// 规则
 	RuleId *uint64 `json:"RuleId,omitnil,omitempty" name:"RuleId"`
 
-	// 状态
+	// 防信息泄露规则状态，0表示关闭，1表示开启
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 }
 
@@ -16965,7 +19539,7 @@ type ModifyAntiInfoLeakRuleStatusRequest struct {
 	// 规则
 	RuleId *uint64 `json:"RuleId,omitnil,omitempty" name:"RuleId"`
 
-	// 状态
+	// 防信息泄露规则状态，0表示关闭，1表示开启
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 }
 
@@ -17023,7 +19597,7 @@ type ModifyAntiInfoLeakRulesRequestParams struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// Action 值
+	// 防信息泄露动作类型，取值0~4
 	ActionType *uint64 `json:"ActionType,omitnil,omitempty" name:"ActionType"`
 
 	// 策略数组
@@ -17042,7 +19616,7 @@ type ModifyAntiInfoLeakRulesRequest struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// Action 值
+	// 防信息泄露动作类型，取值0~4
 	ActionType *uint64 `json:"ActionType,omitnil,omitempty" name:"ActionType"`
 
 	// 策略数组
@@ -17666,7 +20240,7 @@ type ModifyAttackWhiteRuleRequestParams struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 规则状态
+	// 规则状态，0表示关闭，1表示开启
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 匹配规则项列表
@@ -17697,7 +20271,7 @@ type ModifyAttackWhiteRuleRequest struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 规则状态
+	// 规则状态，0表示关闭，1表示开启
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 匹配规则项列表
@@ -17748,7 +20322,7 @@ func (r *ModifyAttackWhiteRuleRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type ModifyAttackWhiteRuleResponseParams struct {
-	// 规则总数
+	// 被修改的规则ID
 	RuleId *uint64 `json:"RuleId,omitnil,omitempty" name:"RuleId"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -17825,6 +20399,14 @@ type ModifyBatchCustomRuleRequestParams struct {
 
 	// 动作灰度的比例，1-100，默认是100
 	ActionRatio *uint64 `json:"ActionRatio,omitnil,omitempty" name:"ActionRatio"`
+
+	// 自定义规则预览开关
+	// 枚举值：
+	// 0：关闭预览
+	// 1：开启预览
+	// 未传入时保留规则当前的预览设置
+	// 开启后仅记录规则命中并继续匹配后续规则，不执行本规则配置的防护动作。仅支持自定义规则，启用时动作灰度比例须为100；不支持精准白名单和小程序规则。仅支持CNAME接入或云原生清洗接入，启用预览前须开启规则。
+	Preview *int64 `json:"Preview,omitnil,omitempty" name:"Preview"`
 }
 
 type ModifyBatchCustomRuleRequest struct {
@@ -17880,6 +20462,14 @@ type ModifyBatchCustomRuleRequest struct {
 
 	// 动作灰度的比例，1-100，默认是100
 	ActionRatio *uint64 `json:"ActionRatio,omitnil,omitempty" name:"ActionRatio"`
+
+	// 自定义规则预览开关
+	// 枚举值：
+	// 0：关闭预览
+	// 1：开启预览
+	// 未传入时保留规则当前的预览设置
+	// 开启后仅记录规则命中并继续匹配后续规则，不执行本规则配置的防护动作。仅支持自定义规则，启用时动作灰度比例须为100；不支持精准白名单和小程序规则。仅支持CNAME接入或云原生清洗接入，启用预览前须开启规则。
+	Preview *int64 `json:"Preview,omitnil,omitempty" name:"Preview"`
 }
 
 func (r *ModifyBatchCustomRuleRequest) ToJsonString() string {
@@ -17911,6 +20501,7 @@ func (r *ModifyBatchCustomRuleRequest) FromJsonString(s string) error {
 	delete(f, "LogicalOp")
 	delete(f, "PageId")
 	delete(f, "ActionRatio")
+	delete(f, "Preview")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyBatchCustomRuleRequest has unknown keys!", "")
 	}
@@ -18198,7 +20789,7 @@ type ModifyBatchIpAccessControlRequestParams struct {
 	// 定时任务配置
 	JobDateTime *JobDateTime `json:"JobDateTime,omitnil,omitempty" name:"JobDateTime"`
 
-	// 42为黑名单，40为白名单
+	// IP黑白名单类型，40表示白名单，42表示黑名单
 	ActionType *int64 `json:"ActionType,omitnil,omitempty" name:"ActionType"`
 
 	// 防护对象组ID列表，如果绑定的是防护对象组，和Domains参数二选一
@@ -18226,7 +20817,7 @@ type ModifyBatchIpAccessControlRequest struct {
 	// 定时任务配置
 	JobDateTime *JobDateTime `json:"JobDateTime,omitnil,omitempty" name:"JobDateTime"`
 
-	// 42为黑名单，40为白名单
+	// IP黑白名单类型，40表示白名单，42表示黑名单
 	ActionType *int64 `json:"ActionType,omitnil,omitempty" name:"ActionType"`
 
 	// 防护对象组ID列表，如果绑定的是防护对象组，和Domains参数二选一
@@ -18547,7 +21138,7 @@ type ModifyBotStatusRequestParams struct {
 	// 类别
 	Category *string `json:"Category,omitnil,omitempty" name:"Category"`
 
-	// 状态
+	// BOT模块开关状态，传入'0'表示关闭，'1'表示开启
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 域名
@@ -18572,7 +21163,7 @@ type ModifyBotStatusRequest struct {
 	// 类别
 	Category *string `json:"Category,omitnil,omitempty" name:"Category"`
 
-	// 状态
+	// BOT模块开关状态，传入'0'表示关闭，'1'表示开启
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 域名
@@ -18659,9 +21250,13 @@ type ModifyCustomRuleRequestParams struct {
 	RuleId *uint64 `json:"RuleId,omitnil,omitempty" name:"RuleId"`
 
 	// 编辑的规则名称
+	// 入参限制：1-128个字符，不允许特殊字符
 	RuleName *string `json:"RuleName,omitnil,omitempty" name:"RuleName"`
 
-	// 动作类型，1代表阻断，2代表人机识别，3代表观察，4代表重定向，5代表JS校验
+	// 动作类型
+	// 取值说明：1-阻断，2-人机识别（滑块），3-观察，4-重定向，5-JS校验，6-人机识别（无感验证-拦截），7-人机识别（无感验证-观察），8-语音验证码
+	// 入参限制：必填，取值范围为1-8
+	// 约束条件：当RuleAction为4（重定向）时，Redirect参数不能为空
 	RuleAction *string `json:"RuleAction,omitnil,omitempty" name:"RuleAction"`
 
 	// 匹配条件数组
@@ -18696,17 +21291,29 @@ type ModifyCustomRuleRequestParams struct {
 	// 规则来源，判断是不是小程序的
 	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
 
-	// 开关状态，小程序风控规则的时候传该值
+	// 规则开关状态，0表示关闭，1表示开启，小程序风控规则传该值
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 拦截页面id
 	PageId *string `json:"PageId,omitnil,omitempty" name:"PageId"`
 
 	// 匹配条件的逻辑关系，支持and、or，分别表示多个逻辑匹配条件是与、或的关系
+	// 默认值：and
+	// 入参限制：不区分大小写，仅支持and或or
 	LogicalOp *string `json:"LogicalOp,omitnil,omitempty" name:"LogicalOp"`
 
-	// 规则生效比例
+	// 动作灰度比例，即规则命中后执行动作的流量百分比
+	// 取值范围：1-100
+	// 默认值：100（全量生效）
 	ActionRatio *uint64 `json:"ActionRatio,omitnil,omitempty" name:"ActionRatio"`
+
+	// 自定义规则预览开关
+	// 枚举值：
+	// 0：关闭预览
+	// 1：开启预览
+	// 未传入时保留规则当前的预览设置
+	// 开启后仅记录规则命中并继续匹配后续规则，不执行本规则配置的防护动作。仅支持自定义规则，启用时动作灰度比例须为100；不支持精准白名单和小程序规则。仅支持CNAME接入或云原生清洗接入，启用预览前须开启规则。
+	Preview *int64 `json:"Preview,omitnil,omitempty" name:"Preview"`
 }
 
 type ModifyCustomRuleRequest struct {
@@ -18719,9 +21326,13 @@ type ModifyCustomRuleRequest struct {
 	RuleId *uint64 `json:"RuleId,omitnil,omitempty" name:"RuleId"`
 
 	// 编辑的规则名称
+	// 入参限制：1-128个字符，不允许特殊字符
 	RuleName *string `json:"RuleName,omitnil,omitempty" name:"RuleName"`
 
-	// 动作类型，1代表阻断，2代表人机识别，3代表观察，4代表重定向，5代表JS校验
+	// 动作类型
+	// 取值说明：1-阻断，2-人机识别（滑块），3-观察，4-重定向，5-JS校验，6-人机识别（无感验证-拦截），7-人机识别（无感验证-观察），8-语音验证码
+	// 入参限制：必填，取值范围为1-8
+	// 约束条件：当RuleAction为4（重定向）时，Redirect参数不能为空
 	RuleAction *string `json:"RuleAction,omitnil,omitempty" name:"RuleAction"`
 
 	// 匹配条件数组
@@ -18754,17 +21365,29 @@ type ModifyCustomRuleRequest struct {
 	// 规则来源，判断是不是小程序的
 	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
 
-	// 开关状态，小程序风控规则的时候传该值
+	// 规则开关状态，0表示关闭，1表示开启，小程序风控规则传该值
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 拦截页面id
 	PageId *string `json:"PageId,omitnil,omitempty" name:"PageId"`
 
 	// 匹配条件的逻辑关系，支持and、or，分别表示多个逻辑匹配条件是与、或的关系
+	// 默认值：and
+	// 入参限制：不区分大小写，仅支持and或or
 	LogicalOp *string `json:"LogicalOp,omitnil,omitempty" name:"LogicalOp"`
 
-	// 规则生效比例
+	// 动作灰度比例，即规则命中后执行动作的流量百分比
+	// 取值范围：1-100
+	// 默认值：100（全量生效）
 	ActionRatio *uint64 `json:"ActionRatio,omitnil,omitempty" name:"ActionRatio"`
+
+	// 自定义规则预览开关
+	// 枚举值：
+	// 0：关闭预览
+	// 1：开启预览
+	// 未传入时保留规则当前的预览设置
+	// 开启后仅记录规则命中并继续匹配后续规则，不执行本规则配置的防护动作。仅支持自定义规则，启用时动作灰度比例须为100；不支持精准白名单和小程序规则。仅支持CNAME接入或云原生清洗接入，启用预览前须开启规则。
+	Preview *int64 `json:"Preview,omitnil,omitempty" name:"Preview"`
 }
 
 func (r *ModifyCustomRuleRequest) ToJsonString() string {
@@ -18796,6 +21419,7 @@ func (r *ModifyCustomRuleRequest) FromJsonString(s string) error {
 	delete(f, "PageId")
 	delete(f, "LogicalOp")
 	delete(f, "ActionRatio")
+	delete(f, "Preview")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyCustomRuleRequest has unknown keys!", "")
 	}
@@ -19343,7 +21967,7 @@ type ModifyDomainsCLSStatusRequestParams struct {
 	// 需要修改的域名列表
 	Domains []*DomainURI `json:"Domains,omitnil,omitempty" name:"Domains"`
 
-	// 修改域名的访问日志开关为Status
+	// CLS访问日志开关，0表示关闭，1表示开启
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 }
 
@@ -19353,7 +21977,7 @@ type ModifyDomainsCLSStatusRequest struct {
 	// 需要修改的域名列表
 	Domains []*DomainURI `json:"Domains,omitnil,omitempty" name:"Domains"`
 
-	// 修改域名的访问日志开关为Status
+	// CLS访问日志开关，0表示关闭，1表示开启
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 }
 
@@ -20085,7 +22709,7 @@ type ModifyIpAccessControlRequestParams struct {
 	// ip参数列表
 	IpList []*string `json:"IpList,omitnil,omitempty" name:"IpList"`
 
-	// 42为黑名单，40为白名单
+	// IP黑白名单类型，40表示白名单，42表示黑名单
 	ActionType *int64 `json:"ActionType,omitnil,omitempty" name:"ActionType"`
 
 	// 规则ID
@@ -20102,7 +22726,7 @@ type ModifyIpAccessControlRequestParams struct {
 	// WAF实例类型，sparta-waf表示SAAS型WAF，clb-waf表示负载均衡型WAF
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
-	// 是否为批量防护IP黑白名单，当为批量防护IP黑白名单时，取值为batch，否则为空
+	// 数据来源，batch表示批量防护IP黑白名单，custom或空表示单域名自定义IP黑白名单
 	SourceType *string `json:"SourceType,omitnil,omitempty" name:"SourceType"`
 
 	// 备注
@@ -20125,7 +22749,7 @@ type ModifyIpAccessControlRequest struct {
 	// ip参数列表
 	IpList []*string `json:"IpList,omitnil,omitempty" name:"IpList"`
 
-	// 42为黑名单，40为白名单
+	// IP黑白名单类型，40表示白名单，42表示黑名单
 	ActionType *int64 `json:"ActionType,omitnil,omitempty" name:"ActionType"`
 
 	// 规则ID
@@ -20140,7 +22764,7 @@ type ModifyIpAccessControlRequest struct {
 	// WAF实例类型，sparta-waf表示SAAS型WAF，clb-waf表示负载均衡型WAF
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
-	// 是否为批量防护IP黑白名单，当为批量防护IP黑白名单时，取值为batch，否则为空
+	// 数据来源，batch表示批量防护IP黑白名单，custom或空表示单域名自定义IP黑白名单
 	SourceType *string `json:"SourceType,omitnil,omitempty" name:"SourceType"`
 
 	// 备注
@@ -20205,63 +22829,818 @@ func (r *ModifyIpAccessControlResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
-type ModifyModuleStatusRequestParams struct {
-	// 需要设置的domain
+type ModifyLLMContentRuleRequestParams struct {
+	// <p>名称</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>优先级</p>
+	Priority *int64 `json:"Priority,omitnil,omitempty" name:"Priority"`
+
+	// <p>规则开关</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>检测范围，1：入向，2：出向，3：入向和出向</p>
+	CheckType *uint64 `json:"CheckType,omitnil,omitempty" name:"CheckType"`
+
+	// <p>检测内容匹配</p>
+	RuleItem []*RuleItem `json:"RuleItem,omitnil,omitempty" name:"RuleItem"`
+
+	// <p>匹配条件</p>
+	Options []*LLMOptionsItem `json:"Options,omitnil,omitempty" name:"Options"`
+
+	// <p>域名</p>
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// Web 安全模块开关，0或1
+	// <p>动作，观察monitor，拦截intercept</p>
+	ActionType *string `json:"ActionType,omitnil,omitempty" name:"ActionType"`
+
+	// <p>响应提示内容</p>
+	ResponseText *string `json:"ResponseText,omitnil,omitempty" name:"ResponseText"`
+
+	// <p>规则需要启用的SessionID</p>
+	SessionApplied []*string `json:"SessionApplied,omitnil,omitempty" name:"SessionApplied"`
+
+	// <p>规则ID，新增时填0</p>
+	RuleId *string `json:"RuleId,omitnil,omitempty" name:"RuleId"`
+
+	// <p>拦截页面id</p>
+	PageId *uint64 `json:"PageId,omitnil,omitempty" name:"PageId"`
+
+	// <p>检测内容and or表达式,默认为and</p>
+	ContentLogicalOp *string `json:"ContentLogicalOp,omitnil,omitempty" name:"ContentLogicalOp"`
+
+	// <p>实例id，必填项</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>代答类型：1-内置可信模型安全代答，2-自定义代答(ActionType=reply)时生效</p><p>枚举值：</p><ul><li>1： 内置可信模型安全代答</li><li>2： 自定义代答(ActionType=reply)时生效</li></ul>
+	ReplyType *uint64 `json:"ReplyType,omitnil,omitempty" name:"ReplyType"`
+
+	// <p>自定义回答模板</p>
+	CustomReplyRuleId *string `json:"CustomReplyRuleId,omitnil,omitempty" name:"CustomReplyRuleId"`
+
+	// <p>模态类型：0-文本（默认），1-图片</p><p>枚举值：</p><ul><li>0： 文本</li><li>1： 图片</li></ul>
+	ModalType *uint64 `json:"ModalType,omitnil,omitempty" name:"ModalType"`
+
+	// <p>规则类别：black-普通规则(默认)，white-白名单规则；空值按black处理。white时ActionType仅允许pass(放行)，RuleItem支持白名单匹配字段(Key: ip/geo/type/content/chat_id/user_id/tool_name/tool_args/keyword_whitelist；Op: belong/not_belong/equal/not_equal/contain/not_contain/prefix/suffix/wildcard)</p>
+	Category *string `json:"Category,omitnil,omitempty" name:"Category"`
+
+	// <p>白名单规则生效范围：多个serviceId/domain列表（Category=white时使用），表示该白名单规则同时生效于哪些域名/serviceId。黑名单规则不使用此字段。</p>
+	Domains []*string `json:"Domains,omitnil,omitempty" name:"Domains"`
+
+	// <p>加白生效模块type列表（Category=white时使用），表示该白名单规则命中后对哪些防护模块生效(放行)。取值：2-算力消耗规则，3-自定义防护规则，4-ToolCall防护，5-提示词攻击防护，6-内容合规检测，7-敏感数据检测。</p>
+	AppliedModules []*uint64 `json:"AppliedModules,omitnil,omitempty" name:"AppliedModules"`
+
+	// <p>严重程度：critical-超高危，high-高危，medium-中危(默认)，low-低危。命中该规则时攻击日志按此展示风险等级；不传或空值按medium处理。</p><p>枚举值：</p><ul><li>critical： 超高危</li><li>high： 高危</li><li>medium： 中危(默认)</li><li>low： 低危</li></ul>
+	RiskLevel *string `json:"RiskLevel,omitnil,omitempty" name:"RiskLevel"`
+}
+
+type ModifyLLMContentRuleRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>名称</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>优先级</p>
+	Priority *int64 `json:"Priority,omitnil,omitempty" name:"Priority"`
+
+	// <p>规则开关</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>检测范围，1：入向，2：出向，3：入向和出向</p>
+	CheckType *uint64 `json:"CheckType,omitnil,omitempty" name:"CheckType"`
+
+	// <p>检测内容匹配</p>
+	RuleItem []*RuleItem `json:"RuleItem,omitnil,omitempty" name:"RuleItem"`
+
+	// <p>匹配条件</p>
+	Options []*LLMOptionsItem `json:"Options,omitnil,omitempty" name:"Options"`
+
+	// <p>域名</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+
+	// <p>动作，观察monitor，拦截intercept</p>
+	ActionType *string `json:"ActionType,omitnil,omitempty" name:"ActionType"`
+
+	// <p>响应提示内容</p>
+	ResponseText *string `json:"ResponseText,omitnil,omitempty" name:"ResponseText"`
+
+	// <p>规则需要启用的SessionID</p>
+	SessionApplied []*string `json:"SessionApplied,omitnil,omitempty" name:"SessionApplied"`
+
+	// <p>规则ID，新增时填0</p>
+	RuleId *string `json:"RuleId,omitnil,omitempty" name:"RuleId"`
+
+	// <p>拦截页面id</p>
+	PageId *uint64 `json:"PageId,omitnil,omitempty" name:"PageId"`
+
+	// <p>检测内容and or表达式,默认为and</p>
+	ContentLogicalOp *string `json:"ContentLogicalOp,omitnil,omitempty" name:"ContentLogicalOp"`
+
+	// <p>实例id，必填项</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>代答类型：1-内置可信模型安全代答，2-自定义代答(ActionType=reply)时生效</p><p>枚举值：</p><ul><li>1： 内置可信模型安全代答</li><li>2： 自定义代答(ActionType=reply)时生效</li></ul>
+	ReplyType *uint64 `json:"ReplyType,omitnil,omitempty" name:"ReplyType"`
+
+	// <p>自定义回答模板</p>
+	CustomReplyRuleId *string `json:"CustomReplyRuleId,omitnil,omitempty" name:"CustomReplyRuleId"`
+
+	// <p>模态类型：0-文本（默认），1-图片</p><p>枚举值：</p><ul><li>0： 文本</li><li>1： 图片</li></ul>
+	ModalType *uint64 `json:"ModalType,omitnil,omitempty" name:"ModalType"`
+
+	// <p>规则类别：black-普通规则(默认)，white-白名单规则；空值按black处理。white时ActionType仅允许pass(放行)，RuleItem支持白名单匹配字段(Key: ip/geo/type/content/chat_id/user_id/tool_name/tool_args/keyword_whitelist；Op: belong/not_belong/equal/not_equal/contain/not_contain/prefix/suffix/wildcard)</p>
+	Category *string `json:"Category,omitnil,omitempty" name:"Category"`
+
+	// <p>白名单规则生效范围：多个serviceId/domain列表（Category=white时使用），表示该白名单规则同时生效于哪些域名/serviceId。黑名单规则不使用此字段。</p>
+	Domains []*string `json:"Domains,omitnil,omitempty" name:"Domains"`
+
+	// <p>加白生效模块type列表（Category=white时使用），表示该白名单规则命中后对哪些防护模块生效(放行)。取值：2-算力消耗规则，3-自定义防护规则，4-ToolCall防护，5-提示词攻击防护，6-内容合规检测，7-敏感数据检测。</p>
+	AppliedModules []*uint64 `json:"AppliedModules,omitnil,omitempty" name:"AppliedModules"`
+
+	// <p>严重程度：critical-超高危，high-高危，medium-中危(默认)，low-低危。命中该规则时攻击日志按此展示风险等级；不传或空值按medium处理。</p><p>枚举值：</p><ul><li>critical： 超高危</li><li>high： 高危</li><li>medium： 中危(默认)</li><li>low： 低危</li></ul>
+	RiskLevel *string `json:"RiskLevel,omitnil,omitempty" name:"RiskLevel"`
+}
+
+func (r *ModifyLLMContentRuleRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMContentRuleRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Name")
+	delete(f, "Priority")
+	delete(f, "Status")
+	delete(f, "CheckType")
+	delete(f, "RuleItem")
+	delete(f, "Options")
+	delete(f, "Domain")
+	delete(f, "ActionType")
+	delete(f, "ResponseText")
+	delete(f, "SessionApplied")
+	delete(f, "RuleId")
+	delete(f, "PageId")
+	delete(f, "ContentLogicalOp")
+	delete(f, "InstanceId")
+	delete(f, "ReplyType")
+	delete(f, "CustomReplyRuleId")
+	delete(f, "ModalType")
+	delete(f, "Category")
+	delete(f, "Domains")
+	delete(f, "AppliedModules")
+	delete(f, "RiskLevel")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyLLMContentRuleRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMContentRuleResponseParams struct {
+	// <p>操作的RuleId</p>
+	RuleId *string `json:"RuleId,omitnil,omitempty" name:"RuleId"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyLLMContentRuleResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyLLMContentRuleResponseParams `json:"Response"`
+}
+
+func (r *ModifyLLMContentRuleResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMContentRuleResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMContentRuleStatusRequestParams struct {
+	// <p>状态</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>Id列表</p>
+	Ids []*string `json:"Ids,omitnil,omitempty" name:"Ids"`
+
+	// <p>域名</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+type ModifyLLMContentRuleStatusRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>状态</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>Id列表</p>
+	Ids []*string `json:"Ids,omitnil,omitempty" name:"Ids"`
+
+	// <p>域名</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+func (r *ModifyLLMContentRuleStatusRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMContentRuleStatusRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Status")
+	delete(f, "Ids")
+	delete(f, "Domain")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyLLMContentRuleStatusRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMContentRuleStatusResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyLLMContentRuleStatusResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyLLMContentRuleStatusResponseParams `json:"Response"`
+}
+
+func (r *ModifyLLMContentRuleStatusResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMContentRuleStatusResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMKeywordLibraryRequestParams struct {
+	// 新增的关键词库列表
+	LibList []*LLMKeywordLibrary `json:"LibList,omitnil,omitempty" name:"LibList"`
+}
+
+type ModifyLLMKeywordLibraryRequest struct {
+	*tchttp.BaseRequest
+	
+	// 新增的关键词库列表
+	LibList []*LLMKeywordLibrary `json:"LibList,omitnil,omitempty" name:"LibList"`
+}
+
+func (r *ModifyLLMKeywordLibraryRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMKeywordLibraryRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "LibList")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyLLMKeywordLibraryRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMKeywordLibraryResponseParams struct {
+	// 成功创建的列表id
+	RuleIds []*string `json:"RuleIds,omitnil,omitempty" name:"RuleIds"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyLLMKeywordLibraryResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyLLMKeywordLibraryResponseParams `json:"Response"`
+}
+
+func (r *ModifyLLMKeywordLibraryResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMKeywordLibraryResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMSdkAccessRequestParams struct {
+	// 要接入的应用名称
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 实例id
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// serviceid
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+
+	// 备注
+	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
+}
+
+type ModifyLLMSdkAccessRequest struct {
+	*tchttp.BaseRequest
+	
+	// 要接入的应用名称
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 实例id
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// serviceid
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+
+	// 备注
+	Remark *string `json:"Remark,omitnil,omitempty" name:"Remark"`
+}
+
+func (r *ModifyLLMSdkAccessRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMSdkAccessRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Name")
+	delete(f, "InstanceId")
+	delete(f, "Domain")
+	delete(f, "Remark")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyLLMSdkAccessRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMSdkAccessResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyLLMSdkAccessResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyLLMSdkAccessResponseParams `json:"Response"`
+}
+
+func (r *ModifyLLMSdkAccessResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMSdkAccessResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMStatusRequestParams struct {
+	// <p>开关状态。true：开启，false：关闭。</p>
+	Status *bool `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>需要操作的域名或者serviceid</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+
+	// <p>开关类型，用于指定要操作的防护模块开关。取值如下：<br>1：防护总开关，控制大模型防护功能的全局开启/关闭。<br>2：算力消耗防护规则开关，控制算力消耗限制功能的开启/关闭。<br>3：自定义防护规则开关，控制内容安全自定义规则功能的开启/关闭。<br>4：ToolCall 防护开关，控制工具调用安全检测功能的开启/关闭。<br>5：提示词攻击防护开关，控制提示词注入/越狱攻击检测功能的开启/关闭。<br>6：内容合规检测开关，控制输入输出内容合规检测功能的开启/关闭。<br>7：敏感数据检测开关，控制敏感信息泄露检测（DLP）功能的开启/关闭。<br>8：Skill 安全检测开关，控制 Skill/Plugin 调用安全检测功能的开启/关闭。<br>9：意图行为检测开关，控制用户意图识别与行为检测功能的开启/关闭。<br>10：恶意URL检测开关，控制响应中恶意链接检测功能的开启/关闭。</p>
+	SwitchType *uint64 `json:"SwitchType,omitnil,omitempty" name:"SwitchType"`
+
+	// <p>WAF 实例 ID，表示当前操作所属的 WAF 实例。可通过 DescribeInstances 接口获取。</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+}
+
+type ModifyLLMStatusRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>开关状态。true：开启，false：关闭。</p>
+	Status *bool `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>需要操作的域名或者serviceid</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+
+	// <p>开关类型，用于指定要操作的防护模块开关。取值如下：<br>1：防护总开关，控制大模型防护功能的全局开启/关闭。<br>2：算力消耗防护规则开关，控制算力消耗限制功能的开启/关闭。<br>3：自定义防护规则开关，控制内容安全自定义规则功能的开启/关闭。<br>4：ToolCall 防护开关，控制工具调用安全检测功能的开启/关闭。<br>5：提示词攻击防护开关，控制提示词注入/越狱攻击检测功能的开启/关闭。<br>6：内容合规检测开关，控制输入输出内容合规检测功能的开启/关闭。<br>7：敏感数据检测开关，控制敏感信息泄露检测（DLP）功能的开启/关闭。<br>8：Skill 安全检测开关，控制 Skill/Plugin 调用安全检测功能的开启/关闭。<br>9：意图行为检测开关，控制用户意图识别与行为检测功能的开启/关闭。<br>10：恶意URL检测开关，控制响应中恶意链接检测功能的开启/关闭。</p>
+	SwitchType *uint64 `json:"SwitchType,omitnil,omitempty" name:"SwitchType"`
+
+	// <p>WAF 实例 ID，表示当前操作所属的 WAF 实例。可通过 DescribeInstances 接口获取。</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+}
+
+func (r *ModifyLLMStatusRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMStatusRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Status")
+	delete(f, "Domain")
+	delete(f, "SwitchType")
+	delete(f, "InstanceId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyLLMStatusRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMStatusResponseParams struct {
+	// <p>操作结果，成功时返回 &quot;Success&quot;。</p>
+	Res *string `json:"Res,omitnil,omitempty" name:"Res"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyLLMStatusResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyLLMStatusResponseParams `json:"Response"`
+}
+
+func (r *ModifyLLMStatusResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMStatusResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMWafDLPRuleRequestParams struct {
+	// <p>要修改的规则id列表</p>
+	RuleIds []*string `json:"RuleIds,omitnil,omitempty" name:"RuleIds"`
+
+	// <p>SDK 模式传 ServiceId（与 Domain 二选一）</p>
+	ServiceId *string `json:"ServiceId,omitnil,omitempty" name:"ServiceId"`
+
+	// <p>动作</p>
+	RuleAction *string `json:"RuleAction,omitnil,omitempty" name:"RuleAction"`
+
+	// <p>开关</p>
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>实例id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>检测方向：1是入向，2是出向，3是入向和出向都检测</p>
+	Direction *int64 `json:"Direction,omitnil,omitempty" name:"Direction"`
+
+	// <p>域名模式传 Domain（与 ServiceId 二选一）</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+type ModifyLLMWafDLPRuleRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>要修改的规则id列表</p>
+	RuleIds []*string `json:"RuleIds,omitnil,omitempty" name:"RuleIds"`
+
+	// <p>SDK 模式传 ServiceId（与 Domain 二选一）</p>
+	ServiceId *string `json:"ServiceId,omitnil,omitempty" name:"ServiceId"`
+
+	// <p>动作</p>
+	RuleAction *string `json:"RuleAction,omitnil,omitempty" name:"RuleAction"`
+
+	// <p>开关</p>
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>实例id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>检测方向：1是入向，2是出向，3是入向和出向都检测</p>
+	Direction *int64 `json:"Direction,omitnil,omitempty" name:"Direction"`
+
+	// <p>域名模式传 Domain（与 ServiceId 二选一）</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+func (r *ModifyLLMWafDLPRuleRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMWafDLPRuleRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "RuleIds")
+	delete(f, "ServiceId")
+	delete(f, "RuleAction")
+	delete(f, "Status")
+	delete(f, "InstanceId")
+	delete(f, "Direction")
+	delete(f, "Domain")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyLLMWafDLPRuleRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMWafDLPRuleResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyLLMWafDLPRuleResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyLLMWafDLPRuleResponseParams `json:"Response"`
+}
+
+func (r *ModifyLLMWafDLPRuleResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMWafDLPRuleResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMWafProtectRuleRequestParams struct {
+	// <p>要修改的规则id列表</p>
+	RuleIds []*string `json:"RuleIds,omitnil,omitempty" name:"RuleIds"`
+
+	// <p>SDK 模式传 ServiceId（与 Domain 二选一）</p>
+	ServiceId *string `json:"ServiceId,omitnil,omitempty" name:"ServiceId"`
+
+	// <p>规则动作</p>
+	RuleAction *string `json:"RuleAction,omitnil,omitempty" name:"RuleAction"`
+
+	// <p>开关</p>
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>实例id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>检测方向：1是入向，2是出向，3是入向和出向都检测</p>
+	Direction *uint64 `json:"Direction,omitnil,omitempty" name:"Direction"`
+
+	// <p>域名模式传 Domain（与 ServiceId 二选一）</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+type ModifyLLMWafProtectRuleRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>要修改的规则id列表</p>
+	RuleIds []*string `json:"RuleIds,omitnil,omitempty" name:"RuleIds"`
+
+	// <p>SDK 模式传 ServiceId（与 Domain 二选一）</p>
+	ServiceId *string `json:"ServiceId,omitnil,omitempty" name:"ServiceId"`
+
+	// <p>规则动作</p>
+	RuleAction *string `json:"RuleAction,omitnil,omitempty" name:"RuleAction"`
+
+	// <p>开关</p>
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>实例id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>检测方向：1是入向，2是出向，3是入向和出向都检测</p>
+	Direction *uint64 `json:"Direction,omitnil,omitempty" name:"Direction"`
+
+	// <p>域名模式传 Domain（与 ServiceId 二选一）</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+func (r *ModifyLLMWafProtectRuleRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMWafProtectRuleRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "RuleIds")
+	delete(f, "ServiceId")
+	delete(f, "RuleAction")
+	delete(f, "Status")
+	delete(f, "InstanceId")
+	delete(f, "Direction")
+	delete(f, "Domain")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyLLMWafProtectRuleRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMWafProtectRuleResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyLLMWafProtectRuleResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyLLMWafProtectRuleResponseParams `json:"Response"`
+}
+
+func (r *ModifyLLMWafProtectRuleResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMWafProtectRuleResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMWafToolCallRuleRequestParams struct {
+	// <p>服务ID</p>
+	ServiceId *string `json:"ServiceId,omitnil,omitempty" name:"ServiceId"`
+
+	// <p>要修改的规则id列表</p>
+	RuleIds []*string `json:"RuleIds,omitnil,omitempty" name:"RuleIds"`
+
+	// <p>规则动作</p>
+	RuleAction *string `json:"RuleAction,omitnil,omitempty" name:"RuleAction"`
+
+	// <p>开关</p>
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>实例id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+}
+
+type ModifyLLMWafToolCallRuleRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>服务ID</p>
+	ServiceId *string `json:"ServiceId,omitnil,omitempty" name:"ServiceId"`
+
+	// <p>要修改的规则id列表</p>
+	RuleIds []*string `json:"RuleIds,omitnil,omitempty" name:"RuleIds"`
+
+	// <p>规则动作</p>
+	RuleAction *string `json:"RuleAction,omitnil,omitempty" name:"RuleAction"`
+
+	// <p>开关</p>
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>实例id</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+}
+
+func (r *ModifyLLMWafToolCallRuleRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMWafToolCallRuleRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ServiceId")
+	delete(f, "RuleIds")
+	delete(f, "RuleAction")
+	delete(f, "Status")
+	delete(f, "InstanceId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyLLMWafToolCallRuleRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyLLMWafToolCallRuleResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyLLMWafToolCallRuleResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyLLMWafToolCallRuleResponseParams `json:"Response"`
+}
+
+func (r *ModifyLLMWafToolCallRuleResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyLLMWafToolCallRuleResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyModuleStatusRequestParams struct {
+	// <p>需要设置的domain</p>
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+
+	// <p>Web 安全模块开关，0或1</p>
 	WebSecurity *uint64 `json:"WebSecurity,omitnil,omitempty" name:"WebSecurity"`
 
-	// 访问控制模块开关，0或者1
+	// <p>访问控制模块开关，0或者1</p>
 	AccessControl *uint64 `json:"AccessControl,omitnil,omitempty" name:"AccessControl"`
 
-	// CC模块开关，0或者1
+	// <p>CC模块开关，0或者1</p>
 	CcProtection *uint64 `json:"CcProtection,omitnil,omitempty" name:"CcProtection"`
 
-	// API安全模块开关，0或者1
+	// <p>API安全模块开关，0或者1</p>
 	ApiProtection *uint64 `json:"ApiProtection,omitnil,omitempty" name:"ApiProtection"`
 
-	// 防篡改模块开关，0或者1
+	// <p>API安全检测开关，0关闭1开启</p>
+	ApiDetect *uint64 `json:"ApiDetect,omitnil,omitempty" name:"ApiDetect"`
+
+	// <p>防篡改模块开关，0或者1</p>
 	AntiTamper *uint64 `json:"AntiTamper,omitnil,omitempty" name:"AntiTamper"`
 
-	// 防泄漏模块开关，0或者1
+	// <p>防泄漏模块开关，0或者1</p>
 	AntiLeakage *uint64 `json:"AntiLeakage,omitnil,omitempty" name:"AntiLeakage"`
 
-	// 限流模块开关，0或1
+	// <p>限流模块开关，0或1</p>
 	RateLimit *uint64 `json:"RateLimit,omitnil,omitempty" name:"RateLimit"`
 
-	// gzip 开关
+	// <p>gzip 开关</p>
 	GzipAnalysis *uint64 `json:"GzipAnalysis,omitnil,omitempty" name:"GzipAnalysis"`
 }
 
 type ModifyModuleStatusRequest struct {
 	*tchttp.BaseRequest
 	
-	// 需要设置的domain
+	// <p>需要设置的domain</p>
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// Web 安全模块开关，0或1
+	// <p>Web 安全模块开关，0或1</p>
 	WebSecurity *uint64 `json:"WebSecurity,omitnil,omitempty" name:"WebSecurity"`
 
-	// 访问控制模块开关，0或者1
+	// <p>访问控制模块开关，0或者1</p>
 	AccessControl *uint64 `json:"AccessControl,omitnil,omitempty" name:"AccessControl"`
 
-	// CC模块开关，0或者1
+	// <p>CC模块开关，0或者1</p>
 	CcProtection *uint64 `json:"CcProtection,omitnil,omitempty" name:"CcProtection"`
 
-	// API安全模块开关，0或者1
+	// <p>API安全模块开关，0或者1</p>
 	ApiProtection *uint64 `json:"ApiProtection,omitnil,omitempty" name:"ApiProtection"`
 
-	// 防篡改模块开关，0或者1
+	// <p>API安全检测开关，0关闭1开启</p>
+	ApiDetect *uint64 `json:"ApiDetect,omitnil,omitempty" name:"ApiDetect"`
+
+	// <p>防篡改模块开关，0或者1</p>
 	AntiTamper *uint64 `json:"AntiTamper,omitnil,omitempty" name:"AntiTamper"`
 
-	// 防泄漏模块开关，0或者1
+	// <p>防泄漏模块开关，0或者1</p>
 	AntiLeakage *uint64 `json:"AntiLeakage,omitnil,omitempty" name:"AntiLeakage"`
 
-	// 限流模块开关，0或1
+	// <p>限流模块开关，0或1</p>
 	RateLimit *uint64 `json:"RateLimit,omitnil,omitempty" name:"RateLimit"`
 
-	// gzip 开关
+	// <p>gzip 开关</p>
 	GzipAnalysis *uint64 `json:"GzipAnalysis,omitnil,omitempty" name:"GzipAnalysis"`
 }
 
@@ -20282,6 +23661,7 @@ func (r *ModifyModuleStatusRequest) FromJsonString(s string) error {
 	delete(f, "AccessControl")
 	delete(f, "CcProtection")
 	delete(f, "ApiProtection")
+	delete(f, "ApiDetect")
 	delete(f, "AntiTamper")
 	delete(f, "AntiLeakage")
 	delete(f, "RateLimit")
@@ -21417,7 +24797,11 @@ type ModifySpartaProtectionRequestParams struct {
 	// GmCertType为2时，需要填充此参数，表示腾讯云SSL平台托管的证书id
 	GmSSLId *string `json:"GmSSLId,omitnil,omitempty" name:"GmSSLId"`
 
-	// 回源策略，支持负载均衡回源和分流回源两种方式。0：默认值，负载均衡回源；1：分流回源
+	// 回源策略。
+	// 枚举值：
+	// 0：负载均衡回源（默认值）
+	// 1：分流回源
+	// 2：五元组精准回源，每个服务端口通过 UpstreamIps 单独配置回源 IP。仅高级版及以上可用，且仅支持 IP 回源
 	UpstreamPolicy *int64 `json:"UpstreamPolicy,omitnil,omitempty" name:"UpstreamPolicy"`
 
 	// 分流回源时生效，分流回源的规则。
@@ -21574,7 +24958,11 @@ type ModifySpartaProtectionRequest struct {
 	// GmCertType为2时，需要填充此参数，表示腾讯云SSL平台托管的证书id
 	GmSSLId *string `json:"GmSSLId,omitnil,omitempty" name:"GmSSLId"`
 
-	// 回源策略，支持负载均衡回源和分流回源两种方式。0：默认值，负载均衡回源；1：分流回源
+	// 回源策略。
+	// 枚举值：
+	// 0：负载均衡回源（默认值）
+	// 1：分流回源
+	// 2：五元组精准回源，每个服务端口通过 UpstreamIps 单独配置回源 IP。仅高级版及以上可用，且仅支持 IP 回源
 	UpstreamPolicy *int64 `json:"UpstreamPolicy,omitnil,omitempty" name:"UpstreamPolicy"`
 
 	// 分流回源时生效，分流回源的规则。
@@ -22572,31 +25960,31 @@ type PostCKafkaFlowInfo struct {
 }
 
 type PostCLSFlowInfo struct {
-	// 投递流唯一ID
+	// <p>投递流唯一ID</p>
 	FlowId *int64 `json:"FlowId,omitnil,omitempty" name:"FlowId"`
 
-	// 1-访问日志 2-攻击日志
+	// <p>1-访问日志 2-攻击日志</p>
 	LogType *int64 `json:"LogType,omitnil,omitempty" name:"LogType"`
 
-	// 状态 0-为关闭 1-为启用
+	// <p>状态 0-为关闭 1-为启用</p>
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
-	// CLS所在区域
+	// <p>CLS所在区域</p>
 	CLSRegion *string `json:"CLSRegion,omitnil,omitempty" name:"CLSRegion"`
 
-	// CLS日志集合名称
+	// <p>CLS日志集合名称</p>
 	LogsetName *string `json:"LogsetName,omitnil,omitempty" name:"LogsetName"`
 
-	// CLS日志集合ID
+	// <p>CLS日志集合ID</p>
 	LogsetID *string `json:"LogsetID,omitnil,omitempty" name:"LogsetID"`
 
-	// CLS日志主题名称
+	// <p>CLS日志主题名称</p>
 	LogTopicName *string `json:"LogTopicName,omitnil,omitempty" name:"LogTopicName"`
 
-	// CLS日志集合ID
+	// <p>CLS日志集合ID</p>
 	LogTopicID *string `json:"LogTopicID,omitnil,omitempty" name:"LogTopicID"`
 
-	// 写配置
+	// <p>写配置</p>
 	WriteConfig *FieldWriteConfig `json:"WriteConfig,omitnil,omitempty" name:"WriteConfig"`
 }
 
@@ -22728,7 +26116,7 @@ func (r *QueryBypassAllStatusRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type QueryBypassAllStatusResponseParams struct {
-	// 该用户是否被加入了全局的bypass列表
+	// <p>该用户是否被加入了全局的bypass列表</p>
 	Result *bool `json:"Result,omitnil,omitempty" name:"Result"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -22751,11 +26139,94 @@ func (r *QueryBypassAllStatusResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
+// Predefined struct for user
+type QueryClientMsgRequestParams struct {
+	// 域名
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+type QueryClientMsgRequest struct {
+	*tchttp.BaseRequest
+	
+	// 域名
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+}
+
+func (r *QueryClientMsgRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *QueryClientMsgRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Domain")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "QueryClientMsgRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type QueryClientMsgResponseParams struct {
+	// 0表示关闭，1表示开启
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type QueryClientMsgResponse struct {
+	*tchttp.BaseResponse
+	Response *QueryClientMsgResponseParams `json:"Response"`
+}
+
+func (r *QueryClientMsgResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *QueryClientMsgResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+type RCEExtendPkg struct {
+	// 资源id
+	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
+
+	// 状态，0表示关闭，1表示开启
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// 地域
+	Region *int64 `json:"Region,omitnil,omitempty" name:"Region"`
+
+	// 开始时间
+	BeginTime *string `json:"BeginTime,omitnil,omitempty" name:"BeginTime"`
+
+	// 结束时间
+	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
+
+	// 扩展包个数，每个包1000 QPS
+	InquireNum *int64 `json:"InquireNum,omitnil,omitempty" name:"InquireNum"`
+
+	// 计费项
+	BillingItem *string `json:"BillingItem,omitnil,omitempty" name:"BillingItem"`
+
+	// 续费标识，0表示手动续费，1表示自动续费，2表示到期不续
+	RenewFlag *uint64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
+}
+
 type RCEPkg struct {
 	// 资源id
 	ResourceIds *string `json:"ResourceIds,omitnil,omitempty" name:"ResourceIds"`
 
-	// 状态
+	// 状态，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 地域
@@ -22773,11 +26244,17 @@ type RCEPkg struct {
 	// 使用数量
 	UsedNum *int64 `json:"UsedNum,omitnil,omitempty" name:"UsedNum"`
 
-	// 续费标志
+	// 续费标识，0表示手动续费，1表示自动续费，2表示到期不续
 	RenewFlag *uint64 `json:"RenewFlag,omitnil,omitempty" name:"RenewFlag"`
 
 	// 计费项
 	BillingItem *string `json:"BillingItem,omitnil,omitempty" name:"BillingItem"`
+
+	// 弹性开关。0表示关闭，1表示开启。没有弹性资源时为0
+	ElasticMode *int64 `json:"ElasticMode,omitnil,omitempty" name:"ElasticMode"`
+
+	// 弹性QPS上限，单位QPS。合法区间为10000到300000。开关关闭时仍保留上次设置的上限
+	ElasticBilling *int64 `json:"ElasticBilling,omitnil,omitempty" name:"ElasticBilling"`
 }
 
 type RateLimitCommonRsp struct {
@@ -22960,6 +26437,52 @@ type Rule struct {
 	AddTime *string `json:"AddTime,omitnil,omitempty" name:"AddTime"`
 }
 
+type RuleDetail struct {
+	// <p>规则ID</p>
+	RuleId *string `json:"RuleId,omitnil,omitempty" name:"RuleId"`
+
+	// <p>规则名称</p>
+	RuleName *string `json:"RuleName,omitnil,omitempty" name:"RuleName"`
+
+	// <p>描述</p>
+	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
+
+	// <p>严重度</p>
+	Severity *string `json:"Severity,omitnil,omitempty" name:"Severity"`
+
+	// <p>动作</p>
+	Action *string `json:"Action,omitnil,omitempty" name:"Action"`
+
+	// <p>开关</p>
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>脱敏样例</p>
+	DesensitizeSample *string `json:"DesensitizeSample,omitnil,omitempty" name:"DesensitizeSample"`
+
+	// <p>检测方向</p><p>取值范围：[0, 3]</p>
+	Direction *uint64 `json:"Direction,omitnil,omitempty" name:"Direction"`
+
+	// <p>规则修改时间（秒级时间戳）：租户对该规则的最近一次修改时间，从未修改则为0</p>
+	UpdateTime *uint64 `json:"UpdateTime,omitnil,omitempty" name:"UpdateTime"`
+}
+
+type RuleItem struct {
+	//  信息类型
+	Key *string `json:"Key,omitnil,omitempty" name:"Key"`
+
+	//  操作符，默认是包含
+	Op *string `json:"Op,omitnil,omitempty" name:"Op"`
+
+	// 信息类型
+	Value []*string `json:"Value,omitnil,omitempty" name:"Value"`
+
+	// 信息类
+	Levels []*ValueLevel `json:"Levels,omitnil,omitempty" name:"Levels"`
+
+	// Toolcall工具参数名，支持多层路径(如apiData.operate_op)，仅tool_args信息类型使用
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+}
+
 type RuleList struct {
 	// 规则Id
 	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
@@ -23036,56 +26559,56 @@ type ScanIpInfo struct {
 
 // Predefined struct for user
 type SearchAccessLogRequestParams struct {
-	// 客户要查询的日志主题ID，每个客户都有对应的一个主题，新版本此字段填空字符串
+	// <p>客户要查询的日志主题ID，每个客户都有对应的一个主题，新版本此字段填空字符串</p><p>可通过查询日志主题列表接口 DescribeTopics 获取或在控制台查看</p>
 	TopicId *string `json:"TopicId,omitnil,omitempty" name:"TopicId"`
 
-	// 要查询的日志的起始时间，Unix时间戳，单位ms
+	// <p>要查询的日志的起始时间，Unix时间戳，单位ms</p>
 	From *int64 `json:"From,omitnil,omitempty" name:"From"`
 
-	// 要查询的日志的结束时间，Unix时间戳，单位ms
+	// <p>要查询的日志的结束时间，Unix时间戳，单位ms</p>
 	To *int64 `json:"To,omitnil,omitempty" name:"To"`
 
-	// 查询语句，语句长度最大为4096
+	// <p>查询语句，语句长度最大为4096</p>
 	Query *string `json:"Query,omitnil,omitempty" name:"Query"`
 
-	// 单次查询返回的日志条数，最大值为100
+	// <p>单次查询返回的日志条数，最大值为100</p>
 	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 新版本此字段失效，填空字符串，翻页使用Page
+	// <p>新版本此字段失效，填空字符串，翻页使用Page</p>
 	Context *string `json:"Context,omitnil,omitempty" name:"Context"`
 
-	// 日志接口是否按时间排序返回；可选值：asc(升序)、desc(降序)，默认为 desc
+	// <p>日志接口是否按时间排序返回；可选值：asc(升序)、desc(降序)，默认为 desc</p>
 	Sort *string `json:"Sort,omitnil,omitempty" name:"Sort"`
 
-	// 第几页，从0开始。新版本接口字段
+	// <p>第几页，从0开始。新版本接口字段</p>
 	Page *int64 `json:"Page,omitnil,omitempty" name:"Page"`
 }
 
 type SearchAccessLogRequest struct {
 	*tchttp.BaseRequest
 	
-	// 客户要查询的日志主题ID，每个客户都有对应的一个主题，新版本此字段填空字符串
+	// <p>客户要查询的日志主题ID，每个客户都有对应的一个主题，新版本此字段填空字符串</p><p>可通过查询日志主题列表接口 DescribeTopics 获取或在控制台查看</p>
 	TopicId *string `json:"TopicId,omitnil,omitempty" name:"TopicId"`
 
-	// 要查询的日志的起始时间，Unix时间戳，单位ms
+	// <p>要查询的日志的起始时间，Unix时间戳，单位ms</p>
 	From *int64 `json:"From,omitnil,omitempty" name:"From"`
 
-	// 要查询的日志的结束时间，Unix时间戳，单位ms
+	// <p>要查询的日志的结束时间，Unix时间戳，单位ms</p>
 	To *int64 `json:"To,omitnil,omitempty" name:"To"`
 
-	// 查询语句，语句长度最大为4096
+	// <p>查询语句，语句长度最大为4096</p>
 	Query *string `json:"Query,omitnil,omitempty" name:"Query"`
 
-	// 单次查询返回的日志条数，最大值为100
+	// <p>单次查询返回的日志条数，最大值为100</p>
 	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 新版本此字段失效，填空字符串，翻页使用Page
+	// <p>新版本此字段失效，填空字符串，翻页使用Page</p>
 	Context *string `json:"Context,omitnil,omitempty" name:"Context"`
 
-	// 日志接口是否按时间排序返回；可选值：asc(升序)、desc(降序)，默认为 desc
+	// <p>日志接口是否按时间排序返回；可选值：asc(升序)、desc(降序)，默认为 desc</p>
 	Sort *string `json:"Sort,omitnil,omitempty" name:"Sort"`
 
-	// 第几页，从0开始。新版本接口字段
+	// <p>第几页，从0开始。新版本接口字段</p>
 	Page *int64 `json:"Page,omitnil,omitempty" name:"Page"`
 }
 
@@ -23117,27 +26640,24 @@ func (r *SearchAccessLogRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type SearchAccessLogResponseParams struct {
-	// 新接口此字段失效，默认返回空字符串
+	// <p>新接口此字段失效，默认返回空字符串</p>
 	Context *string `json:"Context,omitnil,omitempty" name:"Context"`
 
-	// 日志查询结果是否全部返回，其中，“true”表示结果返回，“false”表示结果为返回
+	// <p>日志查询结果是否全部返回，其中，“true”表示结果返回，“false”表示结果为返回</p>
 	ListOver *bool `json:"ListOver,omitnil,omitempty" name:"ListOver"`
 
-	// 返回的是否为分析结果，其中，“true”表示返回分析结果，“false”表示未返回分析结果
+	// <p>返回的是否为分析结果，其中，“true”表示返回分析结果，“false”表示未返回分析结果</p>
 	Analysis *bool `json:"Analysis,omitnil,omitempty" name:"Analysis"`
 
-	// 如果Analysis为True，则返回分析结果的列名，否则为空
-	// 注意：此字段可能返回 null，表示取不到有效值。
+	// <p>如果Analysis为True，则返回分析结果的列名，否则为空<br>注意：此字段可能返回 null，表示取不到有效值。</p>
 	//
 	// Deprecated: ColNames is deprecated.
 	ColNames []*string `json:"ColNames,omitnil,omitempty" name:"ColNames"`
 
-	// 日志查询结果；当Analysis为True时，可能返回为null
-	// 注意：此字段可能返回 null，表示取不到有效值
+	// <p>日志查询结果；当Analysis为True时，可能返回为null<br>注意：此字段可能返回 null，表示取不到有效值</p>
 	Results []*AccessLogInfo `json:"Results,omitnil,omitempty" name:"Results"`
 
-	// 日志分析结果；当Analysis为False时，可能返回为null
-	// 注意：此字段可能返回 null，表示取不到有效值
+	// <p>日志分析结果；当Analysis为False时，可能返回为null<br>注意：此字段可能返回 null，表示取不到有效值</p>
 	//
 	// Deprecated: AnalysisResults is deprecated.
 	AnalysisResults []*AccessLogItems `json:"AnalysisResults,omitnil,omitempty" name:"AnalysisResults"`
@@ -23672,8 +27192,7 @@ type SpartaProtectionPort struct {
 }
 
 type Strategy struct {
-	// 匹配字段 匹配字段不同，相应的匹配参数、逻辑符号、匹配内容有所不同
-	// 具体如下所示： <table>
+	// 匹配字段 匹配字段不同，相应的匹配参数、逻辑符号、匹配内容有所不同，具体如下所示： <table>
 	// 	<thead>
 	// 		<tr>
 	// 			<th>匹配字段</th>
@@ -23698,43 +27217,43 @@ type Strategy struct {
 	// 		<tr>
 	// 			<td>Referer（Referer）</td>
 	// 			<td>不支持参数</td>
-	// 			<td>empty（内容为空）<br />null（不存在）<br />eq（等于）<br />neq（不等于）<br />contains（包含）<br />ncontains（不包含）<br/>belong_to（属于）<br/>not_belong_to（不属于）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）<br />rematch（正则匹配）</td>
+	// 			<td>empty（内容为空）<br />null（不存在）<br />nnull（存在）<br />eq（等于）<br />neq（不等于）<br />contains（包含）<br />ncontains（不包含）<br />belong_to（属于）<br />not_belong_to（不属于）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）<br />rematch（正则匹配）</td>
 	// 			<td>请输入内容,512个字符以内</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>URL（请求路径）</td>
 	// 			<td>不支持参数</td>
-	// 			<td>eq（等于）<br />neq（不等于）<br />contains（包含）<br />ncontains（不包含）<br />len_eq（长度等于）<br />belong_to（属于）<br />not_belong_to（不属于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）<br />rematch（正则匹配）<br /></td>
+	// 			<td>eq（等于）<br />neq（不等于）<br />contains（包含）<br />ncontains（不包含）<br />belong_to（属于）<br />not_belong_to（不属于）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）<br />rematch（正则匹配）<br /></td>
 	// 			<td>请以/开头,512个字符以内</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>UserAgent（UserAgent）</td>
 	// 			<td>不支持参数</td>
-	// 			<td>同匹配字段<font color="Red">Referer</font>逻辑符号</td>
+	// 			<td>empty（内容为空）<br />null（不存在）<br />nnull（存在）<br />eq（等于）<br />neq（不等于）<br />contains（包含）<br />ncontains（不包含）<br />belong_to（属于）<br />not_belong_to（不属于）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）<br />rematch（正则匹配）</td>
 	// 			<td>请输入内容,512个字符以内</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>HTTP_METHOD（HTTP请求方法）</td>
 	// 			<td>不支持参数</td>
-	// 			<td>eq（等于）<br />neq（不等于）<br/>belong_to（属于）<br/>not_belong_to（不属于）</td>
+	// 			<td>eq（等于）<br />neq（不等于）<br />belong_to（属于）<br />not_belong_to（不属于）<br />rematch（正则匹配）</td>
 	// 			<td>请输入方法名称,建议大写</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>QUERY_STRING（请求字符串）</td>
 	// 			<td>不支持参数</td>
-	// 			<td>同匹配字段<font color="Red">请求路径</font>逻辑符号</td>
+	// 			<td>empty（内容为空）<br />nnull（存在）<br />eq（等于）<br />neq（不等于）<br />contains（包含）<br />ncontains（不包含）<br />belong_to（属于）<br />not_belong_to（不属于）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）<br />rematch（正则匹配）</td>
 	// 			<td>请输入内容,512个字符以内</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>GET（GET参数值）</td>
 	// 			<td>支持参数录入</td>
-	// 			<td>contains（包含）<br />ncontains（不包含）<br/>belong_to（属于）<br/>not_belong_to（不属于）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）</td>
+	// 			<td>empty（内容为空）<br />eq（等于）<br />neq（不等于）<br />contains（包含）<br />ncontains（不包含）<br />belong_to（属于）<br />not_belong_to（不属于）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）<br />rematch（正则匹配）</td>
 	// 			<td>请输入内容,512个字符以内</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>GET_PARAMS_NAMES（GET参数名）</td>
 	// 			<td>不支持参数</td>
-	// 			<td>exsit（存在参数）<br />nexsit（不存在参数）<br/>belong_to（属于）<br/>not_belong_to（不属于）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）</td>
+	// 			<td>eq（等于）<br />neq（不等于）<br />belong_to（属于）<br />not_belong_to（不属于）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）</td>
 	// 			<td>请输入内容,512个字符以内</td>
 	// 		</tr>
 	// 		<tr>
@@ -23746,22 +27265,20 @@ type Strategy struct {
 	// 		<tr>
 	// 			<td>GET_POST_NAMES（POST参数名）</td>
 	// 			<td>不支持参数</td>
-	// 			<td>同匹配字段<font color="Red">GET参数名</font>逻辑符号</td>
+	// 			<td>eq（等于）<br />neq（不等于）<br />belong_to（属于）<br />not_belong_to（不属于）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）<br />rematch（正则匹配）</td>
 	// 			<td>请输入内容,512个字符以内</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>POST_BODY（完整BODY）</td>
 	// 			<td>不支持参数</td>
-	// 			<td>同匹配字段<font color="Red">请求路径</font>逻辑符号</td>
+	// 			<td>empty（内容为空）<br />eq（等于）<br />neq（不等于）<br />contains（包含）<br />ncontains（不包含）<br />belong_to（属于）<br />not_belong_to（不属于）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）<br />rematch（正则匹配）</td>
 	// 			<td>请输入BODY内容,512个字符以内</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>COOKIE（Cookie）</td>
 	// 			<td>不支持参数</td>
-	// 			<td>empty（内容为空）<br />null（不存在）<br />rematch（正则匹配）</td>
-	// 			<td>
-	// 				<font color="Red">暂不支持</font>
-	// 			</td>
+	// 			<td>empty（内容为空）<br />null（不存在）<br />nnull（存在）<br />eq（等于）<br />neq（不等于）<br />contains（包含）<br />ncontains（不包含）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />rematch（正则匹配）</td>
+	// 			<td>请输入内容,512个字符以内</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>GET_COOKIES_NAMES（Cookie参数名）</td>
@@ -23778,44 +27295,50 @@ type Strategy struct {
 	// 		<tr>
 	// 			<td>GET_HEADERS_NAMES（Header参数名）</td>
 	// 			<td>不支持参数</td>
-	// 			<td>exsit（存在参数）<br />nexsit（不存在参数）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）<br />rematch（正则匹配）</td>
+	// 			<td>eq（等于）<br />neq（不等于）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）<br />rematch（正则匹配）</td>
 	// 			<td>请输入内容,建议小写,512个字符以内</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>ARGS_HEADER（Header参数值）</td>
 	// 			<td>支持参数录入</td>
-	// 			<td>contains（包含）<br />ncontains（不包含）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）<br />rematch（正则匹配）</td>
+	// 			<td>empty（内容为空）<br />nempty（内容不为空）<br />null（不存在）<br />nnull（存在）<br />eq（等于）<br />neq（不等于）<br />contains（包含）<br />ncontains（不包含）<br />belong_to（属于）<br />not_belong_to（不属于）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）<br />rematch（正则匹配）</td>
 	// 			<td>请输入内容,512个字符以内</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>CONTENT_LENGTH（Content-length）</td>
-	// 			<td>支持参数录入</td>
-	// 			<td>numgt（数值大于）<br />numlt（数值小于）<br />numeq（数值等于）<br /></td>
-	// 			<td>请输入0-9999999999999之间的整数</td>
+	// 			<td>不支持参数</td>
+	// 			<td>numeq（数值等于）<br />numgt（数值大于）<br />numlt（数值小于）</td>
+	// 			<td>请输入0-999999999999之间的整数</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>IP_GEO（来源IP归属地）</td>
-	// 			<td>支持参数录入</td>
-	// 			<td>geo_in（属于）<br />geo_not_in（不属于）<br /></td>
+	// 			<td>不支持参数</td>
+	// 			<td>geo_in（属于）<br />geo_not_in（不属于）</td>
 	// 			<td>请输入内容,10240字符以内，格式为序列化的JSON，格式为：[{"Country":"中国","Region":"广东","City":"深圳"}]</td>
+	// 		</tr>
+	// 		<tr>
+	// 			<td>HOST（请求Host）</td>
+	// 			<td>不支持参数</td>
+	// 			<td>empty（内容为空）<br />null（不存在）<br />nnull（存在）<br />eq（等于）<br />neq（不等于）<br />contains（包含）<br />ncontains（不包含）<br />len_eq（长度等于）<br />len_gt（长度大于）<br />len_lt（长度小于）<br />strprefix（前缀匹配）<br />strsuffix（后缀匹配）<br />rematch（正则匹配）</td>
+	// 			<td>请输入Host值,512个字符以内</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>CAPTCHA_RISK（验证码风险）</td>
 	// 			<td>不支持参数</td>
-	// 			<td>eq（等于）<br />neq（不等于）<br />belong（属于）<br />not_belong（不属于）<br />null（不存在）<br />exist（存在）</td>
-	// 			<td>请输入风险等级值,支持数值范围0-255</td>
+	// 			<td>numeq（数值等于）<br />numneq（数值不等于）<br />belong_to（属于）<br />not_belong_to（不属于）<br />null（不存在）<br />nnull（存在）</td>
+	// 			<td>numeq/numneq：Content 为 0-255 的整数字符串，例如 "10"；belong_to/not_belong_to：Content 为 JSON 字符串数组的序列化字符串，例如 ["1","2"]，最多50个元素，每个值为0-255整数；null/nnull：Content 必须为空字符串。集合格式不能使用普通逗号分隔字符串。</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>CAPTCHA_DEVICE_RISK（验证码设备风险）</td>
 	// 			<td>不支持参数</td>
-	// 			<td>eq（等于）<br />neq（不等于）<br />belong（属于）<br />not_belong（不属于）<br />null（不存在）<br />exist（存在）</td>
-	// 			<td>请输入设备风险代码,支持取值：101、201、301、401、501、601、701</td>
+	// 			<td>belong_to（属于）<br />not_belong_to（不属于）<br />null（不存在）<br />nnull（存在）</td>
+	// 			<td>belong_to/not_belong_to：Content 为 JSON 字符串数组的序列化字符串，例如 ["101","201"]，最多7个元素；支持取值：101、201、301、401、501、601、701；null/nnull：Content 必须为空字符串。</td>
 	// 		</tr>
 	// 		<tr>
 	// 			<td>CAPTCHAR_SCORE（验证码风险评估分）</td>
 	// 			<td>不支持参数</td>
-	// 			<td>numeq（数值等于）<br />numgt（数值大于）<br />numlt（数值小于）<br />numle（数值小于等于）<br />numge（数值大于等于）<br />null（不存在）<br />exist（存在）</td>
-	// 			<td>请输入评估分数,支持数值范围0-100</td>
+	// 			<td>numeq（数值等于）<br />numgt（数值大于）<br />numlt（数值小于）<br />numle（数值小于等于）<br />numge（数值大于等于）<br />null（不存在）<br />nnull（存在）</td>
+	// 			<td>数值比较时 Content 为 0-100 的整数字符串；null/nnull 时 Content 必须为空字符串。</td>
 	// 		</tr>
 	// 	</tbody>
 	// </table>
@@ -23823,37 +27346,38 @@ type Strategy struct {
 
 	// 逻辑符号 
 	// 
-	//     逻辑符号一共分为以下几种类型：
+	// 逻辑符号一共分为以下几种类型：
 	//         empty （ 内容为空）
-	//         null （不存在）
+	//         nempty （ 内容不为空）
+	//    null （不存在）
+	//      nnull （存在）
 	//         eq （ 等于）
-	//         neq （ 不等于）
+	//     neq （ 不等于）
 	//         contains （ 包含）
 	//         ncontains （ 不包含）
-	//         strprefix （ 前缀匹配）
-	//         strsuffix （ 后缀匹配）
+	//      belong_to （属于）
+	//         not_belong_to （不属于）
+	//   strprefix （ 前缀匹配）
+	// strsuffix （ 后缀匹配）
 	//         len_eq （ 长度等于）
-	//         len_gt （ 长度大于）
+	//  len_gt （ 长度大于）
 	//         len_lt （ 长度小于）
-	//         ipmatch （ 属于）
-	//         ipnmatch （ 不属于）
+	//         ipmatch （ IP匹配）
+	//    ipnmatch （ IP不匹配）
+	//         rematch （ 正则匹配）
 	//         numgt （ 数值大于）
 	//         numlt （ 数值小于）
 	//         numeq （ 数值等于）
-	//         numneq （ 数值不等于）
-	//         numle （ 数值小于等于）
+	//  numneq （ 数值不等于）
+	//       numle （ 数值小于等于）
 	//         numge （ 数值大于等于）
-	// 		belong_to（属于）
-	// 		not_belong_to（不属于）
 	//         geo_in （ IP地理属于）
 	//         geo_not_in （ IP地理不属于）
+	//         cel （ CEL表达式）
 	//     各匹配字段对应的逻辑符号不同，详见上述匹配字段表格
 	CompareFunc *string `json:"CompareFunc,omitnil,omitempty" name:"CompareFunc"`
 
-	// 匹配内容
-	// 
-	//     目前 当匹配字段为COOKIE（Cookie）时，不需要输入 匹配内容
-	// 其他都需要
+	// 匹配内容。验证码字段按 Field 表列出的控制台开放选项配置：CAPTCHA_RISK 支持 numeq、numneq、belong_to、not_belong_to、null、nnull；CAPTCHA_DEVICE_RISK 支持 belong_to、not_belong_to、null、nnull；CAPTCHAR_SCORE 支持 numeq、numgt、numlt、numge、numle、null、nnull。null/nnull 时 Content 必须为空字符串；数值比较传单个整数字符串；集合比较传 JSON 字符串数组的序列化字符串，元素范围和数量限制详见 Field。
 	Content *string `json:"Content,omitnil,omitempty" name:"Content"`
 
 	// 匹配参数
@@ -24165,91 +27689,84 @@ type TopicExtendInfo struct {
 }
 
 type TopicInfo struct {
-	// 日志集ID
+	// <p>日志集ID</p>
 	LogsetId *string `json:"LogsetId,omitnil,omitempty" name:"LogsetId"`
 
-	// 主题ID
+	// <p>主题ID</p>
 	TopicId *string `json:"TopicId,omitnil,omitempty" name:"TopicId"`
 
-	// 主题名称
+	// <p>主题名称</p>
 	TopicName *string `json:"TopicName,omitnil,omitempty" name:"TopicName"`
 
-	// 主题分区个数
+	// <p>主题分区个数</p>
 	PartitionCount *int64 `json:"PartitionCount,omitnil,omitempty" name:"PartitionCount"`
 
-	// 主题是否开启索引（主题类型需为日志主题）
+	// <p>主题是否开启索引（主题类型需为日志主题）</p>
 	Index *bool `json:"Index,omitnil,omitempty" name:"Index"`
 
-	// 云产品标识，主题由其它云产品创建时，该字段会显示云产品名称，例如CDN、TKE
+	// <p>云产品标识，主题由其它云产品创建时，该字段会显示云产品名称，例如CDN、TKE</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	AssumerName *string `json:"AssumerName,omitnil,omitempty" name:"AssumerName"`
 
-	// 创建时间
+	// <p>创建时间</p>
 	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
 
-	// 主题是否开启采集，true：开启采集；false：关闭采集。
-	// 创建日志主题时默认开启，可通过SDK调用ModifyTopic修改此字段。
-	// 控制台目前不支持修改此参数。
+	// <p>主题是否开启采集，true：开启采集；false：关闭采集。<br>创建日志主题时默认开启，可通过SDK调用ModifyTopic修改此字段。<br>控制台目前不支持修改此参数。</p>
 	Status *bool `json:"Status,omitnil,omitempty" name:"Status"`
 
-	// 主题绑定的标签信息
+	// <p>主题绑定的标签信息</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Tags []*Tag `json:"Tags,omitnil,omitempty" name:"Tags"`
 
-	// 该主题是否开启自动分裂
+	// <p>该主题是否开启自动分裂</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	AutoSplit *bool `json:"AutoSplit,omitnil,omitempty" name:"AutoSplit"`
 
-	// 若开启自动分裂的话，该主题能够允许的最大分区数
+	// <p>若开启自动分裂的话，该主题能够允许的最大分区数</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	MaxSplitPartitions *int64 `json:"MaxSplitPartitions,omitnil,omitempty" name:"MaxSplitPartitions"`
 
-	// 主题的存储类型
+	// <p>主题的存储类型</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	StorageType *string `json:"StorageType,omitnil,omitempty" name:"StorageType"`
 
-	// 生命周期，单位天，可取值范围1~3600。取值为3640时代表永久保存
+	// <p>生命周期，单位天，可取值范围1~3600。取值为3640时代表永久保存</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Period *int64 `json:"Period,omitnil,omitempty" name:"Period"`
 
-	// 云产品二级标识，日志主题由其它云产品创建时，该字段会显示云产品名称及其日志类型的二级分类，例如TKE-Audit、TKE-Event。部分云产品仅有云产品标识(AssumerName)，无该字段。
+	// <p>云产品二级标识，日志主题由其它云产品创建时，该字段会显示云产品名称及其日志类型的二级分类，例如TKE-Audit、TKE-Event。部分云产品仅有云产品标识(AssumerName)，无该字段。</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	SubAssumerName *string `json:"SubAssumerName,omitnil,omitempty" name:"SubAssumerName"`
 
-	// 主题描述
+	// <p>主题描述</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Describes *string `json:"Describes,omitnil,omitempty" name:"Describes"`
 
-	// 开启日志沉降，标准存储的生命周期， hotPeriod < Period。
-	// 标准存储为 hotPeriod, 低频存储则为 Period-hotPeriod。（主题类型需为日志主题）
-	// HotPeriod=0为没有开启日志沉降。
+	// <p>开启日志沉降，标准存储的生命周期， hotPeriod &lt; Period。<br>标准存储为 hotPeriod, 低频存储则为 Period-hotPeriod。（主题类型需为日志主题）<br>HotPeriod=0为没有开启日志沉降。</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	HotPeriod *uint64 `json:"HotPeriod,omitnil,omitempty" name:"HotPeriod"`
 
-	// 主题类型。
-	// - 0: 日志主题 
-	// - 1: 指标主题
+	// <p>主题类型。</p><ul><li>0: 日志主题 </li><li>1: 指标主题</li></ul>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	BizType *uint64 `json:"BizType,omitnil,omitempty" name:"BizType"`
 
-	// 免鉴权开关。 false：关闭； true：开启。
-	// 开启后将支持指定操作匿名访问该日志主题。详情请参见[日志主题](https://cloud.tencent.com/document/product/614/41035)。
+	// <p>免鉴权开关。 false：关闭； true：开启。<br>开启后将支持指定操作匿名访问该日志主题。详情请参见<a href="https://cloud.tencent.com/document/product/614/41035">日志主题</a>。</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	IsWebTracking *bool `json:"IsWebTracking,omitnil,omitempty" name:"IsWebTracking"`
 
-	// 日志主题扩展信息
+	// <p>日志主题扩展信息</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Extends *TopicExtendInfo `json:"Extends,omitnil,omitempty" name:"Extends"`
 
-	// 异步迁移任务ID
+	// <p>异步迁移任务ID</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	TopicAsyncTaskID *string `json:"TopicAsyncTaskID,omitnil,omitempty" name:"TopicAsyncTaskID"`
 
-	// 异步迁移状态
+	// <p>异步迁移状态</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	MigrationStatus *uint64 `json:"MigrationStatus,omitnil,omitempty" name:"MigrationStatus"`
 
-	// 异步迁移完成后，预计生效日期
+	// <p>异步迁移完成后，预计生效日期</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	EffectiveDate *string `json:"EffectiveDate,omitnil,omitempty" name:"EffectiveDate"`
 }
@@ -24427,6 +27944,12 @@ type UpdateRateLimitV2RequestParams struct {
 
 	// 限流执行顺序，0：默认情况，限流优先，1：安全防护优先
 	Order *int64 `json:"Order,omitnil,omitempty" name:"Order"`
+
+	// 统一匹配条件列表，复用ACL自定义策略结构，条件数量上限10条。MatchConditions非空时引擎只走新字段
+	MatchConditions []*Strategy `json:"MatchConditions,omitnil,omitempty" name:"MatchConditions"`
+
+	// 条件间逻辑：and(默认)/or
+	ConditionLogic *string `json:"ConditionLogic,omitnil,omitempty" name:"ConditionLogic"`
 }
 
 type UpdateRateLimitV2Request struct {
@@ -24500,6 +28023,12 @@ type UpdateRateLimitV2Request struct {
 
 	// 限流执行顺序，0：默认情况，限流优先，1：安全防护优先
 	Order *int64 `json:"Order,omitnil,omitempty" name:"Order"`
+
+	// 统一匹配条件列表，复用ACL自定义策略结构，条件数量上限10条。MatchConditions非空时引擎只走新字段
+	MatchConditions []*Strategy `json:"MatchConditions,omitnil,omitempty" name:"MatchConditions"`
+
+	// 条件间逻辑：and(默认)/or
+	ConditionLogic *string `json:"ConditionLogic,omitnil,omitempty" name:"ConditionLogic"`
 }
 
 func (r *UpdateRateLimitV2Request) ToJsonString() string {
@@ -24537,6 +28066,8 @@ func (r *UpdateRateLimitV2Request) FromJsonString(s string) error {
 	delete(f, "QuotaShare")
 	delete(f, "PathsOption")
 	delete(f, "Order")
+	delete(f, "MatchConditions")
+	delete(f, "ConditionLogic")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "UpdateRateLimitV2Request has unknown keys!", "")
 	}
@@ -24653,7 +28184,7 @@ type UpsertCCAutoStatusRequestParams struct {
 	// 状态值
 	Value *int64 `json:"Value,omitnil,omitempty" name:"Value"`
 
-	// 版本：clb-waf, spart-waf
+	// 版本：clb-waf, sparta-waf
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 }
 
@@ -24666,7 +28197,7 @@ type UpsertCCAutoStatusRequest struct {
 	// 状态值
 	Value *int64 `json:"Value,omitnil,omitempty" name:"Value"`
 
-	// 版本：clb-waf, spart-waf
+	// 版本：clb-waf, sparta-waf
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 }
 
@@ -24724,7 +28255,7 @@ type UpsertCCRuleRequestParams struct {
 	// 名称
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 状态
+	// CC规则开关，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 高级模式（是否使用Session检测），0表示不启用，1表示启用
@@ -24742,7 +28273,7 @@ type UpsertCCRuleRequestParams struct {
 	// 优先级
 	Priority *int64 `json:"Priority,omitnil,omitempty" name:"Priority"`
 
-	// 动作有效时间
+	// 动作有效时间，单位：秒，取值范围60~604800（即1分钟~7天）
 	ValidTime *int64 `json:"ValidTime,omitnil,omitempty" name:"ValidTime"`
 
 	// 检测Url
@@ -24757,7 +28288,7 @@ type UpsertCCRuleRequestParams struct {
 	// waf版本，sparta-waf或者clb-waf
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
-	// 操作类型
+	// CC规则类型，0表示基础规则，1表示高级规则
 	Type *int64 `json:"Type,omitnil,omitempty" name:"Type"`
 
 	// 添加规则的来源事件id
@@ -24793,13 +28324,13 @@ type UpsertCCRuleRequestParams struct {
 	// 规则来源
 	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
 
-	// forever
+	// 定时任务类型：forever（永久生效）、TimedJob（定时执行）、CronJob（周期执行）
 	JobType *string `json:"JobType,omitnil,omitempty" name:"JobType"`
 
-	// 无
+	// 定时或周期任务时间配置
 	JobDateTime *JobDateTime `json:"JobDateTime,omitnil,omitempty" name:"JobDateTime"`
 
-	// 0
+	// 规则过期时间（秒级Unix时间戳），0表示永不过期
 	ExpireTime *uint64 `json:"ExpireTime,omitnil,omitempty" name:"ExpireTime"`
 
 	// 有效性
@@ -24815,7 +28346,7 @@ type UpsertCCRuleRequest struct {
 	// 名称
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 状态
+	// CC规则开关，0表示关闭，1表示开启
 	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// 高级模式（是否使用Session检测），0表示不启用，1表示启用
@@ -24833,7 +28364,7 @@ type UpsertCCRuleRequest struct {
 	// 优先级
 	Priority *int64 `json:"Priority,omitnil,omitempty" name:"Priority"`
 
-	// 动作有效时间
+	// 动作有效时间，单位：秒，取值范围60~604800（即1分钟~7天）
 	ValidTime *int64 `json:"ValidTime,omitnil,omitempty" name:"ValidTime"`
 
 	// 检测Url
@@ -24848,7 +28379,7 @@ type UpsertCCRuleRequest struct {
 	// waf版本，sparta-waf或者clb-waf
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
-	// 操作类型
+	// CC规则类型，0表示基础规则，1表示高级规则
 	Type *int64 `json:"Type,omitnil,omitempty" name:"Type"`
 
 	// 添加规则的来源事件id
@@ -24884,13 +28415,13 @@ type UpsertCCRuleRequest struct {
 	// 规则来源
 	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
 
-	// forever
+	// 定时任务类型：forever（永久生效）、TimedJob（定时执行）、CronJob（周期执行）
 	JobType *string `json:"JobType,omitnil,omitempty" name:"JobType"`
 
-	// 无
+	// 定时或周期任务时间配置
 	JobDateTime *JobDateTime `json:"JobDateTime,omitnil,omitempty" name:"JobDateTime"`
 
-	// 0
+	// 规则过期时间（秒级Unix时间戳），0表示永不过期
 	ExpireTime *uint64 `json:"ExpireTime,omitnil,omitempty" name:"ExpireTime"`
 
 	// 有效性
@@ -25068,36 +28599,56 @@ func (r *UpsertIpAccessControlResponse) FromJsonString(s string) error {
 // Predefined struct for user
 type UpsertSessionRequestParams struct {
 	// 域名
+	// 入参限制：必填，必须为合法域名格式
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// session来源位置
+	// 会话来源位置
+	// 取值说明：get-从URL查询参数中提取，post-从POST Body中提取，cookie-从Cookie中提取，header-从HTTP Header中提取
+	// 入参限制：必填，取值范围为get/post/cookie/header
 	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
 
 	// 提取类别
+	// 取值说明：location-按位置提取（使用StartOffset和EndOffset），match-按字符串匹配提取（使用KeyOrStartMat和EndMat），exact_key-按精准Key提取（使用Key字段）
+	// 入参限制：必填，取值范围为location/match/exact_key
 	Category *string `json:"Category,omitnil,omitempty" name:"Category"`
 
 	// 提取key或者起始匹配模式
+	// 入参限制：最长32个字符，不允许包含MongoDB注入字符
+	// 说明：当Category为match时，表示匹配的起始字符串；当Category为exact_key时，表示精确匹配的key名
 	KeyOrStartMat *string `json:"KeyOrStartMat,omitnil,omitempty" name:"KeyOrStartMat"`
 
 	// 结束匹配模式
+	// 入参限制：必填，最长32个字符，不允许包含MongoDB注入字符
+	// 说明：当Category为match时，表示匹配的结束字符串
 	EndMat *string `json:"EndMat,omitnil,omitempty" name:"EndMat"`
 
 	// 起始偏移位置
+	// 入参限制：必填，整数字符串
+	// 约束条件：EndOffset不能小于StartOffset，且EndOffset-StartOffset+1不能超过256
+	// 说明：当Category为location时生效，表示从会话值中提取的起始字节位置
 	StartOffset *string `json:"StartOffset,omitnil,omitempty" name:"StartOffset"`
 
 	// 结束偏移位置
+	// 入参限制：必填，整数字符串
+	// 约束条件：不能小于StartOffset，且EndOffset-StartOffset+1不能超过256
+	// 说明：当Category为location时生效，表示从会话值中提取的结束字节位置
 	EndOffset *string `json:"EndOffset,omitnil,omitempty" name:"EndOffset"`
 
 	// 版本
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
-	// Session名
+	// 会话名称
+	// 说明：用于标识会话的可读名称
 	SessionName *string `json:"SessionName,omitnil,omitempty" name:"SessionName"`
 
-	// Session对应ID
+	// 会话ID
+	// 说明：传-1表示新增会话（系统自动生成ID），传已有ID表示更新该会话配置
+	// 约束条件：新增时每个域名最多10条会话规则
 	SessionID *int64 `json:"SessionID,omitnil,omitempty" name:"SessionID"`
 
-	// 精准匹配时配置的key
+	// 会话标识参数（精准匹配key）
+	// 入参限制：key中"."分隔的层级不超过2层
+	// 说明：当Category为exact_key时使用，表示要精确匹配的参数名
 	Key *string `json:"Key,omitnil,omitempty" name:"Key"`
 }
 
@@ -25105,36 +28656,56 @@ type UpsertSessionRequest struct {
 	*tchttp.BaseRequest
 	
 	// 域名
+	// 入参限制：必填，必须为合法域名格式
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// session来源位置
+	// 会话来源位置
+	// 取值说明：get-从URL查询参数中提取，post-从POST Body中提取，cookie-从Cookie中提取，header-从HTTP Header中提取
+	// 入参限制：必填，取值范围为get/post/cookie/header
 	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
 
 	// 提取类别
+	// 取值说明：location-按位置提取（使用StartOffset和EndOffset），match-按字符串匹配提取（使用KeyOrStartMat和EndMat），exact_key-按精准Key提取（使用Key字段）
+	// 入参限制：必填，取值范围为location/match/exact_key
 	Category *string `json:"Category,omitnil,omitempty" name:"Category"`
 
 	// 提取key或者起始匹配模式
+	// 入参限制：最长32个字符，不允许包含MongoDB注入字符
+	// 说明：当Category为match时，表示匹配的起始字符串；当Category为exact_key时，表示精确匹配的key名
 	KeyOrStartMat *string `json:"KeyOrStartMat,omitnil,omitempty" name:"KeyOrStartMat"`
 
 	// 结束匹配模式
+	// 入参限制：必填，最长32个字符，不允许包含MongoDB注入字符
+	// 说明：当Category为match时，表示匹配的结束字符串
 	EndMat *string `json:"EndMat,omitnil,omitempty" name:"EndMat"`
 
 	// 起始偏移位置
+	// 入参限制：必填，整数字符串
+	// 约束条件：EndOffset不能小于StartOffset，且EndOffset-StartOffset+1不能超过256
+	// 说明：当Category为location时生效，表示从会话值中提取的起始字节位置
 	StartOffset *string `json:"StartOffset,omitnil,omitempty" name:"StartOffset"`
 
 	// 结束偏移位置
+	// 入参限制：必填，整数字符串
+	// 约束条件：不能小于StartOffset，且EndOffset-StartOffset+1不能超过256
+	// 说明：当Category为location时生效，表示从会话值中提取的结束字节位置
 	EndOffset *string `json:"EndOffset,omitnil,omitempty" name:"EndOffset"`
 
 	// 版本
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
-	// Session名
+	// 会话名称
+	// 说明：用于标识会话的可读名称
 	SessionName *string `json:"SessionName,omitnil,omitempty" name:"SessionName"`
 
-	// Session对应ID
+	// 会话ID
+	// 说明：传-1表示新增会话（系统自动生成ID），传已有ID表示更新该会话配置
+	// 约束条件：新增时每个域名最多10条会话规则
 	SessionID *int64 `json:"SessionID,omitnil,omitempty" name:"SessionID"`
 
-	// 精准匹配时配置的key
+	// 会话标识参数（精准匹配key）
+	// 入参限制：key中"."分隔的层级不超过2层
+	// 说明：当Category为exact_key时使用，表示要精确匹配的参数名
 	Key *string `json:"Key,omitnil,omitempty" name:"Key"`
 }
 
@@ -25172,7 +28743,8 @@ type UpsertSessionResponseParams struct {
 	// 结果
 	Data *string `json:"Data,omitnil,omitempty" name:"Data"`
 
-	// SessionID
+	// 会话ID
+	// 说明：新增时返回系统生成的SessionID，更新时返回请求中传入的SessionID
 	SessionID *int64 `json:"SessionID,omitnil,omitempty" name:"SessionID"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -25216,6 +28788,22 @@ type UpstreamRule struct {
 	// 0：轮询
 	// 1：IP_HASH
 	BalanceType *uint64 `json:"BalanceType,omitnil,omitempty" name:"BalanceType"`
+}
+
+type UrlDetectResult struct {
+	// <p>命中的恶意URL列表</p>
+	HitUrls []*UrlHitInfo `json:"HitUrls,omitnil,omitempty" name:"HitUrls"`
+}
+
+type UrlHitInfo struct {
+	// <p>命中的URL</p>
+	Url *string `json:"Url,omitnil,omitempty" name:"Url"`
+
+	// <p>命中的规则ID</p>
+	RuleId *string `json:"RuleId,omitnil,omitempty" name:"RuleId"`
+
+	// <p>命中的规则名称</p>
+	RuleName *string `json:"RuleName,omitnil,omitempty" name:"RuleName"`
 }
 
 type UserDomainInfo struct {
@@ -25362,6 +28950,14 @@ type UserWhiteRuleItem struct {
 
 	// 匹配参数名
 	MatchParams *string `json:"MatchParams,omitnil,omitempty" name:"MatchParams"`
+}
+
+type ValueLevel struct {
+	// 标签，如政治等
+	Label *string `json:"Label,omitnil,omitempty" name:"Label"`
+
+	// 敏感度
+	Level *int64 `json:"Level,omitnil,omitempty" name:"Level"`
 }
 
 type VipInfo struct {
