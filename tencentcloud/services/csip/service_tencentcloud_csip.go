@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
@@ -22,6 +23,14 @@ type CsipService struct {
 }
 
 const csipCheckViewRisksPageSize = uint64(100)
+
+// Terminal states of the async CSIP export job, as reported by the
+// ExportStatus field of DescribeExportJobDownloadURL.
+const (
+	csipCfgRisksExportJobStatusSuccess      = "SUCCESS"
+	csipCfgRisksExportJobStatusFailure      = "FAILURE"
+	csipCfgRisksExportJobStatusUserCanceled = "USER_CANCELED"
+)
 
 // DescribeCheckViewRisks queries the cloud asset configuration risks under the
 // check item view. The API pages (Offset/Limit), so this method carries the
@@ -189,15 +198,6 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 	ratelimit.Check(request.GetAction())
 
 	response, err := me.client.UseCsipClient().DeleteRiskScanTask(request)
-	if err != nil {
-		errRet = err
-		return
-	}
-
-	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
-
-	return
-}
 	if err != nil {
 		errRet = err
 		return
