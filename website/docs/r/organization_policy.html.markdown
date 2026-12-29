@@ -15,10 +15,21 @@ Provides a resource to manage an Organization policy.
 
 ```hcl
 resource "tencentcloud_organization_policy" "example" {
-  name        = "tf-example-policy"
-  content     = "{\"version\":\"2.0\",\"statement\":[]}"
-  type        = "SERVICE_CONTROL_POLICY"
-  description = "created by terraform"
+  content = jsonencode({
+    tags = {
+      created_by = {
+        tag_key = {
+          "@@assign" = "created_by"
+        }
+        tag_value = {
+          "@@assign" = ["terraform1"]
+        }
+      }
+    }
+  })
+  description = "tf测试"
+  name        = "tftest"
+  type        = "TAG_POLICY"
 }
 ```
 
