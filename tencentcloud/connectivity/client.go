@@ -97,6 +97,7 @@ import (
 	mqtt "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/mqtt/v20240516"
 	oceanus "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/oceanus/v20190422"
 	organization "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/organization/v20210331"
+	organizationv20210331 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/organization/v20210331"
 	postgre "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/postgres/v20170312"
 	privatedns "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/privatedns/v20201028"
 	pts "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/pts/v20210728"
@@ -254,14 +255,15 @@ type TencentCloudClient struct {
 	regionConn            *region.Client
 	//internal version: replace client begin, please do not modify this annotation and refrain from inserting any code between the beginning and end lines of the annotation.
 	//internal version: replace client end, please do not modify this annotation and refrain from inserting any code between the beginning and end lines of the annotation.
-	tkev20220501Conn      *tkev20220501.Client
-	cdcConn               *cdc.Client
-	cdwdorisConn          *cdwdoris.Client
-	controlcenterConn     *controlcenter.Client
-	thpcConn              *thpc.Client
-	tionev20211111Conn    *tionev20211111.Client
-	tokenhubv20260322Conn *tokenhubv20260322.Client
-	cngwv20230418Conn     *cngwv20230418.Client
+	tkev20220501Conn          *tkev20220501.Client
+	cdcConn                   *cdc.Client
+	cdwdorisConn              *cdwdoris.Client
+	controlcenterConn         *controlcenter.Client
+	thpcConn                  *thpc.Client
+	tionev20211111Conn        *tionev20211111.Client
+	tokenhubv20260322Conn     *tokenhubv20260322.Client
+	cngwv20230418Conn         *cngwv20230418.Client
+	organizationv20210331Conn *organizationv20210331.Client
 	//omit nil client
 	omitNilConn                 *common.Client
 	emrv20190103Conn            *emr.Client
@@ -1523,6 +1525,18 @@ func (me *TencentCloudClient) UseOrganizationClient() *organization.Client {
 	me.organizationConn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.organizationConn
+}
+
+// UseOrganizationV20210331Client return ORGANIZATION V20210331 client for service
+func (me *TencentCloudClient) UseOrganizationV20210331Client() *organizationv20210331.Client {
+	if me.organizationv20210331Conn != nil {
+		return me.organizationv20210331Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.organizationv20210331Conn, _ = organizationv20210331.NewClient(me.Credential, me.Region, cpf)
+	me.organizationv20210331Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.organizationv20210331Conn
 }
 
 // UseTdcpgClient returns tdcpg client for service
