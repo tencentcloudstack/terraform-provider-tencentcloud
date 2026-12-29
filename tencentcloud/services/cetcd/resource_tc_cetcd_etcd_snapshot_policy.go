@@ -122,17 +122,26 @@ func (r *CetcdEtcdSnapshotPolicyResource) Schema(_ context.Context, _ resource.S
 						Optional:    true,
 						Computed:    true,
 						Description: "Username. Note: This field may return null, indicating that no valid values can be obtained.",
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 					"password": schema.StringAttribute{
 						Optional:    true,
 						Computed:    true,
 						Sensitive:   true,
 						Description: "Password. Note: This field may return null, indicating that no valid values can be obtained.",
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 					"cos_bucket_name": schema.StringAttribute{
 						Optional:    true,
 						Computed:    true,
 						Description: "COS bucket name. Note: This field may return null, indicating that no valid values can be obtained.",
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 				},
 			},
