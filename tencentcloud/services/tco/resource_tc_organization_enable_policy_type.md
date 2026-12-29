@@ -4,8 +4,8 @@ Example Usage
 
 ```hcl
 resource "tencentcloud_organization_enable_policy_type" "example" {
-  organization_id = 100000000001
-  policy_type     = "SERVICE_CONTROL_POLICY"
+  organization_id = 210955
+  policy_type     = "TAG_POLICY"
 }
 ```
 
