@@ -1143,7 +1143,15 @@ func refreshEtcdInstanceAdvancedSettings(ctx context.Context, m *EtcdInstanceRes
 		return
 	}
 
-	var model EtcdInstanceAdvancedSettingsModel
+	// Every nested object starts as a typed null: the zero value types.Object{}
+	// carries no attribute types and fails the framework's type check when it
+	// reaches the state.
+	model := EtcdInstanceAdvancedSettingsModel{
+		SecuritySettings:       types.ObjectNull(EtcdInstanceSecuritySettingsAttrTypes()),
+		AutoCompactionSettings: types.ObjectNull(EtcdInstanceAutoCompactionSettingsAttrTypes()),
+		MonitorSettings:        types.ObjectNull(EtcdInstanceMonitorSettingsAttrTypes()),
+		BackupSettings:         types.ObjectNull(EtcdInstanceBackupSettingsAttrTypes()),
+	}
 	if !m.AdvancedSettings.IsNull() && !m.AdvancedSettings.IsUnknown() {
 		diags.Append(m.AdvancedSettings.As(ctx, &model, basetypes.ObjectAsOptions{})...)
 		if diags.HasError() {
@@ -1160,7 +1168,9 @@ func refreshEtcdInstanceAdvancedSettings(ctx context.Context, m *EtcdInstanceRes
 	}
 
 	if cloud.MonitorSettings != nil && cloud.MonitorSettings.ExistedPrometheusInstanceId != nil {
-		var monitor EtcdInstanceMonitorSettingsModel
+		monitor := EtcdInstanceMonitorSettingsModel{
+			PrometheusCreationParam: types.ObjectNull(EtcdInstancePrometheusCreationParamAttrTypes()),
+		}
 		if !model.MonitorSettings.IsNull() && !model.MonitorSettings.IsUnknown() {
 			diags.Append(model.MonitorSettings.As(ctx, &monitor, basetypes.ObjectAsOptions{})...)
 			if diags.HasError() {

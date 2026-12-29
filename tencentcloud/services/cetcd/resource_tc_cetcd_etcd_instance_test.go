@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 
@@ -1107,5 +1108,74 @@ func TestEtcdInstanceDeleteKeepsProtection(t *testing.T) {
 	}
 	if disableCalls != 0 {
 		t.Errorf("DisableEtcdInstanceDeletionProtection was called %d time(s) although protection is kept", disableCalls)
+	}
+}
+
+// TestEtcdInstanceReadBuildsAdvancedSettingsFromCloud verifies the import path:
+// with no advanced_settings in state, Read builds every nested object the
+// cloud reports with its full attribute types (a zero-value types.Object{}
+// would fail the framework type check on the next plan).
+func TestEtcdInstanceReadBuildsAdvancedSettingsFromCloud(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil
+	})
+	etcdInstanceTestLiveFields[0]["AdvancedConfigurations"] = map[string]interface{}{
+		"AutoCompactionConfigurations": map[string]interface{}{"AutoCompactionMode": "periodic", "AutoCompactionRetention": "5m"},
+		"SecurityConfigurations":       map[string]interface{}{"Https": true, "ClientCertAuth": true},
+		"MonitorSettings":              map[string]interface{}{"ExistedPrometheusInstanceId": "prom-12345"},
+	}
+	t.Cleanup(func() {
+		delete(etcdInstanceTestLiveFields[0], "AdvancedConfigurations")
+	})
+
+	// Import: advanced_settings is null in state.
+	model := etcdInstanceTestModel()
+	model.AdvancedSettings = types.ObjectNull(svcetcd.EtcdInstanceAdvancedSettingsAttrTypes())
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svcetcd.EtcdInstanceResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	var advanced svcetcd.EtcdInstanceAdvancedSettingsModel
+	if diags := got.AdvancedSettings.As(context.Background(), &advanced, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("advanced_settings: %v", diags.Errors())
+	}
+	if !advanced.BackupSettings.IsNull() {
+		t.Errorf("backup_settings = %v, want null (not reported by the cloud)", advanced.BackupSettings)
+	}
+	if advanced.SecuritySettings.IsNull() || advanced.AutoCompactionSettings.IsNull() || advanced.MonitorSettings.IsNull() {
+		t.Fatalf("security/auto_compaction/monitor settings must be built from the cloud: %v %v %v", advanced.SecuritySettings, advanced.AutoCompactionSettings, advanced.MonitorSettings)
+	}
+
+	var security svcetcd.EtcdInstanceSecuritySettingsModel
+	if diags := advanced.SecuritySettings.As(context.Background(), &security, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("security_settings: %v", diags.Errors())
+	}
+	if !security.Https.ValueBool() || !security.ClientCertAuth.ValueBool() {
+		t.Errorf("security_settings = https %v / client_cert_auth %v, want true / true", security.Https, security.ClientCertAuth)
+	}
+
+	var monitor svcetcd.EtcdInstanceMonitorSettingsModel
+	if diags := advanced.MonitorSettings.As(context.Background(), &monitor, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("monitor_settings: %v", diags.Errors())
+	}
+	if monitor.ExistedPrometheusInstanceId.ValueString() != "prom-12345" {
+		t.Errorf("existed_prometheus_instance_id = %q, want prom-12345", monitor.ExistedPrometheusInstanceId.ValueString())
+	}
+	if !monitor.PrometheusCreationParam.IsNull() {
+		t.Errorf("prometheus_creation_param = %v, want a typed null", monitor.PrometheusCreationParam)
 	}
 }
