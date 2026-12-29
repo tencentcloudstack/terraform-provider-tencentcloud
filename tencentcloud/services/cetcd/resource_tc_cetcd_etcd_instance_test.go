@@ -1286,15 +1286,46 @@ func TestEtcdInstanceUpdateDeletionProtectionTrueToFalse(t *testing.T) {
 			RequestId: etcdInstanceStr("fake-request-id"),
 		}}, nil
 	})
+	// The other write APIs must stay silent for a deletion_protection-only change.
+	for _, api := range []string{"ModifyEtcdAttribute", "UpgradeEtcdInstance", "ModifyEtcdConfiguration", "ResizeEtcdInstance", "DeleteEtcdInstance"} {
+		switch api {
+		case "ModifyEtcdAttribute":
+			patches.ApplyMethodFunc(cetcdClient, api, func(req *cetcdv20220325.ModifyEtcdAttributeRequest) (*cetcdv20220325.ModifyEtcdAttributeResponse, error) {
+				calls = append(calls, api)
+				return nil, fmt.Errorf("%s must not be called", api)
+			})
+		case "UpgradeEtcdInstance":
+			patches.ApplyMethodFunc(cetcdClient, api, func(req *cetcdv20220325.UpgradeEtcdInstanceRequest) (*cetcdv20220325.UpgradeEtcdInstanceResponse, error) {
+				calls = append(calls, api)
+				return nil, fmt.Errorf("%s must not be called", api)
+			})
+		case "ModifyEtcdConfiguration":
+			patches.ApplyMethodFunc(cetcdClient, api, func(req *cetcdv20220325.ModifyEtcdConfigurationRequest) (*cetcdv20220325.ModifyEtcdConfigurationResponse, error) {
+				calls = append(calls, api)
+				return nil, fmt.Errorf("%s must not be called", api)
+			})
+		case "ResizeEtcdInstance":
+			patches.ApplyMethodFunc(cetcdClient, api, func(req *cetcdv20220325.ResizeEtcdInstanceRequest) (*cetcdv20220325.ResizeEtcdInstanceResponse, error) {
+				calls = append(calls, api)
+				return nil, fmt.Errorf("%s must not be called", api)
+			})
+		case "DeleteEtcdInstance":
+			patches.ApplyMethodFunc(cetcdClient, api, func(req *cetcdv20220325.DeleteEtcdInstanceRequest) (*cetcdv20220325.DeleteEtcdInstanceResponse, error) {
+				calls = append(calls, api)
+				return nil, fmt.Errorf("%s must not be called", api)
+			})
+		}
+	}
 	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
 	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
 		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil // cloud still true
 	})
 
+	// Exactly like the real plan: the user flips deletion_protection while the
+	// Computed attributes and the omitted description are planned unknown.
 	stateModel := etcdInstanceTestModel() // DeletionProtection: true
-	plannedModel := stateModel
+	plannedModel := etcdInstanceTestUnknownComputed(stateModel)
 	plannedModel.DeletionProtection = types.BoolValue(false)
-	plannedModel.Status = types.StringUnknown()
 
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, stateModel)
@@ -1316,5 +1347,21 @@ func TestEtcdInstanceUpdateDeletionProtectionTrueToFalse(t *testing.T) {
 	}
 	if got.DeletionProtection.ValueBool() {
 		t.Error("deletion_protection should keep the planned false")
+	}
+	// The planned-unknown Computed values are all resolved by the read-back.
+	if got.Description.ValueString() != etcdInstanceTestDescription {
+		t.Errorf("description = %q, want the read-back value %q (planned unknown)", got.Description.ValueString(), etcdInstanceTestDescription)
+	}
+	if got.Status.ValueString() != etcdInstanceTestStatus {
+		t.Errorf("status = %q, want the read-back value %q", got.Status.ValueString(), etcdInstanceTestStatus)
+	}
+	if got.Version.ValueString() != etcdInstanceTestVersion {
+		t.Errorf("version = %q, want the read-back value %q", got.Version.ValueString(), etcdInstanceTestVersion)
+	}
+	if got.Endpoint.ValueString() != etcdInstanceTestEndpoint {
+		t.Errorf("endpoint = %q, want the read-back value %q", got.Endpoint.ValueString(), etcdInstanceTestEndpoint)
+	}
+	if len(got.Members.Elements()) != 1 {
+		t.Errorf("members = %d element(s), want the read-back value 1", len(got.Members.Elements()))
 	}
 }
