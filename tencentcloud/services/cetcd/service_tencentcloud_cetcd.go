@@ -2,11 +2,14 @@ package cetcd
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	cetcdv20220325 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd/v20220325"
+	tchttp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/http"
 
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
@@ -299,6 +302,588 @@ func (me *CetcdService) DescribeEtcdQuota(ctx context.Context, request *cetcdv20
 	}
 
 	quotaLimit = *response.Response.QuotaLimit
+
+	return
+}
+
+// CreateEtcdInstance calls the async CreateEtcdInstance API and returns the
+// created instance id. The API response carries no task id; the caller waits
+// on the instance with WaitEtcdTaskDone.
+func (me *CetcdService) CreateEtcdInstance(ctx context.Context, request *cetcdv20220325.CreateEtcdInstanceRequest) (instanceId string, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cetcdv20220325.CreateEtcdInstanceResponse
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().CreateEtcdInstance(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create etcd instance failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+	if errRet != nil {
+		return
+	}
+
+	if response.Response.InstanceId == nil || *response.Response.InstanceId == "" {
+		errRet = fmt.Errorf("api %s returns empty instance id", request.GetAction())
+		return
+	}
+
+	instanceId = *response.Response.InstanceId
+
+	return
+}
+
+// DescribeEtcdTasks returns the full list of etcd tasks matching the query.
+func (me *CetcdService) DescribeEtcdTasks(ctx context.Context, request *cetcdv20220325.DescribeEtcdTasksRequest) (tasks []*cetcdv20220325.EtcdTaskInfo, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cetcdv20220325.DescribeEtcdTasksResponse
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().DescribeEtcdTasks(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe etcd tasks failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+	if errRet != nil {
+		return
+	}
+
+	tasks = make([]*cetcdv20220325.EtcdTaskInfo, 0, len(response.Response.Tasks))
+	tasks = append(tasks, response.Response.Tasks...)
+
+	return
+}
+
+// WaitEtcdTaskDone polls DescribeEtcdTasks for the given instance (filtered
+// by the resourceId filter) until every task of the instance has reached the
+// "done" life state, or the timeout elapses. A task left in the "process"
+// state keeps the wait going.
+func (me *CetcdService) WaitEtcdTaskDone(ctx context.Context, instanceId string, timeout time.Duration) (err error) {
+	var (
+		logId      = tccommon.GetLogId(ctx)
+		request    = cetcdv20220325.NewDescribeEtcdTasksRequest()
+		filterName = cetcdTaskResourceIDFilterName
+	)
+
+	request.Filters = []*cetcdv20220325.Filter{
+		{
+			Name:   &filterName,
+			Values: []*string{&instanceId},
+		},
+	}
+
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().DescribeEtcdTasks(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe etcd tasks failed, Response is nil."))
+		}
+
+		// Any task still in "process" keeps the wait going. Once none is left,
+		// judge the most recently updated task: "done" is success, anything
+		// else ("abort", an unknown state) is a terminal failure reported at
+		// once instead of polling until the timeout.
+		var latest *cetcdv20220325.EtcdTaskInfo
+		for _, task := range result.Response.Tasks {
+			if task == nil || task.LifeState == nil {
+				continue
+			}
+
+			if *task.LifeState == cetcdTaskLifeStateProcess {
+				return resource.RetryableError(fmt.Errorf("instance %s still has a task %s in state %s, waiting", instanceId, etcdTaskType(task), *task.LifeState))
+			}
+
+			if latest == nil || etcdTaskUpdatedAfter(task, latest) {
+				latest = task
+			}
+		}
+
+		if latest != nil && *latest.LifeState != cetcdTaskLifeStateDone {
+			return resource.NonRetryableError(fmt.Errorf("instance %s task %s ended in state %s", instanceId, etcdTaskType(latest), *latest.LifeState))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, instance[%s], reason[%s]\n", logId, request.GetAction(), instanceId, err.Error())
+	}
+
+	return
+}
+
+const (
+	// cetcdTaskLifeStateProcess is the in-progress life state of an etcd task
+	// reported by DescribeEtcdTasks.
+	cetcdTaskLifeStateProcess = "process"
+	// cetcdTaskLifeStateDone is the successful terminal life state of an etcd
+	// task reported by DescribeEtcdTasks.
+	cetcdTaskLifeStateDone = "done"
+)
+
+// etcdTaskType renders the task type / id of an etcd task for diagnostics.
+func etcdTaskType(task *cetcdv20220325.EtcdTaskInfo) string {
+	if task == nil {
+		return ""
+	}
+
+	taskType, taskID := "", ""
+	if task.TaskType != nil {
+		taskType = *task.TaskType
+	}
+	if task.TaskID != nil {
+		taskID = *task.TaskID
+	}
+
+	return fmt.Sprintf("%s(%s)", taskType, taskID)
+}
+
+// etcdTaskUpdatedAfter reports whether task a was updated after task b. Tasks
+// without an UpdatedAt timestamp sort first.
+func etcdTaskUpdatedAfter(a, b *cetcdv20220325.EtcdTaskInfo) bool {
+	if a.UpdatedAt == nil {
+		return false
+	}
+
+	if b.UpdatedAt == nil {
+		return true
+	}
+
+	return *a.UpdatedAt > *b.UpdatedAt
+}
+
+// cetcdTaskResourceIDFilterName is the DescribeEtcdTasks filter name that
+// selects the tasks of one resource.
+const cetcdTaskResourceIDFilterName = "resourceId"
+
+// ModifyEtcdAttribute calls the async ModifyEtcdAttribute API. The caller waits on the instance with
+// WaitEtcdTaskDone.
+func (me *CetcdService) ModifyEtcdAttribute(ctx context.Context, request *cetcdv20220325.ModifyEtcdAttributeRequest) (errRet error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+		_     *cetcdv20220325.ModifyEtcdAttributeResponse
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().ModifyEtcdAttribute(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("ModifyEtcdAttribute failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+	if errRet != nil {
+		return
+	}
+
+	return
+}
+
+// UpgradeEtcdInstance calls the async UpgradeEtcdInstance API. The caller waits on the instance with
+// WaitEtcdTaskDone.
+func (me *CetcdService) UpgradeEtcdInstance(ctx context.Context, request *cetcdv20220325.UpgradeEtcdInstanceRequest) (errRet error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+		_     *cetcdv20220325.UpgradeEtcdInstanceResponse
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().UpgradeEtcdInstance(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("UpgradeEtcdInstance failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+	if errRet != nil {
+		return
+	}
+
+	return
+}
+
+// ModifyEtcdConfiguration calls the async ModifyEtcdConfiguration API. The caller waits on the instance with
+// WaitEtcdTaskDone.
+func (me *CetcdService) ModifyEtcdConfiguration(ctx context.Context, request *cetcdv20220325.ModifyEtcdConfigurationRequest) (errRet error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+		_     *cetcdv20220325.ModifyEtcdConfigurationResponse
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().ModifyEtcdConfiguration(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("ModifyEtcdConfiguration failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+	if errRet != nil {
+		return
+	}
+
+	return
+}
+
+// ResizeEtcdInstance calls the async ResizeEtcdInstance API. The caller waits on the instance with
+// WaitEtcdTaskDone.
+func (me *CetcdService) ResizeEtcdInstance(ctx context.Context, request *cetcdv20220325.ResizeEtcdInstanceRequest) (errRet error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+		_     *cetcdv20220325.ResizeEtcdInstanceResponse
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().ResizeEtcdInstance(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("ResizeEtcdInstance failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+	if errRet != nil {
+		return
+	}
+
+	return
+}
+
+// EnableEtcdInstanceDeletionProtection calls the async EnableEtcdInstanceDeletionProtection API. The caller waits on the instance with
+// WaitEtcdTaskDone.
+func (me *CetcdService) EnableEtcdInstanceDeletionProtection(ctx context.Context, request *cetcdv20220325.EnableEtcdInstanceDeletionProtectionRequest) (errRet error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+		_     *cetcdv20220325.EnableEtcdInstanceDeletionProtectionResponse
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().EnableEtcdInstanceDeletionProtection(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("EnableEtcdInstanceDeletionProtection failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+	if errRet != nil {
+		return
+	}
+
+	return
+}
+
+// DisableEtcdInstanceDeletionProtection calls the async DisableEtcdInstanceDeletionProtection API. The caller waits on the instance with
+// WaitEtcdTaskDone.
+func (me *CetcdService) DisableEtcdInstanceDeletionProtection(ctx context.Context, request *cetcdv20220325.DisableEtcdInstanceDeletionProtectionRequest) (errRet error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+		_     *cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponse
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().DisableEtcdInstanceDeletionProtection(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DisableEtcdInstanceDeletionProtection failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+	if errRet != nil {
+		return
+	}
+
+	return
+}
+
+// DeleteEtcdInstance calls the async DeleteEtcdInstance API. The caller waits on the instance with
+// WaitEtcdTaskDone.
+func (me *CetcdService) DeleteEtcdInstance(ctx context.Context, request *cetcdv20220325.DeleteEtcdInstanceRequest) (errRet error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+		_     *cetcdv20220325.DeleteEtcdInstanceResponse
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().DeleteEtcdInstance(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DeleteEtcdInstance failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+	if errRet != nil {
+		return
+	}
+
+	return
+}
+
+// etcdInstanceDescribeResponse is the DescribeEtcdInstances response as the
+// cloud actually returns it. The vendored SDK Etcd struct lags behind the live
+// API (no ServiceSubnetId / Size / Cpu / Mem / StorageType / SubnetIds /
+// SecurityGroupIds / ChargeType / AdvancedConfigurations / Tags ...), so the
+// resource reads the full raw shape through tchttp.Response directly. It is
+// read-only: write requests still use the SDK structs.
+type etcdInstanceDescribeResponse struct {
+	*tchttp.BaseResponse
+	Response *etcdInstanceDescribeResponseParams `json:"Response"`
+}
+
+// ToJsonString renders the raw response for logging.
+func (r *etcdInstanceDescribeResponse) ToJsonString() string {
+	b, _ := json.Marshal(r)
+	return string(b)
+}
+
+type etcdInstanceDescribeResponseParams struct {
+	Etcds      []*etcdInstanceItem `json:"Etcds"`
+	TotalCount *uint64             `json:"TotalCount"`
+	RequestId  *string             `json:"RequestId"`
+}
+
+// etcdInstanceItem mirrors one Etcd item of the live DescribeEtcdInstances
+// response (fields not present in the vendored SDK included).
+type etcdInstanceItem struct {
+	InstanceId             *string                             `json:"InstanceId"`
+	Name                   *string                             `json:"Name"`
+	Description            *string                             `json:"Description"`
+	VpcId                  *string                             `json:"VpcId"`
+	ServiceSubnetId        *string                             `json:"ServiceSubnetId"`
+	SubnetIds              []*string                           `json:"SubnetIds"`
+	SecurityGroupIds       []*string                           `json:"SecurityGroupIds"`
+	Version                *string                             `json:"Version"`
+	Size                   *uint64                             `json:"Size"`
+	Cpu                    *uint64                             `json:"Cpu"`
+	Mem                    *uint64                             `json:"Mem"`
+	StorageType            *string                             `json:"StorageType"`
+	Members                []*cetcdv20220325.EtcdMember        `json:"Members"`
+	AdvancedConfigurations *etcdInstanceAdvancedConfigurations `json:"AdvancedConfigurations"`
+	Status                 *string                             `json:"Status"`
+	Endpoint               *string                             `json:"Endpoint"`
+	InternetEndpoint       *string                             `json:"InternetEndpoint"`
+	Tags                   []*cetcdv20220325.Tag               `json:"Tags"`
+	ChargeType             *string                             `json:"ChargeType"`
+	DeletionProtection     *bool                               `json:"DeletionProtection"`
+}
+
+// etcdInstanceAdvancedConfigurations mirrors the AdvancedConfigurations
+// object of the live DescribeEtcdInstances response.
+type etcdInstanceAdvancedConfigurations struct {
+	AutoCompactionConfigurations *cetcdv20220325.EtcdAutoCompactionSettings `json:"AutoCompactionConfigurations"`
+	SecurityConfigurations       *cetcdv20220325.EtcdSecuritySettings       `json:"SecurityConfigurations"`
+	MonitorSettings              *struct {
+		ExistedPrometheusInstanceId *string                                 `json:"ExistedPrometheusInstanceId"`
+		UpdatePrometheusInstanceId  *bool                                   `json:"UpdatePrometheusInstanceId"`
+		PrometheusCreationParam     *cetcdv20220325.PrometheusCreationParam `json:"PrometheusCreationParam"`
+	} `json:"MonitorSettings"`
+}
+
+// DescribeEtcdInstancesRaw calls DescribeEtcdInstances and returns the full
+// live response shape (see etcdInstanceDescribeResponse). Pagination is built
+// in, exactly like DescribeEtcdInstances.
+func (me *CetcdService) DescribeEtcdInstancesRaw(ctx context.Context, request *cetcdv20220325.DescribeEtcdInstancesRequest) (etcds []*etcdInstanceItem, errRet error) {
+	var (
+		logId         = tccommon.GetLogId(ctx)
+		offset uint64 = 0
+		limit  uint64 = cetcdInstancesPageSize
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	etcds = make([]*etcdInstanceItem, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		var response *etcdInstanceDescribeResponse
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			response = &etcdInstanceDescribeResponse{BaseResponse: &tchttp.BaseResponse{}}
+			e := me.client.UseCetcdV20220325Client().Send(request, response)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			if response == nil || response.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe etcd instances failed, Response is nil."))
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+			return nil
+		})
+		if err != nil {
+			errRet = err
+			return
+		}
+
+		if len(response.Response.Etcds) < 1 {
+			break
+		}
+
+		etcds = append(etcds, response.Response.Etcds...)
+
+		if uint64(len(response.Response.Etcds)) < limit {
+			break
+		}
+
+		offset += limit
+	}
 
 	return
 }

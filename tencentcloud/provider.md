@@ -2800,6 +2800,7 @@ tencentcloud_bi_embed_interval_apply
 
 Cloud Native Etcd(CETCD)
 Resource
+tencentcloud_cetcd_etcd_instance
 tencentcloud_cetcd_etcd_snapshot
 tencentcloud_cetcd_etcd_snapshot_policy
 

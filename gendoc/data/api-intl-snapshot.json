@@ -1,6 +1,6 @@
 {
   "source": "https://www.tencentcloud.com",
-  "saved": "2026-12-29T06:40:37Z",
+  "saved": "2026-12-29T08:02:03Z",
   "entries": {
     "advisor.API Category": "https://www.tencentcloud.com/document/api/1079/63094",
     "advisor.Common Params": "https://www.tencentcloud.com/document/api/1079/63097",
@@ -1560,6 +1560,7 @@
     "cngw.BindCloudNativeAPIGatewaySecretKey": "https://www.tencentcloud.com/document/api/1310/87450",
     "cngw.CheckCloudNativeAPIGatewayAIQuotaConflict": "https://www.tencentcloud.com/document/api/1310/87392",
     "cngw.CheckCloudNativeAPIGatewayMCPRouteMatch": "https://www.tencentcloud.com/document/api/1310/87441",
+    "cngw.CheckCloudNativeAPIGatewayMCPToolVersionExist": "https://www.tencentcloud.com/document/api/1310/87440",
     "cngw.Common Params": "https://www.tencentcloud.com/document/api/1310/87358",
     "cngw.CompareCloudNativeAPIGatewayMCPToolVersion": "https://www.tencentcloud.com/document/api/1310/87439",
     "cngw.CreateAIGWCustomGuardrailPolicy": "https://www.tencentcloud.com/document/api/1310/87378",
@@ -1622,6 +1623,7 @@
     "cngw.DescribeCloudNativeAPIGatewayLLMModelService": "https://www.tencentcloud.com/document/api/1310/87396",
     "cngw.DescribeCloudNativeAPIGatewayLLMModelServices": "https://www.tencentcloud.com/document/api/1310/87395",
     "cngw.DescribeCloudNativeAPIGatewayLLMTokenUsageList": "https://www.tencentcloud.com/document/api/1310/87461",
+    "cngw.DescribeCloudNativeAPIGatewayLLMTokenUsageStatistics": "https://www.tencentcloud.com/document/api/1310/87460",
     "cngw.DescribeCloudNativeAPIGatewayMCPRouteList": "https://www.tencentcloud.com/document/api/1310/87431",
     "cngw.DescribeCloudNativeAPIGatewayMCPServer": "https://www.tencentcloud.com/document/api/1310/87430",
     "cngw.DescribeCloudNativeAPIGatewayMCPServerACL": "https://www.tencentcloud.com/document/api/1310/87429",
