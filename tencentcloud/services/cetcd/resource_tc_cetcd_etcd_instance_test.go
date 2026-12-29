@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 
@@ -948,6 +950,11 @@ func TestEtcdInstanceDeleteSuccess(t *testing.T) {
 	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
 
 	var captured *cetcdv20220325.DeleteEtcdInstanceRequest
+	patches.ApplyMethodFunc(cetcdClient, "DisableEtcdInstanceDeletionProtection", func(req *cetcdv20220325.DisableEtcdInstanceDeletionProtectionRequest) (*cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponse, error) {
+		return &cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponse{Response: &cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponseParams{
+			RequestId: etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
 	patches.ApplyMethodFunc(cetcdClient, "DeleteEtcdInstance", func(req *cetcdv20220325.DeleteEtcdInstanceRequest) (*cetcdv20220325.DeleteEtcdInstanceResponse, error) {
 		captured = req
 
@@ -957,8 +964,10 @@ func TestEtcdInstanceDeleteSuccess(t *testing.T) {
 	})
 	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceEmptyTasks())
 
+	model := etcdInstanceTestModel()
+	model.DeletionProtection = types.BoolValue(false)
 	var deleteResp resource.DeleteResponse
-	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, etcdInstanceTestModel())}, &deleteResp)
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, model)}, &deleteResp)
 	if deleteResp.Diagnostics.HasError() {
 		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
 	}
@@ -1076,8 +1085,8 @@ func TestEtcdInstanceDeleteDisableProtectionFirst(t *testing.T) {
 }
 
 // TestEtcdInstanceDeleteKeepsProtection verifies that deleting with
-// deletion_protection = true (or unset) never calls
-// DisableEtcdInstanceDeletionProtection: the cloud rejects the delete itself.
+// deletion_protection = true fails with a hint to set it to false, without
+// calling DisableEtcdInstanceDeletionProtection or DeleteEtcdInstance.
 func TestEtcdInstanceDeleteKeepsProtection(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
@@ -1091,20 +1100,26 @@ func TestEtcdInstanceDeleteKeepsProtection(t *testing.T) {
 
 		return nil, fmt.Errorf("DisableEtcdInstanceDeletionProtection must not be called")
 	})
+	deleteCalls := 0
 	patches.ApplyMethodFunc(cetcdClient, "DeleteEtcdInstance", func(req *cetcdv20220325.DeleteEtcdInstanceRequest) (*cetcdv20220325.DeleteEtcdInstanceResponse, error) {
-		return &cetcdv20220325.DeleteEtcdInstanceResponse{Response: &cetcdv20220325.DeleteEtcdInstanceResponseParams{
-			RequestId: etcdInstanceStr("fake-request-id"),
-		}}, nil
+		deleteCalls++
+
+		return nil, fmt.Errorf("DeleteEtcdInstance must not be called")
 	})
-	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
 
 	var deleteResp resource.DeleteResponse
 	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, etcdInstanceTestModel())}, &deleteResp)
-	if deleteResp.Diagnostics.HasError() {
-		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	if !deleteResp.Diagnostics.HasError() {
+		t.Fatal("Delete should fail when deletion_protection is true")
+	}
+	if !strings.Contains(deleteResp.Diagnostics.Errors()[0].Detail(), "please set deletion_protection to `false` to disable deletion protection and then run destroy again") {
+		t.Errorf("error detail = %q, want hint to set deletion_protection to false", deleteResp.Diagnostics.Errors()[0].Detail())
 	}
 	if disableCalls != 0 {
 		t.Errorf("DisableEtcdInstanceDeletionProtection was called %d time(s) although protection is kept", disableCalls)
+	}
+	if deleteCalls != 0 {
+		t.Errorf("DeleteEtcdInstance was called %d time(s) although protection is kept", deleteCalls)
 	}
 }
 
@@ -1583,5 +1598,67 @@ func TestEtcdInstanceModifyPlanTimeoutsDifferentDuration(t *testing.T) {
 	create := planned.Timeouts.Object.Attributes()["create"].(types.String).ValueString()
 	if create != "45m" {
 		t.Errorf("create timeout plan = %q, want the configured 45m", create)
+	}
+}
+
+// TestEtcdInstanceModifyPlanDestroyRejectsDeletionProtectionTrue verifies a
+// destroy plan fails when the prior state records deletion_protection = true.
+// Terraform passes a null configuration for destroy plans, so the check can
+// only rely on state.
+func TestEtcdInstanceModifyPlanDestroyRejectsDeletionProtectionTrue(t *testing.T) {
+	ctx := newEtcdInstanceTestContext(t)
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	stateModel := etcdInstanceTestModel()
+	stateModel.DeletionProtection = types.BoolValue(true)
+
+	plan := ctx.plan(t, stateModel)
+	plan.Raw = tftypes.NewValue(plan.Raw.Type(), nil)
+	nullConfig := ctx.plan(t, stateModel)
+	nullConfig.Raw = tftypes.NewValue(nullConfig.Raw.Type(), nil)
+
+	modifyResp := &resource.ModifyPlanResponse{Plan: plan}
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: nullConfig.Raw},
+		Plan:   plan,
+		State:  ctx.state(t, stateModel),
+	}, modifyResp)
+	if !modifyResp.Diagnostics.HasError() {
+		t.Fatal("ModifyPlan should fail the destroy plan when state records deletion_protection = true")
+	}
+	if !strings.Contains(modifyResp.Diagnostics.Errors()[0].Detail(), "please set deletion_protection to `false` to disable deletion protection and then run destroy again") {
+		t.Errorf("error detail = %q, want hint to set deletion_protection to false", modifyResp.Diagnostics.Errors()[0].Detail())
+	}
+}
+
+// TestEtcdInstanceModifyPlanDestroyAllowsDeletionProtectionFalse verifies a
+// destroy plan is left alone when the prior state records
+// deletion_protection = false.
+func TestEtcdInstanceModifyPlanDestroyAllowsDeletionProtectionFalse(t *testing.T) {
+	ctx := newEtcdInstanceTestContext(t)
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	stateModel := etcdInstanceTestModel()
+	stateModel.DeletionProtection = types.BoolValue(false)
+
+	plan := ctx.plan(t, stateModel)
+	plan.Raw = tftypes.NewValue(plan.Raw.Type(), nil)
+	nullConfig := ctx.plan(t, stateModel)
+	nullConfig.Raw = tftypes.NewValue(nullConfig.Raw.Type(), nil)
+
+	modifyResp := &resource.ModifyPlanResponse{Plan: plan}
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: nullConfig.Raw},
+		Plan:   plan,
+		State:  ctx.state(t, stateModel),
+	}, modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan must not fail the destroy plan when deletion_protection is false: %v", modifyResp.Diagnostics.Errors())
 	}
 }

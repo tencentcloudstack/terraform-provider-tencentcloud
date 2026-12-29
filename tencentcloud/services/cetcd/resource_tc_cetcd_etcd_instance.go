@@ -8,6 +8,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
@@ -339,7 +340,6 @@ func (r *EtcdInstanceResource) Schema(ctx context.Context, _ resource.SchemaRequ
 				ElementType: types.StringType,
 				Description: "List of security groups bound to the instance.",
 				PlanModifiers: []planmodifier.List{
-					listplanmodifier.RequiresReplaceIfConfigured(),
 					listplanmodifier.UseStateForUnknown(),
 				},
 			},
@@ -348,7 +348,6 @@ func (r *EtcdInstanceResource) Schema(ctx context.Context, _ resource.SchemaRequ
 				Computed:    true,
 				Description: "Tencent Cloud tags.",
 				PlanModifiers: []planmodifier.List{
-					listplanmodifier.RequiresReplaceIfConfigured(),
 					listplanmodifier.UseStateForUnknown(),
 				},
 				NestedObject: schema.NestedAttributeObject{
@@ -426,6 +425,9 @@ func (r *EtcdInstanceResource) Schema(ctx context.Context, _ resource.SchemaRequ
 			"members": schema.ListNestedAttribute{
 				Computed:    true,
 				Description: "Etcd member information.",
+				PlanModifiers: []planmodifier.List{
+					listplanmodifier.UseStateForUnknown(),
+				},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"name": schema.StringAttribute{
@@ -863,9 +865,40 @@ func applyEtcdInstanceAttributeAfterCreate(ctx context.Context, service CetcdSer
 // ModifyPlan reconciles the `timeouts` block by duration semantics: a stage
 // whose configured duration equals the one stored in state (for example `30m`
 // vs `1800s`) keeps the state spelling, so the plan reports no in-place diff
-// for an equivalent spelling. Create and destroy plans are no-ops.
+// for an equivalent spelling. Create and destroy plans are no-ops for that
+// reconciliation; destroy plans additionally refuse to destroy an instance
+// whose state records deletion protection as enabled.
 func (r *EtcdInstanceResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	resp.Diagnostics.Append(fw.TimeoutsModifyPlan(ctx, req, resp)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Only a destroy plan has a null planned object with a non-null prior
+	// state. Terraform passes a NULL configuration for destroy plans, so the
+	// check below can only rely on state.
+	if req.State.Raw.IsNull() || !req.Plan.Raw.IsNull() {
+		return
+	}
+
+	var deletionProtection types.Bool
+	if diags := req.State.GetAttribute(ctx, path.Root("deletion_protection"), &deletionProtection); diags.HasError() {
+		return
+	}
+	if deletionProtection.IsNull() || deletionProtection.IsUnknown() || !deletionProtection.ValueBool() {
+		return
+	}
+
+	instanceId := ""
+	var stateId types.String
+	if diags := req.State.GetAttribute(ctx, path.Root("id"), &stateId); !diags.HasError() && !stateId.IsNull() && !stateId.IsUnknown() {
+		instanceId = stateId.ValueString()
+	}
+
+	resp.Diagnostics.AddError(
+		"Error deleting etcd instance",
+		fmt.Sprintf("etcd instance %s deletion protection is enabled, cannot delete; please set deletion_protection to `false` to disable deletion protection and then run destroy again", instanceId),
+	)
 }
 
 // Delete handles resource deletion.
@@ -889,19 +922,12 @@ func (r *EtcdInstanceResource) Delete(ctx context.Context, req resource.DeleteRe
 		return
 	}
 
-	// A protected instance cannot be deleted. When the configuration asks
-	// for deletion protection to be off (deletion_protection = false), turn
-	// the protection off first and wait for that task before deleting; with
-	// deletion_protection = true (or unset) the cloud rejects the delete itself.
-	if !state.DeletionProtection.IsNull() && !state.DeletionProtection.IsUnknown() && !state.DeletionProtection.ValueBool() {
-		if err := switchEtcdInstanceDeletionProtection(ctx, service, instanceId, false, timeout); err != nil {
-			resp.Diagnostics.AddError(
-				"Error disabling etcd instance deletion protection before force delete",
-				err.Error(),
-			)
-
-			return
-		}
+	if err := switchEtcdInstanceDeletionProtection(ctx, service, instanceId, false, timeout); err != nil {
+		resp.Diagnostics.AddError(
+			"Error disabling etcd instance deletion protection before force delete",
+			err.Error(),
+		)
+		return
 	}
 
 	if err := service.DeleteEtcdInstance(ctx, deleteEtcdInstanceRequest); err != nil {
