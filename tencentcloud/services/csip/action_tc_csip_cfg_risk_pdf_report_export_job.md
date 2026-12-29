@@ -7,7 +7,7 @@ Example Usage
 ```hcl
 action "tencentcloud_csip_cfg_risk_pdf_report_export_job" "example" {
   config {
-    standard_id = 100646
+    standard_id = 6
 
     member_id = ["mem-xxxx"]
 
