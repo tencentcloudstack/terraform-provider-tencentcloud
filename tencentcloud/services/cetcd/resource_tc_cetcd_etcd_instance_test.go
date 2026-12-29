@@ -1499,3 +1499,89 @@ func TestEtcdInstanceCreateSendsNoEmptyAdvancedSubObjects(t *testing.T) {
 		t.Errorf("BackupSettings = %v, want the configured backup settings", captured.AdvancedSettings.BackupSettings)
 	}
 }
+
+// etcdInstanceTimeoutsValue builds a timeouts block value with the given stage
+// spellings (missing stages are null).
+func etcdInstanceTimeoutsValue(stages map[string]string) resourcetimeouts.Value {
+	values := map[string]attr.Value{"create": types.StringNull(), "update": types.StringNull(), "delete": types.StringNull()}
+	for name, spelling := range stages {
+		values[name] = types.StringValue(spelling)
+	}
+
+	return resourcetimeouts.Value{Object: types.ObjectValueMust(etcdInstanceTimeoutsAttrTypes(), values)}
+}
+
+// TestEtcdInstanceModifyPlanTimeoutsEquivalentSpelling verifies that a
+// timeouts stage spelled differently but denoting the same duration as the
+// state (1800s vs 30m) produces no plan diff after import.
+func TestEtcdInstanceModifyPlanTimeoutsEquivalentSpelling(t *testing.T) {
+	ctx := newEtcdInstanceTestContext(t)
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	stateModel := etcdInstanceTestModel()
+	stateModel.Timeouts = etcdInstanceTimeoutsValue(map[string]string{"create": "30m", "update": "30m", "delete": "30m"})
+	configModel := stateModel
+	configModel.Timeouts = etcdInstanceTimeoutsValue(map[string]string{"create": "1800s", "update": "30m", "delete": "0.5h"})
+	planModel := configModel
+
+	modifyResp := &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctx.plan(t, planModel)
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: ctx.plan(t, configModel).Raw},
+		Plan:   ctx.plan(t, planModel),
+		State:  ctx.state(t, stateModel),
+	}, modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+	if modifyResp.Plan.Raw.IsNull() {
+		t.Fatal("ModifyPlan must not null the plan")
+	}
+
+	var planned svcetcd.EtcdInstanceResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &planned); diags.HasError() {
+		t.Fatalf("failed to read back plan: %v", diags.Errors())
+	}
+	if !planned.Timeouts.Equal(stateModel.Timeouts) {
+		t.Errorf("timeouts plan = %v, want the state spelling %v for equivalent durations", planned.Timeouts, stateModel.Timeouts)
+	}
+}
+
+// TestEtcdInstanceModifyPlanTimeoutsDifferentDuration verifies that a genuinely
+// different duration is left to the normal in-place diff.
+func TestEtcdInstanceModifyPlanTimeoutsDifferentDuration(t *testing.T) {
+	ctx := newEtcdInstanceTestContext(t)
+	modifier, ok := ctx.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	stateModel := etcdInstanceTestModel()
+	stateModel.Timeouts = etcdInstanceTimeoutsValue(map[string]string{"create": "30m", "update": "30m", "delete": "30m"})
+	configModel := stateModel
+	configModel.Timeouts = etcdInstanceTimeoutsValue(map[string]string{"create": "45m", "update": "30m", "delete": "30m"})
+	planModel := configModel
+
+	modifyResp := &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctx.plan(t, planModel)
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: ctx.plan(t, configModel).Raw},
+		Plan:   ctx.plan(t, planModel),
+		State:  ctx.state(t, stateModel),
+	}, modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var planned svcetcd.EtcdInstanceResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &planned); diags.HasError() {
+		t.Fatalf("failed to read back plan: %v", diags.Errors())
+	}
+	create := planned.Timeouts.Object.Attributes()["create"].(types.String).ValueString()
+	if create != "45m" {
+		t.Errorf("create timeout plan = %q, want the configured 45m", create)
+	}
+}

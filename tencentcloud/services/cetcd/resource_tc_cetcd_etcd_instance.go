@@ -30,6 +30,7 @@ import (
 var (
 	_ resource.ResourceWithConfigure   = &EtcdInstanceResource{}
 	_ resource.ResourceWithImportState = &EtcdInstanceResource{}
+	_ resource.ResourceWithModifyPlan  = &EtcdInstanceResource{}
 )
 
 // NewEtcdInstanceResource is the factory referenced by
@@ -857,6 +858,14 @@ func applyEtcdInstanceAttributeAfterCreate(ctx context.Context, service CetcdSer
 	}
 
 	return service.WaitEtcdTaskDone(ctx, instanceId, timeout)
+}
+
+// ModifyPlan reconciles the `timeouts` block by duration semantics: a stage
+// whose configured duration equals the one stored in state (for example `30m`
+// vs `1800s`) keeps the state spelling, so the plan reports no in-place diff
+// for an equivalent spelling. Create and destroy plans are no-ops.
+func (r *EtcdInstanceResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	resp.Diagnostics.Append(fw.TimeoutsModifyPlan(ctx, req, resp)...)
 }
 
 // Delete handles resource deletion.
