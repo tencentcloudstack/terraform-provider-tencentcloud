@@ -43,7 +43,6 @@ resource "tencentcloud_cetcd_etcd_instance" "example" {
   charge_type         = "POSTPAID_BY_HOUR"
   disk_size           = 20
   deletion_protection = true
-  force_delete        = false
   enable_auth         = true
   enable_delete_cos   = false
 

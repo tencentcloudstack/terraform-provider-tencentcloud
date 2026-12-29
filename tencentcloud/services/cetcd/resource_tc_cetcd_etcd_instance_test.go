@@ -85,7 +85,6 @@ func etcdInstanceTestModel() svcetcd.EtcdInstanceResourceModel {
 		ChargePrepaid:      types.ObjectNull(svcetcd.EtcdInstanceChargePrepaidAttrTypes()),
 		DiskSize:           types.Int64Null(),
 		DeletionProtection: types.BoolValue(true),
-		ForceDelete:        types.BoolNull(),
 		Password:           types.StringNull(),
 		EnableAuth:         types.BoolNull(),
 		EnableDeleteCos:    types.BoolNull(),
@@ -940,10 +939,11 @@ func TestEtcdInstanceCreateOmittedSizeAdoptsCloud(t *testing.T) {
 	}
 }
 
-// TestEtcdInstanceDeleteForceDisableProtectionFirst verifies that a force
-// delete of a protected instance calls DisableEtcdInstanceDeletionProtection
-// (and waits for it) before DeleteEtcdInstance.
-func TestEtcdInstanceDeleteForceDisableProtectionFirst(t *testing.T) {
+// TestEtcdInstanceDeleteDisableProtectionFirst verifies that deleting with
+// deletion_protection = false while the cloud still reports the protection
+// enabled calls DisableEtcdInstanceDeletionProtection (and waits for it)
+// before DeleteEtcdInstance.
+func TestEtcdInstanceDeleteDisableProtectionFirst(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
@@ -971,8 +971,10 @@ func TestEtcdInstanceDeleteForceDisableProtectionFirst(t *testing.T) {
 	})
 	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
 
+	// The configuration says protection off, while the cloud state (read
+	// back before the destroy) still reports it enabled.
 	model := etcdInstanceTestModel()
-	model.ForceDelete = types.BoolValue(true)
+	model.DeletionProtection = types.BoolValue(false)
 	var deleteResp resource.DeleteResponse
 	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, model)}, &deleteResp)
 	if deleteResp.Diagnostics.HasError() {
@@ -990,9 +992,10 @@ func TestEtcdInstanceDeleteForceDisableProtectionFirst(t *testing.T) {
 	}
 }
 
-// TestEtcdInstanceDeleteForceWithoutProtection verifies that a force delete of
-// an unprotected instance never calls DisableEtcdInstanceDeletionProtection.
-func TestEtcdInstanceDeleteForceWithoutProtection(t *testing.T) {
+// TestEtcdInstanceDeleteKeepsProtection verifies that deleting with
+// deletion_protection = true (or unset) never calls
+// DisableEtcdInstanceDeletionProtection: the cloud rejects the delete itself.
+func TestEtcdInstanceDeleteKeepsProtection(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
 
@@ -1012,15 +1015,12 @@ func TestEtcdInstanceDeleteForceWithoutProtection(t *testing.T) {
 	})
 	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
 
-	model := etcdInstanceTestModel()
-	model.ForceDelete = types.BoolValue(true)
-	model.DeletionProtection = types.BoolValue(false)
 	var deleteResp resource.DeleteResponse
-	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, model)}, &deleteResp)
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, etcdInstanceTestModel())}, &deleteResp)
 	if deleteResp.Diagnostics.HasError() {
 		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
 	}
 	if disableCalls != 0 {
-		t.Errorf("DisableEtcdInstanceDeletionProtection was called %d time(s) for an unprotected instance", disableCalls)
+		t.Errorf("DisableEtcdInstanceDeletionProtection was called %d time(s) although protection is kept", disableCalls)
 	}
 }

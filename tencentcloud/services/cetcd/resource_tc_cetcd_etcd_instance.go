@@ -66,7 +66,6 @@ type EtcdInstanceResourceModel struct {
 	ChargePrepaid      types.Object `tfsdk:"charge_prepaid"`
 	DiskSize           types.Int64  `tfsdk:"disk_size"`
 	DeletionProtection types.Bool   `tfsdk:"deletion_protection"`
-	ForceDelete        types.Bool   `tfsdk:"force_delete"`
 	Password           types.String `tfsdk:"password"`
 	EnableAuth         types.Bool   `tfsdk:"enable_auth"`
 	EnableDeleteCos    types.Bool   `tfsdk:"enable_delete_cos"`
@@ -384,19 +383,6 @@ func (r *EtcdInstanceResource) Schema(ctx context.Context, _ resource.SchemaRequ
 				Optional:    true,
 				Computed:    true,
 				Description: "Deletion protection: true means deletion protection is enabled; false means it is disabled.",
-			},
-			// force_delete is a provider-side lifecycle switch: it is never
-			// sent to a cloud API. It is only read by Delete, where it turns
-			// off an enabled deletion protection through
-			// DisableEtcdInstanceDeletionProtection before DeleteEtcdInstance.
-			// TODO(human): check_generated.py reports this attribute as
-			// "settable, but no write request ever sends it" because the script
-			// only scans Create/Update for plan reads; the value is consumed by
-			// DisableEtcdInstanceDeletionProtection in Delete. Confirm whether a
-			// create/update-side apply is expected; none exists in the API.
-			"force_delete": schema.BoolAttribute{
-				Optional:    true,
-				Description: "Force the deletion of the instance: when deletion protection is enabled, disable it first (DisableEtcdInstanceDeletionProtection) and then delete the instance. Defaults to false, in which case deleting a protected instance fails.",
 			},
 			"password": schema.StringAttribute{
 				Optional:    true,
@@ -872,9 +858,11 @@ func (r *EtcdInstanceResource) Delete(ctx context.Context, req resource.DeleteRe
 		return
 	}
 
-	// Force delete: an instance with deletion protection enabled cannot be
-	// deleted, so turn the protection off first and wait for that task.
-	if state.ForceDelete.ValueBool() && state.DeletionProtection.ValueBool() {
+	// A protected instance cannot be deleted. When the configuration asks
+	// for deletion protection to be off (deletion_protection = false), turn
+	// the protection off first and wait for that task before deleting; with
+	// deletion_protection = true (or unset) the cloud rejects the delete itself.
+	if !state.DeletionProtection.IsNull() && !state.DeletionProtection.IsUnknown() && !state.DeletionProtection.ValueBool() {
 		if err := switchEtcdInstanceDeletionProtection(ctx, service, instanceId, false, timeout); err != nil {
 			resp.Diagnostics.AddError(
 				"Error disabling etcd instance deletion protection before force delete",

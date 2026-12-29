@@ -54,7 +54,6 @@ resource "tencentcloud_cetcd_etcd_instance" "example" {
   charge_type         = "POSTPAID_BY_HOUR"
   disk_size           = 20
   deletion_protection = true
-  force_delete        = false
   enable_auth         = true
   enable_delete_cos   = false
 
@@ -82,7 +81,6 @@ The following arguments are supported:
 * `disk_size` - (Optional, Int) Storage size in GB.
 * `enable_auth` - (Optional, Bool) Synchronize the auth state.
 * `enable_delete_cos` - (Optional, Bool) Delete the COS data associated with the cluster.
-* `force_delete` - (Optional, Bool) Force the deletion of the instance: when deletion protection is enabled, disable it first (DisableEtcdInstanceDeletionProtection) and then delete the instance. Defaults to false, in which case deleting a protected instance fails.
 * `mem` - (Optional, Int) Node memory.
 * `password` - (Optional, String) Password of the root account.
 * `security_group_ids` - (Optional, List) List of security groups bound to the instance.
