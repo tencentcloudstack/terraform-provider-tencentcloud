@@ -2123,6 +2123,9 @@ tencentcloud_tdmysql_user
 tencentcloud_tdmysql_user_privilege_config
 
 TencentCloud TI-ONE(tione)
+Resource
+tencentcloud_tione_training_task
+
 Data Source
 tencentcloud_tione_images
 tencentcloud_tione_training_tasks
@@ -2831,6 +2834,7 @@ tencentcloud_cdwpg_userhba
 CSIP
 Data Source
 tencentcloud_csip_check_view_risks
+tencentcloud_csip_organization_user_info
 
 Resource
 tencentcloud_csip_risk_center
