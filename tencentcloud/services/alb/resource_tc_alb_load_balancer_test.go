@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -292,6 +293,24 @@ func (c *albLoadBalancerTestContext) state(t *testing.T, m svallb.AlbLoadBalance
 	}
 
 	return state
+}
+
+// config builds a tfsdk.Config from the model; the model then carries the
+// configuration values while the plan/state carry the framework-proposed ones.
+func (c *albLoadBalancerTestContext) config(t *testing.T, m svallb.AlbLoadBalancerResourceModel) tfsdk.Config {
+	t.Helper()
+
+	plan := c.plan(t, m)
+	return tfsdk.Config{Schema: c.schema, Raw: plan.Raw}
+}
+
+// albLoadBalancerTestBillingConfigWith builds the billing config object with an
+// explicit bandwidth package id value.
+func albLoadBalancerTestBillingConfigWith(bandwidthPackageId types.String) types.Object {
+	return types.ObjectValueMust(albLoadBalancerTestBillingConfigAttrTypes(), map[string]attr.Value{
+		"charge_type":          types.StringValue(albLoadBalancerTestChargeType),
+		"bandwidth_package_id": bandwidthPackageId,
+	})
 }
 
 // patchAlbLoadBalancerSdkClient stubs the versioned client accessor and
@@ -1469,5 +1488,301 @@ func TestAlbLoadBalancerSecurityGroupIdsIsOrderedList(t *testing.T) {
 		captured.SecurityGroups[0] == nil || *captured.SecurityGroups[0] != albLoadBalancerTestSecurityGroup ||
 		captured.SecurityGroups[1] == nil || *captured.SecurityGroups[1] != second {
 		t.Errorf("security groups request = %v, want the declared order [%q %q]", captured.SecurityGroups, albLoadBalancerTestSecurityGroup, second)
+	}
+}
+
+// TestAlbLoadBalancerModifyPlanKeepsCloudFilledBandwidthPackageId verifies the
+// fix for the endless replacement: once a bandwidth package is attached (here
+// assumed to be recorded in state by Read, e.g. through
+// tencentcloud_alb_load_balancer_bandwidth_package_attachment), a
+// configuration that omits load_balancer_billing_config.bandwidth_package_id
+// must plan an unknown leaf back to the prior state value instead of null, so
+// no diff (and no RequiresReplace) is produced.
+func TestAlbLoadBalancerModifyPlanKeepsCloudFilledBandwidthPackageId(t *testing.T) {
+	ctxT := newAlbLoadBalancerTestContext(t)
+
+	state := albLoadBalancerTestModel()
+	state.LoadBalancerBillingConfig = albLoadBalancerTestBillingConfigWith(types.StringValue("bwp-hfc2j9ho"))
+
+	// Proposed plan after MarkComputedNilsAsUnknown: the config-omitted
+	// Optional+Computed leaf is planned unknown.
+	plan := state
+	plan.LoadBalancerBillingConfig = albLoadBalancerTestBillingConfigWith(types.StringUnknown())
+
+	config := state
+	config.LoadBalancerBillingConfig = albLoadBalancerTestBillingConfigWith(types.StringNull())
+
+	modifier, ok := ctxT.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	modifyResp := &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctxT.plan(t, plan)
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: ctxT.config(t, config),
+		Plan:   ctxT.plan(t, plan),
+		State:  ctxT.state(t, state),
+	}, modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svallb.AlbLoadBalancerResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back the modified plan: %v", diags.Errors())
+	}
+	if !got.LoadBalancerBillingConfig.Equal(state.LoadBalancerBillingConfig) {
+		t.Errorf("load_balancer_billing_config = %v, want the prior state value %v (plan converged)", got.LoadBalancerBillingConfig, state.LoadBalancerBillingConfig)
+	}
+	if len(modifyResp.RequiresReplace) != 0 {
+		t.Errorf("RequiresReplace = %v, want none when the configuration omits bandwidth_package_id", modifyResp.RequiresReplace)
+	}
+}
+
+// TestAlbLoadBalancerModifyPlanKeepsConfiguredBandwidthPackageChange verifies a
+// configured bandwidth_package_id still produces a real diff: the plan value
+// wins and is not overwritten by the prior state value.
+func TestAlbLoadBalancerModifyPlanKeepsConfiguredBandwidthPackageChange(t *testing.T) {
+	ctxT := newAlbLoadBalancerTestContext(t)
+
+	state := albLoadBalancerTestModel()
+	state.LoadBalancerBillingConfig = albLoadBalancerTestBillingConfigWith(types.StringValue("bwp-hfc2j9ho"))
+
+	plan := state
+	plan.LoadBalancerBillingConfig = albLoadBalancerTestBillingConfigWith(types.StringValue("bwp-87654321"))
+
+	config := state
+	config.LoadBalancerBillingConfig = albLoadBalancerTestBillingConfigWith(types.StringValue("bwp-87654321"))
+
+	modifier, ok := ctxT.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	modifyResp := &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctxT.plan(t, plan)
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: ctxT.config(t, config),
+		Plan:   ctxT.plan(t, plan),
+		State:  ctxT.state(t, state),
+	}, modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svallb.AlbLoadBalancerResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back the modified plan: %v", diags.Errors())
+	}
+	if !got.LoadBalancerBillingConfig.Equal(plan.LoadBalancerBillingConfig) {
+		t.Errorf("load_balancer_billing_config = %v, want the configured %v", got.LoadBalancerBillingConfig, plan.LoadBalancerBillingConfig)
+	}
+}
+
+// TestAlbLoadBalancerModifyPlanCreateDestroyNoPanic verifies ModifyPlan stays a
+// no-op on the create (null prior state) and destroy (null proposed plan)
+// paths.
+func TestAlbLoadBalancerModifyPlanCreateDestroyNoPanic(t *testing.T) {
+	ctxT := newAlbLoadBalancerTestContext(t)
+
+	modifier, ok := ctxT.resource.(resource.ResourceWithModifyPlan)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithModifyPlan")
+	}
+
+	model := albLoadBalancerTestModel()
+	modifyPlan := ctxT.plan(t, model)
+
+	// Destroy: null proposed plan.
+	var destroyResp resource.ModifyPlanResponse
+	destroyResp.Plan = modifyPlan
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: ctxT.config(t, model),
+		State:  ctxT.state(t, model),
+		Plan:   tfsdk.Plan{Schema: ctxT.schema},
+	}, &destroyResp)
+	if destroyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed on destroy: %v", destroyResp.Diagnostics.Errors())
+	}
+
+	// Create: null prior state.
+	var createResp resource.ModifyPlanResponse
+	createResp.Plan = modifyPlan
+	modifier.ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: ctxT.config(t, model),
+		State:  tfsdk.State{Schema: ctxT.schema},
+		Plan:   modifyPlan,
+	}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed on create: %v", createResp.Diagnostics.Errors())
+	}
+}
+
+// TestAlbLoadBalancerBillingConfigPlanModifiers verifies the replacement
+// modifiers moved from the whole object onto the individual fields:
+// charge_type still forces recreation when changed, and bandwidth_package_id is
+// Optional+Computed with RequiresReplaceIfConfigured so a config-omitted
+// (cloud-filled) value never replaces the instance.
+func TestAlbLoadBalancerBillingConfigPlanModifiers(t *testing.T) {
+	ctxT := newAlbLoadBalancerTestContext(t)
+
+	attribute, ok := ctxT.schema.Attributes["load_balancer_billing_config"].(schema.SingleNestedAttribute)
+	if !ok {
+		t.Fatal("load_balancer_billing_config is not a SingleNestedAttribute")
+	}
+
+	if len(attribute.PlanModifiers) != 0 {
+		t.Error("load_balancer_billing_config must not carry an object-level plan modifier")
+	}
+
+	chargeType, ok := attribute.Attributes["charge_type"].(schema.StringAttribute)
+	if !ok {
+		t.Fatal("charge_type is not a StringAttribute")
+	}
+	if !hasRequiresReplaceModifier(chargeType.PlanModifiers) {
+		t.Error("charge_type has no RequiresReplace plan modifier")
+	}
+
+	bandwidthPackageId, ok := attribute.Attributes["bandwidth_package_id"].(schema.StringAttribute)
+	if !ok {
+		t.Fatal("bandwidth_package_id is not a StringAttribute")
+	}
+	if !bandwidthPackageId.Optional || !bandwidthPackageId.Computed {
+		t.Errorf("bandwidth_package_id Optional=%v Computed=%v, want both true", bandwidthPackageId.Optional, bandwidthPackageId.Computed)
+	}
+	if !hasRequiresReplaceModifier(bandwidthPackageId.PlanModifiers) {
+		t.Error("bandwidth_package_id has no RequiresReplace plan modifier")
+	}
+	if hasUnconditionalRequiresReplaceModifier(bandwidthPackageId.PlanModifiers) {
+		t.Error("bandwidth_package_id must use RequiresReplaceIfConfigured, not an unconditional RequiresReplace")
+	}
+}
+
+// hasRequiresReplaceModifier reports whether any modifier announces a
+// recreation; an unconditional RequiresReplace and RequiresReplaceIfConfigured
+// both do (the latter adds the configuration condition).
+func hasRequiresReplaceModifier(modifiers []planmodifier.String) bool {
+	for _, modifier := range modifiers {
+		if strings.Contains(modifier.Description(context.Background()), "destroy and recreate") {
+			return true
+		}
+	}
+
+	return false
+}
+
+// hasUnconditionalRequiresReplaceModifier reports whether the list contains a
+// modifier whose description does not mention the configuration condition,
+// i.e. a plain RequiresReplace.
+func hasUnconditionalRequiresReplaceModifier(modifiers []planmodifier.String) bool {
+	for _, modifier := range modifiers {
+		description := modifier.Description(context.Background())
+		if strings.Contains(description, "destroy and recreate") && !strings.Contains(description, "configured") {
+			return true
+		}
+	}
+
+	return false
+}
+
+// TestAlbLoadBalancerReadRecordsCloudBandwidthPackageId verifies Read keeps the
+// cloud-answered bandwidth package id in state (an out-of-band attachment is
+// the normal source of that value), while an empty answer still normalizes to
+// null.
+func TestAlbLoadBalancerReadRecordsCloudBandwidthPackageId(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbLoadBalancerTestContext(t)
+	albClient := patchAlbLoadBalancerSdkClient(patches, ctx.client)
+
+	detail := albLoadBalancerTestDetail()
+	detail.LoadBalancerBillingConfig = &albv20251030.LoadBalancerBillingConfig{
+		ChargeType:         albLoadBalancerStr(albLoadBalancerTestChargeType),
+		BandwidthPackageId: albLoadBalancerStr("bwp-hfc2j9ho"),
+	}
+	stubAlbLoadBalancerDetail(patches, albClient, detail)
+
+	model := albLoadBalancerTestModel()
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svallb.AlbLoadBalancerResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	var billingConfig svallb.AlbLoadBalancerBillingConfigModel
+	if diags := got.LoadBalancerBillingConfig.As(context.Background(), &billingConfig, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("failed to read back the billing config: %v", diags.Errors())
+	}
+	if billingConfig.BandwidthPackageId.ValueString() != "bwp-hfc2j9ho" {
+		t.Errorf("bandwidth_package_id = %q, want the cloud value %q", billingConfig.BandwidthPackageId.ValueString(), "bwp-hfc2j9ho")
+	}
+}
+
+// TestAlbLoadBalancerCreateOmittedBandwidthPackageIdAdoptsCloud verifies the
+// apply read-back: when the configuration omits bandwidth_package_id it is
+// planned unknown (Optional+Computed) and must adopt the cloud answer instead
+// of persisting an unknown value (or leaving it null while the cloud holds the
+// bound package id).
+func TestAlbLoadBalancerCreateOmittedBandwidthPackageIdAdoptsCloud(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbLoadBalancerTestContext(t)
+	albClient := patchAlbLoadBalancerSdkClient(patches, ctx.client)
+
+	patches.ApplyMethodFunc(albClient, "CreateLoadBalancerWithContext", func(_ context.Context, req *albv20251030.CreateLoadBalancerRequest) (*albv20251030.CreateLoadBalancerResponse, error) {
+		return &albv20251030.CreateLoadBalancerResponse{Response: &albv20251030.CreateLoadBalancerResponseParams{
+			LoadBalancerId: albLoadBalancerStr(albLoadBalancerTestId),
+			RequestId:      albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(albClient, "SetLoadBalancerSecurityGroupsWithContext", func(_ context.Context, req *albv20251030.SetLoadBalancerSecurityGroupsRequest) (*albv20251030.SetLoadBalancerSecurityGroupsResponse, error) {
+		return &albv20251030.SetLoadBalancerSecurityGroupsResponse{Response: &albv20251030.SetLoadBalancerSecurityGroupsResponseParams{
+			RequestId: albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(albClient, "ModifyLoadBalancerModificationProtectionWithContext", func(_ context.Context, req *albv20251030.ModifyLoadBalancerModificationProtectionRequest) (*albv20251030.ModifyLoadBalancerModificationProtectionResponse, error) {
+		return &albv20251030.ModifyLoadBalancerModificationProtectionResponse{Response: &albv20251030.ModifyLoadBalancerModificationProtectionResponseParams{
+			RequestId: albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+
+	detail := albLoadBalancerTestDetail()
+	detail.LoadBalancerBillingConfig = &albv20251030.LoadBalancerBillingConfig{
+		ChargeType:         albLoadBalancerStr(albLoadBalancerTestChargeType),
+		BandwidthPackageId: albLoadBalancerStr("bwp-hfc2j9ho"),
+	}
+	stubAlbLoadBalancerDetail(patches, albClient, detail)
+
+	planModel := albLoadBalancerTestModel()
+	planModel.LoadBalancerBillingConfig = albLoadBalancerTestBillingConfigWith(types.StringUnknown())
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, planModel)
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, planModel)}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+
+	var got svallb.AlbLoadBalancerResourceModel
+	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	var billingConfig svallb.AlbLoadBalancerBillingConfigModel
+	if diags := got.LoadBalancerBillingConfig.As(context.Background(), &billingConfig, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("failed to read back the billing config: %v", diags.Errors())
+	}
+	if billingConfig.BandwidthPackageId.IsUnknown() || billingConfig.BandwidthPackageId.IsNull() ||
+		billingConfig.BandwidthPackageId.ValueString() != "bwp-hfc2j9ho" {
+		t.Errorf("bandwidth_package_id = %v, want the cloud value %q (planned unknown)", billingConfig.BandwidthPackageId, "bwp-hfc2j9ho")
 	}
 }
