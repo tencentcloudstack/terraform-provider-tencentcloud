@@ -198,3 +198,46 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 
 	return
 }
+
+// DescribeLogAnalysisKafkaTopics queries the CKafka topics that can be used
+// for CSIP log analysis. The API has no pagination request fields and returns
+// the complete topic list in a single call.
+func (me *CsipService) DescribeLogAnalysisKafkaTopics(ctx context.Context, request *csip.DescribeLogAnalysisKafkaTopicsRequest) (topics []*csip.KafkaTopicItem, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *csip.DescribeLogAnalysisKafkaTopicsResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipV20221121Client().DescribeLogAnalysisKafkaTopics(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribeLogAnalysisKafkaTopics returned an empty response"))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	topics = make([]*csip.KafkaTopicItem, 0)
+	if response.Response.Data != nil {
+		topics = append(topics, response.Response.Data...)
+	}
+
+	return
+}
