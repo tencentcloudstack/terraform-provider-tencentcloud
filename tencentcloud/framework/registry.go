@@ -150,6 +150,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_tdmysql_db_engines":                                       tdmysql.NewTdmysqlDbEnginesDataSource,
 	"tencentcloud_tdmysql_sale_info":                                        tdmysql.NewTdmysqlSaleInfoDataSource,
 	"tencentcloud_tdmysql_specs":                                            tdmysql.NewTdmysqlSpecsDataSource,
+	"tencentcloud_teo_inference_service_instances":                          teo.NewTeoInferenceServiceInstancesDataSource,
 	"tencentcloud_tione_billing_resource_group":                             tione.NewTioneBillingResourceGroupDataSource,
 	"tencentcloud_tione_billing_resource_group_attached_workspaces":         tione.NewTioneBillingResourceGroupAttachedWorkspacesDataSource,
 	"tencentcloud_tione_billing_resource_groups":                            tione.NewTioneBillingResourceGroupsDataSource,

@@ -4012,3 +4012,54 @@ func (me *TeoService) DeleteLogStore(ctx context.Context, request *teov20220901.
 
 	return
 }
+
+func (me *TeoService) DescribeInferenceServiceInstances(ctx context.Context, request *teov20220901.DescribeInferenceServiceInstancesRequest) (instances []*teov20220901.InferenceServiceInstance, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribeInferenceServiceInstancesResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	instances = make([]*teov20220901.InferenceServiceInstance, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeInferenceServiceInstances(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe inference service instances failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe inference service instances failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Instances) < 1 {
+			break
+		}
+
+		instances = append(instances, response.Response.Instances...)
+
+		if len(response.Response.Instances) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
