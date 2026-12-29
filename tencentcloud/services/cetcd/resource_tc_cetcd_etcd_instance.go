@@ -3,6 +3,7 @@ package cetcd
 import (
 	"context"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -21,6 +22,7 @@ import (
 
 	cetcdv20220325 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd/v20220325"
 
+	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/fw"
 	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 )
@@ -783,7 +785,13 @@ func (r *EtcdInstanceResource) Update(ctx context.Context, req resource.UpdateRe
 	}
 
 	// EnableEtcdInstanceDeletionProtection / DisableEtcdInstanceDeletionProtection.
-	if !plan.DeletionProtection.Equal(state.DeletionProtection) && !plan.DeletionProtection.IsUnknown() {
+	// An unknown plan value (Optional+Computed left unchanged) is not a change;
+	// a null plan value (attribute removed from the configuration) is not a
+	// change either, so only an explicit configured value drives the switch.
+	if !plan.DeletionProtection.IsUnknown() && !plan.DeletionProtection.IsNull() && !plan.DeletionProtection.Equal(state.DeletionProtection) {
+		log.Printf("[DEBUG]%s etcd instance %s deletion_protection plan=%s state=%s, switching",
+			tccommon.GetLogId(ctx), instanceId, plan.DeletionProtection.String(), state.DeletionProtection.String())
+
 		if err := switchEtcdInstanceDeletionProtection(ctx, service, instanceId, plan.DeletionProtection.ValueBool(), timeout); err != nil {
 			resp.Diagnostics.AddError(
 				"Error switching etcd instance deletion protection",

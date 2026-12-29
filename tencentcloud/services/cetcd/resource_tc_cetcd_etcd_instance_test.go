@@ -1259,3 +1259,62 @@ func TestEtcdInstanceDeleteAfterReadKeepsConfiguredFalse(t *testing.T) {
 		t.Errorf("call order = %v, want [disable delete]", calls)
 	}
 }
+
+// TestEtcdInstanceUpdateDeletionProtectionTrueToFalse reproduces the import
+// flow: the imported state holds deletion_protection = true and the user sets
+// it to false. Update must call DisableEtcdInstanceDeletionProtection (never
+// Enable) before the read-back.
+func TestEtcdInstanceUpdateDeletionProtectionTrueToFalse(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+
+	var calls []string
+	patches.ApplyMethodFunc(cetcdClient, "DisableEtcdInstanceDeletionProtection", func(req *cetcdv20220325.DisableEtcdInstanceDeletionProtectionRequest) (*cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponse, error) {
+		calls = append(calls, "disable")
+
+		return &cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponse{Response: &cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponseParams{
+			RequestId: etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(cetcdClient, "EnableEtcdInstanceDeletionProtection", func(req *cetcdv20220325.EnableEtcdInstanceDeletionProtectionRequest) (*cetcdv20220325.EnableEtcdInstanceDeletionProtectionResponse, error) {
+		calls = append(calls, "enable")
+
+		return &cetcdv20220325.EnableEtcdInstanceDeletionProtectionResponse{Response: &cetcdv20220325.EnableEtcdInstanceDeletionProtectionResponseParams{
+			RequestId: etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil // cloud still true
+	})
+
+	stateModel := etcdInstanceTestModel() // DeletionProtection: true
+	plannedModel := stateModel
+	plannedModel.DeletionProtection = types.BoolValue(false)
+	plannedModel.Status = types.StringUnknown()
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, stateModel),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+	if len(calls) != 1 || calls[0] != "disable" {
+		t.Errorf("calls = %v, want exactly [disable]", calls)
+	}
+
+	var got svcetcd.EtcdInstanceResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if got.DeletionProtection.ValueBool() {
+		t.Error("deletion_protection should keep the planned false")
+	}
+}
