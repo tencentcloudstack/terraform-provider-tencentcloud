@@ -216,6 +216,24 @@ func isAlbResourceNotFoundError(err error) bool {
 		strings.HasPrefix(sdkErr.GetCode(), albv20251030.RESOURCENOTFOUND+".")
 }
 
+// isAlbCertificateNotBoundError reports whether the SDK error means "the
+// certificate is not bound to the listener". The disassociate API reports
+// an already-absent binding as UnsupportedOperation.CertificateNotBound
+// (instead of a ResourceNotFound family code), so the idempotent detach
+// path has to recognize it explicitly.
+func isAlbCertificateNotBoundError(err error) bool {
+	if err == nil {
+		return false
+	}
+
+	var sdkErr *sdkErrors.TencentCloudSDKError
+	if !errors.As(err, &sdkErr) {
+		return false
+	}
+
+	return sdkErr.GetCode() == "UnsupportedOperation.CertificateNotBound"
+}
+
 // ModifyLoadBalancerAttributes updates the instance name and the deletion
 // protection configuration. The API is asynchronous and returns no task id.
 func (me *AlbService) ModifyLoadBalancerAttributes(ctx context.Context, request *albv20251030.ModifyLoadBalancerAttributesRequest) (errRet error) {
@@ -475,6 +493,13 @@ func (me *AlbService) DeleteTargetGroups(ctx context.Context, request *albv20251
 		ratelimit.Check(request.GetAction())
 		result, e := me.client.UseAlbV20251030Client().DeleteTargetGroupsWithContext(ctx, request)
 		if e != nil {
+			// Deleting an already-absent target group (ResourceNotFound or
+			// ResourceNotFound.TargetGroup*) translates to the shared sentinel
+			// so Delete succeeds idempotently, like DeleteRules.
+			if isAlbResourceNotFoundError(e) {
+				return resource.NonRetryableError(fwHelper.ErrNotFound)
+			}
+
 			return tccommon.RetryError(e)
 		}
 
@@ -765,6 +790,13 @@ func (me *AlbService) DeleteListener(ctx context.Context, request *albv20251030.
 		ratelimit.Check(request.GetAction())
 		result, e := me.client.UseAlbV20251030Client().DeleteListenerWithContext(ctx, request)
 		if e != nil {
+			// Deleting an already-absent listener (ResourceNotFound or
+			// ResourceNotFound.Listener) translates to the shared sentinel
+			// so Delete succeeds idempotently, like DeleteRules.
+			if isAlbResourceNotFoundError(e) {
+				return resource.NonRetryableError(fwHelper.ErrNotFound)
+			}
+
 			return tccommon.RetryError(e)
 		}
 
@@ -1555,6 +1587,15 @@ func (me *AlbService) DisassociateListenerAdditionalCertificates(ctx context.Con
 		ratelimit.Check(request.GetAction())
 		result, e := me.client.UseAlbV20251030Client().DisassociateListenerAdditionalCertificatesWithContext(ctx, request)
 		if e != nil {
+			// Detaching an already-absent binding is reported by the cloud either
+			// as ResourceNotFound or as UnsupportedOperation.CertificateNotBound
+			// (verified on the real cloud: re-detach says "证书未绑定到监听器").
+			// Both mean the binding is gone; translate both to the shared
+			// sentinel so Delete succeeds idempotently.
+			if isAlbResourceNotFoundError(e) || isAlbCertificateNotBoundError(e) {
+				return resource.NonRetryableError(fwHelper.ErrNotFound)
+			}
+
 			return tccommon.RetryError(e)
 		}
 

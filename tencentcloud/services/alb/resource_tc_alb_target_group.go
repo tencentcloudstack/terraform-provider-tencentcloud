@@ -2,6 +2,7 @@ package alb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -820,6 +821,16 @@ func (r *AlbTargetGroupResource) Delete(ctx context.Context, req resource.Delete
 
 	requestId, err := service.DeleteTargetGroups(ctx, deleteTargetGroupsRequest)
 	if err != nil {
+		// Deleting an already-absent target group succeeds idempotently.
+		if errors.Is(err, fwHelper.ErrNotFound) {
+			resp.Diagnostics.AddWarning(
+				"Resource not found",
+				fmt.Sprintf("ALB target group %s not found, skipping delete.", targetGroupId),
+			)
+
+			return
+		}
+
 		resp.Diagnostics.AddError(
 			"Error deleting ALB target group",
 			fmt.Sprintf("DeleteTargetGroups failed: %v", err),
