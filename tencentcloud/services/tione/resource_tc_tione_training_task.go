@@ -32,6 +32,7 @@ import (
 var (
 	_ resource.ResourceWithConfigure   = &TioneTrainingTaskResource{}
 	_ resource.ResourceWithImportState = &TioneTrainingTaskResource{}
+	_ resource.ResourceWithModifyPlan  = &TioneTrainingTaskResource{}
 )
 
 // NewTioneTrainingTaskResource is the factory referenced by
@@ -1551,6 +1552,22 @@ func tioneTrainingTaskTimeoutsBlock(ctx context.Context) schema.Block {
 	}
 
 	return block
+}
+
+// ModifyPlan reconciles the `timeouts` block of a planned training task.
+// The block comes from the official terraform-plugin-framework-timeouts
+// module, whose stage attributes are pure Optional: the built-in default is
+// applied in code (Create passes plan.Timeouts.Create the default) and
+// ImportState leaves the block null in state. That shape surfaces the
+// import-driven timeouts drift: a configuration that spells the same wait
+// budget differently from the value recorded in state (e.g. `30m` vs
+// `30m0s` vs `1800s`) plans a perpetual in-place `~ timeouts` update. The
+// shared fw.TimeoutsModifyPlan helper rewrites such a plan value to the
+// state spelling so no change is reported; a genuinely different duration
+// keeps the normal diff. Create and destroy plans (null prior state / null
+// plan) are no-ops inside the helper, so it is safe to call unconditionally.
+func (r *TioneTrainingTaskResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	resp.Diagnostics.Append(fw.TimeoutsModifyPlan(ctx, req, resp)...)
 }
 
 // Create handles `terraform apply` for new resources.
