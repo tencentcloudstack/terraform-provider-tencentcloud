@@ -20,7 +20,7 @@ action "tencentcloud_csip_operate_risk_rule_policy" "example" {
   config {
     operate_type = "enable"
     rule_ids = [
-      "tc-001",
+      "tc_019",
     ]
     check_all = false
     member_id = [
