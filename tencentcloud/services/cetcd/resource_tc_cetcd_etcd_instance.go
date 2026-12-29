@@ -1178,7 +1178,11 @@ func refreshEtcdInstanceAdvancedSettings(ctx context.Context, m *EtcdInstanceRes
 			}
 		}
 
-		monitor.ExistedPrometheusInstanceId = fwHelper.StringValueOrPrev(cloud.MonitorSettings.ExistedPrometheusInstanceId, monitor.ExistedPrometheusInstanceId)
+		// The cloud reports "" when no Prometheus instance is bound: an empty
+		// string is "not set" and is recorded as null (conventions section 2
+		// rule 10), so an omitted configuration shows no diff and a binding
+		// removed on the cloud side surfaces as drift.
+		monitor.ExistedPrometheusInstanceId = fwHelper.StringValueOrNull(*cloud.MonitorSettings.ExistedPrometheusInstanceId)
 		model.MonitorSettings = etcdInstanceFlattenObject(ctx, EtcdInstanceMonitorSettingsAttrTypes(), monitor, diags)
 	}
 

@@ -1178,4 +1178,30 @@ func TestEtcdInstanceReadBuildsAdvancedSettingsFromCloud(t *testing.T) {
 	if !monitor.PrometheusCreationParam.IsNull() {
 		t.Errorf("prometheus_creation_param = %v, want a typed null", monitor.PrometheusCreationParam)
 	}
+
+	// The cloud reports "" when no Prometheus instance is bound: a second Read
+	// must record null, not "", so an omitted config shows no diff.
+	etcdInstanceTestLiveFields[0]["AdvancedConfigurations"] = map[string]interface{}{
+		"SecurityConfigurations": map[string]interface{}{"Https": true, "ClientCertAuth": true},
+		"MonitorSettings":        map[string]interface{}{"ExistedPrometheusInstanceId": ""},
+	}
+	var secondResp resource.ReadResponse
+	secondResp.State = ctx.state(t, got)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, got)}, &secondResp)
+	if secondResp.Diagnostics.HasError() {
+		t.Fatalf("second Read failed: %v", secondResp.Diagnostics.Errors())
+	}
+	var second svcetcd.EtcdInstanceResourceModel
+	if diags := secondResp.State.Get(context.Background(), &second); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if diags := second.AdvancedSettings.As(context.Background(), &advanced, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("advanced_settings: %v", diags.Errors())
+	}
+	// With the binding removed on the cloud side the monitor object has no
+	// non-null leaf left and is normalized to null (conventions section 2
+	// rule 10); an omitted config then shows no diff.
+	if !advanced.MonitorSettings.IsNull() {
+		t.Errorf("monitor_settings = %v, want null when the cloud reports an empty instance id", advanced.MonitorSettings)
+	}
 }
