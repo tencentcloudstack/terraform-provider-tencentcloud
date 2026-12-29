@@ -1,0 +1,3 @@
+```release-note:bug-fix
+alb: treat already-absent resources as idempotent deletes; apply modification protection before attribute writes; verify failed target group jobs against the describe API
+```
