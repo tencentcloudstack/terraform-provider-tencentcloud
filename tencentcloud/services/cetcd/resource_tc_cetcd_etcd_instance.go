@@ -169,8 +169,8 @@ func (r *EtcdInstanceResource) Schema(ctx context.Context, _ resource.SchemaRequ
 				},
 			},
 			"service_subnet_id": schema.StringAttribute{
-				Required:    true,
-				Description: "Subnet where the ip addresses used by etcd to provide external access are located.",
+				Optional:    true,
+				Description: "Subnet where the ip addresses used by etcd to provide external access is located. The cloud API does not return it, so it is sent at creation only and imported configurations must supply it.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
@@ -1079,6 +1079,13 @@ func refreshEtcdInstanceModel(ctx context.Context, m *EtcdInstanceResourceModel,
 
 	m.Name = fwHelper.StringValueOrPrev(item.Name, m.Name)
 	m.VpcId = fwHelper.StringValueOrPrev(item.VpcId, m.VpcId)
+	// The describe response reports the etcd version as Version and the
+	// cluster size through its member list; both back the corresponding
+	// user-configurable attributes so an imported configuration is complete.
+	m.EtcdVersion = fwHelper.StringValueOrPrev(item.Version, m.EtcdVersion)
+	if len(item.Members) > 0 {
+		m.Size = types.Int64Value(int64(len(item.Members)))
+	}
 	m.Description = fwHelper.StringValueOrPrev(item.Description, m.Description)
 	m.DeletionProtection = fwHelper.BoolValueOrPrev(item.DeletionProtection, m.DeletionProtection)
 	m.Status = fwHelper.StringPointerValueOrNull(item.Status)

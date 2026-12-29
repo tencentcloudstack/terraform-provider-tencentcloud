@@ -452,6 +452,11 @@ func TestEtcdInstanceReadDetectsDrift(t *testing.T) {
 		drifted := etcdInstanceTestItem()
 		drifted.Name = etcdInstanceStr(etcdInstanceTestRenamedName)
 		drifted.DeletionProtection = etcdInstanceBool(false)
+		drifted.Version = etcdInstanceStr(etcdInstanceTestUpgradedVersion)
+		drifted.Members = make([]*cetcdv20220325.EtcdMember, 0, etcdInstanceTestResizedSize)
+		for i := 0; i < etcdInstanceTestResizedSize; i++ {
+			drifted.Members = append(drifted.Members, etcdInstanceTestItem().Members[0])
+		}
 
 		return etcdInstanceDescribeResponse(drifted), nil
 	})
@@ -472,6 +477,12 @@ func TestEtcdInstanceReadDetectsDrift(t *testing.T) {
 	}
 	if got.DeletionProtection.ValueBool() {
 		t.Error("deletion_protection should record the drifted cloud value false")
+	}
+	if got.EtcdVersion.ValueString() != etcdInstanceTestUpgradedVersion {
+		t.Errorf("etcd_version = %q, want the cloud value %q", got.EtcdVersion.ValueString(), etcdInstanceTestUpgradedVersion)
+	}
+	if got.Size.ValueInt64() != int64(etcdInstanceTestResizedSize) {
+		t.Errorf("size = %d, want the member count %d", got.Size.ValueInt64(), etcdInstanceTestResizedSize)
 	}
 }
 
