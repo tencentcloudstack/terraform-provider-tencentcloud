@@ -1786,3 +1786,140 @@ func TestAlbLoadBalancerCreateOmittedBandwidthPackageIdAdoptsCloud(t *testing.T)
 		t.Errorf("bandwidth_package_id = %v, want the cloud value %q (planned unknown)", billingConfig.BandwidthPackageId, "bwp-hfc2j9ho")
 	}
 }
+
+// albLoadBalancerTestModelWithoutProtections returns the fixture model with
+// both protection blocks null (the "never configured" shape).
+func albLoadBalancerTestModelWithoutProtections() svallb.AlbLoadBalancerResourceModel {
+	m := albLoadBalancerTestModel()
+	m.DeletionProtection = types.ObjectNull(albLoadBalancerTestDeletionProtectionAttrTypes())
+	m.ModificationProtection = types.ObjectNull(albLoadBalancerTestModificationProtectionAttrTypes())
+	return m
+}
+
+// TestAlbLoadBalancerUpdateProtectionRemovalDisables verifies that REMOVING a
+// protection block from the configuration (config null, state holding the
+// prior cloud value, plan equal to the state through UseStateForUnknown)
+// issues an explicit disable - the removal must not be a silent no-op
+// (verified on the real cloud: the bare-Equal guard kept the protection
+// enabled with no plan diff at all).
+func TestAlbLoadBalancerUpdateProtectionRemovalDisables(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbLoadBalancerTestContext(t)
+	albClient := patchAlbLoadBalancerSdkClient(patches, ctx.client)
+
+	var captured *albv20251030.ModifyLoadBalancerModificationProtectionRequest
+	patches.ApplyMethodFunc(albClient, "ModifyLoadBalancerModificationProtectionWithContext", func(_ context.Context, req *albv20251030.ModifyLoadBalancerModificationProtectionRequest) (*albv20251030.ModifyLoadBalancerModificationProtectionResponse, error) {
+		captured = req
+
+		return &albv20251030.ModifyLoadBalancerModificationProtectionResponse{Response: &albv20251030.ModifyLoadBalancerModificationProtectionResponseParams{
+			RequestId: albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+
+	var capturedAttributes *albv20251030.ModifyLoadBalancerAttributesRequest
+	patches.ApplyMethodFunc(albClient, "ModifyLoadBalancerAttributesWithContext", func(_ context.Context, req *albv20251030.ModifyLoadBalancerAttributesRequest) (*albv20251030.ModifyLoadBalancerAttributesResponse, error) {
+		capturedAttributes = req
+
+		return &albv20251030.ModifyLoadBalancerAttributesResponse{Response: &albv20251030.ModifyLoadBalancerAttributesResponseParams{
+			RequestId: albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+
+	stubAlbLoadBalancerDetail(patches, albClient, albLoadBalancerTestDetail())
+
+	// Plan mirrors the state exactly (UseStateForUnknown keeps the prior
+	// values), but the CONFIG omits both blocks: the user removed them.
+	stateModel := albLoadBalancerTestModel()
+	stateModel.DeletionProtection = types.ObjectValueMust(albLoadBalancerTestDeletionProtectionAttrTypes(), map[string]attr.Value{
+		"deletion_protection_enabled": types.BoolValue(true),
+		"reason":                      types.StringValue("protected by terraform"),
+	})
+	stateModel.ModificationProtection = types.ObjectValueMust(albLoadBalancerTestModificationProtectionAttrTypes(), map[string]attr.Value{
+		"modification_protection_enabled": types.BoolValue(true),
+		"operator_uin":                    types.StringValue(albLoadBalancerTestOperatorUin),
+		"reason":                          types.StringValue("protected by terraform"),
+	})
+	configModel := albLoadBalancerTestModelWithoutProtections()
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, stateModel)
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Config: ctx.config(t, configModel),
+			Plan:   ctx.plan(t, stateModel),
+			State:  ctx.state(t, stateModel),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("ModifyLoadBalancerModificationProtection request is nil: removal was a silent no-op")
+	}
+	if captured.ModificationProtectionEnabled == nil || *captured.ModificationProtectionEnabled {
+		t.Errorf("modification protection request enabled = %v, want false (explicit disable)", captured.ModificationProtectionEnabled)
+	}
+	if captured.Reason == nil || *captured.Reason == "" {
+		t.Error("modification protection disable must carry a non-empty reason (the API requires 1~255 characters)")
+	}
+
+	if capturedAttributes == nil {
+		t.Fatal("ModifyLoadBalancerAttributes request is nil: deletion protection removal was a silent no-op")
+	}
+	if capturedAttributes.DeletionProtection == nil || capturedAttributes.DeletionProtection.DeletionProtectionEnabled == nil || *capturedAttributes.DeletionProtection.DeletionProtectionEnabled {
+		t.Errorf("deletion protection request = %v, want an explicit disable (DeletionProtectionEnabled=false)", capturedAttributes.DeletionProtection)
+	}
+}
+
+// TestAlbLoadBalancerUpdateNoProtectionsNoWrites verifies that a plan whose
+// protection blocks are null in BOTH config and state (never configured)
+// calls no protection write API - the "unset on both sides" path must stay a
+// no-op and not turn into a permanent write loop.
+func TestAlbLoadBalancerUpdateNoProtectionsNoWrites(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbLoadBalancerTestContext(t)
+	albClient := patchAlbLoadBalancerSdkClient(patches, ctx.client)
+
+	protectionCalls := 0
+	patches.ApplyMethodFunc(albClient, "ModifyLoadBalancerModificationProtectionWithContext", func(_ context.Context, req *albv20251030.ModifyLoadBalancerModificationProtectionRequest) (*albv20251030.ModifyLoadBalancerModificationProtectionResponse, error) {
+		protectionCalls++
+		return &albv20251030.ModifyLoadBalancerModificationProtectionResponse{Response: &albv20251030.ModifyLoadBalancerModificationProtectionResponseParams{
+			RequestId: albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+
+	attributesCalls := 0
+	patches.ApplyMethodFunc(albClient, "ModifyLoadBalancerAttributesWithContext", func(_ context.Context, req *albv20251030.ModifyLoadBalancerAttributesRequest) (*albv20251030.ModifyLoadBalancerAttributesResponse, error) {
+		attributesCalls++
+		return &albv20251030.ModifyLoadBalancerAttributesResponse{Response: &albv20251030.ModifyLoadBalancerAttributesResponseParams{
+			RequestId: albLoadBalancerStr("fake-request-id"),
+		}}, nil
+	})
+
+	stubAlbLoadBalancerDetail(patches, albClient, albLoadBalancerTestDetail())
+
+	bothNull := albLoadBalancerTestModelWithoutProtections()
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, bothNull)
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Config: ctx.config(t, bothNull),
+			Plan:   ctx.plan(t, bothNull),
+			State:  ctx.state(t, bothNull),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if protectionCalls != 0 {
+		t.Errorf("ModifyLoadBalancerModificationProtection was called %d time(s) for a never-configured resource, want 0", protectionCalls)
+	}
+	if attributesCalls != 0 {
+		t.Errorf("ModifyLoadBalancerAttributes was called %d time(s) for a never-configured resource, want 0", attributesCalls)
+	}
+}
