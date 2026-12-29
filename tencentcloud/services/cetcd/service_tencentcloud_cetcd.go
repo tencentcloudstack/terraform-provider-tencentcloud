@@ -888,6 +888,34 @@ func (me *CetcdService) DescribeEtcdInstancesRaw(ctx context.Context, request *c
 	return
 }
 
+// CreateEtcdSnapshotPolicy calls the CreateEtcdSnapshotPolicy API. The API is
+// synchronous and its response carries only the request id, so the resource
+// identity (instance id + snapshot policy name) is taken from the request
+// by the caller; this method only performs the retried call.
+func (me *CetcdService) CreateEtcdSnapshotPolicy(ctx context.Context, request *cetcdv20220325.CreateEtcdSnapshotPolicyRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().CreateEtcdSnapshotPolicy(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create etcd snapshot policy failed, Response is nil."))
+		}
+
+		return nil
+	})
+	if errRet != nil {
+		log.Printf("[CRITAL]%s create etcd snapshot policy failed, reason:%+v", logId, errRet)
+	}
+
+	return
+}
+
 // CreateEtcdSnapshot creates a snapshot of an etcd instance. The create API is
 // synchronous and returns no identifier of its own: the snapshot is addressed
 // by the instance id together with the snapshot name, both known to the
@@ -915,6 +943,41 @@ func (me *CetcdService) CreateEtcdSnapshot(ctx context.Context, request *cetcdv2
 		log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
 			logId, request.GetAction(), request.ToJsonString(), err.Error())
 	}
+
+	return
+}
+
+// DescribeEtcdSnapshotPolicies returns the full list of snapshot policies of
+// the instance named by the request. The API has no pagination fields, so a
+// single retried call fetches the whole list; the caller picks its own item.
+func (me *CetcdService) DescribeEtcdSnapshotPolicies(ctx context.Context, request *cetcdv20220325.DescribeEtcdSnapshotPoliciesRequest) (snapshotPolicies []*cetcdv20220325.EtcdSnapshotPolicy, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *cetcdv20220325.DescribeEtcdSnapshotPoliciesResponse
+	)
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().DescribeEtcdSnapshotPolicies(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe etcd snapshot policies failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+	if errRet != nil {
+		log.Printf("[CRITAL]%s describe etcd snapshot policies failed, reason:%+v", logId, errRet)
+		return nil, errRet
+	}
+
+	snapshotPolicies = make([]*cetcdv20220325.EtcdSnapshotPolicy, 0, len(response.Response.SnapshotPolicies))
+	snapshotPolicies = append(snapshotPolicies, response.Response.SnapshotPolicies...)
 
 	return
 }
@@ -959,6 +1022,58 @@ func (me *CetcdService) DescribeEtcdSnapshots(ctx context.Context, request *cetc
 		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
 
 	snapshots = append(snapshots, response.Response.Snapshots...)
+
+	return
+}
+
+// ModifyEtcdSnapshotPolicy calls the ModifyEtcdSnapshotPolicy API (synchronous,
+// retried write call).
+func (me *CetcdService) ModifyEtcdSnapshotPolicy(ctx context.Context, request *cetcdv20220325.ModifyEtcdSnapshotPolicyRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().ModifyEtcdSnapshotPolicy(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify etcd snapshot policy failed, Response is nil."))
+		}
+
+		return nil
+	})
+	if errRet != nil {
+		log.Printf("[CRITAL]%s modify etcd snapshot policy failed, reason:%+v", logId, errRet)
+	}
+
+	return
+}
+
+// DeleteEtcdSnapshotPolicy calls the DeleteEtcdSnapshotPolicy API (synchronous,
+// retried write call).
+func (me *CetcdService) DeleteEtcdSnapshotPolicy(ctx context.Context, request *cetcdv20220325.DeleteEtcdSnapshotPolicyRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCetcdV20220325Client().DeleteEtcdSnapshotPolicy(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete etcd snapshot policy failed, Response is nil."))
+		}
+
+		return nil
+	})
+	if errRet != nil {
+		log.Printf("[CRITAL]%s delete etcd snapshot policy failed, reason:%+v", logId, errRet)
+	}
 
 	return
 }
