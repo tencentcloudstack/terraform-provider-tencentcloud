@@ -1706,3 +1706,495 @@ func TestFrequentScanningProtection_UpdateExpand(t *testing.T) {
 	// The output-only Id field MUST NOT be sent in the expand/update request.
 	assert.Nil(t, fsp.Id)
 }
+
+// TestSecurityHeadersToOrigin_ReadFlatten tests Read flattens security_headers_to_origin.
+func TestSecurityHeadersToOrigin_ReadFlatten(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	teoClient := &teov20220901.Client{}
+	patches.ApplyMethodReturn(newMockMetaSecurityPolicy().client, "UseTeoV20220901Client", teoClient)
+
+	patches.ApplyMethodFunc(teoClient, "DescribeSecurityPolicyWithContext", func(ctx context.Context, request *teov20220901.DescribeSecurityPolicyRequest) (*teov20220901.DescribeSecurityPolicyResponse, error) {
+		resp := teov20220901.NewDescribeSecurityPolicyResponse()
+		resp.Response = &teov20220901.DescribeSecurityPolicyResponseParams{
+			SecurityPolicy: &teov20220901.SecurityPolicy{
+				SecurityHeadersToOrigin: &teov20220901.SecurityHeadersToOrigin{
+					BotIdentificationHeaders: []*string{ptrStringSecurityPolicy("EO-Bot-Botnet-ID")},
+					BotManagementHeaders:     []*string{ptrStringSecurityPolicy("EO-Bot-Intelligence"), ptrStringSecurityPolicy("EO-Bot-IP-Reputation")},
+					ClientFingerprintHeaders: []*string{ptrStringSecurityPolicy("EO-Bot-Fingerprint")},
+				},
+			},
+			RequestId: ptrStringSecurityPolicy("fake-request-id"),
+		}
+		return resp, nil
+	})
+
+	meta := newMockMetaSecurityPolicy()
+	res := teo.ResourceTencentCloudTeoSecurityPolicyConfig()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"zone_id": "zone-12345678",
+		"entity":  "ZoneDefaultPolicy",
+	})
+	d.SetId("zone-12345678#ZoneDefaultPolicy")
+
+	err := res.Read(d, meta)
+	assert.NoError(t, err)
+
+	securityPolicy := d.Get("security_policy").([]interface{})
+	assert.Len(t, securityPolicy, 1)
+	spMap := securityPolicy[0].(map[string]interface{})
+
+	headers := spMap["security_headers_to_origin"].([]interface{})
+	assert.Len(t, headers, 1)
+	hMap := headers[0].(map[string]interface{})
+
+	botIdent := hMap["bot_identification_headers"].(*schema.Set).List()
+	assert.Len(t, botIdent, 1)
+	assert.Equal(t, "EO-Bot-Botnet-ID", botIdent[0])
+
+	botMgmt := hMap["bot_management_headers"].(*schema.Set).List()
+	assert.Len(t, botMgmt, 2)
+
+	fingerprint := hMap["client_fingerprint_headers"].(*schema.Set).List()
+	assert.Len(t, fingerprint, 1)
+	assert.Equal(t, "EO-Bot-Fingerprint", fingerprint[0])
+}
+
+// TestSemanticAnalysisRules_ReadFlatten tests Read flattens semantic_analysis_rules.
+func TestSemanticAnalysisRules_ReadFlatten(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	teoClient := &teov20220901.Client{}
+	patches.ApplyMethodReturn(newMockMetaSecurityPolicy().client, "UseTeoV20220901Client", teoClient)
+
+	patches.ApplyMethodFunc(teoClient, "DescribeSecurityPolicyWithContext", func(ctx context.Context, request *teov20220901.DescribeSecurityPolicyRequest) (*teov20220901.DescribeSecurityPolicyResponse, error) {
+		resp := teov20220901.NewDescribeSecurityPolicyResponse()
+		resp.Response = &teov20220901.DescribeSecurityPolicyResponseParams{
+			SecurityPolicy: &teov20220901.SecurityPolicy{
+				ManagedRules: &teov20220901.ManagedRules{
+					Enabled:       ptrStringSecurityPolicy("on"),
+					DetectionOnly: ptrStringSecurityPolicy("off"),
+					SemanticAnalysisRules: &teov20220901.SemanticAnalysisRules{
+						Enabled: ptrStringSecurityPolicy("on"),
+						RuleActions: []*teov20220901.ManagedRuleAction{
+							{
+								RuleId: ptrStringSecurityPolicy("rule-001"),
+								Action: &teov20220901.SecurityAction{
+									Name: ptrStringSecurityPolicy("Deny"),
+									DenyActionParameters: &teov20220901.DenyActionParameters{
+										BlockIp: ptrStringSecurityPolicy("on"),
+									},
+								},
+							},
+						},
+						MetaData: &teov20220901.ManagedRuleGroupMeta{
+							GroupDetail: ptrStringSecurityPolicy("detail"),
+							GroupName:   ptrStringSecurityPolicy("group"),
+							RuleDetails: []*teov20220901.ManagedRuleDetail{
+								{
+									RuleId:      ptrStringSecurityPolicy("r-1"),
+									RiskLevel:   ptrStringSecurityPolicy("high"),
+									Description: ptrStringSecurityPolicy("desc"),
+									Tags:        []*string{ptrStringSecurityPolicy("tag1")},
+									RuleVersion: ptrStringSecurityPolicy("v1"),
+								},
+							},
+						},
+					},
+				},
+			},
+			RequestId: ptrStringSecurityPolicy("fake-request-id"),
+		}
+		return resp, nil
+	})
+
+	meta := newMockMetaSecurityPolicy()
+	res := teo.ResourceTencentCloudTeoSecurityPolicyConfig()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"zone_id": "zone-12345678",
+		"entity":  "ZoneDefaultPolicy",
+	})
+	d.SetId("zone-12345678#ZoneDefaultPolicy")
+
+	err := res.Read(d, meta)
+	assert.NoError(t, err)
+
+	securityPolicy := d.Get("security_policy").([]interface{})
+	assert.Len(t, securityPolicy, 1)
+	spMap := securityPolicy[0].(map[string]interface{})
+
+	managedRules := spMap["managed_rules"].([]interface{})
+	assert.Len(t, managedRules, 1)
+	mrMap := managedRules[0].(map[string]interface{})
+
+	sar := mrMap["semantic_analysis_rules"].([]interface{})
+	assert.Len(t, sar, 1)
+	sarMap := sar[0].(map[string]interface{})
+	assert.Equal(t, "on", sarMap["enabled"])
+
+	ruleActions := sarMap["rule_actions"].([]interface{})
+	assert.Len(t, ruleActions, 1)
+	raMap := ruleActions[0].(map[string]interface{})
+	assert.Equal(t, "rule-001", raMap["rule_id"])
+	raAction := raMap["action"].([]interface{})
+	assert.Len(t, raAction, 1)
+	assert.Equal(t, "Deny", raAction[0].(map[string]interface{})["name"])
+
+	metaData := sarMap["meta_data"].([]interface{})
+	assert.Len(t, metaData, 1)
+	mdMap := metaData[0].(map[string]interface{})
+	assert.Equal(t, "detail", mdMap["group_detail"])
+	assert.Equal(t, "group", mdMap["group_name"])
+	rd := mdMap["rule_details"].([]interface{})
+	assert.Len(t, rd, 1)
+	rdMap := rd[0].(map[string]interface{})
+	assert.Equal(t, "r-1", rdMap["rule_id"])
+	assert.Equal(t, "high", rdMap["risk_level"])
+}
+
+// TestRateLimitingRules_Mode_UpdateExpand tests Update expands rate_limiting_rules mode.
+func TestRateLimitingRules_Mode_UpdateExpand(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	teoClient := &teov20220901.Client{}
+	patches.ApplyMethodReturn(newMockMetaSecurityPolicy().client, "UseTeoV20220901Client", teoClient)
+
+	var capturedRequest *teov20220901.ModifySecurityPolicyRequest
+	patches.ApplyMethodFunc(teoClient, "ModifySecurityPolicyWithContext", func(_ context.Context, request *teov20220901.ModifySecurityPolicyRequest) (*teov20220901.ModifySecurityPolicyResponse, error) {
+		capturedRequest = request
+		resp := teov20220901.NewModifySecurityPolicyResponse()
+		resp.Response = &teov20220901.ModifySecurityPolicyResponseParams{
+			RequestId: ptrStringSecurityPolicy("fake-request-id"),
+		}
+		return resp, nil
+	})
+
+	patches.ApplyMethodFunc(teoClient, "DescribeSecurityPolicyWithContext", func(ctx context.Context, request *teov20220901.DescribeSecurityPolicyRequest) (*teov20220901.DescribeSecurityPolicyResponse, error) {
+		resp := teov20220901.NewDescribeSecurityPolicyResponse()
+		resp.Response = &teov20220901.DescribeSecurityPolicyResponseParams{
+			SecurityPolicy: &teov20220901.SecurityPolicy{
+				RateLimitingRules: &teov20220901.RateLimitingRules{
+					Rules: []*teov20220901.RateLimitingRule{
+						{
+							Id:                  ptrStringSecurityPolicy("rule-001"),
+							Name:                ptrStringSecurityPolicy("limit-1"),
+							Condition:           ptrStringSecurityPolicy("true"),
+							Mode:                ptrStringSecurityPolicy("Throttle"),
+							MaxRequestThreshold: ptrInt64SecurityPolicy(100),
+							CountingPeriod:      ptrStringSecurityPolicy("1m"),
+							Priority:            ptrInt64SecurityPolicy(10),
+							Enabled:             ptrStringSecurityPolicy("on"),
+						},
+					},
+				},
+			},
+			RequestId: ptrStringSecurityPolicy("fake-request-id"),
+		}
+		return resp, nil
+	})
+
+	meta := newMockMetaSecurityPolicy()
+	res := teo.ResourceTencentCloudTeoSecurityPolicyConfig()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"zone_id": "zone-12345678",
+		"entity":  "ZoneDefaultPolicy",
+		"security_policy": []interface{}{
+			map[string]interface{}{
+				"rate_limiting_rules": []interface{}{
+					map[string]interface{}{
+						"rules": []interface{}{
+							map[string]interface{}{
+								"name":                  "limit-1",
+								"condition":             "true",
+								"mode":                  "Throttle",
+								"max_request_threshold": 100,
+								"counting_period":       "1m",
+								"priority":              10,
+								"enabled":               "on",
+							},
+						},
+					},
+				},
+			},
+		},
+	})
+	d.SetId("zone-12345678#ZoneDefaultPolicy")
+
+	err := res.Update(d, meta)
+	assert.NoError(t, err)
+	assert.NotNil(t, capturedRequest)
+	assert.NotNil(t, capturedRequest.SecurityPolicy)
+	assert.NotNil(t, capturedRequest.SecurityPolicy.RateLimitingRules)
+	assert.Len(t, capturedRequest.SecurityPolicy.RateLimitingRules.Rules, 1)
+	rule := capturedRequest.SecurityPolicy.RateLimitingRules.Rules[0]
+	assert.Equal(t, "Throttle", *rule.Mode)
+	assert.Equal(t, "limit-1", *rule.Name)
+}
+
+// TestClientAttestationRules_AccountProtectionSettings_UpdateExpand tests Update expands account_protection_settings.
+func TestClientAttestationRules_AccountProtectionSettings_UpdateExpand(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	teoClient := &teov20220901.Client{}
+	patches.ApplyMethodReturn(newMockMetaSecurityPolicy().client, "UseTeoV20220901Client", teoClient)
+
+	var capturedRequest *teov20220901.ModifySecurityPolicyRequest
+	patches.ApplyMethodFunc(teoClient, "ModifySecurityPolicyWithContext", func(_ context.Context, request *teov20220901.ModifySecurityPolicyRequest) (*teov20220901.ModifySecurityPolicyResponse, error) {
+		capturedRequest = request
+		resp := teov20220901.NewModifySecurityPolicyResponse()
+		resp.Response = &teov20220901.ModifySecurityPolicyResponseParams{
+			RequestId: ptrStringSecurityPolicy("fake-request-id"),
+		}
+		return resp, nil
+	})
+
+	patches.ApplyMethodFunc(teoClient, "DescribeSecurityPolicyWithContext", func(ctx context.Context, request *teov20220901.DescribeSecurityPolicyRequest) (*teov20220901.DescribeSecurityPolicyResponse, error) {
+		resp := teov20220901.NewDescribeSecurityPolicyResponse()
+		resp.Response = &teov20220901.DescribeSecurityPolicyResponseParams{
+			SecurityPolicy: &teov20220901.SecurityPolicy{
+				BotManagement: &teov20220901.BotManagement{
+					ClientAttestationRules: &teov20220901.ClientAttestationRules{
+						Rules: []*teov20220901.ClientAttestationRule{
+							{
+								Id:         ptrStringSecurityPolicy("rule-001"),
+								Name:       ptrStringSecurityPolicy("attestation-rule-1"),
+								Enabled:    ptrStringSecurityPolicy("on"),
+								Condition:  ptrStringSecurityPolicy("true"),
+								AttesterId: ptrStringSecurityPolicy("attester-xxxx"),
+								AccountProtectionSettings: &teov20220901.AccountProtectionSettings{
+									Enabled:        ptrStringSecurityPolicy("on"),
+									RequestPurpose: ptrStringSecurityPolicy("ACCOUNT.LOGIN"),
+									UserIDSource:   ptrStringSecurityPolicy("http.request.cookies[\"session\"]"),
+									UserRiskProfile: &teov20220901.UserRiskProfile{
+										HighRiskMinScore:   ptrUint64SecurityPolicy(60),
+										MediumRiskMinScore: ptrUint64SecurityPolicy(20),
+										HighRiskRequestAction: &teov20220901.SecurityAction{
+											Name: ptrStringSecurityPolicy("Deny"),
+										},
+										MediumRiskRequestAction: &teov20220901.SecurityAction{
+											Name: ptrStringSecurityPolicy("Monitor"),
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			RequestId: ptrStringSecurityPolicy("fake-request-id"),
+		}
+		return resp, nil
+	})
+
+	meta := newMockMetaSecurityPolicy()
+	res := teo.ResourceTencentCloudTeoSecurityPolicyConfig()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"zone_id": "zone-12345678",
+		"entity":  "ZoneDefaultPolicy",
+		"security_policy": []interface{}{
+			map[string]interface{}{
+				"bot_management": []interface{}{
+					map[string]interface{}{
+						"client_attestation_rules": []interface{}{
+							map[string]interface{}{
+								"name":        "attestation-rule-1",
+								"enabled":     "on",
+								"condition":   "true",
+								"attester_id": "attester-xxxx",
+								"account_protection_settings": []interface{}{
+									map[string]interface{}{
+										"enabled":         "on",
+										"request_purpose": "ACCOUNT.LOGIN",
+										"user_id_source":  "http.request.cookies[\"session\"]",
+										"user_risk_profile": []interface{}{
+											map[string]interface{}{
+												"high_risk_min_score":   60,
+												"medium_risk_min_score": 20,
+												"high_risk_request_action": []interface{}{
+													map[string]interface{}{
+														"name": "Deny",
+													},
+												},
+												"medium_risk_request_action": []interface{}{
+													map[string]interface{}{
+														"name": "Monitor",
+													},
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	})
+	d.SetId("zone-12345678#ZoneDefaultPolicy")
+
+	err := res.Update(d, meta)
+	assert.NoError(t, err)
+	assert.NotNil(t, capturedRequest)
+	assert.NotNil(t, capturedRequest.SecurityPolicy)
+	assert.NotNil(t, capturedRequest.SecurityPolicy.BotManagement)
+	assert.NotNil(t, capturedRequest.SecurityPolicy.BotManagement.ClientAttestationRules)
+	rule := capturedRequest.SecurityPolicy.BotManagement.ClientAttestationRules.Rules[0]
+	assert.NotNil(t, rule.AccountProtectionSettings)
+	assert.Equal(t, "on", *rule.AccountProtectionSettings.Enabled)
+	assert.Equal(t, "ACCOUNT.LOGIN", *rule.AccountProtectionSettings.RequestPurpose)
+	assert.NotNil(t, rule.AccountProtectionSettings.UserRiskProfile)
+	assert.Equal(t, uint64(60), *rule.AccountProtectionSettings.UserRiskProfile.HighRiskMinScore)
+	assert.Equal(t, uint64(20), *rule.AccountProtectionSettings.UserRiskProfile.MediumRiskMinScore)
+	assert.NotNil(t, rule.AccountProtectionSettings.UserRiskProfile.HighRiskRequestAction)
+	assert.Equal(t, "Deny", *rule.AccountProtectionSettings.UserRiskProfile.HighRiskRequestAction.Name)
+}
+
+// TestSemanticAnalysisRules_UpdateExpand tests Update expands semantic_analysis_rules.
+func TestSemanticAnalysisRules_UpdateExpand(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	teoClient := &teov20220901.Client{}
+	patches.ApplyMethodReturn(newMockMetaSecurityPolicy().client, "UseTeoV20220901Client", teoClient)
+
+	var capturedRequest *teov20220901.ModifySecurityPolicyRequest
+	patches.ApplyMethodFunc(teoClient, "ModifySecurityPolicyWithContext", func(_ context.Context, request *teov20220901.ModifySecurityPolicyRequest) (*teov20220901.ModifySecurityPolicyResponse, error) {
+		capturedRequest = request
+		resp := teov20220901.NewModifySecurityPolicyResponse()
+		resp.Response = &teov20220901.ModifySecurityPolicyResponseParams{
+			RequestId: ptrStringSecurityPolicy("fake-request-id"),
+		}
+		return resp, nil
+	})
+
+	patches.ApplyMethodFunc(teoClient, "DescribeSecurityPolicyWithContext", func(ctx context.Context, request *teov20220901.DescribeSecurityPolicyRequest) (*teov20220901.DescribeSecurityPolicyResponse, error) {
+		resp := teov20220901.NewDescribeSecurityPolicyResponse()
+		resp.Response = &teov20220901.DescribeSecurityPolicyResponseParams{
+			SecurityPolicy: &teov20220901.SecurityPolicy{
+				ManagedRules: &teov20220901.ManagedRules{
+					Enabled: ptrStringSecurityPolicy("on"),
+					SemanticAnalysisRules: &teov20220901.SemanticAnalysisRules{
+						Enabled: ptrStringSecurityPolicy("on"),
+					},
+				},
+			},
+			RequestId: ptrStringSecurityPolicy("fake-request-id"),
+		}
+		return resp, nil
+	})
+
+	meta := newMockMetaSecurityPolicy()
+	res := teo.ResourceTencentCloudTeoSecurityPolicyConfig()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"zone_id": "zone-12345678",
+		"entity":  "ZoneDefaultPolicy",
+		"security_policy": []interface{}{
+			map[string]interface{}{
+				"managed_rules": []interface{}{
+					map[string]interface{}{
+						"enabled":        "on",
+						"detection_only": "off",
+						"semantic_analysis_rules": []interface{}{
+							map[string]interface{}{
+								"enabled": "on",
+								"rule_actions": []interface{}{
+									map[string]interface{}{
+										"rule_id": "rule-001",
+										"action": []interface{}{
+											map[string]interface{}{
+												"name": "Monitor",
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	})
+	d.SetId("zone-12345678#ZoneDefaultPolicy")
+
+	err := res.Update(d, meta)
+	assert.NoError(t, err)
+	assert.NotNil(t, capturedRequest)
+	assert.NotNil(t, capturedRequest.SecurityPolicy)
+	assert.NotNil(t, capturedRequest.SecurityPolicy.ManagedRules)
+	sar := capturedRequest.SecurityPolicy.ManagedRules.SemanticAnalysisRules
+	assert.NotNil(t, sar)
+	assert.Equal(t, "on", *sar.Enabled)
+	assert.Len(t, sar.RuleActions, 1)
+	assert.Equal(t, "rule-001", *sar.RuleActions[0].RuleId)
+	assert.Equal(t, "Monitor", *sar.RuleActions[0].Action.Name)
+}
+
+// TestSecurityHeadersToOrigin_UpdateExpand tests Update expands security_headers_to_origin.
+func TestSecurityHeadersToOrigin_UpdateExpand(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	teoClient := &teov20220901.Client{}
+	patches.ApplyMethodReturn(newMockMetaSecurityPolicy().client, "UseTeoV20220901Client", teoClient)
+
+	var capturedRequest *teov20220901.ModifySecurityPolicyRequest
+	patches.ApplyMethodFunc(teoClient, "ModifySecurityPolicyWithContext", func(_ context.Context, request *teov20220901.ModifySecurityPolicyRequest) (*teov20220901.ModifySecurityPolicyResponse, error) {
+		capturedRequest = request
+		resp := teov20220901.NewModifySecurityPolicyResponse()
+		resp.Response = &teov20220901.ModifySecurityPolicyResponseParams{
+			RequestId: ptrStringSecurityPolicy("fake-request-id"),
+		}
+		return resp, nil
+	})
+
+	patches.ApplyMethodFunc(teoClient, "DescribeSecurityPolicyWithContext", func(ctx context.Context, request *teov20220901.DescribeSecurityPolicyRequest) (*teov20220901.DescribeSecurityPolicyResponse, error) {
+		resp := teov20220901.NewDescribeSecurityPolicyResponse()
+		resp.Response = &teov20220901.DescribeSecurityPolicyResponseParams{
+			SecurityPolicy: &teov20220901.SecurityPolicy{
+				SecurityHeadersToOrigin: &teov20220901.SecurityHeadersToOrigin{
+					BotIdentificationHeaders: []*string{ptrStringSecurityPolicy("EO-Bot-Botnet-ID")},
+				},
+			},
+			RequestId: ptrStringSecurityPolicy("fake-request-id"),
+		}
+		return resp, nil
+	})
+
+	meta := newMockMetaSecurityPolicy()
+	res := teo.ResourceTencentCloudTeoSecurityPolicyConfig()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"zone_id": "zone-12345678",
+		"entity":  "ZoneDefaultPolicy",
+		"security_policy": []interface{}{
+			map[string]interface{}{
+				"security_headers_to_origin": []interface{}{
+					map[string]interface{}{
+						"bot_identification_headers": []interface{}{
+							"EO-Bot-Botnet-ID",
+						},
+						"bot_management_headers": []interface{}{
+							"EO-Bot-Intelligence",
+						},
+					},
+				},
+			},
+		},
+	})
+	d.SetId("zone-12345678#ZoneDefaultPolicy")
+
+	err := res.Update(d, meta)
+	assert.NoError(t, err)
+	assert.NotNil(t, capturedRequest)
+	assert.NotNil(t, capturedRequest.SecurityPolicy)
+	sh := capturedRequest.SecurityPolicy.SecurityHeadersToOrigin
+	assert.NotNil(t, sh)
+	assert.Len(t, sh.BotIdentificationHeaders, 1)
+	assert.Equal(t, "EO-Bot-Botnet-ID", *sh.BotIdentificationHeaders[0])
+	assert.Len(t, sh.BotManagementHeaders, 1)
+	assert.Equal(t, "EO-Bot-Intelligence", *sh.BotManagementHeaders[0])
+}

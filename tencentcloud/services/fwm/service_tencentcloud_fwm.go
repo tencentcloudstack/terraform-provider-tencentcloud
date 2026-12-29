@@ -758,3 +758,403 @@ func (me *FwmService) WaitFwmStrategyDispatchComplete(ctx context.Context, produ
 		time.Sleep(pollInterval)
 	}
 }
+
+// ModifyFwmStrategy updates the receiver accounts and priority order of a
+// strategy (framework reference resource tencentcloud_fwm_strategy_order_config).
+// The caller builds the request; this method only performs the retried call.
+func (me *FwmService) ModifyFwmStrategy(ctx context.Context, request *fwmv20250611.ModifyStrategyRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseFwmV20250611Client().ModifyStrategy(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify fwm strategy failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify fwm strategy failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DescribeFwmStrategies queries strategies with the caller-built filter and
+// returns the FULL list with built-in paging. "No match in the list" is the
+// structural not-found signal; no error-code special-casing.
+func (me *FwmService) DescribeFwmStrategies(ctx context.Context, request *fwmv20250611.DescribeStrategiesRequest) (strategies []*fwmv20250611.StrategyResp, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *fwmv20250611.DescribeStrategiesResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	// The named result is initialised here (NOT in the var block above): a
+	// named result and a body-level var of the same name do not compile.
+	strategies = make([]*fwmv20250611.StrategyResp, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseFwmV20250611Client().DescribeStrategies(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe fwm strategies failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe fwm strategies failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Strategies) < 1 {
+			break
+		}
+
+		strategies = append(strategies, response.Response.Strategies...)
+
+		if len(response.Response.Strategies) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// ModifyFwmEdgeAclRule applies the rule order of one edge ACL rule.
+func (me *FwmService) ModifyFwmEdgeAclRule(ctx context.Context, request *fwmv20250611.ModifyEdgeAclRuleRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseFwmV20250611Client().ModifyEdgeAclRule(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify fwm edge acl rule failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify fwm edge acl rule failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DescribeFwmEdgeAclRules queries edge ACL rules with the caller-built
+// filter and returns the FULL list with built-in paging.
+func (me *FwmService) DescribeFwmEdgeAclRules(ctx context.Context, request *fwmv20250611.DescribeEdgeAclRulesRequest) (rules []*fwmv20250611.EdgeAclRuleResp, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *fwmv20250611.DescribeEdgeAclRulesResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	rules = make([]*fwmv20250611.EdgeAclRuleResp, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseFwmV20250611Client().DescribeEdgeAclRules(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe fwm edge acl rules failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe fwm edge acl rules failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Rules) < 1 {
+			break
+		}
+
+		rules = append(rules, response.Response.Rules...)
+
+		if len(response.Response.Rules) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// ModifyFwmSecurityGroupRule applies the rule order of one security group rule.
+func (me *FwmService) ModifyFwmSecurityGroupRule(ctx context.Context, request *fwmv20250611.ModifySecurityGroupRuleRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseFwmV20250611Client().ModifySecurityGroupRule(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify fwm security group rule failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify fwm security group rule failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DescribeFwmSecurityGroupRules queries security group rules with the
+// caller-built filter and returns the FULL list with built-in paging.
+func (me *FwmService) DescribeFwmSecurityGroupRules(ctx context.Context, request *fwmv20250611.DescribeSecurityGroupRulesRequest) (rules []*fwmv20250611.SecGroupRuleResp, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *fwmv20250611.DescribeSecurityGroupRulesResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	rules = make([]*fwmv20250611.SecGroupRuleResp, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseFwmV20250611Client().DescribeSecurityGroupRules(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe fwm security group rules failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe fwm security group rules failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Rules) < 1 {
+			break
+		}
+
+		rules = append(rules, response.Response.Rules...)
+
+		if len(response.Response.Rules) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// ModifyFwmNatAclRule applies the rule order of one NAT ACL rule.
+func (me *FwmService) ModifyFwmNatAclRule(ctx context.Context, request *fwmv20250611.ModifyNatAclRuleRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseFwmV20250611Client().ModifyNatAclRule(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify fwm nat acl rule failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify fwm nat acl rule failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DescribeFwmNatAclRules queries NAT ACL rules with the caller-built filter
+// and returns the FULL list with built-in paging.
+func (me *FwmService) DescribeFwmNatAclRules(ctx context.Context, request *fwmv20250611.DescribeNatAclRulesRequest) (rules []*fwmv20250611.NatAclRuleResp, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *fwmv20250611.DescribeNatAclRulesResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	rules = make([]*fwmv20250611.NatAclRuleResp, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseFwmV20250611Client().DescribeNatAclRules(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe fwm nat acl rules failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe fwm nat acl rules failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Rules) < 1 {
+			break
+		}
+
+		rules = append(rules, response.Response.Rules...)
+
+		if len(response.Response.Rules) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// ModifyFwmVpcAclRule applies the rule order of one VPC ACL rule.
+func (me *FwmService) ModifyFwmVpcAclRule(ctx context.Context, request *fwmv20250611.ModifyVpcAclRuleRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseFwmV20250611Client().ModifyVpcAclRule(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify fwm vpc acl rule failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify fwm vpc acl rule failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DescribeFwmVpcAclRules queries VPC ACL rules with the caller-built filter
+// and returns the FULL list with built-in paging.
+func (me *FwmService) DescribeFwmVpcAclRules(ctx context.Context, request *fwmv20250611.DescribeVpcAclRulesRequest) (rules []*fwmv20250611.VpcAclRuleResp, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *fwmv20250611.DescribeVpcAclRulesResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	rules = make([]*fwmv20250611.VpcAclRuleResp, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseFwmV20250611Client().DescribeVpcAclRules(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe fwm vpc acl rules failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe fwm vpc acl rules failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Rules) < 1 {
+			break
+		}
+
+		rules = append(rules, response.Response.Rules...)
+
+		if len(response.Response.Rules) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
