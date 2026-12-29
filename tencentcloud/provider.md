@@ -2838,6 +2838,7 @@ tencentcloud_csip_organization_user_info
 
 Resource
 tencentcloud_csip_risk_center
+tencentcloud_csip_scan_task
 
 CDC
 Data Source

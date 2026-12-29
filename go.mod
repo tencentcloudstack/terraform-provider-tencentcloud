@@ -129,7 +129,7 @@ require (
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd v1.3.240
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cngw v1.3.238
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/controlcenter v1.1.51
-	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip v1.3.213
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip v1.3.238
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dasb v1.0.970
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/databuddy v1.3.231
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dbdc v1.3.174
