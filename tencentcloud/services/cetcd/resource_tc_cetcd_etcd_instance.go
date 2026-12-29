@@ -1125,7 +1125,14 @@ func refreshEtcdInstanceModel(ctx context.Context, m *EtcdInstanceResourceModel,
 	m.SecurityGroupIds = fwHelper.ListFromPointersOrPrev(ctx, types.StringType, item.SecurityGroupIds, m.SecurityGroupIds, &diags)
 	m.Tags = flattenEtcdInstanceTagsOrPrev(ctx, item.Tags, m.Tags, &diags)
 	m.ChargeType = fwHelper.StringValueOrPrev(item.ChargeType, m.ChargeType)
-	m.DeletionProtection = fwHelper.BoolValueOrPrev(item.DeletionProtection, m.DeletionProtection)
+	// deletion_protection records the configured desired state: the Update
+	// path drives the cloud to it through Enable / DisableEtcdInstanceDeletion
+	// Protection, and Delete reads it to decide whether the protection has to
+	// be turned off first. Only an omitted configuration (null state) adopts
+	// the cloud value; a configured false is kept as false.
+	if m.DeletionProtection.IsNull() {
+		m.DeletionProtection = fwHelper.BoolValueOrNull(item.DeletionProtection)
+	}
 	m.Status = fwHelper.StringPointerValueOrNull(item.Status)
 	m.Version = fwHelper.StringPointerValueOrNull(item.Version)
 	m.Endpoint = fwHelper.StringPointerValueOrNull(item.Endpoint)

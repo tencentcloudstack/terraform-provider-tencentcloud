@@ -532,7 +532,6 @@ func TestEtcdInstanceReadDetectsDrift(t *testing.T) {
 	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
 		drifted := etcdInstanceTestItem()
 		drifted.Name = etcdInstanceStr(etcdInstanceTestRenamedName)
-		drifted.DeletionProtection = etcdInstanceBool(false)
 		drifted.Version = etcdInstanceStr(etcdInstanceTestUpgradedVersion)
 		etcdInstanceTestLiveFields[0]["Size"] = float64(etcdInstanceTestResizedSize)
 		etcdInstanceTestLiveFields[0]["Cpu"] = float64(4)
@@ -557,9 +556,6 @@ func TestEtcdInstanceReadDetectsDrift(t *testing.T) {
 	}
 	if got.Name.ValueString() != etcdInstanceTestRenamedName {
 		t.Errorf("name = %q, want the cloud value %q", got.Name.ValueString(), etcdInstanceTestRenamedName)
-	}
-	if got.DeletionProtection.ValueBool() {
-		t.Error("deletion_protection should record the drifted cloud value false")
 	}
 	if got.EtcdVersion.ValueString() != etcdInstanceTestUpgradedVersion {
 		t.Errorf("etcd_version = %q, want the cloud value %q", got.EtcdVersion.ValueString(), etcdInstanceTestUpgradedVersion)
@@ -1203,5 +1199,63 @@ func TestEtcdInstanceReadBuildsAdvancedSettingsFromCloud(t *testing.T) {
 	// rule 10); an omitted config then shows no diff.
 	if !advanced.MonitorSettings.IsNull() {
 		t.Errorf("monitor_settings = %v, want null when the cloud reports an empty instance id", advanced.MonitorSettings)
+	}
+}
+
+// TestEtcdInstanceDeleteAfterReadKeepsConfiguredFalse reproduces the real
+// flow: the configuration sets deletion_protection = false while the cloud
+// still reports true. Read must keep the configured false (the desired
+// state), so a following Delete turns the protection off before deleting.
+func TestEtcdInstanceDeleteAfterReadKeepsConfiguredFalse(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil // DeletionProtection: true on the cloud
+	})
+
+	model := etcdInstanceTestModel()
+	model.DeletionProtection = types.BoolValue(false)
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var afterRead svcetcd.EtcdInstanceResourceModel
+	if diags := readResp.State.Get(context.Background(), &afterRead); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	if afterRead.DeletionProtection.ValueBool() {
+		t.Fatalf("deletion_protection = true after Read, want the configured false")
+	}
+
+	var calls []string
+	patches.ApplyMethodFunc(cetcdClient, "DisableEtcdInstanceDeletionProtection", func(req *cetcdv20220325.DisableEtcdInstanceDeletionProtectionRequest) (*cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponse, error) {
+		calls = append(calls, "disable")
+
+		return &cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponse{Response: &cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponseParams{
+			RequestId: etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(cetcdClient, "DeleteEtcdInstance", func(req *cetcdv20220325.DeleteEtcdInstanceRequest) (*cetcdv20220325.DeleteEtcdInstanceResponse, error) {
+		calls = append(calls, "delete")
+
+		return &cetcdv20220325.DeleteEtcdInstanceResponse{Response: &cetcdv20220325.DeleteEtcdInstanceResponseParams{
+			RequestId: etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: readResp.State}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	}
+	if len(calls) != 2 || calls[0] != "disable" || calls[1] != "delete" {
+		t.Errorf("call order = %v, want [disable delete]", calls)
 	}
 }
