@@ -3,6 +3,7 @@ package cetcd
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -137,6 +138,7 @@ func (r *CetcdEtcdSnapshotResource) Create(ctx context.Context, req resource.Cre
 
 	plan.Id = types.StringValue(fwHelper.IdFormat(plan.InstanceId.ValueString(), plan.SnapshotName.ValueString()))
 
+	time.Sleep(3 * time.Second)
 	// Computed attributes are unknown at this point and a state cannot hold
 	// unknown values. Two copies: `plan` is normalized (unknown -> null) and
 	// persisted below ONLY to leave a destroyable resource in state on a
