@@ -15,14 +15,14 @@ Use this data source to query the targets information of a TMP (TencentCloud Man
 
 ```hcl
 data "tencentcloud_monitor_prometheus_targets_tmp" "example" {
-  instance_id  = "prom-12345"
-  cluster_id   = "cls-12345"
-  cluster_type = "tke"
+  instance_id  = "prom-q9gigx6i"
+  cluster_id   = "non-cluster"
+  cluster_type = "non"
 
   filters = [
     {
-      name   = "Health"
-      values = ["up", "down"]
+      name   = "PodMonitor"
+      values = ["prom-q9gigx6i/test-qcloud-exporter"]
     },
   ]
 }
