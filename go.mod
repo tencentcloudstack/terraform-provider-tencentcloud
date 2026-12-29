@@ -42,9 +42,9 @@ require (
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cfw v1.3.112
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/chdfs v1.0.600
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ciam v1.0.695
-	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ckafka v1.3.180
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ckafka v1.3.238
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/clb v1.3.173
-	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cloudaudit v1.3.40
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cloudaudit v1.3.202
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cls v1.3.212
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.240
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/config v1.3.176
@@ -83,7 +83,7 @@ require (
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/sms v1.0.486
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/sqlserver v1.3.68
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ssl v1.3.147
-	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ssm v1.3.199
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ssm v1.3.232
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/sts v1.1.11
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tag v1.0.860
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tat v1.0.634
@@ -93,14 +93,14 @@ require (
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tdcpg v1.0.533
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tdmq v1.3.131
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tem v1.0.578
-	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/teo v1.3.209
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/teo v1.3.234
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tke v1.3.221
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/trocket v1.3.129
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tse v1.3.157
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/tsf v1.0.674
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/vod v1.3.211
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/vpc v1.3.188
-	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/waf v1.3.230
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/waf v1.3.235
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/wedata v1.3.170
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/wss v1.0.199
 	github.com/tencentyun/cos-go-sdk-v5 v0.7.77
@@ -124,9 +124,10 @@ require (
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/bh v1.3.220
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/billing v1.3.39
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdc v1.0.1149
-	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwdoris v1.3.188
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwdoris v1.3.218
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwpg v1.0.1126
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd v1.3.231
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cngw v1.3.238
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/controlcenter v1.1.51
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip v1.3.213
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dasb v1.0.970

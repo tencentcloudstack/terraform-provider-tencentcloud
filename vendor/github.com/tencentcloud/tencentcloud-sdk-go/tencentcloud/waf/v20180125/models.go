@@ -796,6 +796,112 @@ func (r *AddBatchCustomWhiteRuleResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type AddBlockPageRequestParams struct {
+	// <p>展示的名称，长度不能超过30个字符</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>HTTP状态码，可选的为2XX、4XX、624（CLB-WAF类型的域名只允许应用状态码为624的自定义拦截页面）</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>HTTP返回的Content-Type，可选的为application/json、application/html、text/html</p>
+	ContentType *string `json:"ContentType,omitnil,omitempty" name:"ContentType"`
+
+	// <p>自定义页面的HTML代码，长度不能超过10240个字符</p>
+	Html *string `json:"Html,omitnil,omitempty" name:"Html"`
+
+	// <p>自定义头部信息</p>
+	CustomHeaders []*CustomHeader `json:"CustomHeaders,omitnil,omitempty" name:"CustomHeaders"`
+
+	// <p>记录ID，新增传空；编辑则传对应ID接口</p>
+	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// <p>页面描述</p>
+	Desc *string `json:"Desc,omitnil,omitempty" name:"Desc"`
+
+	// <p>标签信息</p>
+	Tags []*TagInfo `json:"Tags,omitnil,omitempty" name:"Tags"`
+}
+
+type AddBlockPageRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>展示的名称，长度不能超过30个字符</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>HTTP状态码，可选的为2XX、4XX、624（CLB-WAF类型的域名只允许应用状态码为624的自定义拦截页面）</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>HTTP返回的Content-Type，可选的为application/json、application/html、text/html</p>
+	ContentType *string `json:"ContentType,omitnil,omitempty" name:"ContentType"`
+
+	// <p>自定义页面的HTML代码，长度不能超过10240个字符</p>
+	Html *string `json:"Html,omitnil,omitempty" name:"Html"`
+
+	// <p>自定义头部信息</p>
+	CustomHeaders []*CustomHeader `json:"CustomHeaders,omitnil,omitempty" name:"CustomHeaders"`
+
+	// <p>记录ID，新增传空；编辑则传对应ID接口</p>
+	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// <p>页面描述</p>
+	Desc *string `json:"Desc,omitnil,omitempty" name:"Desc"`
+
+	// <p>标签信息</p>
+	Tags []*TagInfo `json:"Tags,omitnil,omitempty" name:"Tags"`
+}
+
+func (r *AddBlockPageRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *AddBlockPageRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Name")
+	delete(f, "Status")
+	delete(f, "ContentType")
+	delete(f, "Html")
+	delete(f, "CustomHeaders")
+	delete(f, "Id")
+	delete(f, "Desc")
+	delete(f, "Tags")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "AddBlockPageRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type AddBlockPageResponseParams struct {
+	// <p>页面id</p>
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type AddBlockPageResponse struct {
+	*tchttp.BaseResponse
+	Response *AddBlockPageResponseParams `json:"Response"`
+}
+
+func (r *AddBlockPageResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *AddBlockPageResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type AddBypassAllRuleRequestParams struct {
 
 }
@@ -1335,6 +1441,112 @@ func (r *AddLLMSdkAccessResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *AddLLMSdkAccessResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type AddResponsePageRequestParams struct {
+	// <p>展示的名称，长度不能超过30个字符</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>HTTP状态码，可选的为5XX</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>HTTP返回的Content-Type，可选的为application/json、application/html、text/html</p>
+	ContentType *string `json:"ContentType,omitnil,omitempty" name:"ContentType"`
+
+	// <p>自定义页面的HTML代码，长度不能超过10240个字符</p>
+	Html *string `json:"Html,omitnil,omitempty" name:"Html"`
+
+	// <p>自定义头部信息</p>
+	CustomHeaders []*CustomHeader `json:"CustomHeaders,omitnil,omitempty" name:"CustomHeaders"`
+
+	// <p>记录ID，新增传空；编辑则传对应ID接口</p>
+	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// <p>页面描述</p>
+	Desc *string `json:"Desc,omitnil,omitempty" name:"Desc"`
+
+	// <p>标签信息</p>
+	Tags []*TagInfo `json:"Tags,omitnil,omitempty" name:"Tags"`
+}
+
+type AddResponsePageRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>展示的名称，长度不能超过30个字符</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>HTTP状态码，可选的为5XX</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>HTTP返回的Content-Type，可选的为application/json、application/html、text/html</p>
+	ContentType *string `json:"ContentType,omitnil,omitempty" name:"ContentType"`
+
+	// <p>自定义页面的HTML代码，长度不能超过10240个字符</p>
+	Html *string `json:"Html,omitnil,omitempty" name:"Html"`
+
+	// <p>自定义头部信息</p>
+	CustomHeaders []*CustomHeader `json:"CustomHeaders,omitnil,omitempty" name:"CustomHeaders"`
+
+	// <p>记录ID，新增传空；编辑则传对应ID接口</p>
+	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// <p>页面描述</p>
+	Desc *string `json:"Desc,omitnil,omitempty" name:"Desc"`
+
+	// <p>标签信息</p>
+	Tags []*TagInfo `json:"Tags,omitnil,omitempty" name:"Tags"`
+}
+
+func (r *AddResponsePageRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *AddResponsePageRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Name")
+	delete(f, "Status")
+	delete(f, "ContentType")
+	delete(f, "Html")
+	delete(f, "CustomHeaders")
+	delete(f, "Id")
+	delete(f, "Desc")
+	delete(f, "Tags")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "AddResponsePageRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type AddResponsePageResponseParams struct {
+	// <p>页面id</p>
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type AddResponsePageResponse struct {
+	*tchttp.BaseResponse
+	Response *AddResponsePageResponseParams `json:"Response"`
+}
+
+func (r *AddResponsePageResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *AddResponsePageResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -1949,10 +2161,10 @@ type AfterPayInstanceInfo struct {
 }
 
 type AnonymousInfo struct {
-	// 操作列表，支持trackLog(JS/HTTP上传日志  )和realtimeProducer(kafka协议上传日志)
+	// <p>操作列表，支持trackLog(JS/HTTP上传日志  )和realtimeProducer(kafka协议上传日志)</p>
 	Operations []*string `json:"Operations,omitnil,omitempty" name:"Operations"`
 
-	// 条件列表
+	// <p>条件列表</p>
 	Conditions []*ConditionInfo `json:"Conditions,omitnil,omitempty" name:"Conditions"`
 }
 
@@ -2479,16 +2691,16 @@ type AreaBanRule struct {
 }
 
 type AttackLogInfo struct {
-	// 攻击日志的详情内容
+	// <p>攻击日志的详情内容</p>
 	Content *string `json:"Content,omitnil,omitempty" name:"Content"`
 
-	// CLS返回内容
+	// <p>日志文件名称</p>
 	FileName *string `json:"FileName,omitnil,omitempty" name:"FileName"`
 
-	// CLS返回内容
+	// <p>日志来源</p>
 	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
 
-	// CLS返回内容
+	// <p>日志时间</p>
 	TimeStamp *string `json:"TimeStamp,omitnil,omitempty" name:"TimeStamp"`
 }
 
@@ -5400,6 +5612,72 @@ type CronJob struct {
 	EndTime *string `json:"EndTime,omitnil,omitempty" name:"EndTime"`
 }
 
+type CustomHeader struct {
+	// 自定义头部Key信息
+	Key *string `json:"Key,omitnil,omitempty" name:"Key"`
+
+	// 自定义头部Value信息
+	Value *string `json:"Value,omitnil,omitempty" name:"Value"`
+
+	// 自定义头部类型：default: 内置; custom: 自定义
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+}
+
+type CustomPageItem struct {
+	// <p>自定义页面ID</p>
+	ID *string `json:"ID,omitnil,omitempty" name:"ID"`
+
+	// <p>页面名</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>拦截或响应</p>
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// <p>系统默认或自定义</p>
+	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
+
+	// <p>响应码</p>
+	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>HTTP返回的Content-Type，可选的为application/json、application/html、text/html</p>
+	ContentType *string `json:"ContentType,omitnil,omitempty" name:"ContentType"`
+
+	// <p>自定义页面的HTML代码，长度不能超过10240个字符</p>
+	Html *string `json:"Html,omitnil,omitempty" name:"Html"`
+
+	// <p>自定义头部信息</p>
+	CustomHeaders []*CustomHeader `json:"CustomHeaders,omitnil,omitempty" name:"CustomHeaders"`
+
+	// <p>0待审核，1审核通过，2审核拒绝</p>
+	Mode *uint64 `json:"Mode,omitnil,omitempty" name:"Mode"`
+
+	// <p>页面描述</p>
+	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
+
+	// <p>页面的引用次数</p>
+	PageRuleCount *uint64 `json:"PageRuleCount,omitnil,omitempty" name:"PageRuleCount"`
+
+	// <p>插入时间</p>
+	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
+
+	// <p>标签信息</p>
+	TagInfos []*TagInfo `json:"TagInfos,omitnil,omitempty" name:"TagInfos"`
+}
+
+type CustomPageRuleItem struct {
+	// 域名
+	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
+
+	// 规则属于哪个模块，可选值为：domain、bot、api_limit、applet、acl、cc
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// 规则ID，为空表示应用在整个域名
+	RuleID *string `json:"RuleID,omitnil,omitempty" name:"RuleID"`
+
+	// 场景ID，如果是bot自定义规则，则返回场景ID用于跳转查询
+	SceneID *string `json:"SceneID,omitnil,omitempty" name:"SceneID"`
+}
+
 type DealData struct {
 	// 订单号列表，元素个数与请求包的goods数组的元素个数一致，商品详情与订单按顺序对应
 	DealNames []*string `json:"DealNames,omitnil,omitempty" name:"DealNames"`
@@ -5874,14 +6152,14 @@ func (r *DeleteBatchCustomWhiteRuleResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteBatchIpAccessControlRequestParams struct {
-	// 规则ID列表，支持批量删除
+	// 规则ID列表，支持批量删除，可通过查询批量IP黑白名单接口（DescribeBatchIpAccessControl）获取或在控制台查看
 	Ids []*uint64 `json:"Ids,omitnil,omitempty" name:"Ids"`
 }
 
 type DeleteBatchIpAccessControlRequest struct {
 	*tchttp.BaseRequest
 	
-	// 规则ID列表，支持批量删除
+	// 规则ID列表，支持批量删除，可通过查询批量IP黑白名单接口（DescribeBatchIpAccessControl）获取或在控制台查看
 	Ids []*uint64 `json:"Ids,omitnil,omitempty" name:"Ids"`
 }
 
@@ -5923,6 +6201,60 @@ func (r *DeleteBatchIpAccessControlResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DeleteBatchIpAccessControlResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteBlockPageRequestParams struct {
+	// <p>拦截页面的Id</p>
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+}
+
+type DeleteBlockPageRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>拦截页面的Id</p>
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+}
+
+func (r *DeleteBlockPageRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteBlockPageRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Id")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DeleteBlockPageRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteBlockPageResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DeleteBlockPageResponse struct {
+	*tchttp.BaseResponse
+	Response *DeleteBlockPageResponseParams `json:"Response"`
+}
+
+func (r *DeleteBlockPageResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteBlockPageResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -6052,7 +6384,7 @@ func (r *DeleteCCRuleRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteCCRuleResponseParams struct {
-	// 一般为null
+	// 删除结果信息，正常情况下为null
 	Data *string `json:"Data,omitnil,omitempty" name:"Data"`
 
 	// 操作的规则Id
@@ -6083,7 +6415,7 @@ type DeleteCustomRuleRequestParams struct {
 	// 删除的域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 删除的规则ID
+	// 删除的规则ID，可通过查询自定义规则列表接口（DescribeCustomRuleList）获取或在控制台查看
 	// 说明：支持批量删除，多个规则ID用英文逗号分隔
 	// 与DomainRuleIdList二选一，优先使用DomainRuleIdList
 	RuleId *string `json:"RuleId,omitnil,omitempty" name:"RuleId"`
@@ -6102,7 +6434,7 @@ type DeleteCustomRuleRequest struct {
 	// 删除的域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 删除的规则ID
+	// 删除的规则ID，可通过查询自定义规则列表接口（DescribeCustomRuleList）获取或在控制台查看
 	// 说明：支持批量删除，多个规则ID用英文逗号分隔
 	// 与DomainRuleIdList二选一，优先使用DomainRuleIdList
 	RuleId *string `json:"RuleId,omitnil,omitempty" name:"RuleId"`
@@ -6267,7 +6599,7 @@ func (r *DeleteDomainWhiteRulesRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteDomainWhiteRulesResponseParams struct {
-	// 出参
+	// 删除结果信息，正常情况下为null
 	Data *string `json:"Data,omitnil,omitempty" name:"Data"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -6507,7 +6839,7 @@ type DeleteIpAccessControlV2RequestParams struct {
 	// 是否删除对应的域名下的所有黑/白IP名单，true表示全部删除，false表示只删除指定IP名单，批量防护不支持
 	DeleteAll *bool `json:"DeleteAll,omitnil,omitempty" name:"DeleteAll"`
 
-	// 数据来源，'batch'表示批量黑白名单规则，空/不传表示单域名黑白名单规则
+	// 数据来源，'batch'表示批量黑白名单规则，'custom'或空/不传表示单域名黑白名单规则
 	SourceType *string `json:"SourceType,omitnil,omitempty" name:"SourceType"`
 
 	// IP黑白名单类型，40为IP白名单，42为IP黑名单，在DeleteAll为true的时候必传此参数
@@ -6526,7 +6858,7 @@ type DeleteIpAccessControlV2Request struct {
 	// 是否删除对应的域名下的所有黑/白IP名单，true表示全部删除，false表示只删除指定IP名单，批量防护不支持
 	DeleteAll *bool `json:"DeleteAll,omitnil,omitempty" name:"DeleteAll"`
 
-	// 数据来源，'batch'表示批量黑白名单规则，空/不传表示单域名黑白名单规则
+	// 数据来源，'batch'表示批量黑白名单规则，'custom'或空/不传表示单域名黑白名单规则
 	SourceType *string `json:"SourceType,omitnil,omitempty" name:"SourceType"`
 
 	// IP黑白名单类型，40为IP白名单，42为IP黑名单，在DeleteAll为true的时候必传此参数
@@ -7052,11 +7384,65 @@ func (r *DeleteRateLimitsV2Response) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type DeleteResponsePageRequestParams struct {
+	// 响应页面的Id
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+}
+
+type DeleteResponsePageRequest struct {
+	*tchttp.BaseRequest
+	
+	// 响应页面的Id
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+}
+
+func (r *DeleteResponsePageRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteResponsePageRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Id")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DeleteResponsePageRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteResponsePageResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DeleteResponsePageResponse struct {
+	*tchttp.BaseResponse
+	Response *DeleteResponsePageResponseParams `json:"Response"`
+}
+
+func (r *DeleteResponsePageResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteResponsePageResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type DeleteSessionRequestParams struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// clb-waf 或者 sprta-waf
+	// clb-waf 或者 sparta-waf
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
 	// 要删除的SessionID
@@ -7069,7 +7455,7 @@ type DeleteSessionRequest struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// clb-waf 或者 sprta-waf
+	// clb-waf 或者 sparta-waf
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
 	// 要删除的SessionID
@@ -9185,7 +9571,7 @@ func (r *DescribeBatchCustomRuleListRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeBatchCustomRuleListResponseParams struct {
-	// 操作成功
+	// 批量自定义规则列表数据
 	Data *BatchCustomRuleListData `json:"Data,omitnil,omitempty" name:"Data"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -10247,6 +10633,161 @@ func (r *DescribeCiphersDetailResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DescribeCiphersDetailResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeCustomPageRequestParams struct {
+	// <p>过滤条件，支持Type、Source、ContentType、Mode进行过滤</p>
+	Filters []*FiltersItemNew `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// <p>偏移</p>
+	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// <p>容量</p>
+	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+type DescribeCustomPageRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>过滤条件，支持Type、Source、ContentType、Mode进行过滤</p>
+	Filters []*FiltersItemNew `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// <p>偏移</p>
+	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// <p>容量</p>
+	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+func (r *DescribeCustomPageRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeCustomPageRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Filters")
+	delete(f, "Offset")
+	delete(f, "Limit")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeCustomPageRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeCustomPageResponseParams struct {
+	// <p>用户自定义页面</p>
+	Pages []*CustomPageItem `json:"Pages,omitnil,omitempty" name:"Pages"`
+
+	// <p>此appid支持的自定义拦截页面数量上限</p>
+	TotalCount *uint64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeCustomPageResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeCustomPageResponseParams `json:"Response"`
+}
+
+func (r *DescribeCustomPageResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeCustomPageResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeCustomPageRuleRequestParams struct {
+	// 自定义页面ID
+	PageId *string `json:"PageId,omitnil,omitempty" name:"PageId"`
+
+	// 支持Domain、RuleID进行过滤
+	Filters []*FiltersItemNew `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// 偏移
+	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// 容量
+	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+type DescribeCustomPageRuleRequest struct {
+	*tchttp.BaseRequest
+	
+	// 自定义页面ID
+	PageId *string `json:"PageId,omitnil,omitempty" name:"PageId"`
+
+	// 支持Domain、RuleID进行过滤
+	Filters []*FiltersItemNew `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// 偏移
+	Offset *uint64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// 容量
+	Limit *uint64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+}
+
+func (r *DescribeCustomPageRuleRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeCustomPageRuleRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "PageId")
+	delete(f, "Filters")
+	delete(f, "Offset")
+	delete(f, "Limit")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeCustomPageRuleRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeCustomPageRuleResponseParams struct {
+	// 页面引用的规则列表
+	RuleList []*CustomPageRuleItem `json:"RuleList,omitnil,omitempty" name:"RuleList"`
+
+	// 规则条数
+	TotalCount *uint64 `json:"TotalCount,omitnil,omitempty" name:"TotalCount"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeCustomPageRuleResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeCustomPageRuleResponseParams `json:"Response"`
+}
+
+func (r *DescribeCustomPageRuleResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeCustomPageRuleResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -16543,7 +17084,7 @@ type FreshAntiFakeUrlRequestParams struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// Id
+	// 防篡改配置记录 ID，可通过查询防篡改规则列表接口（DescribeAntiFakeRules）获取或在控制台查看
 	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
 }
 
@@ -16553,7 +17094,7 @@ type FreshAntiFakeUrlRequest struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// Id
+	// 防篡改配置记录 ID，可通过查询防篡改规则列表接口（DescribeAntiFakeRules）获取或在控制台查看
 	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
 }
 
@@ -17906,7 +18447,7 @@ type IpAccessControlItem struct {
 	// 生效状态
 	ValidStatus *int64 `json:"ValidStatus,omitnil,omitempty" name:"ValidStatus"`
 
-	// 55000001
+	// 黑白名单规则ID
 	RuleId *uint64 `json:"RuleId,omitnil,omitempty" name:"RuleId"`
 
 	// IP列表
@@ -18914,7 +19455,7 @@ type ModifyAntiFakeUrlStatusRequestParams struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 防篡改规则状态，0表示关闭，1表示开启
+	// 防篡改规则状态，0或2表示关闭，1或3表示开启
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// Id列表
@@ -18927,7 +19468,7 @@ type ModifyAntiFakeUrlStatusRequest struct {
 	// 域名
 	Domain *string `json:"Domain,omitnil,omitempty" name:"Domain"`
 
-	// 防篡改规则状态，0表示关闭，1表示开启
+	// 防篡改规则状态，0或2表示关闭，1或3表示开启
 	Status *uint64 `json:"Status,omitnil,omitempty" name:"Status"`
 
 	// Id列表
@@ -19781,7 +20322,7 @@ func (r *ModifyAttackWhiteRuleRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type ModifyAttackWhiteRuleResponseParams struct {
-	// 规则总数
+	// 被修改的规则ID
 	RuleId *uint64 `json:"RuleId,omitnil,omitempty" name:"RuleId"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -22185,7 +22726,7 @@ type ModifyIpAccessControlRequestParams struct {
 	// WAF实例类型，sparta-waf表示SAAS型WAF，clb-waf表示负载均衡型WAF
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
-	// 是否为批量防护IP黑白名单，当为批量防护IP黑白名单时，取值为batch，否则为空
+	// 数据来源，batch表示批量防护IP黑白名单，custom或空表示单域名自定义IP黑白名单
 	SourceType *string `json:"SourceType,omitnil,omitempty" name:"SourceType"`
 
 	// 备注
@@ -22223,7 +22764,7 @@ type ModifyIpAccessControlRequest struct {
 	// WAF实例类型，sparta-waf表示SAAS型WAF，clb-waf表示负载均衡型WAF
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 
-	// 是否为批量防护IP黑白名单，当为批量防护IP黑白名单时，取值为batch，否则为空
+	// 数据来源，batch表示批量防护IP黑白名单，custom或空表示单域名自定义IP黑白名单
 	SourceType *string `json:"SourceType,omitnil,omitempty" name:"SourceType"`
 
 	// 备注
@@ -27148,91 +27689,84 @@ type TopicExtendInfo struct {
 }
 
 type TopicInfo struct {
-	// 日志集ID
+	// <p>日志集ID</p>
 	LogsetId *string `json:"LogsetId,omitnil,omitempty" name:"LogsetId"`
 
-	// 主题ID
+	// <p>主题ID</p>
 	TopicId *string `json:"TopicId,omitnil,omitempty" name:"TopicId"`
 
-	// 主题名称
+	// <p>主题名称</p>
 	TopicName *string `json:"TopicName,omitnil,omitempty" name:"TopicName"`
 
-	// 主题分区个数
+	// <p>主题分区个数</p>
 	PartitionCount *int64 `json:"PartitionCount,omitnil,omitempty" name:"PartitionCount"`
 
-	// 主题是否开启索引（主题类型需为日志主题）
+	// <p>主题是否开启索引（主题类型需为日志主题）</p>
 	Index *bool `json:"Index,omitnil,omitempty" name:"Index"`
 
-	// 云产品标识，主题由其它云产品创建时，该字段会显示云产品名称，例如CDN、TKE
+	// <p>云产品标识，主题由其它云产品创建时，该字段会显示云产品名称，例如CDN、TKE</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	AssumerName *string `json:"AssumerName,omitnil,omitempty" name:"AssumerName"`
 
-	// 创建时间
+	// <p>创建时间</p>
 	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
 
-	// 主题是否开启采集，true：开启采集；false：关闭采集。
-	// 创建日志主题时默认开启，可通过SDK调用ModifyTopic修改此字段。
-	// 控制台目前不支持修改此参数。
+	// <p>主题是否开启采集，true：开启采集；false：关闭采集。<br>创建日志主题时默认开启，可通过SDK调用ModifyTopic修改此字段。<br>控制台目前不支持修改此参数。</p>
 	Status *bool `json:"Status,omitnil,omitempty" name:"Status"`
 
-	// 主题绑定的标签信息
+	// <p>主题绑定的标签信息</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Tags []*Tag `json:"Tags,omitnil,omitempty" name:"Tags"`
 
-	// 该主题是否开启自动分裂
+	// <p>该主题是否开启自动分裂</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	AutoSplit *bool `json:"AutoSplit,omitnil,omitempty" name:"AutoSplit"`
 
-	// 若开启自动分裂的话，该主题能够允许的最大分区数
+	// <p>若开启自动分裂的话，该主题能够允许的最大分区数</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	MaxSplitPartitions *int64 `json:"MaxSplitPartitions,omitnil,omitempty" name:"MaxSplitPartitions"`
 
-	// 主题的存储类型
+	// <p>主题的存储类型</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	StorageType *string `json:"StorageType,omitnil,omitempty" name:"StorageType"`
 
-	// 生命周期，单位天，可取值范围1~3600。取值为3640时代表永久保存
+	// <p>生命周期，单位天，可取值范围1~3600。取值为3640时代表永久保存</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Period *int64 `json:"Period,omitnil,omitempty" name:"Period"`
 
-	// 云产品二级标识，日志主题由其它云产品创建时，该字段会显示云产品名称及其日志类型的二级分类，例如TKE-Audit、TKE-Event。部分云产品仅有云产品标识(AssumerName)，无该字段。
+	// <p>云产品二级标识，日志主题由其它云产品创建时，该字段会显示云产品名称及其日志类型的二级分类，例如TKE-Audit、TKE-Event。部分云产品仅有云产品标识(AssumerName)，无该字段。</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	SubAssumerName *string `json:"SubAssumerName,omitnil,omitempty" name:"SubAssumerName"`
 
-	// 主题描述
+	// <p>主题描述</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Describes *string `json:"Describes,omitnil,omitempty" name:"Describes"`
 
-	// 开启日志沉降，标准存储的生命周期， hotPeriod < Period。
-	// 标准存储为 hotPeriod, 低频存储则为 Period-hotPeriod。（主题类型需为日志主题）
-	// HotPeriod=0为没有开启日志沉降。
+	// <p>开启日志沉降，标准存储的生命周期， hotPeriod &lt; Period。<br>标准存储为 hotPeriod, 低频存储则为 Period-hotPeriod。（主题类型需为日志主题）<br>HotPeriod=0为没有开启日志沉降。</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	HotPeriod *uint64 `json:"HotPeriod,omitnil,omitempty" name:"HotPeriod"`
 
-	// 主题类型。
-	// - 0: 日志主题 
-	// - 1: 指标主题
+	// <p>主题类型。</p><ul><li>0: 日志主题 </li><li>1: 指标主题</li></ul>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	BizType *uint64 `json:"BizType,omitnil,omitempty" name:"BizType"`
 
-	// 免鉴权开关。 false：关闭； true：开启。
-	// 开启后将支持指定操作匿名访问该日志主题。详情请参见[日志主题](https://cloud.tencent.com/document/product/614/41035)。
+	// <p>免鉴权开关。 false：关闭； true：开启。<br>开启后将支持指定操作匿名访问该日志主题。详情请参见<a href="https://cloud.tencent.com/document/product/614/41035">日志主题</a>。</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	IsWebTracking *bool `json:"IsWebTracking,omitnil,omitempty" name:"IsWebTracking"`
 
-	// 日志主题扩展信息
+	// <p>日志主题扩展信息</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Extends *TopicExtendInfo `json:"Extends,omitnil,omitempty" name:"Extends"`
 
-	// 异步迁移任务ID
+	// <p>异步迁移任务ID</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	TopicAsyncTaskID *string `json:"TopicAsyncTaskID,omitnil,omitempty" name:"TopicAsyncTaskID"`
 
-	// 异步迁移状态
+	// <p>异步迁移状态</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	MigrationStatus *uint64 `json:"MigrationStatus,omitnil,omitempty" name:"MigrationStatus"`
 
-	// 异步迁移完成后，预计生效日期
+	// <p>异步迁移完成后，预计生效日期</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	EffectiveDate *string `json:"EffectiveDate,omitnil,omitempty" name:"EffectiveDate"`
 }
@@ -27650,7 +28184,7 @@ type UpsertCCAutoStatusRequestParams struct {
 	// 状态值
 	Value *int64 `json:"Value,omitnil,omitempty" name:"Value"`
 
-	// 版本：clb-waf, spart-waf
+	// 版本：clb-waf, sparta-waf
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 }
 
@@ -27663,7 +28197,7 @@ type UpsertCCAutoStatusRequest struct {
 	// 状态值
 	Value *int64 `json:"Value,omitnil,omitempty" name:"Value"`
 
-	// 版本：clb-waf, spart-waf
+	// 版本：clb-waf, sparta-waf
 	Edition *string `json:"Edition,omitnil,omitempty" name:"Edition"`
 }
 
@@ -27790,13 +28324,13 @@ type UpsertCCRuleRequestParams struct {
 	// 规则来源
 	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
 
-	// forever
+	// 定时任务类型：forever（永久生效）、TimedJob（定时执行）、CronJob（周期执行）
 	JobType *string `json:"JobType,omitnil,omitempty" name:"JobType"`
 
-	// 无
+	// 定时或周期任务时间配置
 	JobDateTime *JobDateTime `json:"JobDateTime,omitnil,omitempty" name:"JobDateTime"`
 
-	// 0
+	// 规则过期时间（秒级Unix时间戳），0表示永不过期
 	ExpireTime *uint64 `json:"ExpireTime,omitnil,omitempty" name:"ExpireTime"`
 
 	// 有效性
@@ -27881,13 +28415,13 @@ type UpsertCCRuleRequest struct {
 	// 规则来源
 	Source *string `json:"Source,omitnil,omitempty" name:"Source"`
 
-	// forever
+	// 定时任务类型：forever（永久生效）、TimedJob（定时执行）、CronJob（周期执行）
 	JobType *string `json:"JobType,omitnil,omitempty" name:"JobType"`
 
-	// 无
+	// 定时或周期任务时间配置
 	JobDateTime *JobDateTime `json:"JobDateTime,omitnil,omitempty" name:"JobDateTime"`
 
-	// 0
+	// 规则过期时间（秒级Unix时间戳），0表示永不过期
 	ExpireTime *uint64 `json:"ExpireTime,omitnil,omitempty" name:"ExpireTime"`
 
 	// 有效性

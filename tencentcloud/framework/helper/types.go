@@ -112,6 +112,22 @@ func StringValueOrPrev(cloud *string, prev types.String) types.String {
 	}
 }
 
+// StringValueOrPrevEmptyAsNull is StringValueOrPrev for optional strings whose
+// empty value means "unset": an empty cloud string is treated like a cloud
+// omission (nil), so the state records null (or keeps a known non-empty
+// previous value) instead of "". This keeps the state equal to a configuration
+// that omits the attribute, which would otherwise plan `"" -> null` on every
+// run.
+func StringValueOrPrevEmptyAsNull(cloud *string, prev types.String) types.String {
+	if cloud != nil && *cloud != "" {
+		return types.StringValue(*cloud)
+	}
+	if !prev.IsNull() && !prev.IsUnknown() && prev.ValueString() != "" {
+		return prev
+	}
+	return types.StringNull()
+}
+
 // Int64ValueOrPrev is StringValueOrPrev for the *int64 integer fields.
 func Int64ValueOrPrev(cloud *int64, prev types.Int64) types.Int64 {
 	switch {

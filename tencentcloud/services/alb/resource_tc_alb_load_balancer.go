@@ -29,6 +29,7 @@ import (
 var (
 	_ resource.ResourceWithConfigure   = &AlbLoadBalancerResource{}
 	_ resource.ResourceWithImportState = &AlbLoadBalancerResource{}
+	_ resource.ResourceWithModifyPlan  = &AlbLoadBalancerResource{}
 )
 
 // defaultAlbLoadBalancerAsyncTimeout is the built-in maximum duration to wait
@@ -109,6 +110,118 @@ func (r *AlbLoadBalancerResource) Metadata(_ context.Context, _ resource.Metadat
 	resp.TypeName = "tencentcloud_alb_load_balancer"
 }
 
+// ModifyPlan restores the prior state value of
+// load_balancer_billing_config.bandwidth_package_id when the configuration
+// omits it.
+//
+// bandwidth_package_id is Optional+Computed: the cloud answers the bound
+// package id on every describe (out-of-band bindings, in particular through
+// tencentcloud_alb_load_balancer_bandwidth_package_attachment, are recorded in
+// state by Read). The framework marks a Computed attribute whose configuration
+// value is null as unknown whenever the proposed plan differs from the prior
+// state (MarkComputedNilsAsUnknown), which would show a permanent
+// `(known after apply)` diff for an attribute the user never wrote. Restoring
+// the prior state value keeps the plan converged; a configured value still
+// produces a real diff (and RequiresReplaceIfConfigured turns it into a
+// replacement).
+func (r *AlbLoadBalancerResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	// Create (no prior state) and destroy (null plan): nothing to restore.
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+
+	var config AlbLoadBalancerResourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var plan AlbLoadBalancerResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var state AlbLoadBalancerResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	plan.LoadBalancerBillingConfig = albLoadBalancerKeepPriorBandwidthPackageId(
+		ctx,
+		plan.LoadBalancerBillingConfig,
+		state.LoadBalancerBillingConfig,
+		config.LoadBalancerBillingConfig,
+		&resp.Diagnostics,
+	)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+}
+
+// albLoadBalancerKeepPriorBandwidthPackageId restores the prior state value of
+// load_balancer_billing_config.bandwidth_package_id when the configuration
+// omits it and the framework planned it unknown (see ModifyPlan). A configured
+// or unknown configuration value and a null/unknown prior state are left
+// untouched, so a real configuration change still diffs (and replaces).
+func albLoadBalancerKeepPriorBandwidthPackageId(ctx context.Context, planVal, stateVal, configVal types.Object, diags *diag.Diagnostics) types.Object {
+	if planVal.IsNull() || planVal.IsUnknown() {
+		return planVal
+	}
+
+	if configVal.IsNull() || configVal.IsUnknown() {
+		return planVal
+	}
+
+	if stateVal.IsNull() || stateVal.IsUnknown() {
+		return planVal
+	}
+
+	var configModel AlbLoadBalancerBillingConfigModel
+	diags.Append(configVal.As(ctx, &configModel, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return planVal
+	}
+
+	if !configModel.BandwidthPackageId.IsNull() {
+		return planVal
+	}
+
+	var planModel AlbLoadBalancerBillingConfigModel
+	diags.Append(planVal.As(ctx, &planModel, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return planVal
+	}
+
+	if !planModel.BandwidthPackageId.IsUnknown() {
+		return planVal
+	}
+
+	var stateModel AlbLoadBalancerBillingConfigModel
+	diags.Append(stateVal.As(ctx, &stateModel, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return planVal
+	}
+
+	if stateModel.BandwidthPackageId.IsUnknown() {
+		return planVal
+	}
+
+	value, d := types.ObjectValue(albLoadBalancerBillingConfigAttrTypes(), map[string]attr.Value{
+		"charge_type":          planModel.ChargeType,
+		"bandwidth_package_id": stateModel.BandwidthPackageId,
+	})
+	diags.Append(d...)
+	if d.HasError() {
+		return planVal
+	}
+
+	return value
+}
+
 func (r *AlbLoadBalancerResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Provides a resource to manage an application load balancer instance.",
@@ -131,14 +244,26 @@ func (r *AlbLoadBalancerResource) Schema(ctx context.Context, _ resource.SchemaR
 					"charge_type": schema.StringAttribute{
 						Required:    true,
 						Description: "Billing type of the instance. Valid value: `POSTPAID_BY_HOUR` (pay as you go). Note: this field may return null, indicating that no valid value can be obtained.",
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.RequiresReplace(),
+						},
 					},
+					// The cloud answers the bound package id on every describe, so
+					// this attribute is Optional+Computed: a configuration that
+					// omits it keeps the cloud value instead of planning a diff
+					// back to null (which, combined with a replacement modifier on
+					// the whole object, replaced the instance on every plan once a
+					// bandwidth package was attached out of band, e.g. through
+					// tencentcloud_alb_load_balancer_bandwidth_package_attachment).
+					// A configured change still replaces the instance.
 					"bandwidth_package_id": schema.StringAttribute{
 						Optional:    true,
-						Description: "ID of the bandwidth package.",
+						Computed:    true,
+						Description: "ID of the bandwidth package. The cloud answers the bound package id, so the attribute is Optional+Computed: a configuration that omits it keeps the cloud value instead of planning a diff back to null. A configured change forces recreation.",
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.RequiresReplaceIfConfigured(),
+						},
 					},
-				},
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.RequiresReplace(),
 				},
 			},
 			"vpc_id": schema.StringAttribute{
@@ -841,6 +966,7 @@ func applyAlbLoadBalancerCloudValues(ctx context.Context, m *AlbLoadBalancerReso
 		m.SecurityGroupIds = fwHelper.ListFromPointers(ctx, types.StringType, detail.SecurityGroupIds, &diags)
 	}
 
+	m.LoadBalancerBillingConfig = applyAlbLoadBalancerBillingConfig(ctx, m.LoadBalancerBillingConfig, detail.LoadBalancerBillingConfig, &diags)
 	m.DeletionProtection = applyAlbLoadBalancerDeletionProtection(ctx, m.DeletionProtection, detail.DeletionProtection, &diags)
 	m.ModificationProtection = applyAlbLoadBalancerModificationProtection(ctx, m.ModificationProtection, detail.ModificationProtection, &diags)
 
@@ -881,6 +1007,8 @@ func refreshAlbLoadBalancerModel(ctx context.Context, m *AlbLoadBalancerResource
 // attributes to null so the model can be persisted into state before the
 // read-back fills them with the cloud-side values.
 func normalizeAlbLoadBalancerComputedUnknowns(m *AlbLoadBalancerResourceModel) {
+	m.LoadBalancerBillingConfig = normalizeAlbLoadBalancerBillingConfig(m.LoadBalancerBillingConfig)
+
 	if m.DeletionProtection.IsUnknown() {
 		m.DeletionProtection = types.ObjectNull(albLoadBalancerDeletionProtectionAttrTypes())
 	}
@@ -1068,16 +1196,91 @@ func expandAlbLoadBalancerDeletionProtection(ctx context.Context, v types.Object
 	return deletionProtection
 }
 
+// applyAlbLoadBalancerBillingConfig merges the cloud billing answer into the
+// planned object: a known planned leaf keeps its value verbatim (the
+// plan-equality invariant of the apply read-back), while an unknown leaf -
+// bandwidth_package_id is Optional+Computed and the configuration may omit it
+// - adopts the cloud answer.
+func applyAlbLoadBalancerBillingConfig(ctx context.Context, plan types.Object, cloud *albv20251030.LoadBalancerBillingConfig, diags *diag.Diagnostics) types.Object {
+	if plan.IsNull() || plan.IsUnknown() || cloud == nil {
+		return plan
+	}
+
+	var model AlbLoadBalancerBillingConfigModel
+	diags.Append(plan.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return plan
+	}
+
+	changed := false
+
+	if model.ChargeType.IsUnknown() {
+		model.ChargeType = fwHelper.StringPointerValueOrNull(cloud.ChargeType)
+		changed = true
+	}
+
+	if model.BandwidthPackageId.IsUnknown() {
+		model.BandwidthPackageId = types.StringNull()
+		if cloud.BandwidthPackageId != nil && *cloud.BandwidthPackageId != "" {
+			model.BandwidthPackageId = types.StringValue(*cloud.BandwidthPackageId)
+		}
+		changed = true
+	}
+
+	if !changed {
+		return plan
+	}
+
+	value, d := types.ObjectValue(albLoadBalancerBillingConfigAttrTypes(), map[string]attr.Value{
+		"charge_type":          model.ChargeType,
+		"bandwidth_package_id": model.BandwidthPackageId,
+	})
+	diags.Append(d...)
+	if d.HasError() {
+		return plan
+	}
+
+	return value
+}
+
+// normalizeAlbLoadBalancerBillingConfig rewrites an unknown
+// bandwidth_package_id (or unknown object) to null so the model can be
+// persisted into state before the read-back fills it with the cloud value.
+func normalizeAlbLoadBalancerBillingConfig(v types.Object) types.Object {
+	if v.IsNull() {
+		return v
+	}
+
+	if v.IsUnknown() {
+		return types.ObjectNull(albLoadBalancerBillingConfigAttrTypes())
+	}
+
+	var model AlbLoadBalancerBillingConfigModel
+	var diags diag.Diagnostics
+	diags.Append(v.As(context.Background(), &model, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() || !model.BandwidthPackageId.IsUnknown() {
+		return v
+	}
+
+	model.BandwidthPackageId = types.StringNull()
+
+	value, d := types.ObjectValue(albLoadBalancerBillingConfigAttrTypes(), map[string]attr.Value{
+		"charge_type":          model.ChargeType,
+		"bandwidth_package_id": model.BandwidthPackageId,
+	})
+	if d.HasError() {
+		return v
+	}
+
+	return value
+}
+
 // flattenAlbLoadBalancerBillingConfig converts the cloud answer into the model
 // object, keeping the previous value when the cloud omits the object.
 //
 // The API answers the unused `BandwidthPackageId` with an empty string (its
 // pointer is non-nil), which is not a business value: it is normalized to null
 // so a configuration that leaves the field unset is not reported as drift.
-// Keeping the empty string would differ from the null configuration on every
-// plan, and since the whole object is protected by
-// objectplanmodifier.RequiresReplace that difference would force an endless
-// replacement.
 func flattenAlbLoadBalancerBillingConfig(cloud *albv20251030.LoadBalancerBillingConfig, prev types.Object, diags *diag.Diagnostics) types.Object {
 	if cloud == nil {
 		return prev

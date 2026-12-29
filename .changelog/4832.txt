@@ -1,0 +1,7 @@
+```release-note:new-resource
+tencentcloud_alb_load_balancer_bandwidth_package_attachment
+```
+
+```release-note:enhancement
+resource/tencentcloud_alb_load_balancer: fix the endless replacement caused by the cloud-filled `load_balancer_billing_config.bandwidth_package_id` (now Optional+Computed, replacement modifiers moved from the object onto the individual fields)
+```

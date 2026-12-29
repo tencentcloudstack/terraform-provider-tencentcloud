@@ -63,8 +63,20 @@ tencentcloud_ags_sandbox_tool
 tencentcloud_ags_sandbox_instance
 
 Application Load Balancer(ALB)
+Data Source
+tencentcloud_alb_zones
+tencentcloud_alb_security_policy_capabilities
+tencentcloud_alb_system_security_policies
+
 Resource
+tencentcloud_alb_health_check_template
+tencentcloud_alb_listener
 tencentcloud_alb_load_balancer
+tencentcloud_alb_listener_additional_certificate_attachment
+tencentcloud_alb_load_balancer_bandwidth_package_attachment
+tencentcloud_alb_rule
+tencentcloud_alb_target_group
+tencentcloud_alb_target_group_target
 
 Anti-DDoS(antiddos)
 Data Source
@@ -183,6 +195,7 @@ tencentcloud_audit_cos_regions
 tencentcloud_audit_key_alias
 tencentcloud_audits
 tencentcloud_audit_events
+tencentcloud_cloudaudit_audit
 
 Resource
 tencentcloud_audit_track
@@ -264,6 +277,7 @@ tencentcloud_ckafka_consumer_group
 tencentcloud_ckafka_consumer_group_modify_offset
 tencentcloud_ckafka_datahub_task
 tencentcloud_ckafka_route
+tencentcloud_ckafka_system_maintenance_time_config
 
 Cloud Access Management(CAM)
 Data Source
@@ -792,6 +806,7 @@ tencentcloud_kubernetes_cluster_scheduler_policy_config
 tencentcloud_kubernetes_cluster_extra_args_config
 tencentcloud_kubernetes_roll_out_sequence
 tencentcloud_kubernetes_cluster_roll_out_sequence_tag_config
+tencentcloud_kubernetes_image_cache
 
 TDMQ for Pulsar(tpulsar)
 Data Source
@@ -1759,6 +1774,7 @@ tencentcloud_teo_edge_kv_namespace
 tencentcloud_teo_dns_records_status
 tencentcloud_teo_application_proxy
 tencentcloud_teo_plan
+tencentcloud_teo_log_store
 
 Action
 tencentcloud_teo_apply_free_certificate
@@ -2110,6 +2126,17 @@ tencentcloud_tione_training_task
 
 Data Source
 tencentcloud_tione_images
+tencentcloud_tione_training_tasks
+tencentcloud_tione_notebooks
+tencentcloud_tione_events
+tencentcloud_tione_logs
+tencentcloud_tione_billing_resource_groups
+tencentcloud_tione_billing_resource_group
+tencentcloud_tione_billing_resource_group_attached_workspaces
+
+Resource
+tencentcloud_tione_model_service
+tencentcloud_tione_export
 
 TencentDB for DBbrain(dbbrain)
 Data Source
@@ -2524,6 +2551,7 @@ tencentcloud_waf_instance_qps_limit
 tencentcloud_waf_user_clb_regions
 tencentcloud_waf_owasp_rule_types
 tencentcloud_waf_owasp_rules
+tencentcloud_waf_custom_page_rule
 
 Resource
 tencentcloud_waf_custom_rule
@@ -2564,6 +2592,8 @@ tencentcloud_waf_api_sec_sensitive_scene_rule
 tencentcloud_waf_api_sec_sensitive_custom_event_rule
 tencentcloud_waf_api_sec_sensitive_custom_api_exclude_rule
 tencentcloud_waf_api_sec_sensitive_white_rule
+tencentcloud_waf_block_page
+tencentcloud_waf_response_page
 
 Wedata
 Data Source
@@ -2774,6 +2804,11 @@ Data Source
 tencentcloud_cetcd_available_versions
 tencentcloud_cetcd_quota
 tencentcloud_cetcd_regions
+tencentcloud_cetcd_instances
+tencentcloud_cetcd_rpc_method_list
+
+Ephemeral Resource
+tencentcloud_cetcd_credential
 
 CDWPG
 Data Source
@@ -2938,6 +2973,9 @@ tencentcloud_config_discovered_resources
 tencentcloud_config_resource_types
 tencentcloud_config_list_aggregators
 tencentcloud_config_list_aggregate_compliance_packs
+tencentcloud_config_aggregate_config_rules
+tencentcloud_config_aggregate_config_rule_evaluation_results
+tencentcloud_config_aggregate_config_rule_resource_evaluation_results
 
 Resource
 tencentcloud_config_compliance_pack
@@ -2951,6 +2989,7 @@ tencentcloud_config_aggregator
 tencentcloud_config_aggregate_compliance_pack
 tencentcloud_config_alarm_policy
 tencentcloud_config_rule
+tencentcloud_config_aggregate_config_rule
 
 GS
 Data Source
@@ -3008,3 +3047,8 @@ tencentcloud_makers_zone_custom_domain
 DataBuddy(databuddy)
 Resource
 tencentcloud_databuddy_analysis_space
+
+Cloud Native API Gateway(cngw)
+Resource
+tencentcloud_cngw_llm_model_service
+

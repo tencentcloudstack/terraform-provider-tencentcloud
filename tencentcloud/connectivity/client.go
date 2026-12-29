@@ -54,6 +54,7 @@ import (
 	clb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/clb/v20180317"
 	audit "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cloudaudit/v20190319"
 	cls "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cls/v20201016"
+	cngwv20230418 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cngw/v20230418"
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/profile"
 	configv20220802 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/config/v20220802"
@@ -260,6 +261,7 @@ type TencentCloudClient struct {
 	thpcConn              *thpc.Client
 	tionev20211111Conn    *tionev20211111.Client
 	tokenhubv20260322Conn *tokenhubv20260322.Client
+	cngwv20230418Conn     *cngwv20230418.Client
 	//omit nil client
 	omitNilConn                 *common.Client
 	emrv20190103Conn            *emr.Client
@@ -296,6 +298,7 @@ type TencentCloudClient struct {
 	advisorv20200721Conn        *advisorv20200721.Client
 	tdmysqlv20211122Conn        *tdmysqlv20211122.Client
 	databuddyv20260715Conn      *databuddyv20260715.Client
+	ckafkav20190819Conn         *ckafka.Client
 }
 
 // NewClientProfile returns a new ClientProfile
@@ -2548,6 +2551,18 @@ func (me *TencentCloudClient) UseTokenhubV20260322Client() *tokenhubv20260322.Cl
 	return me.tokenhubv20260322Conn
 }
 
+// UseCngwV20230418Client return CNGW client for service
+func (me *TencentCloudClient) UseCngwV20230418Client() *cngwv20230418.Client {
+	if me.cngwv20230418Conn != nil {
+		return me.cngwv20230418Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.cngwv20230418Conn, _ = cngwv20230418.NewClient(me.Credential, me.Region, cpf)
+	me.cngwv20230418Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.cngwv20230418Conn
+}
+
 // UseTioneV20211111Client return TIONE client for service
 func (me *TencentCloudClient) UseTioneV20211111Client() *tionev20211111.Client {
 	if me.tionev20211111Conn != nil {
@@ -2558,4 +2573,16 @@ func (me *TencentCloudClient) UseTioneV20211111Client() *tionev20211111.Client {
 	me.tionev20211111Conn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.tionev20211111Conn
+}
+
+// UseCkafkaV20190819Client return CKafka client for service
+func (me *TencentCloudClient) UseCkafkaV20190819Client() *ckafka.Client {
+	if me.ckafkav20190819Conn != nil {
+		return me.ckafkav20190819Conn
+	}
+	cpf := me.NewClientProfile(300)
+	me.ckafkav20190819Conn, _ = ckafka.NewClient(me.Credential, me.Region, cpf)
+	me.ckafkav20190819Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.ckafkav20190819Conn
 }
