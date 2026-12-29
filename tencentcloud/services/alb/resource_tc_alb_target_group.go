@@ -605,7 +605,8 @@ func (r *AlbTargetGroupResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
-	if err := service.WaitTargetGroupJobResult(ctx, requestId, timeout); err != nil {
+	if err := service.WaitTargetGroupJobResult(ctx, requestId, timeout,
+		&albTargetGroupWriteCheck{TargetGroupId: targetGroupId, ExpectExists: true}); err != nil {
 		resp.Diagnostics.AddError(
 			"Error waiting for ALB target group creation",
 			fmt.Sprintf("target group %s creation wait failed: %v", targetGroupId, err),
@@ -760,7 +761,8 @@ func (r *AlbTargetGroupResource) Update(ctx context.Context, req resource.Update
 			return
 		}
 
-		if err := service.WaitTargetGroupJobResult(ctx, requestId, timeout); err != nil {
+		if err := service.WaitTargetGroupJobResult(ctx, requestId, timeout,
+			&albTargetGroupWriteCheck{TargetGroupId: targetGroupId, ExpectExists: true}); err != nil {
 			resp.Diagnostics.AddError(
 				"Error waiting for ALB target group update",
 				fmt.Sprintf("target group %s update wait failed: %v", targetGroupId, err),
@@ -839,7 +841,8 @@ func (r *AlbTargetGroupResource) Delete(ctx context.Context, req resource.Delete
 		return
 	}
 
-	if err := service.WaitTargetGroupJobResult(ctx, requestId, timeout); err != nil {
+	if err := service.WaitTargetGroupJobResult(ctx, requestId, timeout,
+		&albTargetGroupWriteCheck{TargetGroupId: targetGroupId, ExpectExists: false}); err != nil {
 		resp.Diagnostics.AddError(
 			"Error waiting for ALB target group deletion",
 			fmt.Sprintf("target group %s deletion wait failed: %v", targetGroupId, err),

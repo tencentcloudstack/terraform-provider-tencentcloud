@@ -664,6 +664,55 @@ func (r *AlbLoadBalancerResource) Update(ctx context.Context, req resource.Updat
 
 	service := NewAlbService(r.Client())
 
+	// The modification protection toggle MUST be applied before any other
+	// attribute write: while modification protection is ENABLED the cloud
+	// rejects ModifyLoadBalancerAttributes with UnsupportedOperation
+	// (verified on the real cloud), so disabling it first is the only order
+	// that lets a combined "disable modification protection + change other
+	// attributes" update succeed.
+	protectionChanged := !plan.ModificationProtection.Equal(state.ModificationProtection)
+	if protectionChanged {
+		timeout, timeoutDiags := plan.Timeouts.Update(ctx, defaultAlbLoadBalancerAsyncTimeout)
+		resp.Diagnostics.Append(timeoutDiags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		modifyLoadBalancerModificationProtectionRequest := albv20251030.NewModifyLoadBalancerModificationProtectionRequest()
+		modifyLoadBalancerModificationProtectionRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+
+		if !plan.ModificationProtection.IsNull() && !plan.ModificationProtection.IsUnknown() {
+			var protection AlbLoadBalancerModificationProtectionModel
+			resp.Diagnostics.Append(plan.ModificationProtection.As(ctx, &protection, basetypes.ObjectAsOptions{})...)
+			if resp.Diagnostics.HasError() {
+				return
+			}
+
+			modifyLoadBalancerModificationProtectionRequest.ModificationProtectionEnabled = fwHelper.BoolPointerFromValue(protection.ModificationProtectionEnabled)
+			// The API requires 1~255 characters: an empty reason is not sent so
+			// the cloud keeps the current one instead of rejecting the request.
+			modifyLoadBalancerModificationProtectionRequest.Reason = albLoadBalancerReasonPointer(protection.Reason)
+		}
+
+		if err := service.ModifyLoadBalancerModificationProtection(ctx, modifyLoadBalancerModificationProtectionRequest); err != nil {
+			resp.Diagnostics.AddError(
+				"Error updating ALB load balancer modification protection",
+				fmt.Sprintf("ModifyLoadBalancerModificationProtection failed: %v", err),
+			)
+
+			return
+		}
+
+		if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
+			resp.Diagnostics.AddError(
+				"Error waiting for ALB load balancer modification protection",
+				fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
+			)
+
+			return
+		}
+	}
+
 	attributesChanged := !plan.LoadBalancerName.Equal(state.LoadBalancerName) ||
 		!plan.DeletionProtection.Equal(state.DeletionProtection)
 	if attributesChanged {
@@ -751,48 +800,9 @@ func (r *AlbLoadBalancerResource) Update(ctx context.Context, req resource.Updat
 		}
 	}
 
-	protectionChanged := !plan.ModificationProtection.Equal(state.ModificationProtection)
-	if protectionChanged {
-		timeout, timeoutDiags := plan.Timeouts.Update(ctx, defaultAlbLoadBalancerAsyncTimeout)
-		resp.Diagnostics.Append(timeoutDiags...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-
-		modifyLoadBalancerModificationProtectionRequest := albv20251030.NewModifyLoadBalancerModificationProtectionRequest()
-		modifyLoadBalancerModificationProtectionRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
-
-		if !plan.ModificationProtection.IsNull() && !plan.ModificationProtection.IsUnknown() {
-			var protection AlbLoadBalancerModificationProtectionModel
-			resp.Diagnostics.Append(plan.ModificationProtection.As(ctx, &protection, basetypes.ObjectAsOptions{})...)
-			if resp.Diagnostics.HasError() {
-				return
-			}
-
-			modifyLoadBalancerModificationProtectionRequest.ModificationProtectionEnabled = fwHelper.BoolPointerFromValue(protection.ModificationProtectionEnabled)
-			// The API requires 1~255 characters: an empty reason is not sent so
-			// the cloud keeps the current one instead of rejecting the request.
-			modifyLoadBalancerModificationProtectionRequest.Reason = albLoadBalancerReasonPointer(protection.Reason)
-		}
-
-		if err := service.ModifyLoadBalancerModificationProtection(ctx, modifyLoadBalancerModificationProtectionRequest); err != nil {
-			resp.Diagnostics.AddError(
-				"Error updating ALB load balancer modification protection",
-				fmt.Sprintf("ModifyLoadBalancerModificationProtection failed: %v", err),
-			)
-
-			return
-		}
-
-		if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
-			resp.Diagnostics.AddError(
-				"Error waiting for ALB load balancer modification protection",
-				fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
-			)
-
-			return
-		}
-	}
+	// The modification-protection block was already applied at the top of
+	// Update (it must run BEFORE ModifyLoadBalancerAttributes, see the
+	// comment there). Nothing left to do for it here.
 
 	securityGroupsChanged := !plan.SecurityGroupIds.Equal(state.SecurityGroupIds)
 	if securityGroupsChanged {
