@@ -4,8 +4,7 @@ Example Usage
 
 ```hcl
 data "tencentcloud_monitor_exporter_integrations" "example" {
-  instance_id = "prom-12345"
+  instance_id = "prom-q9gigx6i"
   kind        = "mysql-exporter"
-  name        = "tf-test"
 }
 ```
