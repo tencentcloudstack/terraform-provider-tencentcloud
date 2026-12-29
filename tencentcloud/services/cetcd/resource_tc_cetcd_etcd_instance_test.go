@@ -85,6 +85,7 @@ func etcdInstanceTestModel() svcetcd.EtcdInstanceResourceModel {
 		ChargePrepaid:      types.ObjectNull(svcetcd.EtcdInstanceChargePrepaidAttrTypes()),
 		DiskSize:           types.Int64Null(),
 		DeletionProtection: types.BoolValue(true),
+		ForceDelete:        types.BoolNull(),
 		Password:           types.StringNull(),
 		EnableAuth:         types.BoolNull(),
 		EnableDeleteCos:    types.BoolNull(),
@@ -936,5 +937,90 @@ func TestEtcdInstanceCreateOmittedSizeAdoptsCloud(t *testing.T) {
 	}
 	if got.Size.ValueInt64() != int64(etcdInstanceTestSize) {
 		t.Errorf("size = %d, want the cloud member count %d (planned unknown)", got.Size.ValueInt64(), etcdInstanceTestSize)
+	}
+}
+
+// TestEtcdInstanceDeleteForceDisableProtectionFirst verifies that a force
+// delete of a protected instance calls DisableEtcdInstanceDeletionProtection
+// (and waits for it) before DeleteEtcdInstance.
+func TestEtcdInstanceDeleteForceDisableProtectionFirst(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+
+	var calls []string
+	var capturedDisable *cetcdv20220325.DisableEtcdInstanceDeletionProtectionRequest
+	var capturedDelete *cetcdv20220325.DeleteEtcdInstanceRequest
+	patches.ApplyMethodFunc(cetcdClient, "DisableEtcdInstanceDeletionProtection", func(req *cetcdv20220325.DisableEtcdInstanceDeletionProtectionRequest) (*cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponse, error) {
+		calls = append(calls, "disable")
+		capturedDisable = req
+
+		return &cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponse{Response: &cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponseParams{
+			RequestId: etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(cetcdClient, "DeleteEtcdInstance", func(req *cetcdv20220325.DeleteEtcdInstanceRequest) (*cetcdv20220325.DeleteEtcdInstanceResponse, error) {
+		calls = append(calls, "delete")
+		capturedDelete = req
+
+		return &cetcdv20220325.DeleteEtcdInstanceResponse{Response: &cetcdv20220325.DeleteEtcdInstanceResponseParams{
+			RequestId: etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
+
+	model := etcdInstanceTestModel()
+	model.ForceDelete = types.BoolValue(true)
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, model)}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	}
+
+	if len(calls) != 2 || calls[0] != "disable" || calls[1] != "delete" {
+		t.Errorf("call order = %v, want [disable delete]", calls)
+	}
+	if capturedDisable == nil || capturedDisable.InstanceId == nil || *capturedDisable.InstanceId != etcdInstanceTestId {
+		t.Errorf("disable request instance_id = %v, want %q", capturedDisable, etcdInstanceTestId)
+	}
+	if capturedDelete == nil || capturedDelete.InstanceId == nil || *capturedDelete.InstanceId != etcdInstanceTestId {
+		t.Errorf("delete request instance_id = %v, want %q", capturedDelete, etcdInstanceTestId)
+	}
+}
+
+// TestEtcdInstanceDeleteForceWithoutProtection verifies that a force delete of
+// an unprotected instance never calls DisableEtcdInstanceDeletionProtection.
+func TestEtcdInstanceDeleteForceWithoutProtection(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+
+	disableCalls := 0
+	patches.ApplyMethodFunc(cetcdClient, "DisableEtcdInstanceDeletionProtection", func(req *cetcdv20220325.DisableEtcdInstanceDeletionProtectionRequest) (*cetcdv20220325.DisableEtcdInstanceDeletionProtectionResponse, error) {
+		disableCalls++
+
+		return nil, fmt.Errorf("DisableEtcdInstanceDeletionProtection must not be called")
+	})
+	patches.ApplyMethodFunc(cetcdClient, "DeleteEtcdInstance", func(req *cetcdv20220325.DeleteEtcdInstanceRequest) (*cetcdv20220325.DeleteEtcdInstanceResponse, error) {
+		return &cetcdv20220325.DeleteEtcdInstanceResponse{Response: &cetcdv20220325.DeleteEtcdInstanceResponseParams{
+			RequestId: etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
+
+	model := etcdInstanceTestModel()
+	model.ForceDelete = types.BoolValue(true)
+	model.DeletionProtection = types.BoolValue(false)
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, model)}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	}
+	if disableCalls != 0 {
+		t.Errorf("DisableEtcdInstanceDeletionProtection was called %d time(s) for an unprotected instance", disableCalls)
 	}
 }
