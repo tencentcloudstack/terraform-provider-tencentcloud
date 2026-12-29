@@ -960,6 +960,7 @@ tencentcloud_monitor_alarm_monitor_type
 tencentcloud_monitor_external_cluster_register_command
 tencentcloud_monitor_notice_content_tmpls
 tencentcloud_monitor_statistic_data
+tencentcloud_monitor_prometheus_targets_tmp
 tencentcloud_monitor_exporter_integrations
 
 Resource
@@ -2798,15 +2799,16 @@ tencentcloud_bi_embed_token_apply
 tencentcloud_bi_embed_interval_apply
 
 Cloud Native Etcd(CETCD)
+Resource
+tencentcloud_cetcd_etcd_snapshot
+tencentcloud_cetcd_etcd_snapshot_policy
+
 Data Source
 tencentcloud_cetcd_available_versions
 tencentcloud_cetcd_quota
 tencentcloud_cetcd_regions
 tencentcloud_cetcd_instances
 tencentcloud_cetcd_rpc_method_list
-
-Resource
-tencentcloud_cetcd_etcd_snapshot
 
 Ephemeral Resource
 tencentcloud_cetcd_credential
