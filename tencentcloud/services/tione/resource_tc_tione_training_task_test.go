@@ -905,3 +905,92 @@ func TestTioneTrainingTaskCreateKeepsPlannedExposeNetworkConfig(t *testing.T) {
 		}
 	}
 }
+
+// TestTioneTrainingTaskModifyPlanTimeoutsNoDrift verifies the `timeouts` block
+// is compared by duration semantics: the configuration spells the create
+// timeout differently from the value recorded in state (the shape left by an
+// import or an earlier apply, e.g. `30m` vs `30m0s`), and the plan must report
+// no change for the block instead of a spurious in-place update.
+func TestTioneTrainingTaskModifyPlanTimeoutsNoDrift(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneTrainingTaskTestContext(t)
+
+	state := tioneTrainingTaskTestModel()
+	state.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(
+		tioneTrainingTaskTimeoutsAttrTypes(),
+		map[string]attr.Value{"create": types.StringValue("30m0s")},
+	)}
+	config := tioneTrainingTaskTestModel()
+	config.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(
+		tioneTrainingTaskTimeoutsAttrTypes(),
+		map[string]attr.Value{"create": types.StringValue("30m")},
+	)}
+	// the literal plan the framework would produce before ModifyPlan runs
+	plan := config
+
+	var modifyResp resource.ModifyPlanResponse
+	modifyResp.Plan = tfsdk.Plan{Schema: ctx.schema, Raw: ctx.plan(t, plan).Raw}
+	ctx.resource.(resource.ResourceWithModifyPlan).ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: ctx.plan(t, config).Raw},
+		State:  ctx.state(t, state),
+		Plan:   ctx.plan(t, plan),
+	}, &modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svtione.TioneTrainingTaskResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back plan: %v", diags.Errors())
+	}
+	plannedCreate, _ := got.Timeouts.Object.Attributes()["create"].(types.String)
+	if plannedCreate.IsNull() {
+		t.Fatal("timeouts.create is missing from the planned timeouts block")
+	}
+	if plannedCreate.ValueString() != "30m0s" {
+		t.Errorf("planned timeouts.create = %q, want the state spelling 30m0s (same duration, no diff)", plannedCreate.ValueString())
+	}
+}
+
+// TestTioneTrainingTaskModifyPlanTimeoutsRealDiffKept verifies a genuinely
+// different configured duration still produces the normal in-place diff.
+func TestTioneTrainingTaskModifyPlanTimeoutsRealDiffKept(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTioneTrainingTaskTestContext(t)
+
+	state := tioneTrainingTaskTestModel()
+	state.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(
+		tioneTrainingTaskTimeoutsAttrTypes(),
+		map[string]attr.Value{"create": types.StringValue("30m")},
+	)}
+	config := tioneTrainingTaskTestModel()
+	config.Timeouts = resourcetimeouts.Value{Object: types.ObjectValueMust(
+		tioneTrainingTaskTimeoutsAttrTypes(),
+		map[string]attr.Value{"create": types.StringValue("45m")},
+	)}
+	plan := config
+
+	var modifyResp resource.ModifyPlanResponse
+	modifyResp.Plan = tfsdk.Plan{Schema: ctx.schema, Raw: ctx.plan(t, plan).Raw}
+	ctx.resource.(resource.ResourceWithModifyPlan).ModifyPlan(context.Background(), resource.ModifyPlanRequest{
+		Config: tfsdk.Config{Schema: ctx.schema, Raw: ctx.plan(t, config).Raw},
+		State:  ctx.state(t, state),
+		Plan:   ctx.plan(t, plan),
+	}, &modifyResp)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svtione.TioneTrainingTaskResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back plan: %v", diags.Errors())
+	}
+	plannedCreate, _ := got.Timeouts.Object.Attributes()["create"].(types.String)
+	if plannedCreate.ValueString() != "45m" {
+		t.Errorf("planned timeouts.create = %q, want the configured 45m (a real change)", plannedCreate.ValueString())
+	}
+}
