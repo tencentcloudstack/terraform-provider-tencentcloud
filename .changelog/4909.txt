@@ -1,0 +1,3 @@
+```release-note:enhancement
+action/tencentcloud_tione_training_task: support stopping a training task
+```
