@@ -221,6 +221,7 @@ type TencentCloudClient struct {
 	ptsConn               *pts.Client
 	tatConn               *tat.Client
 	organizationConn      *organization.Client
+	orgV20210331Conn      *organization.Client
 	tdcpgConn             *tdcpg.Client
 	dbbrainConn           *dbbrain.Client
 	dtsConn               *dts.Client
@@ -1523,6 +1524,19 @@ func (me *TencentCloudClient) UseOrganizationClient() *organization.Client {
 	me.organizationConn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.organizationConn
+}
+
+// UseOrganizationV20210331Client returns the versioned organization client for service
+func (me *TencentCloudClient) UseOrganizationV20210331Client() *organization.Client {
+	if me.orgV20210331Conn != nil {
+		return me.orgV20210331Conn
+	}
+
+	cpf := me.NewClientProfile(300)
+	me.orgV20210331Conn, _ = organization.NewClient(me.Credential, me.Region, cpf)
+	me.orgV20210331Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.orgV20210331Conn
 }
 
 // UseTdcpgClient returns tdcpg client for service
