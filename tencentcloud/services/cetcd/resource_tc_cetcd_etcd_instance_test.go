@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/agiledragon/gomonkey/v2"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -1363,5 +1364,73 @@ func TestEtcdInstanceUpdateDeletionProtectionTrueToFalse(t *testing.T) {
 	}
 	if len(got.Members.Elements()) != 1 {
 		t.Errorf("members = %d element(s), want the read-back value 1", len(got.Members.Elements()))
+	}
+}
+
+// TestEtcdInstanceCreateWaitAbortedThenDone reproduces a real DescribeEtcdTasks
+// answer: an older create task ended in "abort" and a later task is "done".
+// The wait must succeed at once instead of polling "abort" until the timeout.
+func TestEtcdInstanceCreateWaitAbortedThenDone(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(cetcdClient, "CreateEtcdInstance", func(req *cetcdv20220325.CreateEtcdInstanceRequest) (*cetcdv20220325.CreateEtcdInstanceResponse, error) {
+		return &cetcdv20220325.CreateEtcdInstanceResponse{Response: &cetcdv20220325.CreateEtcdInstanceResponseParams{
+			InstanceId: etcdInstanceStr(etcdInstanceTestId),
+			RequestId:  etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, &cetcdv20220325.DescribeEtcdTasksResponse{Response: &cetcdv20220325.DescribeEtcdTasksResponseParams{
+		Tasks: []*cetcdv20220325.EtcdTaskInfo{
+			{TaskID: etcdInstanceStr("task-create"), TaskType: etcdInstanceStr("create_instance"), ResourceID: etcdInstanceStr(etcdInstanceTestId), LifeState: etcdInstanceStr("abort"), UpdatedAt: etcdInstanceStr("2026-12-29T10:43:26+08:00")},
+			{TaskID: etcdInstanceStr("task-delete"), TaskType: etcdInstanceStr("delete_instance"), ResourceID: etcdInstanceStr(etcdInstanceTestId), LifeState: etcdInstanceStr("done"), UpdatedAt: etcdInstanceStr("2026-12-29T10:43:37+08:00")},
+		},
+		RequestId: etcdInstanceStr("fake-request-id"),
+	}})
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil
+	})
+
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, etcdInstanceTestModel())
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, etcdInstanceTestModel())}, &createResp)
+	if createResp.Diagnostics.HasError() {
+		t.Fatalf("Create failed: %v", createResp.Diagnostics.Errors())
+	}
+}
+
+// TestEtcdInstanceCreateWaitAbortedFailsFast verifies that when the latest
+// task ended in "abort" the wait fails immediately (no polling to the
+// timeout) and reports the task type, id and state.
+func TestEtcdInstanceCreateWaitAbortedFailsFast(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newEtcdInstanceTestContext(t)
+	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(cetcdClient, "CreateEtcdInstance", func(req *cetcdv20220325.CreateEtcdInstanceRequest) (*cetcdv20220325.CreateEtcdInstanceResponse, error) {
+		return &cetcdv20220325.CreateEtcdInstanceResponse{Response: &cetcdv20220325.CreateEtcdInstanceResponseParams{
+			InstanceId: etcdInstanceStr(etcdInstanceTestId),
+			RequestId:  etcdInstanceStr("fake-request-id"),
+		}}, nil
+	})
+	stubEtcdInstanceTasks(patches, cetcdClient, &cetcdv20220325.DescribeEtcdTasksResponse{Response: &cetcdv20220325.DescribeEtcdTasksResponseParams{
+		Tasks: []*cetcdv20220325.EtcdTaskInfo{
+			{TaskID: etcdInstanceStr("task-create"), TaskType: etcdInstanceStr("create_instance"), ResourceID: etcdInstanceStr(etcdInstanceTestId), LifeState: etcdInstanceStr("abort"), UpdatedAt: etcdInstanceStr("2026-12-29T10:43:26+08:00")},
+		},
+		RequestId: etcdInstanceStr("fake-request-id"),
+	}})
+
+	start := time.Now()
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, etcdInstanceTestModel())
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, etcdInstanceTestModel())}, &createResp)
+	if !createResp.Diagnostics.HasError() {
+		t.Fatal("Create should fail when the latest task ended in abort")
+	}
+	if elapsed := time.Since(start); elapsed > 3*time.Second {
+		t.Errorf("Create took %s, want an immediate failure on abort", elapsed)
 	}
 }

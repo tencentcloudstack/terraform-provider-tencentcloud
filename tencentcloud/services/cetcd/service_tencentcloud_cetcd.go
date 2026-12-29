@@ -423,14 +423,27 @@ func (me *CetcdService) WaitEtcdTaskDone(ctx context.Context, instanceId string,
 			return resource.NonRetryableError(fmt.Errorf("describe etcd tasks failed, Response is nil."))
 		}
 
+		// Any task still in "process" keeps the wait going. Once none is left,
+		// judge the most recently updated task: "done" is success, anything
+		// else ("abort", an unknown state) is a terminal failure reported at
+		// once instead of polling until the timeout.
+		var latest *cetcdv20220325.EtcdTaskInfo
 		for _, task := range result.Response.Tasks {
 			if task == nil || task.LifeState == nil {
 				continue
 			}
 
-			if *task.LifeState != cetcdTaskLifeStateDone {
-				return resource.RetryableError(fmt.Errorf("instance %s still has a task in state %s, waiting", instanceId, *task.LifeState))
+			if *task.LifeState == cetcdTaskLifeStateProcess {
+				return resource.RetryableError(fmt.Errorf("instance %s still has a task %s in state %s, waiting", instanceId, etcdTaskType(task), *task.LifeState))
 			}
+
+			if latest == nil || etcdTaskUpdatedAfter(task, latest) {
+				latest = task
+			}
+		}
+
+		if latest != nil && *latest.LifeState != cetcdTaskLifeStateDone {
+			return resource.NonRetryableError(fmt.Errorf("instance %s task %s ended in state %s", instanceId, etcdTaskType(latest), *latest.LifeState))
 		}
 
 		return nil
@@ -443,9 +456,45 @@ func (me *CetcdService) WaitEtcdTaskDone(ctx context.Context, instanceId string,
 	return
 }
 
-// cetcdTaskLifeStateDone is the terminal life state of an etcd task reported
-// by DescribeEtcdTasks (the other documented state is "process").
-const cetcdTaskLifeStateDone = "done"
+const (
+	// cetcdTaskLifeStateProcess is the in-progress life state of an etcd task
+	// reported by DescribeEtcdTasks.
+	cetcdTaskLifeStateProcess = "process"
+	// cetcdTaskLifeStateDone is the successful terminal life state of an etcd
+	// task reported by DescribeEtcdTasks.
+	cetcdTaskLifeStateDone = "done"
+)
+
+// etcdTaskType renders the task type / id of an etcd task for diagnostics.
+func etcdTaskType(task *cetcdv20220325.EtcdTaskInfo) string {
+	if task == nil {
+		return ""
+	}
+
+	taskType, taskID := "", ""
+	if task.TaskType != nil {
+		taskType = *task.TaskType
+	}
+	if task.TaskID != nil {
+		taskID = *task.TaskID
+	}
+
+	return fmt.Sprintf("%s(%s)", taskType, taskID)
+}
+
+// etcdTaskUpdatedAfter reports whether task a was updated after task b. Tasks
+// without an UpdatedAt timestamp sort first.
+func etcdTaskUpdatedAfter(a, b *cetcdv20220325.EtcdTaskInfo) bool {
+	if a.UpdatedAt == nil {
+		return false
+	}
+
+	if b.UpdatedAt == nil {
+		return true
+	}
+
+	return *a.UpdatedAt > *b.UpdatedAt
+}
 
 // cetcdTaskResourceIDFilterName is the DescribeEtcdTasks filter name that
 // selects the tasks of one resource.
