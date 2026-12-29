@@ -68,7 +68,7 @@ In addition to all arguments above, the following attributes are exported:
 
 This resource interacts with the following TencentCloud APIs:
 
-* Create: [CreateProject](https://www.tencentcloud.com/document/api/1131/45346)
+* Create: [CreateProject](https://www.tencentcloud.com/search/?wd=CreateProject&type=document&lang=en)
 * Read: [DescribeProjects](https://www.tencentcloud.com/document/api/1131/45308)
 * Update: [ModifyProject](https://www.tencentcloud.com/document/api/1131/45298)
 * Delete: [DeleteProject](https://www.tencentcloud.com/document/api/1131/45337)

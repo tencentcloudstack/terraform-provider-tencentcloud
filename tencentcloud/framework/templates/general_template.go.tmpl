@@ -61,9 +61,12 @@ import (
 // Compile-time interface assertions. Only assert the extension interfaces;
 // the base resource.Resource interface is checked implicitly by the factory
 // return value. Keep ResourceWithImportState only when import is supported.
+// ResourceWithModifyPlan is required while the `timeouts` block is declared;
+// drop it together with ModifyPlan for purely synchronous resources.
 var (
 	_ resource.ResourceWithConfigure   = &DemoWidgetResource{}
 	_ resource.ResourceWithImportState = &DemoWidgetResource{}
+	_ resource.ResourceWithModifyPlan  = &DemoWidgetResource{}
 )
 
 // NewDemoWidgetResource is the factory referenced by
@@ -239,6 +242,17 @@ func demoWidgetTimeoutsBlock(ctx context.Context) schema.Block {
 	}
 
 	return block
+}
+
+// ModifyPlan reconciles the `timeouts` block via fw.TimeoutsModifyPlan:
+// duration-equivalent spellings keep the state value, and an imported state
+// without `timeouts` keeps the configured values in the plan.
+// TEMPLATE: every resource declaring the `timeouts` block keeps this method
+// and the ResourceWithModifyPlan assertion; sync resources drop both. If
+// additional ModifyPlan logic rewrites the plan model, read it from resp.Plan
+// instead of req.Plan so the reconciled timeouts value is preserved.
+func (r *DemoWidgetResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	resp.Diagnostics.Append(fw.TimeoutsModifyPlan(ctx, req, resp)...)
 }
 
 // Create handles `terraform apply` for new resources.

@@ -81,6 +81,10 @@ import (
 
 // Compile-time interface assertions. The base resource.Resource interface is
 // checked implicitly by the factory return value.
+// TEMPLATE: when async adds a `timeouts` block (copy from the general
+// template), also assert resource.ResourceWithModifyPlan and add its
+// ModifyPlan method calling fw.TimeoutsModifyPlan; drop both when there is no
+// timeouts block.
 var (
 	_ resource.ResourceWithConfigure   = &DemoAccountQuotaResource{}
 	_ resource.ResourceWithImportState = &DemoAccountQuotaResource{}
@@ -366,8 +370,9 @@ func (r *DemoAccountQuotaResource) ImportState(ctx context.Context, req resource
 // async_info, the write returns a task id and the wait goes HERE, between
 // the write and the read-back, with the `timeouts` block's create/update
 // stage resolved exactly as in the general template (copy its
-// compile-verified Timeouts + Wait form; the block, the stage constants and
-// the Timeouts model field are then declared like there). TWO wait shapes —
+// compile-verified Timeouts + Wait form, and its ResourceWithModifyPlan
+// assertion + ModifyPlan method; the block, the stage constants and the
+// Timeouts model field are then declared like there). TWO wait shapes —
 // task-id OR instance-status polling, see service_template.go.tmpl; the
 // task id field name follows the vendored SDK.
 func (r *DemoAccountQuotaResource) applyAccountQuota(ctx context.Context, service DemoService, plan *DemoAccountQuotaResourceModel, diags *diag.Diagnostics) {
