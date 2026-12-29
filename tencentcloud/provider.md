@@ -2123,6 +2123,9 @@ tencentcloud_tdmysql_user
 tencentcloud_tdmysql_user_privilege_config
 
 TencentCloud TI-ONE(tione)
+Resource
+tencentcloud_tione_training_task
+
 Data Source
 tencentcloud_tione_images
 tencentcloud_tione_training_tasks
