@@ -2,12 +2,14 @@ package cetcd
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	cetcdv20220325 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd/v20220325"
+	tchttp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/http"
 
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
@@ -710,6 +712,128 @@ func (me *CetcdService) DeleteEtcdInstance(ctx context.Context, request *cetcdv2
 	})
 	if errRet != nil {
 		return
+	}
+
+	return
+}
+
+// etcdInstanceDescribeResponse is the DescribeEtcdInstances response as the
+// cloud actually returns it. The vendored SDK Etcd struct lags behind the live
+// API (no ServiceSubnetId / Size / Cpu / Mem / StorageType / SubnetIds /
+// SecurityGroupIds / ChargeType / AdvancedConfigurations / Tags ...), so the
+// resource reads the full raw shape through tchttp.Response directly. It is
+// read-only: write requests still use the SDK structs.
+type etcdInstanceDescribeResponse struct {
+	*tchttp.BaseResponse
+	Response *etcdInstanceDescribeResponseParams `json:"Response"`
+}
+
+// ToJsonString renders the raw response for logging.
+func (r *etcdInstanceDescribeResponse) ToJsonString() string {
+	b, _ := json.Marshal(r)
+	return string(b)
+}
+
+type etcdInstanceDescribeResponseParams struct {
+	Etcds      []*etcdInstanceItem `json:"Etcds"`
+	TotalCount *uint64             `json:"TotalCount"`
+	RequestId  *string             `json:"RequestId"`
+}
+
+// etcdInstanceItem mirrors one Etcd item of the live DescribeEtcdInstances
+// response (fields not present in the vendored SDK included).
+type etcdInstanceItem struct {
+	InstanceId             *string                             `json:"InstanceId"`
+	Name                   *string                             `json:"Name"`
+	Description            *string                             `json:"Description"`
+	VpcId                  *string                             `json:"VpcId"`
+	ServiceSubnetId        *string                             `json:"ServiceSubnetId"`
+	SubnetIds              []*string                           `json:"SubnetIds"`
+	SecurityGroupIds       []*string                           `json:"SecurityGroupIds"`
+	Version                *string                             `json:"Version"`
+	Size                   *uint64                             `json:"Size"`
+	Cpu                    *uint64                             `json:"Cpu"`
+	Mem                    *uint64                             `json:"Mem"`
+	StorageType            *string                             `json:"StorageType"`
+	Members                []*cetcdv20220325.EtcdMember        `json:"Members"`
+	AdvancedConfigurations *etcdInstanceAdvancedConfigurations `json:"AdvancedConfigurations"`
+	Status                 *string                             `json:"Status"`
+	Endpoint               *string                             `json:"Endpoint"`
+	InternetEndpoint       *string                             `json:"InternetEndpoint"`
+	Tags                   []*cetcdv20220325.Tag               `json:"Tags"`
+	ChargeType             *string                             `json:"ChargeType"`
+	DeletionProtection     *bool                               `json:"DeletionProtection"`
+}
+
+// etcdInstanceAdvancedConfigurations mirrors the AdvancedConfigurations
+// object of the live DescribeEtcdInstances response.
+type etcdInstanceAdvancedConfigurations struct {
+	AutoCompactionConfigurations *cetcdv20220325.EtcdAutoCompactionSettings `json:"AutoCompactionConfigurations"`
+	SecurityConfigurations       *cetcdv20220325.EtcdSecuritySettings       `json:"SecurityConfigurations"`
+	MonitorSettings              *struct {
+		ExistedPrometheusInstanceId *string                                 `json:"ExistedPrometheusInstanceId"`
+		UpdatePrometheusInstanceId  *bool                                   `json:"UpdatePrometheusInstanceId"`
+		PrometheusCreationParam     *cetcdv20220325.PrometheusCreationParam `json:"PrometheusCreationParam"`
+	} `json:"MonitorSettings"`
+}
+
+// DescribeEtcdInstancesRaw calls DescribeEtcdInstances and returns the full
+// live response shape (see etcdInstanceDescribeResponse). Pagination is built
+// in, exactly like DescribeEtcdInstances.
+func (me *CetcdService) DescribeEtcdInstancesRaw(ctx context.Context, request *cetcdv20220325.DescribeEtcdInstancesRequest) (etcds []*etcdInstanceItem, errRet error) {
+	var (
+		logId         = tccommon.GetLogId(ctx)
+		offset uint64 = 0
+		limit  uint64 = cetcdInstancesPageSize
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	etcds = make([]*etcdInstanceItem, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		var response *etcdInstanceDescribeResponse
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			response = &etcdInstanceDescribeResponse{BaseResponse: &tchttp.BaseResponse{}}
+			e := me.client.UseCetcdV20220325Client().Send(request, response)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			if response == nil || response.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe etcd instances failed, Response is nil."))
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+			return nil
+		})
+		if err != nil {
+			errRet = err
+			return
+		}
+
+		if len(response.Response.Etcds) < 1 {
+			break
+		}
+
+		etcds = append(etcds, response.Response.Etcds...)
+
+		if uint64(len(response.Response.Etcds)) < limit {
+			break
+		}
+
+		offset += limit
 	}
 
 	return

@@ -2,6 +2,7 @@ package cetcd_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -15,6 +16,8 @@ import (
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 
 	cetcdv20220325 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cetcd/v20220325"
+	tcclient "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
+	tchttp "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/http"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
@@ -36,6 +39,11 @@ const (
 	etcdInstanceTestStatus          = "Running"
 	etcdInstanceTestEndpoint        = "https://etcd-12345.example.com:2379"
 	etcdInstanceTestZone            = "ap-guangzhou-1"
+	etcdInstanceTestCpu             = 1
+	etcdInstanceTestMem             = 2
+	etcdInstanceTestStorageType     = "CLOUD_HSSD"
+	etcdInstanceTestSecurityGroupId = "sg-reoc74rp"
+	etcdInstanceTestChargeType      = "POSTPAID_BY_HOUR"
 )
 
 func etcdInstanceStr(v string) *string { return &v }
@@ -154,6 +162,53 @@ func etcdInstanceEmptyTasks() *cetcdv20220325.DescribeEtcdTasksResponse {
 	return &cetcdv20220325.DescribeEtcdTasksResponse{Response: &cetcdv20220325.DescribeEtcdTasksResponseParams{
 		RequestId: etcdInstanceStr("fake-request-id"),
 	}}
+}
+
+// stubEtcdInstanceSend stubs the SDK client Send for DescribeEtcdInstances:
+// the answer built by the SDK-shaped callback is marshalled and unmarshalled
+// into the raw response the resource reads, which is exactly the production
+// path (the live API returns more fields than the vendored SDK struct).
+func stubEtcdInstanceSend(patches *gomonkey.Patches, cetcdClient *cetcdv20220325.Client, answer func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error)) {
+	patches.ApplyMethodFunc(&tcclient.Client{}, "Send", func(req tchttp.Request, resp tchttp.Response) error {
+		describeReq, _ := req.(*cetcdv20220325.DescribeEtcdInstancesRequest)
+		sdkResp, err := answer(describeReq)
+		if err != nil {
+			return err
+		}
+
+		// Enrich the SDK-shaped answer with the live-only fields of the fixture.
+		var raw map[string]interface{}
+		b, _ := json.Marshal(sdkResp)
+		_ = json.Unmarshal(b, &raw)
+		if etcds, ok := raw["Response"].(map[string]interface{})["Etcds"].([]interface{}); ok {
+			for i, e := range etcds {
+				if i < len(etcdInstanceTestLiveFields) {
+					for k, v := range etcdInstanceTestLiveFields[i] {
+						e.(map[string]interface{})[k] = v
+					}
+				}
+			}
+		}
+
+		out, _ := json.Marshal(raw)
+		return json.Unmarshal(out, resp)
+	})
+}
+
+// etcdInstanceTestLiveFields carries the live-only DescribeEtcdInstances
+// fields (absent from the vendored SDK struct) of the fixture item.
+var etcdInstanceTestLiveFields = []map[string]interface{}{
+	{
+		"ServiceSubnetId":  etcdInstanceTestServiceSubnet,
+		"Size":             float64(etcdInstanceTestSize),
+		"Cpu":              float64(etcdInstanceTestCpu),
+		"Mem":              float64(etcdInstanceTestMem),
+		"StorageType":      etcdInstanceTestStorageType,
+		"SubnetIds":        []string{etcdInstanceTestSubnetA},
+		"SecurityGroupIds": []string{etcdInstanceTestSecurityGroupId},
+		"ChargeType":       etcdInstanceTestChargeType,
+		"Tags":             []map[string]string{{"Key": "createdBy", "Value": "terraform"}},
+	},
 }
 
 // etcdInstanceDescribeResponse wraps the item in a DescribeEtcdInstances answer.
@@ -289,7 +344,7 @@ func TestEtcdInstanceCreateSuccess(t *testing.T) {
 		}}, nil
 	})
 	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
-	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
 		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil
 	})
 
@@ -412,7 +467,7 @@ func TestEtcdInstanceReadSuccess(t *testing.T) {
 	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
 
 	var gotInstanceId string
-	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
 		if len(req.InstanceIds) != 1 || req.InstanceIds[0] == nil {
 			t.Errorf("expected the instance id filter to be passed")
 		} else {
@@ -438,6 +493,31 @@ func TestEtcdInstanceReadSuccess(t *testing.T) {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
 	assertEtcdInstanceModel(t, got)
+	// Live-only fields (absent from the vendored SDK struct) must be refreshed.
+	if got.ServiceSubnetId.ValueString() != etcdInstanceTestServiceSubnet {
+		t.Errorf("service_subnet_id = %q, want %q", got.ServiceSubnetId.ValueString(), etcdInstanceTestServiceSubnet)
+	}
+	if got.Size.ValueInt64() != int64(etcdInstanceTestSize) {
+		t.Errorf("size = %d, want the live Size %d", got.Size.ValueInt64(), etcdInstanceTestSize)
+	}
+	if got.Cpu.ValueInt64() != int64(etcdInstanceTestCpu) {
+		t.Errorf("cpu = %d, want %d", got.Cpu.ValueInt64(), etcdInstanceTestCpu)
+	}
+	if got.Mem.ValueInt64() != int64(etcdInstanceTestMem) {
+		t.Errorf("mem = %d, want %d", got.Mem.ValueInt64(), etcdInstanceTestMem)
+	}
+	if got.StorageType.ValueString() != etcdInstanceTestStorageType {
+		t.Errorf("storage_type = %q, want %q", got.StorageType.ValueString(), etcdInstanceTestStorageType)
+	}
+	if got.ChargeType.ValueString() != etcdInstanceTestChargeType {
+		t.Errorf("charge_type = %q, want %q", got.ChargeType.ValueString(), etcdInstanceTestChargeType)
+	}
+	if len(got.SecurityGroupIds.Elements()) != 1 {
+		t.Errorf("security_group_ids = %d element(s), want 1", len(got.SecurityGroupIds.Elements()))
+	}
+	if len(got.Tags.Elements()) != 1 {
+		t.Errorf("tags = %d element(s), want 1", len(got.Tags.Elements()))
+	}
 }
 
 // TestEtcdInstanceReadDetectsDrift verifies Read records the cloud value of a
@@ -448,15 +528,17 @@ func TestEtcdInstanceReadDetectsDrift(t *testing.T) {
 
 	ctx := newEtcdInstanceTestContext(t)
 	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
-	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
 		drifted := etcdInstanceTestItem()
 		drifted.Name = etcdInstanceStr(etcdInstanceTestRenamedName)
 		drifted.DeletionProtection = etcdInstanceBool(false)
 		drifted.Version = etcdInstanceStr(etcdInstanceTestUpgradedVersion)
-		drifted.Members = make([]*cetcdv20220325.EtcdMember, 0, etcdInstanceTestResizedSize)
-		for i := 0; i < etcdInstanceTestResizedSize; i++ {
-			drifted.Members = append(drifted.Members, etcdInstanceTestItem().Members[0])
-		}
+		etcdInstanceTestLiveFields[0]["Size"] = float64(etcdInstanceTestResizedSize)
+		etcdInstanceTestLiveFields[0]["Cpu"] = float64(4)
+		t.Cleanup(func() {
+			etcdInstanceTestLiveFields[0]["Size"] = float64(etcdInstanceTestSize)
+			etcdInstanceTestLiveFields[0]["Cpu"] = float64(etcdInstanceTestCpu)
+		})
 
 		return etcdInstanceDescribeResponse(drifted), nil
 	})
@@ -482,7 +564,10 @@ func TestEtcdInstanceReadDetectsDrift(t *testing.T) {
 		t.Errorf("etcd_version = %q, want the cloud value %q", got.EtcdVersion.ValueString(), etcdInstanceTestUpgradedVersion)
 	}
 	if got.Size.ValueInt64() != int64(etcdInstanceTestResizedSize) {
-		t.Errorf("size = %d, want the member count %d", got.Size.ValueInt64(), etcdInstanceTestResizedSize)
+		t.Errorf("size = %d, want the cloud value %d", got.Size.ValueInt64(), etcdInstanceTestResizedSize)
+	}
+	if got.Cpu.ValueInt64() != 4 {
+		t.Errorf("cpu = %d, want the cloud value 4", got.Cpu.ValueInt64())
 	}
 }
 
@@ -494,7 +579,7 @@ func TestEtcdInstanceReadNotFound(t *testing.T) {
 
 	ctx := newEtcdInstanceTestContext(t)
 	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
-	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
 		return etcdInstanceEmptyDescribeResponse(), nil
 	})
 
@@ -517,7 +602,7 @@ func TestEtcdInstanceReadApiError(t *testing.T) {
 
 	ctx := newEtcdInstanceTestContext(t)
 	cetcdClient := patchEtcdInstanceSdkClient(patches, ctx.client)
-	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
 		return nil, fmt.Errorf("describe failed")
 	})
 
@@ -558,7 +643,7 @@ func TestEtcdInstanceUpdateAttributeSuccess(t *testing.T) {
 		return nil, fmt.Errorf("UpgradeEtcdInstance must not be called")
 	})
 	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
-	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
 		normalized := etcdInstanceTestItem()
 		normalized.Name = etcdInstanceStr("cloud-normalized-name")
 
@@ -632,7 +717,7 @@ func TestEtcdInstanceUpdateVersionSuccess(t *testing.T) {
 		return nil, fmt.Errorf("ModifyEtcdAttribute must not be called")
 	})
 	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
-	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
 		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil
 	})
 
@@ -688,7 +773,7 @@ func TestEtcdInstanceUpdateSizeSuccess(t *testing.T) {
 		}}, nil
 	})
 	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
-	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
 		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil
 	})
 
@@ -739,7 +824,7 @@ func TestEtcdInstanceUpdateDeletionProtectionSuccess(t *testing.T) {
 		return nil, fmt.Errorf("EnableEtcdInstanceDeletionProtection must not be called")
 	})
 	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
-	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
 		item := etcdInstanceTestItem()
 		item.DeletionProtection = etcdInstanceBool(false)
 
@@ -814,7 +899,7 @@ func TestEtcdInstanceUpdateTimeoutsOnly(t *testing.T) {
 		writeCalls++
 		return nil, fmt.Errorf("write APIs must not be called")
 	})
-	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
 		return etcdInstanceDescribeResponse(etcdInstanceTestItem()), nil
 	})
 
@@ -910,7 +995,7 @@ func TestEtcdInstanceCreateOmittedSizeAdoptsCloud(t *testing.T) {
 	stubEtcdInstanceTasks(patches, cetcdClient, etcdInstanceDoneTasks())
 	item := etcdInstanceTestItem()
 	item.Members = []*cetcdv20220325.EtcdMember{item.Members[0], item.Members[0], item.Members[0]}
-	patches.ApplyMethodFunc(cetcdClient, "DescribeEtcdInstances", func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
+	stubEtcdInstanceSend(patches, cetcdClient, func(req *cetcdv20220325.DescribeEtcdInstancesRequest) (*cetcdv20220325.DescribeEtcdInstancesResponse, error) {
 		return etcdInstanceDescribeResponse(item), nil
 	})
 

@@ -84,7 +84,7 @@ The following arguments are supported:
 * `mem` - (Optional, Int) Node memory.
 * `password` - (Optional, String) Password of the root account.
 * `security_group_ids` - (Optional, List) List of security groups bound to the instance.
-* `service_subnet_id` - (Optional, String) Subnet where the ip addresses used by etcd to provide external access is located. The cloud API does not return it, so it is sent at creation only and imported configurations must supply it.
+* `service_subnet_id` - (Optional, String) Subnet where the ip addresses used by etcd to provide external access is located.
 * `size` - (Optional, Int) Number of etcd nodes. Valid values: 1, 3, 5.
 * `storage_type` - (Optional, String) Node storage type.
 * `subnet_ids` - (Optional, List) Subnets where the etcd is deployed.

@@ -170,9 +170,11 @@ func (r *EtcdInstanceResource) Schema(ctx context.Context, _ resource.SchemaRequ
 			},
 			"service_subnet_id": schema.StringAttribute{
 				Optional:    true,
-				Description: "Subnet where the ip addresses used by etcd to provide external access is located. The cloud API does not return it, so it is sent at creation only and imported configurations must supply it.",
+				Computed:    true,
+				Description: "Subnet where the ip addresses used by etcd to provide external access is located.",
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
+					stringplanmodifier.RequiresReplaceIfConfigured(),
+					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
 			"subnet_ids": schema.ListAttribute{
@@ -197,17 +199,21 @@ func (r *EtcdInstanceResource) Schema(ctx context.Context, _ resource.SchemaRequ
 			},
 			"cpu": schema.Int64Attribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Node CPU.",
 			},
 			"mem": schema.Int64Attribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Node memory.",
 			},
 			"storage_type": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Node storage type.",
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
+					stringplanmodifier.RequiresReplaceIfConfigured(),
+					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
 			"advanced_settings": schema.SingleNestedAttribute{
@@ -326,17 +332,21 @@ func (r *EtcdInstanceResource) Schema(ctx context.Context, _ resource.SchemaRequ
 			},
 			"security_group_ids": schema.ListAttribute{
 				Optional:    true,
+				Computed:    true,
 				ElementType: types.StringType,
 				Description: "List of security groups bound to the instance.",
 				PlanModifiers: []planmodifier.List{
-					listplanmodifier.RequiresReplace(),
+					listplanmodifier.RequiresReplaceIfConfigured(),
+					listplanmodifier.UseStateForUnknown(),
 				},
 			},
 			"tags": schema.ListNestedAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Tencent Cloud tags.",
 				PlanModifiers: []planmodifier.List{
-					listplanmodifier.RequiresReplace(),
+					listplanmodifier.RequiresReplaceIfConfigured(),
+					listplanmodifier.UseStateForUnknown(),
 				},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
@@ -353,6 +363,7 @@ func (r *EtcdInstanceResource) Schema(ctx context.Context, _ resource.SchemaRequ
 			},
 			"charge_type": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Charge type. Valid values: `PREPAID` (prepaid), `POSTPAID_BY_HOUR` (postpaid by hour).",
 			},
 			"charge_prepaid": schema.SingleNestedAttribute{
@@ -562,11 +573,14 @@ func (r *EtcdInstanceResource) Create(ctx context.Context, req resource.CreateRe
 
 // readEtcdInstance describes the instance by id and picks its own item from
 // the returned list; nil means the instance no longer exists.
-func readEtcdInstance(ctx context.Context, service CetcdService, instanceId string) (*cetcdv20220325.Etcd, error) {
+func readEtcdInstance(ctx context.Context, service CetcdService, instanceId string) (*etcdInstanceItem, error) {
 	describeEtcdInstancesRequest := cetcdv20220325.NewDescribeEtcdInstancesRequest()
 	describeEtcdInstancesRequest.InstanceIds = []*string{&instanceId}
 
-	etcds, err := service.DescribeEtcdInstances(ctx, describeEtcdInstancesRequest)
+	// The raw describe shape is used because the vendored SDK Etcd struct lacks
+	// several live fields (service subnet, size, cpu, mem, storage type,
+	// subnet / security group ids, charge type, advanced configurations, tags).
+	etcds, err := service.DescribeEtcdInstancesRaw(ctx, describeEtcdInstancesRequest)
 	if err != nil {
 		return nil, err
 	}
@@ -736,7 +750,7 @@ func (r *EtcdInstanceResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 
-	if !plan.Cpu.Equal(state.Cpu) || !plan.Mem.Equal(state.Mem) || etcdInstanceStringChanged(plan.ChargeType, state.ChargeType) ||
+	if etcdInstanceInt64Changed(plan.Cpu, state.Cpu) || etcdInstanceInt64Changed(plan.Mem, state.Mem) || etcdInstanceStringChanged(plan.ChargeType, state.ChargeType) ||
 		!plannedAdvancedSettings.AutoCompactionSettings.Equal(stateAdvancedSettings.AutoCompactionSettings) ||
 		!plannedAdvancedSettings.MonitorSettings.Equal(stateAdvancedSettings.MonitorSettings) {
 		modifyEtcdConfigurationRequest := cetcdv20220325.NewModifyEtcdConfigurationRequest()
@@ -1086,7 +1100,7 @@ func expandEtcdInstanceTags(ctx context.Context, value types.List, diags *diag.D
 
 // refreshEtcdInstanceModel copies cloud-owned fields into the model for READ
 // (refresh / import): the cloud truth is recorded, drift becomes visible.
-func refreshEtcdInstanceModel(ctx context.Context, m *EtcdInstanceResourceModel, item *cetcdv20220325.Etcd) diag.Diagnostics {
+func refreshEtcdInstanceModel(ctx context.Context, m *EtcdInstanceResourceModel, item *etcdInstanceItem) diag.Diagnostics {
 	if item == nil {
 		return nil
 	}
@@ -1095,27 +1109,162 @@ func refreshEtcdInstanceModel(ctx context.Context, m *EtcdInstanceResourceModel,
 
 	m.Name = fwHelper.StringValueOrPrev(item.Name, m.Name)
 	m.VpcId = fwHelper.StringValueOrPrev(item.VpcId, m.VpcId)
-	// The describe response reports the etcd version as Version and the
-	// cluster size through its member list; both back the corresponding
-	// user-configurable attributes so an imported configuration is complete.
+	m.ServiceSubnetId = fwHelper.StringValueOrPrev(item.ServiceSubnetId, m.ServiceSubnetId)
 	m.EtcdVersion = fwHelper.StringValueOrPrev(item.Version, m.EtcdVersion)
-	if len(item.Members) > 0 {
+	// The live API reports Size directly; the member count is the fallback.
+	if item.Size != nil {
+		m.Size = fwHelper.Int64ValueFromUintOrPrev(item.Size, m.Size)
+	} else if len(item.Members) > 0 {
 		m.Size = types.Int64Value(int64(len(item.Members)))
 	}
 	m.Description = fwHelper.StringValueOrPrev(item.Description, m.Description)
+	m.Cpu = fwHelper.Int64ValueFromUintOrPrev(item.Cpu, m.Cpu)
+	m.Mem = fwHelper.Int64ValueFromUintOrPrev(item.Mem, m.Mem)
+	m.StorageType = fwHelper.StringValueOrPrev(item.StorageType, m.StorageType)
+	m.SubnetIds = fwHelper.ListFromPointersOrPrev(ctx, types.StringType, item.SubnetIds, m.SubnetIds, &diags)
+	m.SecurityGroupIds = fwHelper.ListFromPointersOrPrev(ctx, types.StringType, item.SecurityGroupIds, m.SecurityGroupIds, &diags)
+	m.Tags = flattenEtcdInstanceTagsOrPrev(ctx, item.Tags, m.Tags, &diags)
+	m.ChargeType = fwHelper.StringValueOrPrev(item.ChargeType, m.ChargeType)
 	m.DeletionProtection = fwHelper.BoolValueOrPrev(item.DeletionProtection, m.DeletionProtection)
 	m.Status = fwHelper.StringPointerValueOrNull(item.Status)
 	m.Version = fwHelper.StringPointerValueOrNull(item.Version)
 	m.Endpoint = fwHelper.StringPointerValueOrNull(item.Endpoint)
 	m.Members = flattenEtcdInstanceMembers(ctx, item.Members, m.Members, &diags)
+	refreshEtcdInstanceAdvancedSettings(ctx, m, item.AdvancedConfigurations, &diags)
 
 	return diags
+}
+
+// refreshEtcdInstanceAdvancedSettings copies the advanced settings the cloud
+// reports back into the model (Read / import). Only the objects the live API
+// returns are refreshed; the others keep their previous value.
+func refreshEtcdInstanceAdvancedSettings(ctx context.Context, m *EtcdInstanceResourceModel, cloud *etcdInstanceAdvancedConfigurations, diags *diag.Diagnostics) {
+	if cloud == nil {
+		return
+	}
+
+	var model EtcdInstanceAdvancedSettingsModel
+	if !m.AdvancedSettings.IsNull() && !m.AdvancedSettings.IsUnknown() {
+		diags.Append(m.AdvancedSettings.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return
+		}
+	}
+
+	if cloud.SecurityConfigurations != nil {
+		model.SecuritySettings = flattenEtcdInstanceSecuritySettings(ctx, cloud.SecurityConfigurations, model.SecuritySettings, diags)
+	}
+
+	if cloud.AutoCompactionConfigurations != nil {
+		model.AutoCompactionSettings = flattenEtcdInstanceAutoCompactionSettings(ctx, cloud.AutoCompactionConfigurations, model.AutoCompactionSettings, diags)
+	}
+
+	if cloud.MonitorSettings != nil && cloud.MonitorSettings.ExistedPrometheusInstanceId != nil {
+		var monitor EtcdInstanceMonitorSettingsModel
+		if !model.MonitorSettings.IsNull() && !model.MonitorSettings.IsUnknown() {
+			diags.Append(model.MonitorSettings.As(ctx, &monitor, basetypes.ObjectAsOptions{})...)
+			if diags.HasError() {
+				return
+			}
+		}
+
+		monitor.ExistedPrometheusInstanceId = fwHelper.StringValueOrPrev(cloud.MonitorSettings.ExistedPrometheusInstanceId, monitor.ExistedPrometheusInstanceId)
+		model.MonitorSettings = etcdInstanceFlattenObject(ctx, EtcdInstanceMonitorSettingsAttrTypes(), monitor, diags)
+	}
+
+	m.AdvancedSettings = etcdInstanceFlattenObject(ctx, EtcdInstanceAdvancedSettingsAttrTypes(), model, diags)
+}
+
+// flattenEtcdInstanceSecuritySettings converts the cloud security settings
+// into the model object; an absent cloud object keeps the previous value.
+func flattenEtcdInstanceSecuritySettings(ctx context.Context, cloud *cetcdv20220325.EtcdSecuritySettings, prev types.Object, diags *diag.Diagnostics) types.Object {
+	if cloud == nil {
+		return prev
+	}
+
+	var model EtcdInstanceSecuritySettingsModel
+	if !prev.IsNull() && !prev.IsUnknown() {
+		diags.Append(prev.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return types.ObjectNull(EtcdInstanceSecuritySettingsAttrTypes())
+		}
+	}
+
+	model.Https = fwHelper.BoolValueOrPrev(cloud.Https, model.Https)
+	model.ClientCertAuth = fwHelper.BoolValueOrPrev(cloud.ClientCertAuth, model.ClientCertAuth)
+
+	return etcdInstanceFlattenObject(ctx, EtcdInstanceSecuritySettingsAttrTypes(), model, diags)
+}
+
+// flattenEtcdInstanceAutoCompactionSettings converts the cloud auto compaction
+// settings into the model object; an absent cloud object keeps the previous
+// value.
+func flattenEtcdInstanceAutoCompactionSettings(ctx context.Context, cloud *cetcdv20220325.EtcdAutoCompactionSettings, prev types.Object, diags *diag.Diagnostics) types.Object {
+	if cloud == nil {
+		return prev
+	}
+
+	var model EtcdInstanceAutoCompactionSettingsModel
+	if !prev.IsNull() && !prev.IsUnknown() {
+		diags.Append(prev.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return types.ObjectNull(EtcdInstanceAutoCompactionSettingsAttrTypes())
+		}
+	}
+
+	model.AutoCompactionMode = fwHelper.StringValueOrPrev(cloud.AutoCompactionMode, model.AutoCompactionMode)
+	model.AutoCompactionRetention = fwHelper.StringValueOrPrev(cloud.AutoCompactionRetention, model.AutoCompactionRetention)
+
+	return etcdInstanceFlattenObject(ctx, EtcdInstanceAutoCompactionSettingsAttrTypes(), model, diags)
+}
+
+// flattenEtcdInstanceTagsOrPrev converts the cloud tag list into the model list;
+// an empty cloud list keeps the previous configured value.
+func flattenEtcdInstanceTagsOrPrev(ctx context.Context, cloud []*cetcdv20220325.Tag, prev types.List, diags *diag.Diagnostics) types.List {
+	if len(cloud) == 0 {
+		return prev
+	}
+
+	values := make([]EtcdInstanceTagModel, 0, len(cloud))
+	for _, tag := range cloud {
+		if tag == nil {
+			continue
+		}
+
+		values = append(values, EtcdInstanceTagModel{
+			Key:   fwHelper.StringPointerValueOrNull(tag.Key),
+			Value: fwHelper.StringPointerValueOrNull(tag.Value),
+		})
+	}
+
+	list, listDiags := types.ListValueFrom(ctx, types.ObjectType{AttrTypes: EtcdInstanceTagAttrTypes()}, values)
+	diags.Append(listDiags...)
+
+	return list
+}
+
+// etcdInstanceFlattenObject builds a nested object and normalizes an
+// all-null object to null.
+func etcdInstanceFlattenObject(ctx context.Context, attrTypes map[string]attr.Type, model interface{}, diags *diag.Diagnostics) types.Object {
+	result, objectDiags := types.ObjectValueFrom(ctx, attrTypes, model)
+	diags.Append(objectDiags...)
+	if result.IsNull() || result.IsUnknown() {
+		return result
+	}
+
+	for _, value := range result.Attributes() {
+		if !value.IsNull() {
+			return result
+		}
+	}
+
+	return types.ObjectNull(attrTypes)
 }
 
 // applyEtcdInstanceReadBack merges the post-write read-back into the PLANNED
 // model for Create and Update: a KNOWN planned value stays verbatim, an
 // UNKNOWN planned value adopts the cloud value and is never left unknown.
-func applyEtcdInstanceReadBack(ctx context.Context, m *EtcdInstanceResourceModel, item *cetcdv20220325.Etcd, diags *diag.Diagnostics) {
+func applyEtcdInstanceReadBack(ctx context.Context, m *EtcdInstanceResourceModel, item *etcdInstanceItem, diags *diag.Diagnostics) {
 	if item == nil {
 		return
 	}
@@ -1153,6 +1302,37 @@ func applyEtcdInstanceReadBack(ctx context.Context, m *EtcdInstanceResourceModel
 		m.Members = flattenEtcdInstanceMembers(ctx, item.Members, types.ListNull(types.ObjectType{AttrTypes: EtcdInstanceMemberAttrTypes()}), diags)
 	}
 
+	if m.SubnetIds.IsUnknown() {
+		m.SubnetIds = fwHelper.ListFromPointers[string](ctx, types.StringType, item.SubnetIds, diags)
+	}
+
+	if m.ServiceSubnetId.IsUnknown() {
+		m.ServiceSubnetId = fwHelper.StringPointerValueOrNull(item.ServiceSubnetId)
+	}
+
+	if m.Cpu.IsUnknown() {
+		m.Cpu = fwHelper.Int64ValueFromUint(item.Cpu)
+	}
+
+	if m.Mem.IsUnknown() {
+		m.Mem = fwHelper.Int64ValueFromUint(item.Mem)
+	}
+
+	if m.StorageType.IsUnknown() {
+		m.StorageType = fwHelper.StringPointerValueOrNull(item.StorageType)
+	}
+
+	if m.SecurityGroupIds.IsUnknown() {
+		m.SecurityGroupIds = fwHelper.ListFromPointers[string](ctx, types.StringType, item.SecurityGroupIds, diags)
+	}
+
+	if m.Tags.IsUnknown() {
+		m.Tags = flattenEtcdInstanceTagsOrPrev(ctx, item.Tags, types.ListNull(types.ObjectType{AttrTypes: EtcdInstanceTagAttrTypes()}), diags)
+	}
+
+	if m.ChargeType.IsUnknown() {
+		m.ChargeType = fwHelper.StringPointerValueOrNull(item.ChargeType)
+	}
 }
 
 // normalizeEtcdInstanceComputedUnknowns rewrites unknown computed attributes to
@@ -1187,6 +1367,23 @@ func normalizeEtcdInstanceComputedUnknowns(m *EtcdInstanceResourceModel) {
 		m.Members = types.ListNull(types.ObjectType{AttrTypes: EtcdInstanceMemberAttrTypes()})
 	}
 
+	if m.Cpu.IsUnknown() {
+		m.Cpu = types.Int64Null()
+	}
+
+	if m.Mem.IsUnknown() {
+		m.Mem = types.Int64Null()
+	}
+
+	if m.ChargeType.IsUnknown() {
+		m.ChargeType = types.StringNull()
+	}
+}
+
+// etcdInstanceInt64Changed reports whether an Optional+Computed int64
+// attribute really changed: an unknown plan value is not a change.
+func etcdInstanceInt64Changed(plan, state types.Int64) bool {
+	return !plan.IsUnknown() && !plan.Equal(state)
 }
 
 // etcdInstanceStringChanged reports whether a string attribute with an
@@ -1197,7 +1394,7 @@ func etcdInstanceStringChanged(plan, state types.String) bool {
 }
 
 // findEtcdInstance picks this resource's own item from a describe list.
-func findEtcdInstance(etcds []*cetcdv20220325.Etcd, instanceId string) *cetcdv20220325.Etcd {
+func findEtcdInstance(etcds []*etcdInstanceItem, instanceId string) *etcdInstanceItem {
 	for _, e := range etcds {
 		if e != nil && e.InstanceId != nil && *e.InstanceId == instanceId {
 			return e
