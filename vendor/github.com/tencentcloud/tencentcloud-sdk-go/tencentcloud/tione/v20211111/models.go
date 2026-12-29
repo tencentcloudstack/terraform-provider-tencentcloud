@@ -381,6 +381,14 @@ type CBSConfig struct {
 	VolumeSizeInGB *int64 `json:"VolumeSizeInGB,omitnil,omitempty" name:"VolumeSizeInGB"`
 }
 
+type CBSDisk struct {
+	// <p>CBS 大小</p>
+	VolumeSizeInGB *int64 `json:"VolumeSizeInGB,omitnil,omitempty" name:"VolumeSizeInGB"`
+
+	// <p>CBS 类型</p>
+	DiskType *string `json:"DiskType,omitnil,omitempty" name:"DiskType"`
+}
+
 type CFSConfig struct {
 	// <p>cfs的实例的ID</p>
 	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
@@ -408,6 +416,53 @@ type CFSTurbo struct {
 	// CFSTurbo路径
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Path *string `json:"Path,omitnil,omitempty" name:"Path"`
+}
+
+type CVMInstanceWithSpec struct {
+	// <p>CVM实例ID</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// <p>CVM实例名称</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>配置项</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Spec *Spec `json:"Spec,omitnil,omitempty" name:"Spec"`
+
+	// <p>刊例价</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Price *float64 `json:"Price,omitnil,omitempty" name:"Price"`
+
+	// <p>无法纳管原因</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	RejectedReasons []*string `json:"RejectedReasons,omitnil,omitempty" name:"RejectedReasons"`
+
+	// <p>相关安全组ID</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	SecurityGroupIds []*string `json:"SecurityGroupIds,omitnil,omitempty" name:"SecurityGroupIds"`
+
+	// <p>VPC相关信息</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	VirtualPrivateCloud *VPCInfo `json:"VirtualPrivateCloud,omitnil,omitempty" name:"VirtualPrivateCloud"`
+
+	// <p>系统盘信息</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	SystemDisk *SystemDisk `json:"SystemDisk,omitnil,omitempty" name:"SystemDisk"`
+
+	// <p>数据盘信息</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	DataDisks []*DataDisk `json:"DataDisks,omitnil,omitempty" name:"DataDisks"`
+
+	// <p>节点的标签信息</p>
+	TagSet []*Tag `json:"TagSet,omitnil,omitempty" name:"TagSet"`
+
+	// <p>本地盘信息</p>
+	LocalDiskTypeList []*LocalDiskType `json:"LocalDiskTypeList,omitnil,omitempty" name:"LocalDiskTypeList"`
+
+	// <p>队列ID</p>
+	Quota *int64 `json:"Quota,omitnil,omitempty" name:"Quota"`
 }
 
 type CamTag struct {
@@ -846,6 +901,20 @@ type ClsTopicInfo struct {
 	NewBillingMode *uint64 `json:"NewBillingMode,omitnil,omitempty" name:"NewBillingMode"`
 }
 
+type ClusterRoomInfo struct {
+	// <p>集群id</p>
+	ClusterId *string `json:"ClusterId,omitnil,omitempty" name:"ClusterId"`
+
+	// <p>机房id</p>
+	RoomId *string `json:"RoomId,omitnil,omitempty" name:"RoomId"`
+
+	// <p>队列id</p>
+	QueueId *string `json:"QueueId,omitnil,omitempty" name:"QueueId"`
+
+	// <p>供给说明</p>
+	Supplier *string `json:"Supplier,omitnil,omitempty" name:"Supplier"`
+}
+
 type CodeRepoConfig struct {
 	// 代码仓库Id
 	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
@@ -1136,6 +1205,40 @@ type Container struct {
 	Status *ContainerStatus `json:"Status,omitnil,omitempty" name:"Status"`
 }
 
+type ContainerCidrConfig struct {
+	// <p>名称</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>容器网段列表，1-10 个，IPv4 私有地址段标准 CIDR，掩码 /16-/28</p>
+	ContainerCidrList []*string `json:"ContainerCidrList,omitnil,omitempty" name:"ContainerCidrList"`
+
+	// <p>排除 IP 列表，最多 50 条，单个 IP 或 CIDR，需落在本条容器网段内</p>
+	ExcludeIpList []*string `json:"ExcludeIpList,omitnil,omitempty" name:"ExcludeIpList"`
+
+	// <p>适用节点范围：ALL（全部节点，含后续新增）/ SPECIFIED（指定节点 IP 范围）</p>
+	NodeScope *string `json:"NodeScope,omitnil,omitempty" name:"NodeScope"`
+
+	// <p>适用节点 IP 范围，单个 IP 或 CIDR；NodeScope=SPECIFIED 时必填</p>
+	NodeIpRangeList []*string `json:"NodeIpRangeList,omitnil,omitempty" name:"NodeIpRangeList"`
+}
+
+type ContainerNetworkConfig struct {
+	// <p>是否开启独立容器网络</p>
+	Enabled *bool `json:"Enabled,omitnil,omitempty" name:"Enabled"`
+
+	// <p>容器网段，IPv4 私有地址段标准 CIDR；开启时必填</p>
+	ContainerCidr *string `json:"ContainerCidr,omitnil,omitempty" name:"ContainerCidr"`
+
+	// <p>RDMA 网段，IPv4 私有地址段标准 CIDR</p>
+	RdmaCidr *string `json:"RdmaCidr,omitnil,omitempty" name:"RdmaCidr"`
+
+	// <p>RDMA 网卡（RDMA 设备名，如 mlx5_0）</p>
+	RdmaDeviceList []*string `json:"RdmaDeviceList,omitnil,omitempty" name:"RdmaDeviceList"`
+
+	// <p>新字段：容器网段配置列表，最多 10 条；非空时以此为准，ContainerCidr 仅为兼容旧调用方保留</p>
+	ContainerCidrConfigList []*ContainerCidrConfig `json:"ContainerCidrConfigList,omitnil,omitempty" name:"ContainerCidrConfigList"`
+}
+
 type ContainerStatus struct {
 	// 重启次数
 	// 注意：此字段可能返回 null，表示取不到有效值。
@@ -1300,6 +1403,457 @@ func (r *CreateBaselineResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *CreateBaselineResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateBillingInstanceSemiCheckTaskRequestParams struct {
+	// 资源组id
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// 计费类型
+	ChargeType *string `json:"ChargeType,omitnil,omitempty" name:"ChargeType"`
+
+	// cvm实例id
+	CVMInstanceIds []*string `json:"CVMInstanceIds,omitnil,omitempty" name:"CVMInstanceIds"`
+}
+
+type CreateBillingInstanceSemiCheckTaskRequest struct {
+	*tchttp.BaseRequest
+	
+	// 资源组id
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// 计费类型
+	ChargeType *string `json:"ChargeType,omitnil,omitempty" name:"ChargeType"`
+
+	// cvm实例id
+	CVMInstanceIds []*string `json:"CVMInstanceIds,omitnil,omitempty" name:"CVMInstanceIds"`
+}
+
+func (r *CreateBillingInstanceSemiCheckTaskRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateBillingInstanceSemiCheckTaskRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ResourceGroupId")
+	delete(f, "TiProjectId")
+	delete(f, "ChargeType")
+	delete(f, "CVMInstanceIds")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateBillingInstanceSemiCheckTaskRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateBillingInstanceSemiCheckTaskResponseParams struct {
+	// 任务id
+	TaskId *string `json:"TaskId,omitnil,omitempty" name:"TaskId"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type CreateBillingInstanceSemiCheckTaskResponse struct {
+	*tchttp.BaseResponse
+	Response *CreateBillingInstanceSemiCheckTaskResponseParams `json:"Response"`
+}
+
+func (r *CreateBillingInstanceSemiCheckTaskResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateBillingInstanceSemiCheckTaskResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateBillingPostpaidSWInstancesRequestParams struct {
+	// 资源组ID
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// 纳管的CVM节点列表
+	CVMInstanceIds []*string `json:"CVMInstanceIds,omitnil,omitempty" name:"CVMInstanceIds"`
+
+	// 第三方节点
+	ExternalNodes []*ExternalNode `json:"ExternalNodes,omitnil,omitempty" name:"ExternalNodes"`
+
+	// 竞价资源购买节点
+	SpotPaidNodes []*SpotPaidNode `json:"SpotPaidNodes,omitnil,omitempty" name:"SpotPaidNodes"`
+}
+
+type CreateBillingPostpaidSWInstancesRequest struct {
+	*tchttp.BaseRequest
+	
+	// 资源组ID
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// 纳管的CVM节点列表
+	CVMInstanceIds []*string `json:"CVMInstanceIds,omitnil,omitempty" name:"CVMInstanceIds"`
+
+	// 第三方节点
+	ExternalNodes []*ExternalNode `json:"ExternalNodes,omitnil,omitempty" name:"ExternalNodes"`
+
+	// 竞价资源购买节点
+	SpotPaidNodes []*SpotPaidNode `json:"SpotPaidNodes,omitnil,omitempty" name:"SpotPaidNodes"`
+}
+
+func (r *CreateBillingPostpaidSWInstancesRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateBillingPostpaidSWInstancesRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ResourceGroupId")
+	delete(f, "TiProjectId")
+	delete(f, "CVMInstanceIds")
+	delete(f, "ExternalNodes")
+	delete(f, "SpotPaidNodes")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateBillingPostpaidSWInstancesRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateBillingPostpaidSWInstancesResponseParams struct {
+	// 纳管失败的节点列表
+	FailedCVMInstances []*FailedPostpaidSWInstance `json:"FailedCVMInstances,omitnil,omitempty" name:"FailedCVMInstances"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type CreateBillingPostpaidSWInstancesResponse struct {
+	*tchttp.BaseResponse
+	Response *CreateBillingPostpaidSWInstancesResponseParams `json:"Response"`
+}
+
+func (r *CreateBillingPostpaidSWInstancesResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateBillingPostpaidSWInstancesResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateBillingResourceGroupRequestParams struct {
+	// <p>资源组名称<br>注意：此字段仅支持英文、数字、下划线 _、短横 -，只能以英文、数字开头，长度为60个字<br>注意：此字段相同地域相同资源组类型下不可同名。</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// <p>资源组类型;<br>枚举值:<br>空: 通用, TRAIN: 训练, INFERENCE: 推理</p>
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// <p>资源组标签列表<br>注意：此字段从腾讯云标签服务获取。</p>
+	TagSet []*Tag `json:"TagSet,omitnil,omitempty" name:"TagSet"`
+
+	// <p>纳管资源组类型，可填空、NORMAL、SW</p>
+	SWType *string `json:"SWType,omitnil,omitempty" name:"SWType"`
+
+	// <p>调度策略</p>
+	ScheduleStrategy *string `json:"ScheduleStrategy,omitnil,omitempty" name:"ScheduleStrategy"`
+
+	// <p>是否限制GPU按比例申请资源</p>
+	GpuPackageEnabled *bool `json:"GpuPackageEnabled,omitnil,omitempty" name:"GpuPackageEnabled"`
+
+	// <p>资源组负责人</p>
+	SupervisorUins []*string `json:"SupervisorUins,omitnil,omitempty" name:"SupervisorUins"`
+
+	// <p>资源出借范围</p>
+	ResourceLendingScopes []*string `json:"ResourceLendingScopes,omitnil,omitempty" name:"ResourceLendingScopes"`
+
+	// <p>是否热备资源组</p>
+	IsHotBackupResourceGroup *bool `json:"IsHotBackupResourceGroup,omitnil,omitempty" name:"IsHotBackupResourceGroup"`
+
+	// <p>需要关联的工作空间ID列表</p>
+	AttachedWorkspaceIds []*string `json:"AttachedWorkspaceIds,omitnil,omitempty" name:"AttachedWorkspaceIds"`
+
+	// <p>是否启用空间编辑, true-启用，false-禁用</p>
+	SpaceEditEnabled *bool `json:"SpaceEditEnabled,omitnil,omitempty" name:"SpaceEditEnabled"`
+
+	// <p>第三方资源组关联的VpcId</p>
+	VpcId *string `json:"VpcId,omitnil,omitempty" name:"VpcId"`
+
+	// <p>第三方资源组关联的子网ID</p>
+	SubnetId *string `json:"SubnetId,omitnil,omitempty" name:"SubnetId"`
+
+	// <p>资源组节点来源类型</p><p>枚举值：</p><ul><li>TIDE： 潮汐</li><li>EXCLUSIVE： 独占</li></ul>
+	ResourceMode *string `json:"ResourceMode,omitnil,omitempty" name:"ResourceMode"`
+
+	// <p>调度策略模式：form=表单模式，json=JSON模式；不传默认 json</p><p>枚举值：</p><ul><li>form： 表单模式</li><li>json： JSON模式</li></ul>
+	ScheduleStrategyMode *string `json:"ScheduleStrategyMode,omitnil,omitempty" name:"ScheduleStrategyMode"`
+
+	// <p>表单模式调度策略参数</p>
+	ScheduleStrategyForm *ScheduleStrategyForm `json:"ScheduleStrategyForm,omitnil,omitempty" name:"ScheduleStrategyForm"`
+}
+
+type CreateBillingResourceGroupRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>资源组名称<br>注意：此字段仅支持英文、数字、下划线 _、短横 -，只能以英文、数字开头，长度为60个字<br>注意：此字段相同地域相同资源组类型下不可同名。</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// <p>资源组类型;<br>枚举值:<br>空: 通用, TRAIN: 训练, INFERENCE: 推理</p>
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// <p>资源组标签列表<br>注意：此字段从腾讯云标签服务获取。</p>
+	TagSet []*Tag `json:"TagSet,omitnil,omitempty" name:"TagSet"`
+
+	// <p>纳管资源组类型，可填空、NORMAL、SW</p>
+	SWType *string `json:"SWType,omitnil,omitempty" name:"SWType"`
+
+	// <p>调度策略</p>
+	ScheduleStrategy *string `json:"ScheduleStrategy,omitnil,omitempty" name:"ScheduleStrategy"`
+
+	// <p>是否限制GPU按比例申请资源</p>
+	GpuPackageEnabled *bool `json:"GpuPackageEnabled,omitnil,omitempty" name:"GpuPackageEnabled"`
+
+	// <p>资源组负责人</p>
+	SupervisorUins []*string `json:"SupervisorUins,omitnil,omitempty" name:"SupervisorUins"`
+
+	// <p>资源出借范围</p>
+	ResourceLendingScopes []*string `json:"ResourceLendingScopes,omitnil,omitempty" name:"ResourceLendingScopes"`
+
+	// <p>是否热备资源组</p>
+	IsHotBackupResourceGroup *bool `json:"IsHotBackupResourceGroup,omitnil,omitempty" name:"IsHotBackupResourceGroup"`
+
+	// <p>需要关联的工作空间ID列表</p>
+	AttachedWorkspaceIds []*string `json:"AttachedWorkspaceIds,omitnil,omitempty" name:"AttachedWorkspaceIds"`
+
+	// <p>是否启用空间编辑, true-启用，false-禁用</p>
+	SpaceEditEnabled *bool `json:"SpaceEditEnabled,omitnil,omitempty" name:"SpaceEditEnabled"`
+
+	// <p>第三方资源组关联的VpcId</p>
+	VpcId *string `json:"VpcId,omitnil,omitempty" name:"VpcId"`
+
+	// <p>第三方资源组关联的子网ID</p>
+	SubnetId *string `json:"SubnetId,omitnil,omitempty" name:"SubnetId"`
+
+	// <p>资源组节点来源类型</p><p>枚举值：</p><ul><li>TIDE： 潮汐</li><li>EXCLUSIVE： 独占</li></ul>
+	ResourceMode *string `json:"ResourceMode,omitnil,omitempty" name:"ResourceMode"`
+
+	// <p>调度策略模式：form=表单模式，json=JSON模式；不传默认 json</p><p>枚举值：</p><ul><li>form： 表单模式</li><li>json： JSON模式</li></ul>
+	ScheduleStrategyMode *string `json:"ScheduleStrategyMode,omitnil,omitempty" name:"ScheduleStrategyMode"`
+
+	// <p>表单模式调度策略参数</p>
+	ScheduleStrategyForm *ScheduleStrategyForm `json:"ScheduleStrategyForm,omitnil,omitempty" name:"ScheduleStrategyForm"`
+}
+
+func (r *CreateBillingResourceGroupRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateBillingResourceGroupRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "Name")
+	delete(f, "TiProjectId")
+	delete(f, "Type")
+	delete(f, "TagSet")
+	delete(f, "SWType")
+	delete(f, "ScheduleStrategy")
+	delete(f, "GpuPackageEnabled")
+	delete(f, "SupervisorUins")
+	delete(f, "ResourceLendingScopes")
+	delete(f, "IsHotBackupResourceGroup")
+	delete(f, "AttachedWorkspaceIds")
+	delete(f, "SpaceEditEnabled")
+	delete(f, "VpcId")
+	delete(f, "SubnetId")
+	delete(f, "ResourceMode")
+	delete(f, "ScheduleStrategyMode")
+	delete(f, "ScheduleStrategyForm")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateBillingResourceGroupRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateBillingResourceGroupResponseParams struct {
+	// <p>资源组id;</p>
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type CreateBillingResourceGroupResponse struct {
+	*tchttp.BaseResponse
+	Response *CreateBillingResourceGroupResponseParams `json:"Response"`
+}
+
+func (r *CreateBillingResourceGroupResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateBillingResourceGroupResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateBillingResourceInstanceHealthCheckTaskRequestParams struct {
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+type CreateBillingResourceInstanceHealthCheckTaskRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+func (r *CreateBillingResourceInstanceHealthCheckTaskRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateBillingResourceInstanceHealthCheckTaskRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "TiProjectId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateBillingResourceInstanceHealthCheckTaskRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateBillingResourceInstanceHealthCheckTaskResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type CreateBillingResourceInstanceHealthCheckTaskResponse struct {
+	*tchttp.BaseResponse
+	Response *CreateBillingResourceInstanceHealthCheckTaskResponseParams `json:"Response"`
+}
+
+func (r *CreateBillingResourceInstanceHealthCheckTaskResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateBillingResourceInstanceHealthCheckTaskResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateBillingResourceInstanceRequestParams struct {
+	// 资源组节点id
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+type CreateBillingResourceInstanceRequest struct {
+	*tchttp.BaseRequest
+	
+	// 资源组节点id
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+func (r *CreateBillingResourceInstanceRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateBillingResourceInstanceRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ResourceGroupId")
+	delete(f, "TiProjectId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateBillingResourceInstanceRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateBillingResourceInstanceResponseParams struct {
+	// 校验结果 true: 有权限 false 无权限
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	CheckResult *bool `json:"CheckResult,omitnil,omitempty" name:"CheckResult"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type CreateBillingResourceInstanceResponse struct {
+	*tchttp.BaseResponse
+	Response *CreateBillingResourceInstanceResponseParams `json:"Response"`
+}
+
+func (r *CreateBillingResourceInstanceResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateBillingResourceInstanceResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -2810,8 +3364,23 @@ type CreateNotebookRequestParams struct {
 	// <p>GooseFS存储配置</p>
 	VolumeSourceGooseFS *GooseFS `json:"VolumeSourceGooseFS,omitnil,omitempty" name:"VolumeSourceGooseFS"`
 
+	// <p>自定义环境变量</p>
+	Envs []*EnvVar `json:"Envs,omitnil,omitempty" name:"Envs"`
+
+	// <p>暴露开发机服务端口信息</p>
+	ExposePortConfig *ExposePortConfig `json:"ExposePortConfig,omitnil,omitempty" name:"ExposePortConfig"`
+
+	// <p>系统盘信息</p>
+	SystemDiskConfig *SystemDiskConfig `json:"SystemDiskConfig,omitnil,omitempty" name:"SystemDiskConfig"`
+
 	// <p>描述</p>
 	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
+
+	// <p>Isaac Sim GUI 配置</p>
+	IsaacSimConfig *IsaacSimConfig `json:"IsaacSimConfig,omitnil,omitempty" name:"IsaacSimConfig"`
+
+	// <p>开发机 worker 配置</p>
+	WorkerConfig *WorkerConfig `json:"WorkerConfig,omitnil,omitempty" name:"WorkerConfig"`
 
 	// <p>资源供应属性</p>
 	ResourceSupplyAttribute *ResourceSupplyAttribute `json:"ResourceSupplyAttribute,omitnil,omitempty" name:"ResourceSupplyAttribute"`
@@ -2898,8 +3467,23 @@ type CreateNotebookRequest struct {
 	// <p>GooseFS存储配置</p>
 	VolumeSourceGooseFS *GooseFS `json:"VolumeSourceGooseFS,omitnil,omitempty" name:"VolumeSourceGooseFS"`
 
+	// <p>自定义环境变量</p>
+	Envs []*EnvVar `json:"Envs,omitnil,omitempty" name:"Envs"`
+
+	// <p>暴露开发机服务端口信息</p>
+	ExposePortConfig *ExposePortConfig `json:"ExposePortConfig,omitnil,omitempty" name:"ExposePortConfig"`
+
+	// <p>系统盘信息</p>
+	SystemDiskConfig *SystemDiskConfig `json:"SystemDiskConfig,omitnil,omitempty" name:"SystemDiskConfig"`
+
 	// <p>描述</p>
 	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
+
+	// <p>Isaac Sim GUI 配置</p>
+	IsaacSimConfig *IsaacSimConfig `json:"IsaacSimConfig,omitnil,omitempty" name:"IsaacSimConfig"`
+
+	// <p>开发机 worker 配置</p>
+	WorkerConfig *WorkerConfig `json:"WorkerConfig,omitnil,omitempty" name:"WorkerConfig"`
 
 	// <p>资源供应属性</p>
 	ResourceSupplyAttribute *ResourceSupplyAttribute `json:"ResourceSupplyAttribute,omitnil,omitempty" name:"ResourceSupplyAttribute"`
@@ -2945,7 +3529,12 @@ func (r *CreateNotebookRequest) FromJsonString(s string) error {
 	delete(f, "ImageType")
 	delete(f, "SSHConfig")
 	delete(f, "VolumeSourceGooseFS")
+	delete(f, "Envs")
+	delete(f, "ExposePortConfig")
+	delete(f, "SystemDiskConfig")
 	delete(f, "Description")
+	delete(f, "IsaacSimConfig")
+	delete(f, "WorkerConfig")
 	delete(f, "ResourceSupplyAttribute")
 	delete(f, "Queues")
 	if len(f) > 0 {
@@ -4255,8 +4844,56 @@ type DataConfig struct {
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	PublicDataSource *PublicDataSourceFS `json:"PublicDataSource,omitnil,omitempty" name:"PublicDataSource"`
 
+	// <p>预加载文件</p>
+	PreloadFileSource *PreloadFileSource `json:"PreloadFileSource,omitnil,omitempty" name:"PreloadFileSource"`
+
+	// <p>goosefsx client id</p>
+	GooseFSxClientClusterId *string `json:"GooseFSxClientClusterId,omitnil,omitempty" name:"GooseFSxClientClusterId"`
+
 	// <p>是否是只读存储</p>
 	ReadOnly *bool `json:"ReadOnly,omitnil,omitempty" name:"ReadOnly"`
+}
+
+type DataDisk struct {
+	// 云硬盘容量
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	DiskSize *uint64 `json:"DiskSize,omitnil,omitempty" name:"DiskSize"`
+
+	// 云硬盘类型
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	DiskType *string `json:"DiskType,omitnil,omitempty" name:"DiskType"`
+
+	// 云硬盘ID
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	DiskId *string `json:"DiskId,omitnil,omitempty" name:"DiskId"`
+
+	// 是否在CVM实例删除时一并删掉
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	DeleteWithInstance *bool `json:"DeleteWithInstance,omitnil,omitempty" name:"DeleteWithInstance"`
+
+	// 磁盘快照ID
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	SnapshotId *string `json:"SnapshotId,omitnil,omitempty" name:"SnapshotId"`
+
+	// 是否加密
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Encrypt *bool `json:"Encrypt,omitnil,omitempty" name:"Encrypt"`
+
+	// 加密key的ID
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	KmsKeyId *string `json:"KmsKeyId,omitnil,omitempty" name:"KmsKeyId"`
+
+	// 云硬盘性能，单位：MB/s
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	ThroughputPerformance *uint64 `json:"ThroughputPerformance,omitnil,omitempty" name:"ThroughputPerformance"`
+
+	// 所属的独享集群ID
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	CdcId *string `json:"CdcId,omitnil,omitempty" name:"CdcId"`
+
+	// 突发性能
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	BurstPerformance *bool `json:"BurstPerformance,omitnil,omitempty" name:"BurstPerformance"`
 }
 
 type DataPoint struct {
@@ -6535,6 +7172,101 @@ func (r *DescribeAnnotatedTaskListResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type DescribeAvailableSWInstancesRequestParams struct {
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// 资源组ID
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// 节点计费类型，可选值为PREPAID和POSTPAID_BY_HOUR，默认值为PREPAID
+	ChargeType *string `json:"ChargeType,omitnil,omitempty" name:"ChargeType"`
+
+	// 分页的Marker
+	Marker *string `json:"Marker,omitnil,omitempty" name:"Marker"`
+
+	// 过滤条件
+	Filters []*Filter `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// 标签过滤条件
+	TagFilters []*TagFilter `json:"TagFilters,omitnil,omitempty" name:"TagFilters"`
+}
+
+type DescribeAvailableSWInstancesRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// 资源组ID
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// 节点计费类型，可选值为PREPAID和POSTPAID_BY_HOUR，默认值为PREPAID
+	ChargeType *string `json:"ChargeType,omitnil,omitempty" name:"ChargeType"`
+
+	// 分页的Marker
+	Marker *string `json:"Marker,omitnil,omitempty" name:"Marker"`
+
+	// 过滤条件
+	Filters []*Filter `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// 标签过滤条件
+	TagFilters []*TagFilter `json:"TagFilters,omitnil,omitempty" name:"TagFilters"`
+}
+
+func (r *DescribeAvailableSWInstancesRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeAvailableSWInstancesRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "TiProjectId")
+	delete(f, "ResourceGroupId")
+	delete(f, "ChargeType")
+	delete(f, "Marker")
+	delete(f, "Filters")
+	delete(f, "TagFilters")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeAvailableSWInstancesRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeAvailableSWInstancesResponseParams struct {
+	// CVM实例与TI配置项信息
+	Instances []*CVMInstanceWithSpec `json:"Instances,omitnil,omitempty" name:"Instances"`
+
+	// 下一页分页的Marker
+	Marker *string `json:"Marker,omitnil,omitempty" name:"Marker"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeAvailableSWInstancesResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeAvailableSWInstancesResponseParams `json:"Response"`
+}
+
+func (r *DescribeAvailableSWInstancesResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeAvailableSWInstancesResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type DescribeBaselineComparisonDataRequestParams struct {
 	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
 	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
@@ -6768,6 +7500,70 @@ func (r *DescribeBaselineListResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type DescribeBillingPermissionResourceGroupsRequestParams struct {
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// <p>资源组id列表</p>
+	ResourceGroupIds []*string `json:"ResourceGroupIds,omitnil,omitempty" name:"ResourceGroupIds"`
+}
+
+type DescribeBillingPermissionResourceGroupsRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// <p>资源组id列表</p>
+	ResourceGroupIds []*string `json:"ResourceGroupIds,omitnil,omitempty" name:"ResourceGroupIds"`
+}
+
+func (r *DescribeBillingPermissionResourceGroupsRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeBillingPermissionResourceGroupsRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "TiProjectId")
+	delete(f, "ResourceGroupIds")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeBillingPermissionResourceGroupsRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeBillingPermissionResourceGroupsResponseParams struct {
+	// <p>有权限的资源组</p>
+	ResourceGroups []*PermissionResourceGroup `json:"ResourceGroups,omitnil,omitempty" name:"ResourceGroups"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeBillingPermissionResourceGroupsResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeBillingPermissionResourceGroupsResponseParams `json:"Response"`
+}
+
+func (r *DescribeBillingPermissionResourceGroupsResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeBillingPermissionResourceGroupsResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type DescribeBillingResourceGroupAttachedWorkspacesRequestParams struct {
 	// <p>资源组ID</p>
 	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
@@ -6808,6 +7604,9 @@ func (r *DescribeBillingResourceGroupAttachedWorkspacesRequest) FromJsonString(s
 
 // Predefined struct for user
 type DescribeBillingResourceGroupAttachedWorkspacesResponseParams struct {
+	// <p>工作空间列表</p>
+	Workspaces []*ResourceGroupAttachedWorkspace `json:"Workspaces,omitnil,omitempty" name:"Workspaces"`
+
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
 	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
 }
@@ -6932,6 +7731,109 @@ func (r *DescribeBillingResourceGroupResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DescribeBillingResourceGroupResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeBillingResourceGroupRunningJobsRequestParams struct {
+	// <p>资源组id</p>
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// <p>过滤条件。ResourceInstanceId: 资源组节点ID，TaskType: 任务类型，TaskId: 任务 ID，TaskName: 任务名称，JobStatus: 任务状态</p>
+	Filters []*Filter `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// <p>偏移量</p>
+	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// <p>数据条数</p>
+	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+
+	// <p>排序方向，ASC|DESC</p>
+	Order *string `json:"Order,omitnil,omitempty" name:"Order"`
+
+	// <p>排序字段</p>
+	OrderField *string `json:"OrderField,omitnil,omitempty" name:"OrderField"`
+}
+
+type DescribeBillingResourceGroupRunningJobsRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>资源组id</p>
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// <p>过滤条件。ResourceInstanceId: 资源组节点ID，TaskType: 任务类型，TaskId: 任务 ID，TaskName: 任务名称，JobStatus: 任务状态</p>
+	Filters []*Filter `json:"Filters,omitnil,omitempty" name:"Filters"`
+
+	// <p>偏移量</p>
+	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
+
+	// <p>数据条数</p>
+	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
+
+	// <p>排序方向，ASC|DESC</p>
+	Order *string `json:"Order,omitnil,omitempty" name:"Order"`
+
+	// <p>排序字段</p>
+	OrderField *string `json:"OrderField,omitnil,omitempty" name:"OrderField"`
+}
+
+func (r *DescribeBillingResourceGroupRunningJobsRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeBillingResourceGroupRunningJobsRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ResourceGroupId")
+	delete(f, "TiProjectId")
+	delete(f, "Filters")
+	delete(f, "Offset")
+	delete(f, "Limit")
+	delete(f, "Order")
+	delete(f, "OrderField")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeBillingResourceGroupRunningJobsRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeBillingResourceGroupRunningJobsResponseParams struct {
+	// <p>资源组运行中的任务信息</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	ResourceGroupRunningJobInfos []*ResourceGroupRunningJobInfo `json:"ResourceGroupRunningJobInfos,omitnil,omitempty" name:"ResourceGroupRunningJobInfos"`
+
+	// <p>资源组中调度的任务信息</p>
+	ResourceGroupJobInfos []*ResourceGroupJobInfo `json:"ResourceGroupJobInfos,omitnil,omitempty" name:"ResourceGroupJobInfos"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeBillingResourceGroupRunningJobsResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeBillingResourceGroupRunningJobsResponseParams `json:"Response"`
+}
+
+func (r *DescribeBillingResourceGroupRunningJobsResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeBillingResourceGroupRunningJobsResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -7111,6 +8013,82 @@ func (r *DescribeBillingResourceInstanceRunningJobsResponse) ToJsonString() stri
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DescribeBillingResourceInstanceRunningJobsResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeBillingResourceInstanceStatusStatisticRequestParams struct {
+	// 资源组id
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// 是否用在现实历史节点
+	HistoryInstances *bool `json:"HistoryInstances,omitnil,omitempty" name:"HistoryInstances"`
+}
+
+type DescribeBillingResourceInstanceStatusStatisticRequest struct {
+	*tchttp.BaseRequest
+	
+	// 资源组id
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// 是否用在现实历史节点
+	HistoryInstances *bool `json:"HistoryInstances,omitnil,omitempty" name:"HistoryInstances"`
+}
+
+func (r *DescribeBillingResourceInstanceStatusStatisticRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeBillingResourceInstanceStatusStatisticRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ResourceGroupId")
+	delete(f, "TiProjectId")
+	delete(f, "HistoryInstances")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeBillingResourceInstanceStatusStatisticRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeBillingResourceInstanceStatusStatisticResponseParams struct {
+	// 资源组名称
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	ResourceGroupName *string `json:"ResourceGroupName,omitnil,omitempty" name:"ResourceGroupName"`
+
+	// 资源组节点状态信息统计
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	InstanceStatusSet []*InstanceStatusStatistic `json:"InstanceStatusSet,omitnil,omitempty" name:"InstanceStatusSet"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeBillingResourceInstanceStatusStatisticResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeBillingResourceInstanceStatusStatisticResponseParams `json:"Response"`
+}
+
+func (r *DescribeBillingResourceInstanceStatusStatisticResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeBillingResourceInstanceStatusStatisticResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -7310,6 +8288,84 @@ func (r *DescribeBuildInImagesResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DescribeBuildInImagesResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeCVMSemiPrecheckRequestParams struct {
+	// 需要检查的CVM节点ID
+	CVMInstanceIds []*string `json:"CVMInstanceIds,omitnil,omitempty" name:"CVMInstanceIds"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// 资源组ID
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// 计费类型，当前无用
+	ChargeType *string `json:"ChargeType,omitnil,omitempty" name:"ChargeType"`
+}
+
+type DescribeCVMSemiPrecheckRequest struct {
+	*tchttp.BaseRequest
+	
+	// 需要检查的CVM节点ID
+	CVMInstanceIds []*string `json:"CVMInstanceIds,omitnil,omitempty" name:"CVMInstanceIds"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// 资源组ID
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// 计费类型，当前无用
+	ChargeType *string `json:"ChargeType,omitnil,omitempty" name:"ChargeType"`
+}
+
+func (r *DescribeCVMSemiPrecheckRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeCVMSemiPrecheckRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "CVMInstanceIds")
+	delete(f, "TiProjectId")
+	delete(f, "ResourceGroupId")
+	delete(f, "ChargeType")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeCVMSemiPrecheckRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DescribeCVMSemiPrecheckResponseParams struct {
+	// 预检结果
+	Result []*PrecheckResult `json:"Result,omitnil,omitempty" name:"Result"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DescribeCVMSemiPrecheckResponse struct {
+	*tchttp.BaseResponse
+	Response *DescribeCVMSemiPrecheckResponseParams `json:"Response"`
+}
+
+func (r *DescribeCVMSemiPrecheckResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DescribeCVMSemiPrecheckResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -15581,21 +16637,61 @@ type ExposeNetworkConfig struct {
 }
 
 type ExposePortConfig struct {
-	// 是否开启暴露容器服务端口
+	// <p>是否开启暴露容器服务端口</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Enable *bool `json:"Enable,omitnil,omitempty" name:"Enable"`
 
-	// vpc id
+	// <p>vpc id</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	VpcId *string `json:"VpcId,omitnil,omitempty" name:"VpcId"`
 
-	// clb id
+	// <p>clb id</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	ClbId *string `json:"ClbId,omitnil,omitempty" name:"ClbId"`
 
-	// clb domain
+	// <p>clb domain</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	ClbHost *string `json:"ClbHost,omitnil,omitempty" name:"ClbHost"`
+
+	// <p>单条暴露端口信息</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	PortElements []*PortElement `json:"PortElements,omitnil,omitempty" name:"PortElements"`
+}
+
+type ExternalNode struct {
+	// <p>节点ip</p>
+	Ip *string `json:"Ip,omitnil,omitempty" name:"Ip"`
+
+	// <p>ssh登录端口号</p>
+	Port *string `json:"Port,omitnil,omitempty" name:"Port"`
+
+	// <p>ssh登录用户名</p>
+	User *string `json:"User,omitnil,omitempty" name:"User"`
+
+	// <p>ssh登录用户密码</p>
+	Password *string `json:"Password,omitnil,omitempty" name:"Password"`
+
+	// <p>kms加密秘钥ID</p>
+	KeyId *string `json:"KeyId,omitnil,omitempty" name:"KeyId"`
+
+	// <p>节点名称</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>异构加速器类型，可选值NVIDIA、AMD、DCU、XPU、ZIXIAO等</p>
+	AcceleratorType *string `json:"AcceleratorType,omitnil,omitempty" name:"AcceleratorType"`
+
+	// <p>节点是否开启大页(目前仅服务内网版)</p><p>默认值：false</p>
+	EnableHugePages *bool `json:"EnableHugePages,omitnil,omitempty" name:"EnableHugePages"`
+}
+
+type FailedPostpaidSWInstance struct {
+	// CVM节点ID
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	CVMInstanceId *string `json:"CVMInstanceId,omitnil,omitempty" name:"CVMInstanceId"`
+
+	// 纳管失败原因
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	FailedErrorMessage *string `json:"FailedErrorMessage,omitnil,omitempty" name:"FailedErrorMessage"`
 }
 
 type Filter struct {
@@ -15814,6 +16910,10 @@ type ImageInfo struct {
 	// <p>镜像仓库用户名密码信息(仅当ImageType为CUSTOM第三方镜像的时候需要)</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	ImageSecret *ImageSecret `json:"ImageSecret,omitnil,omitempty" name:"ImageSecret"`
+
+	// <p>镜像ID</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	ImageId *string `json:"ImageId,omitnil,omitempty" name:"ImageId"`
 }
 
 type ImageSecret struct {
@@ -16002,6 +17102,48 @@ type Instance struct {
 	ZoneName *string `json:"ZoneName,omitnil,omitempty" name:"ZoneName"`
 }
 
+type InstanceMarketOptions struct {
+	// 竞价市场选项
+	SpotOptions *SpotOptions `json:"SpotOptions,omitnil,omitempty" name:"SpotOptions"`
+
+	// 市场类型
+	MarketType *string `json:"MarketType,omitnil,omitempty" name:"MarketType"`
+}
+
+type InstanceStatusStatistic struct {
+	// 节点状态
+	// 注意：枚举值
+	// RUNNING (运行中)
+	// DEPLOYING （部署中）
+	// DEPLOY_FAILED （部署失败）
+	// RELEASED （已经释放）
+	// EXCEPTION （异常）
+	// RELEASING （释放中）
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	InstanceStatus *string `json:"InstanceStatus,omitnil,omitempty" name:"InstanceStatus"`
+
+	// 此状态节点总数
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Count *uint64 `json:"Count,omitnil,omitempty" name:"Count"`
+}
+
+type InternetAccessible struct {
+	// <p>计费类型</p>
+	InternetChargeType *string `json:"InternetChargeType,omitnil,omitempty" name:"InternetChargeType"`
+
+	// <p>带宽</p>
+	InternetMaxBandwidthOut *int64 `json:"InternetMaxBandwidthOut,omitnil,omitempty" name:"InternetMaxBandwidthOut"`
+
+	// <p>是否已指定公网ip</p>
+	PublicIpAssigned *bool `json:"PublicIpAssigned,omitnil,omitempty" name:"PublicIpAssigned"`
+
+	// <p>带宽包</p>
+	BandwidthPackageId *string `json:"BandwidthPackageId,omitnil,omitempty" name:"BandwidthPackageId"`
+
+	// <p>网络提供方</p>
+	InternetServiceProvider *string `json:"InternetServiceProvider,omitnil,omitempty" name:"InternetServiceProvider"`
+}
+
 type IntranetCallInfo struct {
 	// 私有连接通道信息
 	// 注意：此字段可能返回 null，表示取不到有效值。
@@ -16022,6 +17164,46 @@ type IntranetCallInfo struct {
 	// 基于新网关的私有连接信息
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	PrivateLinkInfosV2 []*PrivateLinkInfo `json:"PrivateLinkInfosV2,omitnil,omitempty" name:"PrivateLinkInfosV2"`
+}
+
+type IsaacSimConfig struct {
+	// <p>是否启用</p>
+	Enable *bool `json:"Enable,omitnil,omitempty" name:"Enable"`
+
+	// <p>访问方式：BROWSER（浏览器访问）/ STREAMING（串流访问）</p>
+	AccessType *string `json:"AccessType,omitnil,omitempty" name:"AccessType"`
+}
+
+type JobBrief struct {
+	// <p>任务ID</p>
+	TaskId *string `json:"TaskId,omitnil,omitempty" name:"TaskId"`
+
+	// <p>任务名称</p>
+	TaskName *string `json:"TaskName,omitnil,omitempty" name:"TaskName"`
+
+	// <p>任务类型</p>
+	TaskType *string `json:"TaskType,omitnil,omitempty" name:"TaskType"`
+
+	// <p>任务状态</p>
+	TaskStatus *string `json:"TaskStatus,omitnil,omitempty" name:"TaskStatus"`
+
+	// <p>任务创建者子账号UIN</p>
+	SubUin *string `json:"SubUin,omitnil,omitempty" name:"SubUin"`
+
+	// <p>任务创建者子账号名称</p>
+	SubUinName *string `json:"SubUinName,omitnil,omitempty" name:"SubUinName"`
+
+	// <p>启动时间</p>
+	StartTime *string `json:"StartTime,omitnil,omitempty" name:"StartTime"`
+
+	// <p>任务占用的资源信息</p>
+	TaskResourceInfos []*TaskResourceInfo `json:"TaskResourceInfos,omitnil,omitempty" name:"TaskResourceInfos"`
+
+	// <p>任务调度到的节点信息</p>
+	InstanceSet []*ResourceInstanceInfo `json:"InstanceSet,omitnil,omitempty" name:"InstanceSet"`
+
+	// <p>任务启动的Pod名</p>
+	PodNames []*string `json:"PodNames,omitnil,omitempty" name:"PodNames"`
 }
 
 type JudgeModel struct {
@@ -16148,6 +17330,26 @@ type LocalDisk struct {
 	// 本地路径
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	LocalPath *string `json:"LocalPath,omitnil,omitempty" name:"LocalPath"`
+}
+
+type LocalDiskType struct {
+	// 本地磁盘类型。
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// 本地磁盘属性。
+	PartitionType *string `json:"PartitionType,omitnil,omitempty" name:"PartitionType"`
+
+	// 本地磁盘最小值。
+	MinSize *int64 `json:"MinSize,omitnil,omitempty" name:"MinSize"`
+
+	// 本地磁盘最大值。
+	MaxSize *int64 `json:"MaxSize,omitnil,omitempty" name:"MaxSize"`
+
+	// 购买时本地盘是否为必选。取值范围：<br><li>REQUIRED：表示必选</li><li>OPTIONAL：表示可选。</li>
+	RequiredLength *string `json:"RequiredLength,omitnil,omitempty" name:"RequiredLength"`
+
+	// 购买时本地盘是否为必选。取值范围：<br><li>REQUIRED：表示必选</li><li>OPTIONAL：表示可选。</li>
+	Required *string `json:"Required,omitnil,omitempty" name:"Required"`
 }
 
 type LogConfig struct {
@@ -16849,6 +18051,644 @@ func (r *ModifyBaselineResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *ModifyBaselineResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupAttachedWorkspacesRequestParams struct {
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+type ModifyBillingResourceGroupAttachedWorkspacesRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+func (r *ModifyBillingResourceGroupAttachedWorkspacesRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupAttachedWorkspacesRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "TiProjectId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyBillingResourceGroupAttachedWorkspacesRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupAttachedWorkspacesResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyBillingResourceGroupAttachedWorkspacesResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyBillingResourceGroupAttachedWorkspacesResponseParams `json:"Response"`
+}
+
+func (r *ModifyBillingResourceGroupAttachedWorkspacesResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupAttachedWorkspacesResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupContainerNetworkRequestParams struct {
+	// <p>资源组id</p>
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>独立容器网络配置</p>
+	ContainerNetworkConfig *ContainerNetworkConfig `json:"ContainerNetworkConfig,omitnil,omitempty" name:"ContainerNetworkConfig"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+type ModifyBillingResourceGroupContainerNetworkRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>资源组id</p>
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>独立容器网络配置</p>
+	ContainerNetworkConfig *ContainerNetworkConfig `json:"ContainerNetworkConfig,omitnil,omitempty" name:"ContainerNetworkConfig"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+func (r *ModifyBillingResourceGroupContainerNetworkRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupContainerNetworkRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ResourceGroupId")
+	delete(f, "ContainerNetworkConfig")
+	delete(f, "TiProjectId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyBillingResourceGroupContainerNetworkRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupContainerNetworkResponseParams struct {
+	// <p>资源组id</p>
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyBillingResourceGroupContainerNetworkResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyBillingResourceGroupContainerNetworkResponseParams `json:"Response"`
+}
+
+func (r *ModifyBillingResourceGroupContainerNetworkResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupContainerNetworkResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupEnableModelsRequestParams struct {
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+type ModifyBillingResourceGroupEnableModelsRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+func (r *ModifyBillingResourceGroupEnableModelsRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupEnableModelsRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "TiProjectId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyBillingResourceGroupEnableModelsRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupEnableModelsResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyBillingResourceGroupEnableModelsResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyBillingResourceGroupEnableModelsResponseParams `json:"Response"`
+}
+
+func (r *ModifyBillingResourceGroupEnableModelsResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupEnableModelsResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupHotBackupRequestParams struct {
+	// 资源组id
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+type ModifyBillingResourceGroupHotBackupRequest struct {
+	*tchttp.BaseRequest
+	
+	// 资源组id
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+func (r *ModifyBillingResourceGroupHotBackupRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupHotBackupRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ResourceGroupId")
+	delete(f, "TiProjectId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyBillingResourceGroupHotBackupRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupHotBackupResponseParams struct {
+	// 资源组id
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyBillingResourceGroupHotBackupResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyBillingResourceGroupHotBackupResponseParams `json:"Response"`
+}
+
+func (r *ModifyBillingResourceGroupHotBackupResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupHotBackupResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupPresetResourceRequestParams struct {
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+type ModifyBillingResourceGroupPresetResourceRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+func (r *ModifyBillingResourceGroupPresetResourceRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupPresetResourceRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "TiProjectId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyBillingResourceGroupPresetResourceRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupPresetResourceResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyBillingResourceGroupPresetResourceResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyBillingResourceGroupPresetResourceResponseParams `json:"Response"`
+}
+
+func (r *ModifyBillingResourceGroupPresetResourceResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupPresetResourceResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupQuotaRequestParams struct {
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+type ModifyBillingResourceGroupQuotaRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+func (r *ModifyBillingResourceGroupQuotaRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupQuotaRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "TiProjectId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyBillingResourceGroupQuotaRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupQuotaResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyBillingResourceGroupQuotaResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyBillingResourceGroupQuotaResponseParams `json:"Response"`
+}
+
+func (r *ModifyBillingResourceGroupQuotaResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupQuotaResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupRequestParams struct {
+	// <p>资源组id</p>
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>资源组名称<br>注意：此字段仅支持英文、数字、下划线 _、短横 -，只能以英文、数字开头，长度为60个字<br>注意：此字段相同地域相同资源组类型下不可同名。</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// <p>资源组类型;<br>枚举值:<br>空: 通用, TRAIN: 训练, INFERENCE: 推理</p>
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// <p>资源组标签列表</p>
+	TagSet []*Tag `json:"TagSet,omitnil,omitempty" name:"TagSet"`
+
+	// <p>资源组调度策略</p>
+	ScheduleStrategy *string `json:"ScheduleStrategy,omitnil,omitempty" name:"ScheduleStrategy"`
+
+	// <p>是否限制GPU按比例申请资源</p>
+	GpuPackageEnabled *bool `json:"GpuPackageEnabled,omitnil,omitempty" name:"GpuPackageEnabled"`
+
+	// <p>更多配置开启模块</p>
+	EnableModels []*string `json:"EnableModels,omitnil,omitempty" name:"EnableModels"`
+
+	// <p>规格模版</p>
+	SpecTemps []*SpecTemp `json:"SpecTemps,omitnil,omitempty" name:"SpecTemps"`
+
+	// <p>预设资源开关：枚举值： CLOSE,GPU.TEMPLATE</p>
+	PresetResourceSwitch *string `json:"PresetResourceSwitch,omitnil,omitempty" name:"PresetResourceSwitch"`
+
+	// <p>是否可修改预设资源</p>
+	IsCanModifyPreset *bool `json:"IsCanModifyPreset,omitnil,omitempty" name:"IsCanModifyPreset"`
+
+	// <p>资源组负责人</p>
+	SupervisorUins []*string `json:"SupervisorUins,omitnil,omitempty" name:"SupervisorUins"`
+
+	// <p>资源出借范围</p>
+	ResourceLendingScopes []*string `json:"ResourceLendingScopes,omitnil,omitempty" name:"ResourceLendingScopes"`
+
+	// <p>源组回收策略，取值范围：unified-scheduling（统一调度）或 force-reclaim（强制回收）</p>
+	ReclaimPolicy *string `json:"ReclaimPolicy,omitnil,omitempty" name:"ReclaimPolicy"`
+
+	// <p>是否启用空间编辑, true-启用，false-禁用</p>
+	SpaceEditEnabled *bool `json:"SpaceEditEnabled,omitnil,omitempty" name:"SpaceEditEnabled"`
+
+	// <p>调度策略模式</p><p>枚举值：</p><ul><li>form： 表单模式</li><li>json： JSON模式</li></ul>
+	ScheduleStrategyMode *string `json:"ScheduleStrategyMode,omitnil,omitempty" name:"ScheduleStrategyMode"`
+
+	// <p>表单模式调度策略参数</p>
+	ScheduleStrategyForm *ScheduleStrategyForm `json:"ScheduleStrategyForm,omitnil,omitempty" name:"ScheduleStrategyForm"`
+}
+
+type ModifyBillingResourceGroupRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>资源组id</p>
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>资源组名称<br>注意：此字段仅支持英文、数字、下划线 _、短横 -，只能以英文、数字开头，长度为60个字<br>注意：此字段相同地域相同资源组类型下不可同名。</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// <p>资源组类型;<br>枚举值:<br>空: 通用, TRAIN: 训练, INFERENCE: 推理</p>
+	Type *string `json:"Type,omitnil,omitempty" name:"Type"`
+
+	// <p>资源组标签列表</p>
+	TagSet []*Tag `json:"TagSet,omitnil,omitempty" name:"TagSet"`
+
+	// <p>资源组调度策略</p>
+	ScheduleStrategy *string `json:"ScheduleStrategy,omitnil,omitempty" name:"ScheduleStrategy"`
+
+	// <p>是否限制GPU按比例申请资源</p>
+	GpuPackageEnabled *bool `json:"GpuPackageEnabled,omitnil,omitempty" name:"GpuPackageEnabled"`
+
+	// <p>更多配置开启模块</p>
+	EnableModels []*string `json:"EnableModels,omitnil,omitempty" name:"EnableModels"`
+
+	// <p>规格模版</p>
+	SpecTemps []*SpecTemp `json:"SpecTemps,omitnil,omitempty" name:"SpecTemps"`
+
+	// <p>预设资源开关：枚举值： CLOSE,GPU.TEMPLATE</p>
+	PresetResourceSwitch *string `json:"PresetResourceSwitch,omitnil,omitempty" name:"PresetResourceSwitch"`
+
+	// <p>是否可修改预设资源</p>
+	IsCanModifyPreset *bool `json:"IsCanModifyPreset,omitnil,omitempty" name:"IsCanModifyPreset"`
+
+	// <p>资源组负责人</p>
+	SupervisorUins []*string `json:"SupervisorUins,omitnil,omitempty" name:"SupervisorUins"`
+
+	// <p>资源出借范围</p>
+	ResourceLendingScopes []*string `json:"ResourceLendingScopes,omitnil,omitempty" name:"ResourceLendingScopes"`
+
+	// <p>源组回收策略，取值范围：unified-scheduling（统一调度）或 force-reclaim（强制回收）</p>
+	ReclaimPolicy *string `json:"ReclaimPolicy,omitnil,omitempty" name:"ReclaimPolicy"`
+
+	// <p>是否启用空间编辑, true-启用，false-禁用</p>
+	SpaceEditEnabled *bool `json:"SpaceEditEnabled,omitnil,omitempty" name:"SpaceEditEnabled"`
+
+	// <p>调度策略模式</p><p>枚举值：</p><ul><li>form： 表单模式</li><li>json： JSON模式</li></ul>
+	ScheduleStrategyMode *string `json:"ScheduleStrategyMode,omitnil,omitempty" name:"ScheduleStrategyMode"`
+
+	// <p>表单模式调度策略参数</p>
+	ScheduleStrategyForm *ScheduleStrategyForm `json:"ScheduleStrategyForm,omitnil,omitempty" name:"ScheduleStrategyForm"`
+}
+
+func (r *ModifyBillingResourceGroupRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ResourceGroupId")
+	delete(f, "Name")
+	delete(f, "TiProjectId")
+	delete(f, "Type")
+	delete(f, "TagSet")
+	delete(f, "ScheduleStrategy")
+	delete(f, "GpuPackageEnabled")
+	delete(f, "EnableModels")
+	delete(f, "SpecTemps")
+	delete(f, "PresetResourceSwitch")
+	delete(f, "IsCanModifyPreset")
+	delete(f, "SupervisorUins")
+	delete(f, "ResourceLendingScopes")
+	delete(f, "ReclaimPolicy")
+	delete(f, "SpaceEditEnabled")
+	delete(f, "ScheduleStrategyMode")
+	delete(f, "ScheduleStrategyForm")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyBillingResourceGroupRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupResponseParams struct {
+	// <p>资源组id</p>
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyBillingResourceGroupResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyBillingResourceGroupResponseParams `json:"Response"`
+}
+
+func (r *ModifyBillingResourceGroupResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupScheduleStrategyRequestParams struct {
+	// <p>资源组id</p>
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+type ModifyBillingResourceGroupScheduleStrategyRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>资源组id</p>
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+func (r *ModifyBillingResourceGroupScheduleStrategyRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupScheduleStrategyRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ResourceGroupId")
+	delete(f, "TiProjectId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyBillingResourceGroupScheduleStrategyRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupScheduleStrategyResponseParams struct {
+	// <p>资源组id</p>
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyBillingResourceGroupScheduleStrategyResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyBillingResourceGroupScheduleStrategyResponseParams `json:"Response"`
+}
+
+func (r *ModifyBillingResourceGroupScheduleStrategyResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupScheduleStrategyResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupSpaceEditEnabledRequestParams struct {
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+type ModifyBillingResourceGroupSpaceEditEnabledRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+func (r *ModifyBillingResourceGroupSpaceEditEnabledRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupSpaceEditEnabledRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "TiProjectId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ModifyBillingResourceGroupSpaceEditEnabledRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ModifyBillingResourceGroupSpaceEditEnabledResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ModifyBillingResourceGroupSpaceEditEnabledResponse struct {
+	*tchttp.BaseResponse
+	Response *ModifyBillingResourceGroupSpaceEditEnabledResponseParams `json:"Response"`
+}
+
+func (r *ModifyBillingResourceGroupSpaceEditEnabledResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ModifyBillingResourceGroupSpaceEditEnabledResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -20061,6 +21901,14 @@ type PerformanceTimeSeriesPoint struct {
 	Metrics []*JudgedMetric `json:"Metrics,omitnil,omitempty" name:"Metrics"`
 }
 
+type PermissionResourceGroup struct {
+	// 资源组id
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// 是否开启空间内编辑
+	SpaceEditEnabled *bool `json:"SpaceEditEnabled,omitnil,omitempty" name:"SpaceEditEnabled"`
+}
+
 type PipelineDetailedResults struct {
 	// 分数
 	Score *float64 `json:"Score,omitnil,omitempty" name:"Score"`
@@ -20102,6 +21950,23 @@ type PipelineItemResult struct {
 
 	// 该结果是否是平台默认添加的步骤而产生的
 	IsDefault *bool `json:"IsDefault,omitnil,omitempty" name:"IsDefault"`
+}
+
+type Placement struct {
+	// <p>地域</p>
+	Zone *string `json:"Zone,omitnil,omitempty" name:"Zone"`
+
+	// <p>项目Id</p>
+	ProjectIdSet *string `json:"ProjectIdSet,omitnil,omitempty" name:"ProjectIdSet"`
+
+	// <p>主机Id</p>
+	HostIds []*string `json:"HostIds,omitnil,omitempty" name:"HostIds"`
+
+	// <p>主机ip</p>
+	HostIp *string `json:"HostIp,omitnil,omitempty" name:"HostIp"`
+
+	// <p>项目Id</p>
+	ProjectId *string `json:"ProjectId,omitnil,omitempty" name:"ProjectId"`
 }
 
 type PlatformImageInfo struct {
@@ -20267,6 +22132,29 @@ type PodSSHInfo struct {
 	LoginCommand *string `json:"LoginCommand,omitnil,omitempty" name:"LoginCommand"`
 }
 
+type PortElement struct {
+	// 任意符合条件字符串
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 容器服务监听端口号
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	ServiceListenPort *int64 `json:"ServiceListenPort,omitnil,omitempty" name:"ServiceListenPort"`
+
+	// CLB监听暴露端口号
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	PublicVisitPort *int64 `json:"PublicVisitPort,omitnil,omitempty" name:"PublicVisitPort"`
+
+	// 端口绑定状态
+	BindStatus *string `json:"BindStatus,omitnil,omitempty" name:"BindStatus"`
+
+	// 协议
+	Protocol *string `json:"Protocol,omitnil,omitempty" name:"Protocol"`
+
+	// 是否取消绑定 Clb
+	UnbindClb *bool `json:"UnbindClb,omitnil,omitempty" name:"UnbindClb"`
+}
+
 type PostProcessDetail struct {
 	// 结果
 	Result *string `json:"Result,omitnil,omitempty" name:"Result"`
@@ -20281,6 +22169,25 @@ type PreProcessDetail struct {
 
 	// 错误信息
 	Error *string `json:"Error,omitnil,omitempty" name:"Error"`
+}
+
+type PrecheckResult struct {
+	// <p>CVM节点ID</p>
+	CVMInstanceId *string `json:"CVMInstanceId,omitnil,omitempty" name:"CVMInstanceId"`
+
+	// <p>是否能被纳管，为true时RejectedInfo为空，为false的时候需要展示RejectedInfo中的信息</p>
+	Valid *bool `json:"Valid,omitnil,omitempty" name:"Valid"`
+
+	// <p>被拒绝纳管的原因</p>
+	RejectedInfo []*RejectedInfo `json:"RejectedInfo,omitnil,omitempty" name:"RejectedInfo"`
+}
+
+type PreloadFileSource struct {
+	// <p>文件缓存 id</p>
+	FileId *string `json:"FileId,omitnil,omitempty" name:"FileId"`
+
+	// <p>预加载文件类型</p>
+	PreloadFileType *string `json:"PreloadFileType,omitnil,omitempty" name:"PreloadFileType"`
 }
 
 type PresetImageInfo struct {
@@ -20623,6 +22530,82 @@ type RDMAConfig struct {
 	Enable *bool `json:"Enable,omitnil,omitempty" name:"Enable"`
 }
 
+type RejectedInfo struct {
+	// CVM节点被拒绝纳管的原因类型
+	Code *string `json:"Code,omitnil,omitempty" name:"Code"`
+
+	// CVM节点被拒绝纳管的具体原因信息
+	Reason *string `json:"Reason,omitnil,omitempty" name:"Reason"`
+}
+
+// Predefined struct for user
+type ReleaseBillingPostpaidSWInstancesRequestParams struct {
+	// 资源组ID
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// 纳管节点列表
+	InstanceIds []*string `json:"InstanceIds,omitnil,omitempty" name:"InstanceIds"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+type ReleaseBillingPostpaidSWInstancesRequest struct {
+	*tchttp.BaseRequest
+	
+	// 资源组ID
+	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+
+	// 纳管节点列表
+	InstanceIds []*string `json:"InstanceIds,omitnil,omitempty" name:"InstanceIds"`
+
+	// <p>TI工作空间ID</p><p>使用非默认空间必须填写工作空间ID，使用默认空间无需填写工作空间ID。</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+}
+
+func (r *ReleaseBillingPostpaidSWInstancesRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ReleaseBillingPostpaidSWInstancesRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ResourceGroupId")
+	delete(f, "InstanceIds")
+	delete(f, "TiProjectId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ReleaseBillingPostpaidSWInstancesRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ReleaseBillingPostpaidSWInstancesResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ReleaseBillingPostpaidSWInstancesResponse struct {
+	*tchttp.BaseResponse
+	Response *ReleaseBillingPostpaidSWInstancesResponseParams `json:"Response"`
+}
+
+func (r *ReleaseBillingPostpaidSWInstancesResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ReleaseBillingPostpaidSWInstancesResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
 type RepairTaskInfo struct {
 	// <p>维修任务ID</p>
 	TaskId *string `json:"TaskId,omitnil,omitempty" name:"TaskId"`
@@ -20650,41 +22633,28 @@ type ReplayComparison struct {
 }
 
 type ResourceConf struct {
-	// cpu 处理器资源, 单位为1/1000核 (for预付费)
+	// <p>cpu 处理器资源, 单位为1/1000核 (for预付费)</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Cpu *uint64 `json:"Cpu,omitnil,omitempty" name:"Cpu"`
 
-	// memory 内存资源, 单位为1M (for预付费)
+	// <p>memory 内存资源, 单位为1M (for预付费)</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Memory *uint64 `json:"Memory,omitnil,omitempty" name:"Memory"`
 
-	// gpu Gpu卡资源，单位为1/100卡，例如GpuType=T4时，1 Gpu = 1/100 T4卡 (for预付费)
+	// <p>gpu Gpu卡资源，单位为1/100卡，例如GpuType=T4时，1 Gpu = 1/100 T4卡 (for预付费)</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Gpu *uint64 `json:"Gpu,omitnil,omitempty" name:"Gpu"`
 
-	// GpuType 卡类型，参考资源组上对应的卡类型。eg: H800,A800,A100,T4,P4,V100等 (for预付费)
+	// <p>GpuType 卡类型，参考资源组上对应的卡类型。eg: H800,A800,A100,T4,P4,V100等 (for预付费)</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	GpuType *string `json:"GpuType,omitnil,omitempty" name:"GpuType"`
 
-	// 计算规格 (for后付费)，可选值如下：
-	// TI.S.LARGE.POST: 4C8G 
-	// TI.S.2XLARGE16.POST:  8C16G 
-	// TI.S.2XLARGE32.POST:  8C32G 
-	// TI.S.4XLARGE32.POST:  16C32G
-	// TI.S.4XLARGE64.POST:  16C64G
-	// TI.S.6XLARGE48.POST:  24C48G
-	// TI.S.6XLARGE96.POST:  24C96G
-	// TI.S.8XLARGE64.POST:  32C64G
-	// TI.S.8XLARGE128.POST : 32C128G
-	// TI.GN10.2XLARGE40.POST: 8C40G V100*1 
-	// TI.GN10.5XLARGE80.POST:  18C80G V100*2 
-	// TI.GN10.10XLARGE160.POST :  32C160G V100*4
-	// TI.GN10.20XLARGE320.POST :  72C320G V100*8
-	// TI.GN7.8XLARGE128.POST: 32C128G T4*1 
-	// TI.GN7.10XLARGE160.POST: 40C160G T4*2 
-	// TI.GN7.20XLARGE320.POST: 80C320G T4*4
+	// <p>计算规格 (for后付费)，可选值如下：<br>TI.S.LARGE.POST: 4C8G<br>TI.S.2XLARGE16.POST:  8C16G<br>TI.S.2XLARGE32.POST:  8C32G<br>TI.S.4XLARGE32.POST:  16C32G<br>TI.S.4XLARGE64.POST:  16C64G<br>TI.S.6XLARGE48.POST:  24C48G<br>TI.S.6XLARGE96.POST:  24C96G<br>TI.S.8XLARGE64.POST:  32C64G<br>TI.S.8XLARGE128.POST : 32C128G<br>TI.GN10.2XLARGE40.POST: 8C40G V100<em>1<br>TI.GN10.5XLARGE80.POST:  18C80G V100</em>2<br>TI.GN10.10XLARGE160.POST :  32C160G V100<em>4<br>TI.GN10.20XLARGE320.POST :  72C320G V100</em>8<br>TI.GN7.8XLARGE128.POST: 32C128G T4<em>1<br>TI.GN7.10XLARGE160.POST: 40C160G T4</em>2<br>TI.GN7.20XLARGE320.POST: 80C320G T4*4</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	InstanceType *string `json:"InstanceType,omitnil,omitempty" name:"InstanceType"`
+
+	// <p>规格模版id</p>
+	SpecTemplateId *string `json:"SpecTemplateId,omitnil,omitempty" name:"SpecTemplateId"`
 }
 
 type ResourceConfigInfo struct {
@@ -20747,6 +22717,17 @@ type ResourceGroup struct {
 	TagSet []*Tag `json:"TagSet,omitnil,omitempty" name:"TagSet"`
 }
 
+type ResourceGroupAttachedWorkspace struct {
+	// <p>工作空间ID</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// <p>工作空间名</p>
+	TiProjectName *string `json:"TiProjectName,omitnil,omitempty" name:"TiProjectName"`
+
+	// <p>资源组在当前工作空间下占用资源的任务列表</p>
+	RunningJobs []*JobBrief `json:"RunningJobs,omitnil,omitempty" name:"RunningJobs"`
+}
+
 type ResourceGroupInWorkspace struct {
 	// <p>资源组ID</p>
 	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
@@ -20767,6 +22748,115 @@ type ResourceGroupInfo struct {
 
 	// 资源组名称
 	ResourceGroupName *string `json:"ResourceGroupName,omitnil,omitempty" name:"ResourceGroupName"`
+}
+
+type ResourceGroupJobInfo struct {
+	// <p>任务类型</p>
+	TaskType *string `json:"TaskType,omitnil,omitempty" name:"TaskType"`
+
+	// <p>任务 ID</p>
+	TaskId *string `json:"TaskId,omitnil,omitempty" name:"TaskId"`
+
+	// <p>任务名称</p>
+	TaskName *string `json:"TaskName,omitnil,omitempty" name:"TaskName"`
+
+	// <p>任务运行实例ID</p>
+	TaskInstanceId *string `json:"TaskInstanceId,omitnil,omitempty" name:"TaskInstanceId"`
+
+	// <p>占用资源的时长，单位秒</p>
+	RunningSeconds *int64 `json:"RunningSeconds,omitnil,omitempty" name:"RunningSeconds"`
+
+	// <p>资源配置信息</p>
+	TaskResourceInfos []*TaskResourceInfo `json:"TaskResourceInfos,omitnil,omitempty" name:"TaskResourceInfos"`
+
+	// <p>排队序号</p>
+	WaitingQueueIndex *uint64 `json:"WaitingQueueIndex,omitnil,omitempty" name:"WaitingQueueIndex"`
+
+	// <p>任务开始排队时间</p>
+	StartScheduleTime *string `json:"StartScheduleTime,omitnil,omitempty" name:"StartScheduleTime"`
+
+	// <p>排队时长</p>
+	PendingSeconds *int64 `json:"PendingSeconds,omitnil,omitempty" name:"PendingSeconds"`
+
+	// <p>用户UIN</p>
+	Uin *string `json:"Uin,omitnil,omitempty" name:"Uin"`
+
+	// <p>子账号UIN</p>
+	SubUin *string `json:"SubUin,omitnil,omitempty" name:"SubUin"`
+
+	// <p>子账号名称</p>
+	SubUinName *string `json:"SubUinName,omitnil,omitempty" name:"SubUinName"`
+
+	// <p>资源组节点信息</p>
+	InstanceSet []*ResourceInstanceInfo `json:"InstanceSet,omitnil,omitempty" name:"InstanceSet"`
+
+	// <p>标签信息</p>
+	Tags []*Tag `json:"Tags,omitnil,omitempty" name:"Tags"`
+
+	// <p>工作空间信息</p>
+	WorkspaceBriefInfo *WorkspaceBriefInfo `json:"WorkspaceBriefInfo,omitnil,omitempty" name:"WorkspaceBriefInfo"`
+
+	// <p>源头任务ID</p>
+	OriginalTaskId *string `json:"OriginalTaskId,omitnil,omitempty" name:"OriginalTaskId"`
+
+	// <p>任务运行优先级 0-9（0 为最高），默认值为5</p>
+	Priority *uint64 `json:"Priority,omitnil,omitempty" name:"Priority"`
+}
+
+type ResourceGroupRunningJobInfo struct {
+	// <p>任务类型</p>
+	TaskType *string `json:"TaskType,omitnil,omitempty" name:"TaskType"`
+
+	// <p>任务 ID</p>
+	TaskId *string `json:"TaskId,omitnil,omitempty" name:"TaskId"`
+
+	// <p>任务名称</p>
+	TaskName *string `json:"TaskName,omitnil,omitempty" name:"TaskName"`
+
+	// <p>任务运行实例ID</p>
+	TaskInstanceId *string `json:"TaskInstanceId,omitnil,omitempty" name:"TaskInstanceId"`
+
+	// <p>占用资源的时长，单位秒</p>
+	RunningSeconds *int64 `json:"RunningSeconds,omitnil,omitempty" name:"RunningSeconds"`
+
+	// <p>资源配置信息</p>
+	TaskResourceInfos []*TaskResourceInfo `json:"TaskResourceInfos,omitnil,omitempty" name:"TaskResourceInfos"`
+
+	// <p>用户UIN</p>
+	Uin *string `json:"Uin,omitnil,omitempty" name:"Uin"`
+
+	// <p>子账号UIN</p>
+	SubUin *string `json:"SubUin,omitnil,omitempty" name:"SubUin"`
+
+	// <p>子账号名称</p>
+	SubUinName *string `json:"SubUinName,omitnil,omitempty" name:"SubUinName"`
+
+	// <p>GPU平均利用率</p>
+	TaskGpuUtilizationAvg *int64 `json:"TaskGpuUtilizationAvg,omitnil,omitempty" name:"TaskGpuUtilizationAvg"`
+
+	// <p>GPU最大利用率</p>
+	TaskGpuUtilizationMax *int64 `json:"TaskGpuUtilizationMax,omitnil,omitempty" name:"TaskGpuUtilizationMax"`
+
+	// <p>资源组节点信息</p>
+	InstanceSet []*ResourceInstanceInfo `json:"InstanceSet,omitnil,omitempty" name:"InstanceSet"`
+
+	// <p>任务创建时间</p>
+	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
+
+	// <p>运行的pod的名称</p>
+	PodNames []*string `json:"PodNames,omitnil,omitempty" name:"PodNames"`
+
+	// <p>标签信息</p>
+	Tags []*Tag `json:"Tags,omitnil,omitempty" name:"Tags"`
+
+	// <p>任务所在的工作空间信息</p>
+	WorkspaceBriefInfo *WorkspaceBriefInfo `json:"WorkspaceBriefInfo,omitnil,omitempty" name:"WorkspaceBriefInfo"`
+
+	// <p>源头任务ID</p>
+	OriginalTaskId *string `json:"OriginalTaskId,omitnil,omitempty" name:"OriginalTaskId"`
+
+	// <p>任务运行优先级 0-9（0 为最高），默认值为5</p>
+	Priority *uint64 `json:"Priority,omitnil,omitempty" name:"Priority"`
 }
 
 type ResourceInfo struct {
@@ -20807,6 +22897,14 @@ type ResourceInfo struct {
 
 	// <p>rdma</p><p>取值范围：[0, 99]</p>
 	Rdma *uint64 `json:"Rdma,omitnil,omitempty" name:"Rdma"`
+}
+
+type ResourceInstanceInfo struct {
+	// <p>资源组节点ID</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>资源组节点名称</p>
+	InstanceName *string `json:"InstanceName,omitnil,omitempty" name:"InstanceName"`
 }
 
 type ResourceInstanceRunningJobInfo struct {
@@ -20969,6 +23067,9 @@ type SSHConfig struct {
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	PodSSHInfo *PodSSHInfo `json:"PodSSHInfo,omitnil,omitempty" name:"PodSSHInfo"`
 
+	// <p>SSH凭证列表</p>
+	UserCredentialIdList []*string `json:"UserCredentialIdList,omitnil,omitempty" name:"UserCredentialIdList"`
+
 	// <p>是否关闭 SSH 共享公网访问。仅在 SSHConfig.Enable=true 时生效。false 或未传表示使用共享公网入口；true 表示只开启任务 SSH，不申请共享公网入口。</p><p>默认值：false</p>
 	DisableSharedPublicAccess *bool `json:"DisableSharedPublicAccess,omitnil,omitempty" name:"DisableSharedPublicAccess"`
 }
@@ -20993,6 +23094,20 @@ type SchedulePolicy struct {
 
 	// <p>重启保留资源配置</p>
 	ResourceReservationConfig *ResourceReservationConfig `json:"ResourceReservationConfig,omitnil,omitempty" name:"ResourceReservationConfig"`
+}
+
+type ScheduleStrategyForm struct {
+	// <p>默认优先级 0-9</p>
+	DefaultPriority *uint64 `json:"DefaultPriority,omitnil,omitempty" name:"DefaultPriority"`
+
+	// <p>排队策略</p>
+	QueuePolicy *string `json:"QueuePolicy,omitnil,omitempty" name:"QueuePolicy"`
+
+	// <p>是否禁用抢占</p>
+	DisablePreempt *bool `json:"DisablePreempt,omitnil,omitempty" name:"DisablePreempt"`
+
+	// <p>可被抢占的任务类型</p>
+	PreemptiveTaskTypes []*string `json:"PreemptiveTaskTypes,omitnil,omitempty" name:"PreemptiveTaskTypes"`
 }
 
 type ScheduledAction struct {
@@ -21666,6 +23781,10 @@ type SmartRouterComponent struct {
 
 	// <p>费用信息（组件级计费明细 JSON 字符串，格式与 Service.BillingInfo 一致，前端可复用同一渲染逻辑）</p>
 	BillingInfo *string `json:"BillingInfo,omitnil,omitempty" name:"BillingInfo"`
+
+	// <p>组件 Pod 列表。Gateway、Scheduler 各自返回未驱逐的实例，结构与 ServiceInfo.PodInfos 相同。IP 取 Pod 状态里的 PodIP，未调度时为空。只在查询响应里返回，创建和修改不读取本字段。</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	PodInfos []*Pod `json:"PodInfos,omitnil,omitempty" name:"PodInfos"`
 }
 
 type SmartRouterResourceConfig struct {
@@ -21744,9 +23863,54 @@ type Spec struct {
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	GpuType *string `json:"GpuType,omitnil,omitempty" name:"GpuType"`
 
+	// <p>计费项pid</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Pid *string `json:"Pid,omitnil,omitempty" name:"Pid"`
+
 	// <p>计费项CategoryId</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	CategoryId *string `json:"CategoryId,omitnil,omitempty" name:"CategoryId"`
+
+	// <p>CPU核数; 单位为1/1000核，比如100表示0.1核</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Cpu *uint64 `json:"Cpu,omitnil,omitempty" name:"Cpu"`
+
+	// <p>内存；单位为1MB</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Memory *uint64 `json:"Memory,omitnil,omitempty" name:"Memory"`
+
+	// <p>总卡数；单位为1/100卡，比如100代表1卡</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Gpu *uint64 `json:"Gpu,omitnil,omitempty" name:"Gpu"`
+
+	// <p>显存；单位为1/100GB，比如100代表1GB</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	GpuMemory *uint64 `json:"GpuMemory,omitnil,omitempty" name:"GpuMemory"`
+
+	// <p>cvm类型</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	CVMInstanceType *string `json:"CVMInstanceType,omitnil,omitempty" name:"CVMInstanceType"`
+
+	// <p>是否被配额限制</p>
+	QuotaAllowed *bool `json:"QuotaAllowed,omitnil,omitempty" name:"QuotaAllowed"`
+
+	// <p>CVM机型实例族</p>
+	InstanceFamily *string `json:"InstanceFamily,omitnil,omitempty" name:"InstanceFamily"`
+
+	// <p>本地磁盘信息</p>
+	LocalDiskTypeList []*LocalDiskType `json:"LocalDiskTypeList,omitnil,omitempty" name:"LocalDiskTypeList"`
+
+	// <p>规格对应的额度(非精确)</p>
+	Quota *uint64 `json:"Quota,omitnil,omitempty" name:"Quota"`
+
+	// <p>支持的集群队列列表</p>
+	SupportedClusterList []*ClusterRoomInfo `json:"SupportedClusterList,omitnil,omitempty" name:"SupportedClusterList"`
+
+	// <p>可供货的可用区列表</p>
+	AvailableZones []*ZoneInfo `json:"AvailableZones,omitnil,omitempty" name:"AvailableZones"`
+
+	// <p>售罄原因</p>
+	SoldOutReason *string `json:"SoldOutReason,omitnil,omitempty" name:"SoldOutReason"`
 }
 
 type SpecPrice struct {
@@ -21763,12 +23927,85 @@ type SpecPrice struct {
 	SpecCount *uint64 `json:"SpecCount,omitnil,omitempty" name:"SpecCount"`
 }
 
+type SpecTemp struct {
+	// 规格模版名称
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// 默认取值1.0，范围0.0-10000.0，步长为0.1
+	Cpu *float64 `json:"Cpu,omitnil,omitempty" name:"Cpu"`
+
+	// 单位G，默认取值1.00，范围0.25-1024000.00，步长为0.25
+	Memory *float64 `json:"Memory,omitnil,omitempty" name:"Memory"`
+
+	// 规格模版id，新增可不传，修改必传
+	Id *string `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// 卡型号
+	GpuType *string `json:"GpuType,omitnil,omitempty" name:"GpuType"`
+
+	// 默认取值0.0，范围0.0-1025，步长为0.1（取值在0-1之间时）和1（取值大于等于1时）
+	Gpu *float64 `json:"Gpu,omitnil,omitempty" name:"Gpu"`
+
+	// 规格模版是否资源充足
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Available *bool `json:"Available,omitnil,omitempty" name:"Available"`
+}
+
 type SpecUnit struct {
 	// 计费项名称
 	SpecName *string `json:"SpecName,omitnil,omitempty" name:"SpecName"`
 
 	// 计费项数量,建议不超过100万
 	SpecCount *uint64 `json:"SpecCount,omitnil,omitempty" name:"SpecCount"`
+}
+
+type SpotOptions struct {
+	// 最高价格
+	MaxPrice *string `json:"MaxPrice,omitnil,omitempty" name:"MaxPrice"`
+
+	// 竞价类型
+	SpotInstanceType *string `json:"SpotInstanceType,omitnil,omitempty" name:"SpotInstanceType"`
+}
+
+type SpotPaidNode struct {
+	// <p>计费类型, 竞价默认写SPOTPAID</p>
+	InstanceChargeType *string `json:"InstanceChargeType,omitnil,omitempty" name:"InstanceChargeType"`
+
+	// <p>实例所属可用区</p>
+	Placement *Placement `json:"Placement,omitnil,omitempty" name:"Placement"`
+
+	// <p>实例机型, S5.LARGE4</p>
+	InstanceType *string `json:"InstanceType,omitnil,omitempty" name:"InstanceType"`
+
+	// <p>实例系统盘配置信息</p>
+	SystemDisk *SystemDisk `json:"SystemDisk,omitnil,omitempty" name:"SystemDisk"`
+
+	// <p>实例数据盘配置信息</p>
+	DataDisks []*DataDisk `json:"DataDisks,omitnil,omitempty" name:"DataDisks"`
+
+	// <p>私有网络相关信息配置</p>
+	VirtualPrivateCloud *VirtualPrivateCloud `json:"VirtualPrivateCloud,omitnil,omitempty" name:"VirtualPrivateCloud"`
+
+	// <p>网络带宽相关信息配置</p>
+	InternetAccessible *InternetAccessible `json:"InternetAccessible,omitnil,omitempty" name:"InternetAccessible"`
+
+	// <p>购买实例数量</p>
+	InstanceCount *int64 `json:"InstanceCount,omitnil,omitempty" name:"InstanceCount"`
+
+	// <p>实例计费参数</p>
+	InstanceMarketOptions *InstanceMarketOptions `json:"InstanceMarketOptions,omitnil,omitempty" name:"InstanceMarketOptions"`
+
+	// <p>高性能计算集群ID</p>
+	HpcClusterId *string `json:"HpcClusterId,omitnil,omitempty" name:"HpcClusterId"`
+
+	// <p>实例所属安全组</p>
+	SecurityGroupIds []*string `json:"SecurityGroupIds,omitnil,omitempty" name:"SecurityGroupIds"`
+
+	// <p>是否自动续买</p>
+	AutoRenew *bool `json:"AutoRenew,omitnil,omitempty" name:"AutoRenew"`
+
+	// <p>实例名称模板</p>
+	InstanceName *string `json:"InstanceName,omitnil,omitempty" name:"InstanceName"`
 }
 
 type StartCmdInfo struct {
@@ -22680,6 +24917,34 @@ type Supplier struct {
 	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
 }
 
+type SystemDisk struct {
+	// 云硬盘大小
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	DiskSize *uint64 `json:"DiskSize,omitnil,omitempty" name:"DiskSize"`
+
+	// 云硬盘类型
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	DiskType *string `json:"DiskType,omitnil,omitempty" name:"DiskType"`
+
+	// 云硬盘ID
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	DiskId *string `json:"DiskId,omitnil,omitempty" name:"DiskId"`
+
+	// 所属的独享集群ID
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	CdcId *string `json:"CdcId,omitnil,omitempty" name:"CdcId"`
+}
+
+type SystemDiskConfig struct {
+	// <p>系统盘类型：1-云硬盘，0-临时存储</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	SystemDiskType *uint64 `json:"SystemDiskType,omitnil,omitempty" name:"SystemDiskType"`
+
+	// <p>云硬盘信息</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	CBSDisk *CBSDisk `json:"CBSDisk,omitnil,omitempty" name:"CBSDisk"`
+}
+
 type TCPSocketAction struct {
 	// 调用端口
 	Port *int64 `json:"Port,omitnil,omitempty" name:"Port"`
@@ -22700,21 +24965,41 @@ type TJCallInfo struct {
 }
 
 type Tag struct {
-	// 标签键
+	// <p>标签键</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	TagKey *string `json:"TagKey,omitnil,omitempty" name:"TagKey"`
 
-	// 标签值
+	// <p>标签值</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	TagValue *string `json:"TagValue,omitnil,omitempty" name:"TagValue"`
 }
 
 type TagFilter struct {
-	// 标签键
+	// <p>标签键</p>
 	TagKey *string `json:"TagKey,omitnil,omitempty" name:"TagKey"`
 
-	// 多个标签值
+	// <p>多个标签值</p>
 	TagValues []*string `json:"TagValues,omitnil,omitempty" name:"TagValues"`
+}
+
+type TaskResourceInfo struct {
+	// <p>单节点 CPU 资源，单位：1/1000 核</p>
+	CpuNum *int64 `json:"CpuNum,omitnil,omitempty" name:"CpuNum"`
+
+	// <p>单节点内存资源，单位：1 MB</p>
+	Memory *int64 `json:"Memory,omitnil,omitempty" name:"Memory"`
+
+	// <p>单节点 GPU 数量，单位：1/100 卡</p>
+	GpuNum *int64 `json:"GpuNum,omitnil,omitempty" name:"GpuNum"`
+
+	// <p>节点 GPU 类型</p>
+	GpuType *string `json:"GpuType,omitnil,omitempty" name:"GpuType"`
+
+	// <p>节点数量</p>
+	InstanceCount *int64 `json:"InstanceCount,omitnil,omitempty" name:"InstanceCount"`
+
+	// <p>是否开启 RDMA</p>
+	EnableRDMA *bool `json:"EnableRDMA,omitnil,omitempty" name:"EnableRDMA"`
 }
 
 type ThirdPartyAPIInfo struct {
@@ -22767,6 +25052,9 @@ type TrainToolConfig struct {
 
 	// <p>Hang 超时时间</p><p>取值范围：[1, 14400]</p><p>单位：分</p>
 	LogHangTimeoutInMinute *uint64 `json:"LogHangTimeoutInMinute,omitnil,omitempty" name:"LogHangTimeoutInMinute"`
+
+	// <p>是否开启训练诊断</p><p>默认值：false</p><p>只能在创建任务时指定，运行中不可修改；任务重启沿用创建时的值。</p>
+	EnableProfiling *bool `json:"EnableProfiling,omitnil,omitempty" name:"EnableProfiling"`
 }
 
 type TrainingModelVersionDTO struct {
@@ -23138,6 +25426,9 @@ type TrainingTaskSetItem struct {
 
 	// <p>操作者信息</p>
 	LatestOperatorInfo *OperatorInfo `json:"LatestOperatorInfo,omitnil,omitempty" name:"LatestOperatorInfo"`
+
+	// <p>训练任务最新实例ID</p>
+	LatestInstanceId *string `json:"LatestInstanceId,omitnil,omitempty" name:"LatestInstanceId"`
 }
 
 // Predefined struct for user
@@ -23411,6 +25702,45 @@ type UserRoleInfo struct {
 	Roles []*RoleInfo `json:"Roles,omitnil,omitempty" name:"Roles"`
 }
 
+type VPCInfo struct {
+	// vpc id
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	VpcId *string `json:"VpcId,omitnil,omitempty" name:"VpcId"`
+
+	// subnet id
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	SubnetId *string `json:"SubnetId,omitnil,omitempty" name:"SubnetId"`
+
+	// 内网IP地址
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	PrivateIpAddresses []*string `json:"PrivateIpAddresses,omitnil,omitempty" name:"PrivateIpAddresses"`
+
+	// 是否作为VPC网关
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	AsVpcGateway *bool `json:"AsVpcGateway,omitnil,omitempty" name:"AsVpcGateway"`
+
+	// ip v6地址数
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	Ipv6AddressCount *uint64 `json:"Ipv6AddressCount,omitnil,omitempty" name:"Ipv6AddressCount"`
+}
+
+type VirtualPrivateCloud struct {
+	// <p>vpcid</p>
+	VpcId *string `json:"VpcId,omitnil,omitempty" name:"VpcId"`
+
+	// <p>子网id</p>
+	SubnetId *string `json:"SubnetId,omitnil,omitempty" name:"SubnetId"`
+
+	// <p>是否是VpcGateway</p>
+	AsVpcGateway *bool `json:"AsVpcGateway,omitnil,omitempty" name:"AsVpcGateway"`
+
+	// <p>ip</p>
+	PrivateIpAddresses []*string `json:"PrivateIpAddresses,omitnil,omitempty" name:"PrivateIpAddresses"`
+
+	// <p>0</p>
+	Ipv6AddressCount *int64 `json:"Ipv6AddressCount,omitnil,omitempty" name:"Ipv6AddressCount"`
+}
+
 type VolumeMount struct {
 	// <p>cfs的配置信息</p>
 	CFSConfig *CFSConfig `json:"CFSConfig,omitnil,omitempty" name:"CFSConfig"`
@@ -23485,6 +25815,11 @@ type WhichModel struct {
 	ModelIndex *uint64 `json:"ModelIndex,omitnil,omitempty" name:"ModelIndex"`
 }
 
+type WorkerConfig struct {
+	// <p>开启</p>
+	Enable *bool `json:"Enable,omitnil,omitempty" name:"Enable"`
+}
+
 type WorkloadStatus struct {
 	// 当前实例数
 	Replicas *int64 `json:"Replicas,omitnil,omitempty" name:"Replicas"`
@@ -23547,6 +25882,14 @@ type Workspace struct {
 	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
 }
 
+type WorkspaceBriefInfo struct {
+	// <p>工作空间ID</p>
+	TiProjectId *string `json:"TiProjectId,omitnil,omitempty" name:"TiProjectId"`
+
+	// <p>工作空间名</p>
+	TiProjectName *string `json:"TiProjectName,omitnil,omitempty" name:"TiProjectName"`
+}
+
 type WorkspaceTaskInfo struct {
 	// <p>任务ID</p>
 	TaskId *string `json:"TaskId,omitnil,omitempty" name:"TaskId"`
@@ -23562,4 +25905,12 @@ type WorkspaceTaskInfo struct {
 
 	// <p>任务所属资源组</p>
 	ResourceGroupId *string `json:"ResourceGroupId,omitnil,omitempty" name:"ResourceGroupId"`
+}
+
+type ZoneInfo struct {
+	// <p>可用区名</p>
+	Zone *string `json:"Zone,omitnil,omitempty" name:"Zone"`
+
+	// <p>可用区ID</p>
+	ZoneId *int64 `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
 }

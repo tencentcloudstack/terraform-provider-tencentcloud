@@ -337,7 +337,7 @@ func (a *apiAnalyzer) analyzeLifecycle(fn *ast.FuncDecl) []apiRef {
 		})
 	}
 
-	var walkFuncDecl func(fd *ast.FuncDecl, localTypes map[string]string)
+	var walkFuncDecl func(fd *ast.FuncDecl, localTypes map[string]string, unpassedVariadic string)
 
 	// handleCall inspects one call expression. Returns the recv hint used
 	// for nested calls when the call expands into a service method, or "".
@@ -346,12 +346,19 @@ func (a *apiAnalyzer) analyzeLifecycle(fn *ast.FuncDecl) []apiRef {
 		if !ok {
 			// Plain function call (e.g. package-level helper like
 			// haVipAssociateEip or a goroutine delegate doResource...Create).
-			if id, ok := call.Fun.(*ast.Ident); ok && !visitedMethod[""+id.Name] {
-				if matches, ok := a.methodIndex[id.Name]; ok && len(matches) > 0 {
-					pick := &matches[0]
-					visitedMethod[""+id.Name] = true
-					if fd := a.lookupFuncDecl(pick.File, id.Name); fd != nil {
-						walkFuncDecl(fd, nil)
+			if id, ok := call.Fun.(*ast.Ident); ok {
+				unpassedVariadic := unpassedVariadicParam(a, "", id.Name, call)
+				key := id.Name
+				if unpassedVariadic != "" {
+					key += "|no-variadic"
+				}
+				if !visitedMethod[key] {
+					if matches, ok := a.methodIndex[id.Name]; ok && len(matches) > 0 {
+						pick := &matches[0]
+						visitedMethod[key] = true
+						if fd := a.lookupFuncDecl(pick.File, id.Name); fd != nil {
+							walkFuncDecl(fd, nil, unpassedVariadic)
+						}
 					}
 				}
 			}
@@ -403,18 +410,22 @@ func (a *apiAnalyzer) analyzeLifecycle(fn *ast.FuncDecl) []apiRef {
 			}
 			pick = &matches[0]
 		}
+		unpassedVariadic := unpassedVariadicParam(a, pick.File, action, call)
 		key := pick.Recv + "." + action
+		if unpassedVariadic != "" {
+			key += "|no-variadic"
+		}
 		if visitedMethod[key] {
 			return ""
 		}
 		visitedMethod[key] = true
 		if fd := a.lookupFuncDecl(pick.File, action); fd != nil {
-			walkFuncDecl(fd, nil)
+			walkFuncDecl(fd, nil, unpassedVariadic)
 		}
 		return pick.Recv
 	}
 
-	walkFuncDecl = func(fd *ast.FuncDecl, types map[string]string) {
+	walkFuncDecl = func(fd *ast.FuncDecl, types map[string]string, unpassedVariadic string) {
 		recv := ""
 		if fd.Recv != nil && len(fd.Recv.List) > 0 {
 			recv = recvTypeName(fd.Recv.List[0].Type)
@@ -433,7 +444,11 @@ func (a *apiAnalyzer) analyzeLifecycle(fn *ast.FuncDecl) []apiRef {
 				inferClientVars(n, clientVars)
 				return true
 			})
+			skip := unpassedVariadicGuardSubtrees(fd.Body, unpassedVariadic)
 			ast.Inspect(fd.Body, func(n ast.Node) bool {
+				if skip[n] {
+					return false
+				}
 				if call, ok := n.(*ast.CallExpr); ok {
 					handleCall(call, recv, lt, clientVars)
 				}
@@ -442,9 +457,156 @@ func (a *apiAnalyzer) analyzeLifecycle(fn *ast.FuncDecl) []apiRef {
 		}
 	}
 
-	walkFuncDecl(fn, localTypes)
+	walkFuncDecl(fn, localTypes, "")
 	sort.Slice(refs, func(i, j int) bool { return refs[i].Action < refs[j].Action })
 	return refs
+}
+
+// variadicParam returns how many fixed (non-variadic) parameters fd
+// declares and the name of its trailing variadic parameter ("" when fd is
+// not variadic).
+func variadicParam(fd *ast.FuncDecl) (fixed int, name string) {
+	if fd == nil || fd.Type == nil || fd.Type.Params == nil {
+		return 0, ""
+	}
+	fields := fd.Type.Params.List
+	for i, field := range fields {
+		count := len(field.Names)
+		if count == 0 {
+			count = 1
+		}
+		if _, ok := field.Type.(*ast.Ellipsis); ok {
+			// Only the last parameter may be variadic.
+			if i == len(fields)-1 && len(field.Names) == 1 {
+				return fixed, field.Names[0].Name
+			}
+			return fixed, ""
+		}
+		fixed += count
+	}
+	return fixed, ""
+}
+
+// unpassedVariadicParam reports the name of a service method's trailing
+// variadic parameter when the call site does not pass any variadic
+// argument (so code guarded by that parameter is unreachable from this
+// call site). Returns "" otherwise.
+//
+// Without this, a shared wait helper like
+// WaitAlbAsyncJobResult(ctx, id, timeout, checks ...*jobCheck) leaks the
+// API calls of its optional check path (DescribeTargetGroupTargets) into
+// every caller that passes no check at all.
+func unpassedVariadicParam(a *apiAnalyzer, file, fnName string, call *ast.CallExpr) string {
+	if file == "" {
+		matches, ok := a.methodIndex[fnName]
+		if !ok || len(matches) == 0 {
+			return ""
+		}
+		file = matches[0].File
+	}
+	fd := a.lookupFuncDecl(file, fnName)
+	if fd == nil {
+		return ""
+	}
+	fixed, name := variadicParam(fd)
+	if name == "" {
+		return ""
+	}
+	if call.Ellipsis.IsValid() {
+		return ""
+	}
+	if len(call.Args) > fixed {
+		return ""
+	}
+	return name
+}
+
+// unpassedVariadicGuardSubtrees returns the subtrees of body that only run
+// when the named variadic parameter is present, i.e. the bodies of if/for
+// statements whose condition (or range expression) references the
+// parameter or a local variable derived from it. Callers that pass no
+// variadic argument never reach them, so their calls must not be
+// attributed to the caller.
+func unpassedVariadicGuardSubtrees(body *ast.BlockStmt, param string) map[ast.Node]bool {
+	skip := map[ast.Node]bool{}
+	if body == nil || param == "" {
+		return skip
+	}
+
+	tainted := map[string]bool{param: true}
+
+	// Iterate to a fixed point: an alias assigned inside a guarded branch
+	// (`if len(checks) > 0 { check = checks[0] }`) is itself only non-nil
+	// when the variadic was passed, so code guarded by the alias is
+	// unreachable too.
+	for round := 0; round < 4; round++ {
+		changed := false
+		ast.Inspect(body, func(n ast.Node) bool {
+			switch stmt := n.(type) {
+			case *ast.IfStmt:
+				if !exprReferences(stmt.Cond, tainted) {
+					return true
+				}
+				if !skip[stmt.Body] {
+					skip[stmt.Body] = true
+					changed = true
+				}
+				// Record aliases assigned inside the guarded body so
+				// later guards on them are recognised on the next round.
+				ast.Inspect(stmt.Body, func(inner ast.Node) bool {
+					if assign, ok := inner.(*ast.AssignStmt); ok {
+						for i, rhs := range assign.Rhs {
+							if i < len(assign.Lhs) && exprReferences(rhs, tainted) {
+								if id, ok := assign.Lhs[i].(*ast.Ident); ok && !tainted[id.Name] {
+									tainted[id.Name] = true
+									changed = true
+								}
+							}
+						}
+					}
+					return true
+				})
+			case *ast.RangeStmt:
+				if !exprReferences(stmt.X, tainted) {
+					return true
+				}
+				if !skip[stmt.Body] {
+					skip[stmt.Body] = true
+					changed = true
+				}
+			case *ast.ForStmt:
+				if !exprReferences(stmt.Cond, tainted) {
+					return true
+				}
+				if !skip[stmt.Body] {
+					skip[stmt.Body] = true
+					changed = true
+				}
+			}
+			return true
+		})
+		if !changed {
+			break
+		}
+	}
+
+	return skip
+}
+
+// exprReferences reports whether expr mentions any identifier in names.
+func exprReferences(expr ast.Expr, names map[string]bool) bool {
+	if expr == nil {
+		return false
+	}
+	found := false
+	ast.Inspect(expr, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && names[id.Name] {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found
 }
 
 // lookupFuncDecl finds the function/method declaration named fnName in file.
