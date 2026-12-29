@@ -161,6 +161,14 @@ func (c *tioneStartTrainingTaskTestContext) plan(t *testing.T, m svtione.TioneSt
 	return plan
 }
 
+func (c *tioneStartTrainingTaskTestContext) config(t *testing.T, m svtione.TioneStartTrainingTaskResourceModel) tfsdk.Config {
+	t.Helper()
+
+	plan := c.plan(t, m)
+
+	return tfsdk.Config{Schema: c.schema, Raw: plan.Raw}
+}
+
 func (c *tioneStartTrainingTaskTestContext) state(t *testing.T, m svtione.TioneStartTrainingTaskResourceModel) tfsdk.State {
 	t.Helper()
 
@@ -768,5 +776,125 @@ func TestTioneStartTrainingTaskDeleteIsNoop(t *testing.T) {
 	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, tioneStartTrainingTaskTestModel())}, &deleteResp)
 	if deleteResp.Diagnostics.HasError() {
 		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	}
+}
+
+// tioneStartTrainingTaskTestTimeoutsWith builds a timeouts value with the
+// given stage spellings.
+func tioneStartTrainingTaskTestTimeoutsWith(create, update string) resourcetimeouts.Value {
+	return resourcetimeouts.Value{Object: types.ObjectValueMust(tioneStartTrainingTaskTestTimeoutsAttrTypes(), map[string]attr.Value{
+		"create": types.StringValue(create),
+		"update": types.StringValue(update),
+	})}
+}
+
+// TestTioneStartTrainingTaskModifyPlanEquivalentsTimeoutSpelling verifies
+// ModifyPlan keeps the state spelling of a `timeouts` stage whose configured
+// duration is equivalent (`15m0s` in config vs `15m` in state), so the
+// resource does not plan a permanent in-place diff after `terraform import`.
+func TestTioneStartTrainingTaskModifyPlanEquivalentsTimeoutSpelling(t *testing.T) {
+	ctx := newTioneStartTrainingTaskTestContext(t)
+
+	state := tioneStartTrainingTaskTestModel()
+	state.Timeouts = tioneStartTrainingTaskTestTimeoutsWith("15m", "15m")
+
+	config := state
+	config.Timeouts = tioneStartTrainingTaskTestTimeoutsWith("15m0s", "15m0s")
+	plan := config
+
+	modifyResp := &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctx.plan(t, plan)
+	svtione.NewTioneStartTrainingTaskResource().(resource.ResourceWithModifyPlan).ModifyPlan(
+		context.Background(),
+		resource.ModifyPlanRequest{
+			Config: ctx.config(t, config),
+			Plan:   ctx.plan(t, plan),
+			State:  ctx.state(t, state),
+		},
+		modifyResp,
+	)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svtione.TioneStartTrainingTaskResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back plan: %v", diags.Errors())
+	}
+	if !got.Timeouts.Equal(state.Timeouts) {
+		t.Errorf("timeouts = %v, want the state spelling %v for an equivalent duration", got.Timeouts, state.Timeouts)
+	}
+}
+
+// TestTioneStartTrainingTaskModifyPlanKeepsDifferentTimeout verifies a
+// genuinely different configured duration still produces the normal diff.
+func TestTioneStartTrainingTaskModifyPlanKeepsDifferentTimeout(t *testing.T) {
+	ctx := newTioneStartTrainingTaskTestContext(t)
+
+	state := tioneStartTrainingTaskTestModel()
+	state.Timeouts = tioneStartTrainingTaskTestTimeoutsWith("15m", "15m")
+
+	config := state
+	config.Timeouts = tioneStartTrainingTaskTestTimeoutsWith("20m", "20m")
+	plan := config
+
+	modifyResp := &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctx.plan(t, plan)
+	svtione.NewTioneStartTrainingTaskResource().(resource.ResourceWithModifyPlan).ModifyPlan(
+		context.Background(),
+		resource.ModifyPlanRequest{
+			Config: ctx.config(t, config),
+			Plan:   ctx.plan(t, plan),
+			State:  ctx.state(t, state),
+		},
+		modifyResp,
+	)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svtione.TioneStartTrainingTaskResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back plan: %v", diags.Errors())
+	}
+	if !got.Timeouts.Equal(config.Timeouts) {
+		t.Errorf("timeouts = %v, want the configured value %v kept as a real diff", got.Timeouts, config.Timeouts)
+	}
+}
+
+// TestTioneStartTrainingTaskModifyPlanAfterImport verifies that a state
+// without the `timeouts` block (right after `terraform import`) is left to
+// the normal plan: the helper must not error and must not invent a block.
+func TestTioneStartTrainingTaskModifyPlanAfterImport(t *testing.T) {
+	ctx := newTioneStartTrainingTaskTestContext(t)
+
+	state := tioneStartTrainingTaskTestModel()
+	state.Timeouts = resourcetimeouts.Value{Object: types.ObjectNull(tioneStartTrainingTaskTestTimeoutsAttrTypes())}
+
+	config := state
+	config.Timeouts = tioneStartTrainingTaskTestTimeoutsWith("15m", "15m")
+	plan := config
+
+	modifyResp := &resource.ModifyPlanResponse{}
+	modifyResp.Plan = ctx.plan(t, plan)
+	svtione.NewTioneStartTrainingTaskResource().(resource.ResourceWithModifyPlan).ModifyPlan(
+		context.Background(),
+		resource.ModifyPlanRequest{
+			Config: ctx.config(t, config),
+			Plan:   ctx.plan(t, plan),
+			State:  ctx.state(t, state),
+		},
+		modifyResp,
+	)
+	if modifyResp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", modifyResp.Diagnostics.Errors())
+	}
+
+	var got svtione.TioneStartTrainingTaskResourceModel
+	if diags := modifyResp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back plan: %v", diags.Errors())
+	}
+	if !got.Timeouts.Equal(config.Timeouts) {
+		t.Errorf("timeouts = %v, want the configured value %v (first apply after import adds the block)", got.Timeouts, config.Timeouts)
 	}
 }

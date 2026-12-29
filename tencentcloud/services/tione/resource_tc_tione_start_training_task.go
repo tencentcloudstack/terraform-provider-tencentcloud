@@ -25,6 +25,7 @@ import (
 var (
 	_ resource.ResourceWithConfigure   = &TioneStartTrainingTaskResource{}
 	_ resource.ResourceWithImportState = &TioneStartTrainingTaskResource{}
+	_ resource.ResourceWithModifyPlan  = &TioneStartTrainingTaskResource{}
 )
 
 // NewTioneStartTrainingTaskResource is the factory referenced by
@@ -185,6 +186,26 @@ func (r *TioneStartTrainingTaskResource) Create(ctx context.Context, req resourc
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// ModifyPlan reconciles the `timeouts` block by duration semantics through
+// the shared fw.TimeoutsModifyPlan helper (same pattern as
+// tencentcloud_alb_target_group).
+//
+// The `timeouts` stages are pure Optional and the built-in default is applied
+// in code (`plan.Timeouts.Create(ctx, default)`), so it is never written into
+// state: right after `terraform import` the block is null in state while the
+// configuration spells a duration, and an equivalent spelling recorded in
+// state (`15m` vs `15m0s` vs `900s`) would otherwise plan a permanent
+// `~ timeouts` in-place diff. The helper keeps the state spelling for a stage
+// whose configured duration equals the recorded one and leaves everything
+// else (an absent block, a genuinely different duration, create and destroy)
+// to the normal plan. No other attribute needs restoring here: `status` and
+// `ti_project_id` keep their configured values, `id` carries
+// UseStateForUnknown, and `task_status` is a plain Computed value refreshed by
+// Read.
+func (r *TioneStartTrainingTaskResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	resp.Diagnostics.Append(fw.TimeoutsModifyPlan(ctx, req, resp)...)
 }
 
 // Read refreshes the training task status from the cloud.
