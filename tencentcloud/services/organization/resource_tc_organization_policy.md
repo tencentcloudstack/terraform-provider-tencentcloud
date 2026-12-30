@@ -11,12 +11,12 @@ resource "tencentcloud_organization_policy" "example" {
           "@@assign" = "created_by"
         }
         tag_value = {
-          "@@assign" = ["terraform1"]
+          "@@assign" = ["terraform"]
         }
       }
     }
   })
-  description = "tf测试"
+  description = "remark."
   name        = "tftest"
   type        = "TAG_POLICY"
 }
