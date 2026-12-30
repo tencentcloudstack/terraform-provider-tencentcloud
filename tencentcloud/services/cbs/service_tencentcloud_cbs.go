@@ -1083,3 +1083,37 @@ func (me *CbsService) ModifyDiskSecurityConfigurations(ctx context.Context, requ
 
 	return
 }
+
+// DeleteDiskSecurityConfigurations deletes the account-level disk security
+// configuration items through DeleteDiskSecurityConfigurations. Synchronous
+// write: no task id is returned.
+func (me *CbsService) DeleteDiskSecurityConfigurations(ctx context.Context, request *cbs.DeleteDiskSecurityConfigurationsRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCbsV20170312Client().DeleteDiskSecurityConfigurations(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Delete cbs disk security configurations failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	return
+}

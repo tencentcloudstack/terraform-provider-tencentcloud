@@ -551,15 +551,57 @@ func TestCbsDiskSecurityConfigurationUpdateKeepsOmittedNull(t *testing.T) {
 	}
 }
 
-// TestCbsDiskSecurityConfigurationDeleteIsNoop verifies Delete calls no API:
-// the account-level configuration is not reset by destroying the resource.
-func TestCbsDiskSecurityConfigurationDeleteIsNoop(t *testing.T) {
+// TestCbsDiskSecurityConfigurationDeleteCallsApi verifies Delete calls
+// DeleteDiskSecurityConfigurations and deletes both configuration items.
+func TestCbsDiskSecurityConfigurationDeleteCallsApi(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
 	ctx := newCbsDiskSecurityConfigurationTestContext(t)
+	cbsClient := patchCbsDiskSecurityConfigurationSdkClient(patches, ctx.client)
+
+	var captured *cbsv20170312.DeleteDiskSecurityConfigurationsRequest
+	patches.ApplyMethodFunc(cbsClient, "DeleteDiskSecurityConfigurations", func(request *cbsv20170312.DeleteDiskSecurityConfigurationsRequest) (*cbsv20170312.DeleteDiskSecurityConfigurationsResponse, error) {
+		captured = request
+
+		return &cbsv20170312.DeleteDiskSecurityConfigurationsResponse{Response: &cbsv20170312.DeleteDiskSecurityConfigurationsResponseParams{
+			RequestId: cbsDiskSecurityConfigurationTestStr("fake-request-id"),
+		}}, nil
+	})
 
 	var deleteResp resource.DeleteResponse
 	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, cbsDiskSecurityConfigurationTestModel())}, &deleteResp)
 	if deleteResp.Diagnostics.HasError() {
 		t.Fatalf("Delete failed: %v", deleteResp.Diagnostics.Errors())
+	}
+
+	if captured == nil {
+		t.Fatal("DeleteDiskSecurityConfigurations request is nil")
+	}
+	if captured.BindAutoSnapshotPolicy == nil || !*captured.BindAutoSnapshotPolicy {
+		t.Errorf("request bind_auto_snapshot_policy = %v, want true", captured.BindAutoSnapshotPolicy)
+	}
+	if captured.BackupDeleteDisk == nil || !*captured.BackupDeleteDisk {
+		t.Errorf("request backup_delete_disk = %v, want true", captured.BackupDeleteDisk)
+	}
+}
+
+// TestCbsDiskSecurityConfigurationDeleteApiError verifies a delete failure
+// surfaces as an error diagnostic.
+func TestCbsDiskSecurityConfigurationDeleteApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCbsDiskSecurityConfigurationTestContext(t)
+	cbsClient := patchCbsDiskSecurityConfigurationSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(cbsClient, "DeleteDiskSecurityConfigurations", func(request *cbsv20170312.DeleteDiskSecurityConfigurationsRequest) (*cbsv20170312.DeleteDiskSecurityConfigurationsResponse, error) {
+		return nil, fmt.Errorf("delete failed")
+	})
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, cbsDiskSecurityConfigurationTestModel())}, &deleteResp)
+	if !deleteResp.Diagnostics.HasError() {
+		t.Fatal("Delete should fail on an API error")
 	}
 }
 

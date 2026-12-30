@@ -4,12 +4,12 @@ layout: "tencentcloud"
 page_title: "TencentCloud: tencentcloud_cbs_disk_security_configuration"
 sidebar_current: "docs-tencentcloud-resource-cbs_disk_security_configuration"
 description: |-
-  Provides a resource to manage the CBS disk security configurations. Create and update both call the ModifyDiskSecurityConfigurations API, read calls DescribeDiskSecurityConfigurations. Destroying this resource only removes it from state; the cloud-side configuration stays as it is.
+  Provides a resource to manage the CBS disk security configurations. Create and update both call the ModifyDiskSecurityConfigurations API, read calls DescribeDiskSecurityConfigurations, and delete calls DeleteDiskSecurityConfigurations.
 ---
 
 # tencentcloud_cbs_disk_security_configuration
 
-Provides a resource to manage the CBS disk security configurations. Create and update both call the ModifyDiskSecurityConfigurations API, read calls DescribeDiskSecurityConfigurations. Destroying this resource only removes it from state; the cloud-side configuration stays as it is.
+Provides a resource to manage the CBS disk security configurations. Create and update both call the ModifyDiskSecurityConfigurations API, read calls DescribeDiskSecurityConfigurations, and delete calls DeleteDiskSecurityConfigurations.
 
 ## Example Usage
 
@@ -44,6 +44,7 @@ This resource interacts with the following TencentCloud APIs:
 * Update:
   - [DescribeDiskSecurityConfigurations](https://www.tencentcloud.com/search/?wd=DescribeDiskSecurityConfigurations&type=document&lang=en)
   - [ModifyDiskSecurityConfigurations](https://www.tencentcloud.com/search/?wd=ModifyDiskSecurityConfigurations&type=document&lang=en)
+* Delete: [DeleteDiskSecurityConfigurations](https://www.tencentcloud.com/search/?wd=DeleteDiskSecurityConfigurations&type=document&lang=en)
 
 ## Import
 

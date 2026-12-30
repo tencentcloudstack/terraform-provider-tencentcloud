@@ -1,4 +1,4 @@
-Provides a resource to manage the CBS disk security configurations. Create and update both call the ModifyDiskSecurityConfigurations API, read calls DescribeDiskSecurityConfigurations. Destroying this resource only removes it from state; the cloud-side configuration stays as it is.
+Provides a resource to manage the CBS disk security configurations. Create and update both call the ModifyDiskSecurityConfigurations API, read calls DescribeDiskSecurityConfigurations, and delete calls DeleteDiskSecurityConfigurations.
 
 Example Usage
 

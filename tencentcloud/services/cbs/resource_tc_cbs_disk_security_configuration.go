@@ -64,8 +64,8 @@ func (r *CbsDiskSecurityConfigurationResource) Metadata(_ context.Context, _ res
 func (r *CbsDiskSecurityConfigurationResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Provides a resource to manage the CBS disk security configurations. " +
-			"Create and update both call the ModifyDiskSecurityConfigurations API, read calls DescribeDiskSecurityConfigurations. " +
-			"Destroying this resource only removes it from state; the cloud-side configuration stays as it is.",
+			"Create and update both call the ModifyDiskSecurityConfigurations API, read calls DescribeDiskSecurityConfigurations, " +
+			"and delete calls DeleteDiskSecurityConfigurations.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
@@ -174,10 +174,24 @@ func (r *CbsDiskSecurityConfigurationResource) Update(ctx context.Context, req r
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
-// Delete is required by the resource.Resource interface. The configuration is
-// account-level, so destroying the config resource only removes it from state
-// — nothing is reset on the cloud side.
-func (r *CbsDiskSecurityConfigurationResource) Delete(_ context.Context, _ resource.DeleteRequest, _ *resource.DeleteResponse) {
+// Delete removes the account-level disk security configuration items through
+// DeleteDiskSecurityConfigurations: both configuration items are deleted.
+func (r *CbsDiskSecurityConfigurationResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state CbsDiskSecurityConfigurationResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	service := NewCbsService(r.Client())
+
+	deleteDiskSecurityConfigurationsRequest := cbsv20170312.NewDeleteDiskSecurityConfigurationsRequest()
+	deleteDiskSecurityConfigurationsRequest.BindAutoSnapshotPolicy = fwHelper.Bool(true)
+	deleteDiskSecurityConfigurationsRequest.BackupDeleteDisk = fwHelper.Bool(true)
+	if err := service.DeleteDiskSecurityConfigurations(ctx, deleteDiskSecurityConfigurationsRequest); err != nil {
+		resp.Diagnostics.AddError("Error deleting CBS disk security configurations", err.Error())
+		return
+	}
 }
 
 // ImportState supports `terraform import`. The id of a form-B configuration
