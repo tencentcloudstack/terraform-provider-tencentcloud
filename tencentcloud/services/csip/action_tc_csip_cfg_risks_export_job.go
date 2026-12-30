@@ -12,6 +12,7 @@ import (
 
 	csipv20221121 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip/v20221121"
 
+	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/fw"
 	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 )
@@ -33,14 +34,15 @@ type CsipCfgRisksExportJob struct {
 // CsipCfgRisksExportJobModel maps the schema attributes: INPUT attributes
 // only (an action has no state, hence no id and no output attributes).
 type CsipCfgRisksExportJobModel struct {
-	MemberId    types.List   `tfsdk:"member_id"`
-	Filters     types.List   `tfsdk:"filters"`
-	Limit       types.Int64  `tfsdk:"limit"`
-	Offset      types.Int64  `tfsdk:"offset"`
-	Order       types.String `tfsdk:"order"`
-	By          types.String `tfsdk:"by"`
-	StandardIDs types.List   `tfsdk:"standard_ids"`
-	AssetTagIDs types.List   `tfsdk:"asset_tag_ids"`
+	MemberId         types.List   `tfsdk:"member_id"`
+	Filters          types.List   `tfsdk:"filters"`
+	Limit            types.Int64  `tfsdk:"limit"`
+	Offset           types.Int64  `tfsdk:"offset"`
+	Order            types.String `tfsdk:"order"`
+	By               types.String `tfsdk:"by"`
+	StandardIDs      types.List   `tfsdk:"standard_ids"`
+	AssetTagIDs      types.List   `tfsdk:"asset_tag_ids"`
+	ResultOutputFile types.String `tfsdk:"result_output_file"`
 
 	// Timeouts is the value type defined by the official
 	// terraform-plugin-framework-timeouts module. Only the `invoke` stage
@@ -55,6 +57,16 @@ type CsipCfgRisksExportJobFilterModel struct {
 	ExactMatch types.String `tfsdk:"exact_match"`
 }
 
+// csipCfgRisksExportJobResultFile is the JSON payload written to
+// result_output_file after the export job reaches SUCCESS. download_url is the
+// pre-signed DownloadURL returned by DescribeExportJobDownloadURL; it has
+// limited validity and is intentionally not printed in progress output.
+type csipCfgRisksExportJobResultFile struct {
+	JobId        string `json:"job_id"`
+	ExportStatus string `json:"export_status"`
+	DownloadURL  string `json:"download_url"`
+}
+
 func (a *CsipCfgRisksExportJob) Metadata(_ context.Context, _ action.MetadataRequest, resp *action.MetadataResponse) {
 	resp.TypeName = "tencentcloud_csip_cfg_risks_export_job"
 }
@@ -63,7 +75,9 @@ func (a *CsipCfgRisksExportJob) Schema(ctx context.Context, _ action.SchemaReque
 	resp.Schema = schema.Schema{
 		Description: "Provides an action to create an export job for the cloud asset configuration risks in the check view via the " +
 			"CreateCFGRisksExportJob API, and waits for the export task to finish. " +
-			"This is a one-time operation; no cloud-side state is persisted after the action completes.",
+			"When result_output_file is set, the completed job metadata and the pre-signed download_url are written " +
+			"to that local file as JSON; no file is written by default. Progress output reports the job id and " +
+			"status, never the signed URL. This is a one-time operation; no cloud-side state is persisted after the action completes.",
 		Attributes: map[string]schema.Attribute{
 			"member_id": schema.ListAttribute{
 				Optional:    true,
@@ -95,6 +109,13 @@ func (a *CsipCfgRisksExportJob) Schema(ctx context.Context, _ action.SchemaReque
 				Optional:    true,
 				ElementType: types.Int64Type,
 				Description: "Asset tag ID.",
+			},
+			"result_output_file": schema.StringAttribute{
+				Optional: true,
+				Description: "Path of a local file to write the completed export job result to as JSON. The payload contains " +
+					"`job_id`, `export_status` and `download_url` (the pre-signed DownloadURL returned by " +
+					"DescribeExportJobDownloadURL, which has limited validity). Progress output only reports the job id " +
+					"and status, never the signed URL. When omitted or empty, no file is written.",
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -227,9 +248,17 @@ func (a *CsipCfgRisksExportJob) Invoke(ctx context.Context, req action.InvokeReq
 
 	service := NewCsipService(a.Client())
 
+	progress := func(msg string) {
+		if resp.SendProgress != nil {
+			resp.SendProgress(action.InvokeProgressEvent{Message: msg})
+		}
+	}
+
 	// The export job id returned by the API is a LOCAL variable with exactly
 	// one purpose — feeding the async task-query API below. It NEVER lands
-	// in the schema or the model (an action has no state).
+	// in the schema or the model (an action has no state). It is also reported
+	// in progress output, while the pre-signed DownloadURL is only written to
+	// result_output_file (if set).
 	jobId, err := service.CreateCFGRisksExportJob(ctx, createCfgRisksExportJobRequest)
 	if err != nil {
 		resp.Diagnostics.AddError(
@@ -238,12 +267,31 @@ func (a *CsipCfgRisksExportJob) Invoke(ctx context.Context, req action.InvokeReq
 		)
 		return
 	}
+	progress(fmt.Sprintf("created csip cfg risks export job: job_id=%s", jobId))
 
-	if err := service.WaitCFGRisksExportJobResult(ctx, jobId, createCfgRisksExportJobRequest.MemberId, timeout); err != nil {
+	waitResult, err := service.WaitCFGRisksExportJobResult(ctx, jobId, createCfgRisksExportJobRequest.MemberId, timeout)
+	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error waiting for CSIP CFG risks export job",
 			fmt.Sprintf("export job %s wait failed: %v", jobId, err),
 		)
 		return
+	}
+	progress(fmt.Sprintf("csip cfg risks export job completed: job_id=%s export_status=%s", waitResult.JobId, waitResult.ExportStatus))
+
+	if !data.ResultOutputFile.IsNull() && !data.ResultOutputFile.IsUnknown() && data.ResultOutputFile.ValueString() != "" {
+		resultFile := csipCfgRisksExportJobResultFile{
+			JobId:        waitResult.JobId,
+			ExportStatus: waitResult.ExportStatus,
+			DownloadURL:  waitResult.DownloadURL,
+		}
+		if err := tccommon.WriteToFile(data.ResultOutputFile.ValueString(), resultFile); err != nil {
+			resp.Diagnostics.AddError(
+				fmt.Sprintf("writing csip cfg risks export job result to %s", data.ResultOutputFile.ValueString()),
+				fmt.Sprintf("the export job %s completed successfully, but writing the result file failed: %s", waitResult.JobId, err.Error()),
+			)
+			return
+		}
+		progress(fmt.Sprintf("wrote csip cfg risks export job result for job_id=%s to %s", waitResult.JobId, data.ResultOutputFile.ValueString()))
 	}
 }
