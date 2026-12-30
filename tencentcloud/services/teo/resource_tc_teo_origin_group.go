@@ -7,6 +7,7 @@ import (
 	"log"
 	"strings"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	teo "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/teo/v20220901"
@@ -32,12 +33,6 @@ func ResourceTencentCloudTeoOriginGroup() *schema.Resource {
 				Description: "Site ID.",
 			},
 
-			"origin_group_id": {
-				Type:        schema.TypeString,
-				Computed:    true,
-				Description: "OriginGroup ID.",
-			},
-
 			"name": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -53,6 +48,7 @@ func ResourceTencentCloudTeoOriginGroup() *schema.Resource {
 			"records": {
 				Type:        schema.TypeSet,
 				Required:    true,
+				Set:         hashOriginGroupRecord,
 				Description: "Origin site records.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
@@ -152,6 +148,13 @@ func ResourceTencentCloudTeoOriginGroup() *schema.Resource {
 				},
 			},
 
+			// Computed
+			"origin_group_id": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "OriginGroup ID.",
+			},
+
 			"create_time": {
 				Type:        schema.TypeString,
 				Computed:    true,
@@ -171,24 +174,20 @@ func resourceTencentCloudTeoOriginGroupCreate(d *schema.ResourceData, meta inter
 	defer tccommon.LogElapsed("resource.tencentcloud_teo_origin_group.create")()
 	defer tccommon.InconsistentCheck(d, meta)()
 
-	logId := tccommon.GetLogId(tccommon.ContextNil)
-
-	ctx := tccommon.NewResourceLifeCycleHandleFuncContext(context.Background(), logId, d, meta)
-
 	var (
+		logId         = tccommon.GetLogId(tccommon.ContextNil)
+		ctx           = tccommon.NewResourceLifeCycleHandleFuncContext(context.Background(), logId, d, meta)
+		request       = teo.NewCreateOriginGroupRequest()
+		response      = teo.NewCreateOriginGroupResponse()
 		zoneId        string
 		originGroupId string
-	)
-	var (
-		request  = teo.NewCreateOriginGroupRequest()
-		response = teo.NewCreateOriginGroupResponse()
 	)
 
 	if v, ok := d.GetOk("zone_id"); ok {
 		zoneId = v.(string)
-	}
+		request.ZoneId = helper.String(zoneId)
 
-	request.ZoneId = helper.String(zoneId)
+	}
 
 	if v, ok := d.GetOk("name"); ok {
 		request.Name = helper.String(v.(string))
@@ -205,18 +204,23 @@ func resourceTencentCloudTeoOriginGroupCreate(d *schema.ResourceData, meta inter
 			if v, ok := recordsMap["record"]; ok {
 				originRecord.Record = helper.String(v.(string))
 			}
+
 			if v, ok := recordsMap["type"]; ok {
 				originRecord.Type = helper.String(v.(string))
 			}
+
 			if v, ok := recordsMap["record_id"]; ok {
 				originRecord.RecordId = helper.String(v.(string))
 			}
-			if v, ok := recordsMap["weight"]; ok {
-				originRecord.Weight = helper.IntUint64(v.(int))
+
+			if weight := originGroupRecordWeight(d, recordsMap); weight != nil {
+				originRecord.Weight = weight
 			}
+
 			if v, ok := recordsMap["private"]; ok {
 				originRecord.Private = helper.Bool(v.(bool))
 			}
+
 			if v, ok := recordsMap["private_parameters"]; ok {
 				for _, item := range v.([]interface{}) {
 					privateParametersMap := item.(map[string]interface{})
@@ -224,12 +228,15 @@ func resourceTencentCloudTeoOriginGroupCreate(d *schema.ResourceData, meta inter
 					if v, ok := privateParametersMap["name"]; ok {
 						privateParameter.Name = helper.String(v.(string))
 					}
+
 					if v, ok := privateParametersMap["value"]; ok {
 						privateParameter.Value = helper.String(v.(string))
 					}
+
 					originRecord.PrivateParameters = append(originRecord.PrivateParameters, &privateParameter)
 				}
 			}
+
 			request.Records = append(request.Records, &originRecord)
 		}
 	}
@@ -241,16 +248,25 @@ func resourceTencentCloudTeoOriginGroupCreate(d *schema.ResourceData, meta inter
 		} else {
 			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
 		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Create origin group failed, Response is nil"))
+		}
+
 		response = result
 		return nil
 	})
+
 	if err != nil {
 		log.Printf("[CRITAL]%s create teo origin group failed, reason:%+v", logId, err)
 		return err
 	}
 
-	originGroupId = *response.Response.OriginGroupId
+	if response.Response.OriginGroupId == nil {
+		return fmt.Errorf("OriginGroupId is nil")
+	}
 
+	originGroupId = *response.Response.OriginGroupId
 	d.SetId(strings.Join([]string{zoneId, originGroupId}, tccommon.FILED_SP))
 
 	return resourceTencentCloudTeoOriginGroupRead(d, meta)
@@ -260,20 +276,19 @@ func resourceTencentCloudTeoOriginGroupRead(d *schema.ResourceData, meta interfa
 	defer tccommon.LogElapsed("resource.tencentcloud_teo_origin_group.read")()
 	defer tccommon.InconsistentCheck(d, meta)()
 
-	logId := tccommon.GetLogId(tccommon.ContextNil)
-
-	ctx := tccommon.NewResourceLifeCycleHandleFuncContext(context.Background(), logId, d, meta)
-
-	service := TeoService{client: meta.(tccommon.ProviderMeta).GetAPIV3Conn()}
+	var (
+		logId   = tccommon.GetLogId(tccommon.ContextNil)
+		ctx     = tccommon.NewResourceLifeCycleHandleFuncContext(context.Background(), logId, d, meta)
+		service = TeoService{client: meta.(tccommon.ProviderMeta).GetAPIV3Conn()}
+	)
 
 	idSplit := strings.Split(d.Id(), tccommon.FILED_SP)
 	if len(idSplit) != 2 {
 		return fmt.Errorf("id is broken,%s", d.Id())
 	}
+
 	zoneId := idSplit[0]
 	originGroupId := idSplit[1]
-
-	_ = d.Set("zone_id", zoneId)
 
 	respData, err := service.DescribeTeoOriginGroupById(ctx, originGroupId)
 	if err != nil {
@@ -281,10 +296,13 @@ func resourceTencentCloudTeoOriginGroupRead(d *schema.ResourceData, meta interfa
 	}
 
 	if respData == nil {
+		log.Printf("[WARN]%s resource `tencentcloud_teo_origin_group` [%s] not found, please check if it has been deleted.\n", logId, d.Id())
 		d.SetId("")
-		log.Printf("[WARN]%s resource `teo_origin_group` [%s] not found, please check if it has been deleted.\n", logId, d.Id())
 		return nil
 	}
+
+	_ = d.Set("zone_id", zoneId)
+
 	if respData.GroupId != nil {
 		_ = d.Set("origin_group_id", respData.GroupId)
 		originGroupId = *respData.GroupId
@@ -302,7 +320,6 @@ func resourceTencentCloudTeoOriginGroupRead(d *schema.ResourceData, meta interfa
 	if respData.Records != nil {
 		for _, records := range respData.Records {
 			recordsMap := map[string]interface{}{}
-
 			if records.Record != nil {
 				recordsMap["record"] = records.Record
 			}
@@ -327,7 +344,6 @@ func resourceTencentCloudTeoOriginGroupRead(d *schema.ResourceData, meta interfa
 			if records.PrivateParameters != nil {
 				for _, privateParameters := range records.PrivateParameters {
 					privateParametersMap := map[string]interface{}{}
-
 					if privateParameters.Name != nil {
 						privateParametersMap["name"] = privateParameters.Name
 					}
@@ -341,6 +357,7 @@ func resourceTencentCloudTeoOriginGroupRead(d *schema.ResourceData, meta interfa
 
 				recordsMap["private_parameters"] = privateParametersList
 			}
+
 			recordsList = append(recordsList, recordsMap)
 		}
 
@@ -351,7 +368,6 @@ func resourceTencentCloudTeoOriginGroupRead(d *schema.ResourceData, meta interfa
 	if respData.References != nil {
 		for _, references := range respData.References {
 			referencesMap := map[string]interface{}{}
-
 			if references.InstanceType != nil {
 				referencesMap["instance_type"] = references.InstanceType
 			}
@@ -394,7 +410,6 @@ func resourceTencentCloudTeoOriginGroupRead(d *schema.ResourceData, meta interfa
 		_ = d.Set("host_header", respData.HostHeader)
 	}
 
-	_ = zoneId
 	return nil
 }
 
@@ -402,14 +417,16 @@ func resourceTencentCloudTeoOriginGroupUpdate(d *schema.ResourceData, meta inter
 	defer tccommon.LogElapsed("resource.tencentcloud_teo_origin_group.update")()
 	defer tccommon.InconsistentCheck(d, meta)()
 
-	logId := tccommon.GetLogId(tccommon.ContextNil)
-
-	ctx := tccommon.NewResourceLifeCycleHandleFuncContext(context.Background(), logId, d, meta)
+	var (
+		logId = tccommon.GetLogId(tccommon.ContextNil)
+		ctx   = tccommon.NewResourceLifeCycleHandleFuncContext(context.Background(), logId, d, meta)
+	)
 
 	idSplit := strings.Split(d.Id(), tccommon.FILED_SP)
 	if len(idSplit) != 2 {
 		return fmt.Errorf("id is broken,%s", d.Id())
 	}
+
 	zoneId := idSplit[0]
 	originGroupId := idSplit[1]
 
@@ -424,11 +441,8 @@ func resourceTencentCloudTeoOriginGroupUpdate(d *schema.ResourceData, meta inter
 
 	if needChange {
 		request := teo.NewModifyOriginGroupRequest()
-
 		request.ZoneId = helper.String(zoneId)
-
 		request.GroupId = helper.String(originGroupId)
-
 		if v, ok := d.GetOk("name"); ok {
 			request.Name = helper.String(v.(string))
 		}
@@ -444,18 +458,23 @@ func resourceTencentCloudTeoOriginGroupUpdate(d *schema.ResourceData, meta inter
 				if v, ok := recordsMap["record"]; ok {
 					originRecord.Record = helper.String(v.(string))
 				}
+
 				if v, ok := recordsMap["type"]; ok {
 					originRecord.Type = helper.String(v.(string))
 				}
+
 				if v, ok := recordsMap["record_id"]; ok {
 					originRecord.RecordId = helper.String(v.(string))
 				}
-				if v, ok := recordsMap["weight"]; ok {
-					originRecord.Weight = helper.IntUint64(v.(int))
+
+				if weight := originGroupRecordWeight(d, recordsMap); weight != nil {
+					originRecord.Weight = weight
 				}
+
 				if v, ok := recordsMap["private"]; ok {
 					originRecord.Private = helper.Bool(v.(bool))
 				}
+
 				if v, ok := recordsMap["private_parameters"]; ok {
 					for _, item := range v.([]interface{}) {
 						privateParametersMap := item.(map[string]interface{})
@@ -463,12 +482,15 @@ func resourceTencentCloudTeoOriginGroupUpdate(d *schema.ResourceData, meta inter
 						if v, ok := privateParametersMap["name"]; ok {
 							privateParameter.Name = helper.String(v.(string))
 						}
+
 						if v, ok := privateParametersMap["value"]; ok {
 							privateParameter.Value = helper.String(v.(string))
 						}
+
 						originRecord.PrivateParameters = append(originRecord.PrivateParameters, &privateParameter)
 					}
 				}
+
 				request.Records = append(request.Records, &originRecord)
 			}
 		}
@@ -484,8 +506,10 @@ func resourceTencentCloudTeoOriginGroupUpdate(d *schema.ResourceData, meta inter
 			} else {
 				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
 			}
+
 			return nil
 		})
+
 		if err != nil {
 			log.Printf("[CRITAL]%s update teo origin group failed, reason:%+v", logId, err)
 			return err
@@ -499,25 +523,22 @@ func resourceTencentCloudTeoOriginGroupDelete(d *schema.ResourceData, meta inter
 	defer tccommon.LogElapsed("resource.tencentcloud_teo_origin_group.delete")()
 	defer tccommon.InconsistentCheck(d, meta)()
 
-	logId := tccommon.GetLogId(tccommon.ContextNil)
-	ctx := tccommon.NewResourceLifeCycleHandleFuncContext(context.Background(), logId, d, meta)
+	var (
+		logId   = tccommon.GetLogId(tccommon.ContextNil)
+		ctx     = tccommon.NewResourceLifeCycleHandleFuncContext(context.Background(), logId, d, meta)
+		request = teo.NewDeleteOriginGroupRequest()
+	)
 
 	idSplit := strings.Split(d.Id(), tccommon.FILED_SP)
 	if len(idSplit) != 2 {
 		return fmt.Errorf("id is broken,%s", d.Id())
 	}
+
 	zoneId := idSplit[0]
 	originGroupId := idSplit[1]
 
-	var (
-		request  = teo.NewDeleteOriginGroupRequest()
-		response = teo.NewDeleteOriginGroupResponse()
-	)
-
 	request.ZoneId = helper.String(zoneId)
-
 	request.GroupId = helper.String(originGroupId)
-
 	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
 		result, e := meta.(tccommon.ProviderMeta).GetAPIV3Conn().UseTeoClient().DeleteOriginGroupWithContext(ctx, request)
 		if e != nil {
@@ -525,14 +546,112 @@ func resourceTencentCloudTeoOriginGroupDelete(d *schema.ResourceData, meta inter
 		} else {
 			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
 		}
-		response = result
+
 		return nil
 	})
+
 	if err != nil {
 		log.Printf("[CRITAL]%s delete teo origin group failed, reason:%+v", logId, err)
 		return err
 	}
 
-	_ = response
 	return nil
+}
+
+// hashOriginGroupRecord hashes the user-configurable record fields. The
+// Optional+Computed record_id is intentionally excluded: including a computed
+// field in the Set hash makes an omitted config hash differ from the refreshed
+// state and forces a spurious records replacement on every plan.
+func hashOriginGroupRecord(v interface{}) int {
+	recordsMap, ok := v.(map[string]interface{})
+	if !ok {
+		return 0
+	}
+
+	parts := make([]string, 0, 5)
+	for _, key := range []string{"record", "type", "weight", "private"} {
+		parts = append(parts, fmt.Sprintf("%s=%v", key, recordsMap[key]))
+	}
+
+	if params, ok := recordsMap["private_parameters"].([]interface{}); ok {
+		for _, item := range params {
+			paramMap, _ := item.(map[string]interface{})
+			parts = append(parts, fmt.Sprintf("private_parameter=%v:%v", paramMap["name"], paramMap["value"]))
+		}
+	}
+
+	return helper.HashString(strings.Join(parts, "|"))
+}
+
+// originGroupRecordWeight returns the explicit weight configured for a record.
+// In SDKv2 nested Set elements, omitted optional integer fields are exposed as
+// zero in the flattened map, so the raw configuration distinguishes an unset
+// weight (nil, system default scheduling) from an explicit weight of 0.
+func originGroupRecordWeight(d *schema.ResourceData, recordsMap map[string]interface{}) *uint64 {
+	weight, ok := recordsMap["weight"].(int)
+	if !ok {
+		return nil
+	}
+
+	rawConfig := d.GetRawConfig()
+	if rawConfig.IsNull() || !rawConfig.IsKnown() {
+		if weight == 0 {
+			return nil
+		}
+
+		return helper.IntUint64(weight)
+	}
+
+	record, _ := recordsMap["record"].(string)
+	recordType, _ := recordsMap["type"].(string)
+	if !originGroupRawConfigHasExplicitWeight(rawConfig, record, recordType) {
+		return nil
+	}
+
+	return helper.IntUint64(weight)
+}
+
+// originGroupRawConfigHasExplicitWeight reports whether the raw configuration
+// explicitly sets the weight for the matching record. It returns false when
+// the raw configuration is unavailable or the weight is null/unknown.
+func originGroupRawConfigHasExplicitWeight(rawConfig cty.Value, record, recordType string) bool {
+	if rawConfig.IsNull() || !rawConfig.IsKnown() || !rawConfig.Type().IsObjectType() {
+		return false
+	}
+
+	records := rawConfig.GetAttr("records")
+	if records.IsNull() || !records.IsKnown() {
+		return false
+	}
+
+	recordsType := records.Type()
+	if !recordsType.IsSetType() && !recordsType.IsListType() && !recordsType.IsTupleType() {
+		return false
+	}
+
+	for it := records.ElementIterator(); it.Next(); {
+		_, elem := it.Element()
+		if elem.IsNull() || !elem.IsKnown() || !elem.Type().IsObjectType() {
+			continue
+		}
+
+		rawRecord := elem.GetAttr("record")
+		if rawRecord.IsNull() || !rawRecord.IsKnown() || rawRecord.AsString() != record {
+			continue
+		}
+
+		if recordType != "" {
+			rawType := elem.GetAttr("type")
+			if !rawType.IsNull() && rawType.IsKnown() && rawType.AsString() != recordType {
+				continue
+			}
+		}
+
+		rawWeight := elem.GetAttr("weight")
+		if !rawWeight.IsNull() && rawWeight.IsKnown() {
+			return true
+		}
+	}
+
+	return false
 }
