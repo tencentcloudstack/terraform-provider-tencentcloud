@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
@@ -679,6 +681,197 @@ func (me *MqttService) DeleteMqttMessageEnrichmentRuleById(ctx context.Context, 
 		errRet = reqErr
 		return
 	}
+
+	return
+}
+
+// CreateDeviceIdentity creates a device identity. The API is synchronous and
+// returns no new id: the identity is addressed by InstanceId#DeviceId.
+func (me *MqttService) CreateDeviceIdentity(ctx context.Context, request *mqttv20240516.CreateDeviceIdentityRequest) (errRet error) {
+	var logId = tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseMqttV20240516Client().CreateDeviceIdentity(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create device identity failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+
+	return
+}
+
+// DescribeDeviceIdentity describes one device identity. A response without a
+// device id is the structural "not found" signal (fwHelper.ErrNotFound).
+func (me *MqttService) DescribeDeviceIdentity(ctx context.Context, request *mqttv20240516.DescribeDeviceIdentityRequest) (ret *mqttv20240516.DescribeDeviceIdentityResponseParams, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *mqttv20240516.DescribeDeviceIdentityResponse
+	)
+
+	defer func() {
+		if errRet != nil && !errors.Is(errRet, fwHelper.ErrNotFound) {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseMqttV20240516Client().DescribeDeviceIdentity(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe device identity failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+	if errRet != nil {
+		return
+	}
+
+	if response.Response.DeviceId == nil || *response.Response.DeviceId == "" {
+		return nil, fwHelper.ErrNotFound
+	}
+
+	ret = response.Response
+
+	return
+}
+
+// DescribeDeviceIdentities lists the device identities of one instance. The
+// API is paginated, so the method loops over Offset/Limit internally until the
+// cloud side returns an empty page or fewer records than the page size.
+func (me *MqttService) DescribeDeviceIdentities(ctx context.Context, request *mqttv20240516.DescribeDeviceIdentitiesRequest) (deviceIdentities []*mqttv20240516.DeviceIdentityItem, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *mqttv20240516.DescribeDeviceIdentitiesResponse
+		offset   int64 = 0
+		limit    int64 = 100
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	deviceIdentities = make([]*mqttv20240516.DeviceIdentityItem, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseMqttV20240516Client().DescribeDeviceIdentities(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe device identities failed, Response is nil."))
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			response = result
+			return nil
+		})
+		if errRet != nil {
+			return nil, errRet
+		}
+
+		if len(response.Response.Data) < 1 {
+			break
+		}
+
+		deviceIdentities = append(deviceIdentities, response.Response.Data...)
+
+		if len(response.Response.Data) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// ModifyDeviceIdentity updates a device identity in place. The API is
+// synchronous.
+func (me *MqttService) ModifyDeviceIdentity(ctx context.Context, request *mqttv20240516.ModifyDeviceIdentityRequest) (errRet error) {
+	var logId = tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseMqttV20240516Client().ModifyDeviceIdentity(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify device identity failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
+
+	return
+}
+
+// DeleteDeviceIdentity deletes a device identity. The API is synchronous.
+func (me *MqttService) DeleteDeviceIdentity(ctx context.Context, request *mqttv20240516.DeleteDeviceIdentityRequest) (errRet error) {
+	var logId = tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseMqttV20240516Client().DeleteDeviceIdentity(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete device identity failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
 
 	return
 }
