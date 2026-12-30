@@ -1108,6 +1108,8 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/oceanus v1.3.214 h1:dcA
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/oceanus v1.3.214/go.mod h1:8PT5OyCGEVj9sdhx8rERRIyggzD9Xf1C8K9QQK+PWU0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/organization v1.3.110 h1:3hLFcHVgG8y+6+MqfOB8Uodqn3wl1RX1i0bZFXjKuXA=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/organization v1.3.110/go.mod h1:ICHm80O3Lq/iNLLnNeCK+UbiWhgnPZyyHJoeqxqJEiw=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/organization v1.3.235 h1:ZwvE8N42cxHVwTobNkl1gjz9neisRxEy0WrNyS+uN0E=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/organization v1.3.235/go.mod h1:tpY63HEsfSnWUvD9q4RSfVQQulktDxOyVBNd9vIA93I=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/postgres v1.3.172 h1:ryonolx2dTGrHEyW9PcbNYCNL/i0oSRDG3YO4XNOryA=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/postgres v1.3.172/go.mod h1:m14d2Lun5fh2gi6HS0+OBFqXjr8C9H0DhhXnw9cWmIo=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/privatedns v1.1.42 h1:iTpAHqJrenwbFF1kE4DqYeuOMcm50L0YEoVTOQ3n/Ck=

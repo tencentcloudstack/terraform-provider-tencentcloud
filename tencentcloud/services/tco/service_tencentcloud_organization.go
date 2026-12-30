@@ -3028,10 +3028,12 @@ func (me *OrganizationService) GetOrganizationTaskStatusById(ctx context.Context
 // internal paging detail and is never part of the return value.
 func (me *OrganizationService) ListTargetsForPolicy(ctx context.Context, request *organization.ListTargetsForPolicyRequest) (targets []*organization.ListTargetsForPolicyNode, errRet error) {
 	var (
-		logId    = tccommon.GetLogId(ctx)
-		response *organization.ListTargetsForPolicyResponse
-		page     = uint64(1)
-		rp       = uint64(200) // the maximum page size documented by the API (Rp must be > 0 and <= 200)
+		logId     = tccommon.GetLogId(ctx)
+		response  *organization.ListTargetsForPolicyResponse
+		page      = uint64(1)
+		rp        = uint64(200) // the maximum page size documented by the API (Rp must be > 0 and <= 200)
+		maxPage   = uint64(200) // the maximum page number documented by the API (Page must be <= 200)
+		collected uint64
 	)
 
 	// The named result is initialised here (NOT in the var block above): a
@@ -3068,9 +3070,21 @@ func (me *OrganizationService) ListTargetsForPolicy(ctx context.Context, request
 		}
 
 		targets = append(targets, response.Response.List...)
+		collected += uint64(len(response.Response.List))
 
 		if len(response.Response.List) < int(rp) {
 			break
+		}
+
+		// Stop as soon as everything reported by TotalNum has been fetched.
+		if response.Response.TotalNum != nil && collected >= *response.Response.TotalNum {
+			break
+		}
+
+		// Guard against the documented Page <= 200 upper bound: never issue
+		// an out-of-range page request.
+		if page >= maxPage {
+			return nil, fmt.Errorf("list targets for policy failed: result count exceeds the paging limit of %d pages", maxPage)
 		}
 
 		page++

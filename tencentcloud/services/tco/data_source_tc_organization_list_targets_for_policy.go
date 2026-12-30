@@ -45,14 +45,18 @@ type OrganizationListTargetsForPolicyItemModel struct {
 	RelatedType types.Int64  `tfsdk:"related_type"`
 	Name        types.String `tfsdk:"name"`
 	AddTime     types.String `tfsdk:"add_time"`
+	NodePath    types.Set    `tfsdk:"node_path"`
+	NodePathIds types.Set    `tfsdk:"node_path_ids"`
 }
 
 // OrganizationListTargetsForPolicyItemAttrTypes is the object type of the list elements.
 var OrganizationListTargetsForPolicyItemAttrTypes = map[string]attr.Type{
-	"uin":          types.Int64Type,
-	"related_type": types.Int64Type,
-	"name":         types.StringType,
-	"add_time":     types.StringType,
+	"uin":           types.Int64Type,
+	"related_type":  types.Int64Type,
+	"name":          types.StringType,
+	"add_time":      types.StringType,
+	"node_path":     types.SetType{ElemType: types.StringType},
+	"node_path_ids": types.SetType{ElemType: types.Int64Type},
 }
 
 func (d *OrganizationListTargetsForPolicyDataSource) Metadata(_ context.Context, _ datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -108,6 +112,16 @@ func (d *OrganizationListTargetsForPolicyDataSource) Schema(_ context.Context, _
 							Computed:    true,
 							Description: "Binding time.",
 						},
+						"node_path": schema.SetAttribute{
+							Computed:    true,
+							ElementType: types.StringType,
+							Description: "Name path of the organization levels the target belongs to.",
+						},
+						"node_path_ids": schema.SetAttribute{
+							Computed:    true,
+							ElementType: types.Int64Type,
+							Description: "ID path of the organization levels the target belongs to.",
+						},
 					},
 				},
 			},
@@ -151,11 +165,39 @@ func (d *OrganizationListTargetsForPolicyDataSource) Read(ctx context.Context, r
 			continue
 		}
 
+		nodePath := make([]string, 0, len(item.NodePath))
+		for _, p := range item.NodePath {
+			if p != nil {
+				nodePath = append(nodePath, *p)
+			}
+		}
+		nodePathIds := make([]int64, 0, len(item.NodePathIds))
+		for _, id := range item.NodePathIds {
+			if id != nil {
+				nodePathIds = append(nodePathIds, *id)
+			}
+		}
+
+		// An empty path is a legitimate empty set, not a failure.
+		nodePathValue, nodePathDiags := types.SetValueFrom(ctx, types.StringType, nodePath)
+		resp.Diagnostics.Append(nodePathDiags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		nodePathIdsValue, nodePathIdsDiags := types.SetValueFrom(ctx, types.Int64Type, nodePathIds)
+		resp.Diagnostics.Append(nodePathIdsDiags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
 		items = append(items, OrganizationListTargetsForPolicyItemModel{
 			Uin:         fwHelper.Int64ValueFromUint(item.Uin),
 			RelatedType: fwHelper.Int64ValueFromUint(item.RelatedType),
 			Name:        types.StringPointerValue(item.Name),
 			AddTime:     types.StringPointerValue(item.AddTime),
+			NodePath:    nodePathValue,
+			NodePathIds: nodePathIdsValue,
 		})
 	}
 

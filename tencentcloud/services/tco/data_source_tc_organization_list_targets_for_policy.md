@@ -4,7 +4,8 @@ Example Usage
 
 ```hcl
 data "tencentcloud_organization_list_targets_for_policy" "example" {
-  policy_id   = 12345
+  policy_id   = 65461
   target_type = "All"
+  policy_type = "TAG_POLICY"
 }
 ```

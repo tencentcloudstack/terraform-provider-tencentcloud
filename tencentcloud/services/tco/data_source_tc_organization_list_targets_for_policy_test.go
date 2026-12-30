@@ -20,6 +20,8 @@ import (
 
 func organizationListTargetsForPolicyUint64(v uint64) *uint64 { return &v }
 
+func organizationListTargetsForPolicyInt64(v int64) *int64 { return &v }
+
 func organizationListTargetsForPolicyStr(s string) *string { return &s }
 
 // organizationListTargetsForPolicySchema returns the framework data source
@@ -55,10 +57,12 @@ func organizationListTargetsForPolicyRootType() tftypes.Object {
 func organizationListTargetsForPolicyItemType() tftypes.Object {
 	return tftypes.Object{
 		AttributeTypes: map[string]tftypes.Type{
-			"uin":          tftypes.Number,
-			"related_type": tftypes.Number,
-			"name":         tftypes.String,
-			"add_time":     tftypes.String,
+			"uin":           tftypes.Number,
+			"related_type":  tftypes.Number,
+			"name":          tftypes.String,
+			"add_time":      tftypes.String,
+			"node_path":     tftypes.Set{ElementType: tftypes.String},
+			"node_path_ids": tftypes.Set{ElementType: tftypes.Number},
 		},
 	}
 }
@@ -129,6 +133,10 @@ func TestOrganizationListTargetsForPolicy_MetadataAndSchema(t *testing.T) {
 	assert.True(t, attrs["keyword"].(schema.StringAttribute).Optional)
 	assert.True(t, attrs["list"].(schema.ListNestedAttribute).Computed)
 
+	listAttrs := attrs["list"].(schema.ListNestedAttribute).NestedObject.Attributes
+	assert.True(t, listAttrs["node_path"].(schema.SetAttribute).Computed)
+	assert.True(t, listAttrs["node_path_ids"].(schema.SetAttribute).Computed)
+
 	// Paging knobs and total-count aggregates are NEVER exposed.
 	assert.NotContains(t, attrs, "limit")
 	assert.NotContains(t, attrs, "offset")
@@ -167,6 +175,14 @@ func TestOrganizationListTargetsForPolicy_ReadBasic(t *testing.T) {
 					RelatedType: organizationListTargetsForPolicyUint64(2),
 					Name:        organizationListTargetsForPolicyStr("tf-test-member"),
 					AddTime:     organizationListTargetsForPolicyStr("2024-01-01 00:00:00"),
+					NodePath: []*string{
+						organizationListTargetsForPolicyStr("root"),
+						organizationListTargetsForPolicyStr("unit"),
+					},
+					NodePathIds: []*int64{
+						organizationListTargetsForPolicyInt64(1),
+						organizationListTargetsForPolicyInt64(2),
+					},
 				},
 			},
 			RequestId: organizationListTargetsForPolicyStr("fake-request-id"),
@@ -204,6 +220,16 @@ func TestOrganizationListTargetsForPolicy_ReadBasic(t *testing.T) {
 	assert.EqualValues(t, 2, items[0].RelatedType.ValueInt64())
 	assert.Equal(t, "tf-test-member", items[0].Name.ValueString())
 	assert.Equal(t, "2024-01-01 00:00:00", items[0].AddTime.ValueString())
+
+	var nodePath []string
+	resp.Diagnostics.Append(items[0].NodePath.ElementsAs(context.Background(), &nodePath, false)...)
+	assert.False(t, resp.Diagnostics.HasError())
+	assert.ElementsMatch(t, []string{"root", "unit"}, nodePath)
+
+	var nodePathIds []int64
+	resp.Diagnostics.Append(items[0].NodePathIds.ElementsAs(context.Background(), &nodePathIds, false)...)
+	assert.False(t, resp.Diagnostics.HasError())
+	assert.ElementsMatch(t, []int64{1, 2}, nodePathIds)
 }
 
 // TestOrganizationListTargetsForPolicy_ReadEmpty covers an empty result: a
@@ -348,5 +374,51 @@ func TestOrganizationListTargetsForPolicyService_ReadAllPages(t *testing.T) {
 	}
 	if targets[200].Name == nil || *targets[200].Name != "user-page2-0" {
 		t.Errorf("unexpected last target name: %v", targets[200].Name)
+	}
+}
+
+// TestOrganizationListTargetsForPolicyService_PageUpperBound verifies the
+// service never issues a Page greater than the documented API maximum of 200.
+func TestOrganizationListTargetsForPolicyService_PageUpperBound(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	client := &connectivity.TencentCloudClient{}
+	organizationClient := &organization.Client{}
+	patches.ApplyMethodReturn(client, "UseOrganizationClient", organizationClient)
+
+	callCount := 0
+	patches.ApplyMethodFunc(organizationClient, "ListTargetsForPolicy", func(request *organization.ListTargetsForPolicyRequest) (*organization.ListTargetsForPolicyResponse, error) {
+		callCount++
+		if request.Page == nil || *request.Page > 200 {
+			t.Errorf("page must never exceed 200, got %v", request.Page)
+		}
+
+		nodes := make([]*organization.ListTargetsForPolicyNode, 0, 200)
+		for i := 0; i < 200; i++ {
+			nodes = append(nodes, &organization.ListTargetsForPolicyNode{
+				Uin:         organizationListTargetsForPolicyUint64(uint64(100000000000) + uint64(i)),
+				RelatedType: organizationListTargetsForPolicyUint64(1),
+				Name:        organizationListTargetsForPolicyStr("node"),
+			})
+		}
+
+		return &organization.ListTargetsForPolicyResponse{Response: &organization.ListTargetsForPolicyResponseParams{
+			TotalNum:  organizationListTargetsForPolicyUint64(1000000),
+			List:      nodes,
+			RequestId: organizationListTargetsForPolicyStr("fake-request-id"),
+		}}, nil
+	})
+
+	service := svtco.NewOrganizationService(client)
+	listTargetsForPolicyRequest := organization.NewListTargetsForPolicyRequest()
+	listTargetsForPolicyRequest.PolicyId = organizationListTargetsForPolicyUint64(12345)
+
+	_, err := service.ListTargetsForPolicy(context.Background(), listTargetsForPolicyRequest)
+	if err == nil {
+		t.Fatalf("expected an error when the result exceeds the paging limit, got nil")
+	}
+	if callCount != 200 {
+		t.Errorf("expected exactly 200 API calls, got %d", callCount)
 	}
 }

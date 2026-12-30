@@ -15,8 +15,9 @@ Use this data source to query the list of targets associated with a specified po
 
 ```hcl
 data "tencentcloud_organization_list_targets_for_policy" "example" {
-  policy_id   = 12345
+  policy_id   = 65461
   target_type = "All"
+  policy_type = "TAG_POLICY"
 }
 ```
 
@@ -35,6 +36,8 @@ In addition to all arguments above, the following attributes are exported:
 
   * `add_time` - Binding time.
   * `name` - Account or node name.
+  * `node_path_ids` - ID path of the organization levels the target belongs to.
+  * `node_path` - Name path of the organization levels the target belongs to.
   * `related_type` - Association type. 1: node association; 2: user association.
   * `uin` - SCP account UIN or node ID.
 * `id` - ID of the data source, a random token.
