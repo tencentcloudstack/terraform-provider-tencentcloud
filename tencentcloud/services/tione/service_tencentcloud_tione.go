@@ -1155,6 +1155,86 @@ func (me *TioneService) WaitTioneTrainingTaskCreateResult(ctx context.Context, t
 	return
 }
 
+// StartTrainingTask calls the StartTrainingTask write API. The API is
+// asynchronous and returns no task id; the caller waits for the task status
+// via WaitTioneTrainingTaskStartResult.
+func (me *TioneService) StartTrainingTask(ctx context.Context, request *tionev20211111.StartTrainingTaskRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTioneV20211111Client().StartTrainingTask(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("start training task failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s start training task failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// WaitTioneTrainingTaskStartResult is the INSTANCE-STATUS wait shape: the
+// async_info polling API (DescribeTrainingTask) takes the training task id,
+// and StartTrainingTask returns no task id at all. The wait polls the task
+// status until the task is started.
+// TODO(human): confirm the terminal status set with the product team.
+// Start is treated as done once the task reaches RUNNING / SUCCEED and
+// failed on FAILED / SUBMIT_FAILED; the remaining statuses (including the
+// pre-start STOPPED) keep waiting until the timeout elapses.
+func (me *TioneService) WaitTioneTrainingTaskStartResult(ctx context.Context, trainingTaskId string, tiProjectId string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = tionev20211111.NewDescribeTrainingTaskRequest()
+	)
+
+	request.Id = fwHelper.String(trainingTaskId)
+	if tiProjectId != "" {
+		request.TiProjectId = fwHelper.String(tiProjectId)
+	}
+
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTioneV20211111Client().DescribeTrainingTask(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil || response.Response.TrainingTaskDetail == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe training task failed, TrainingTaskDetail is nil."))
+		}
+
+		detail := response.Response.TrainingTaskDetail
+		if detail.Status == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe training task %s returns empty status", trainingTaskId))
+		}
+
+		switch *detail.Status {
+		case "RUNNING", "SUCCEED":
+			return nil
+		case "FAILED", "SUBMIT_FAILED":
+			return resource.NonRetryableError(fmt.Errorf("training task %s status is %s", trainingTaskId, *detail.Status))
+		default:
+			return resource.RetryableError(fmt.Errorf("training task %s status is %s", trainingTaskId, *detail.Status))
+		}
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, training task[%s], reason[%s]\n", logId, request.GetAction(), trainingTaskId, err.Error())
+	}
+
+	return
+}
+
 // Notebook terminal statuses reported by DescribeNotebook / DescribeNotebooks
 // (vendored SDK filter documentation): Starting / Running / Stopped /
 // Stopping / Failed / SubmitFailed.
