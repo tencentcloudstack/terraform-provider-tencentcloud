@@ -514,8 +514,8 @@ func TestDatabuddyAnalysisSpaceUpdateSuccess(t *testing.T) {
 	if captured.ComputeResourceId == nil || *captured.ComputeResourceId != databuddyAnalysisSpaceTestRenamedComputeId {
 		t.Errorf("update request compute_resource_id = %v, want the planned %q", captured.ComputeResourceId, databuddyAnalysisSpaceTestRenamedComputeId)
 	}
-	if len(captured.ExampleQuestions) != 2 || *captured.ExampleQuestions[0] != databuddyAnalysisSpaceTestQuestionA {
-		t.Errorf("update request example_questions = %v, want the full planned list", captured.ExampleQuestions)
+	if len(captured.ExampleQuestions) != 2 || *captured.ExampleQuestions[0] != databuddyAnalysisSpaceTestQuestionA || *captured.ExampleQuestions[1] != databuddyAnalysisSpaceTestQuestionB {
+		t.Errorf("update request example_questions = %v, want the full planned list [%q %q]", captured.ExampleQuestions, databuddyAnalysisSpaceTestQuestionA, databuddyAnalysisSpaceTestQuestionB)
 	}
 
 	var got svdatabuddy.DatabuddyAnalysisSpaceResourceModel
@@ -818,6 +818,81 @@ func TestDatabuddyAnalysisSpaceUpdateExamplesOmitted(t *testing.T) {
 			t.Errorf("update request example_questions = %v, want the prior state list [%q %q]", captured.ExampleQuestions, databuddyAnalysisSpaceTestQuestionA, databuddyAnalysisSpaceTestQuestionB)
 		}
 	})
+}
+
+// TestDatabuddyAnalysisSpaceUpdateQuestionReorder verifies that
+// example_questions is an ORDERED list, not a set (confirmed against the
+// live API): reordering the questions alone IS a change, so UpdateAnalysisSpace
+// is called once with the reordered list and the new order is kept in the
+// state.
+func TestDatabuddyAnalysisSpaceUpdateQuestionReorder(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newDatabuddyAnalysisSpaceTestContext(t)
+	databuddyClient := patchDatabuddySdkClient(patches, ctx.client)
+
+	updateCalls := 0
+	var captured *databuddyv20260715.UpdateAnalysisSpaceRequest
+	patches.ApplyMethodFunc(databuddyClient, "UpdateAnalysisSpace", func(req *databuddyv20260715.UpdateAnalysisSpaceRequest) (*databuddyv20260715.UpdateAnalysisSpaceResponse, error) {
+		updateCalls++
+		captured = req
+
+		return &databuddyv20260715.UpdateAnalysisSpaceResponse{Response: &databuddyv20260715.UpdateAnalysisSpaceResponseParams{
+			Data:      &databuddyv20260715.UpdateAnalysisSpaceRsp{AnalysisSpaceId: databuddyAnalysisSpaceStr(databuddyAnalysisSpaceTestId)},
+			RequestId: databuddyAnalysisSpaceStr("fake-request-id"),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(databuddyClient, "GetAnalysisSpace", func(req *databuddyv20260715.GetAnalysisSpaceRequest) (*databuddyv20260715.GetAnalysisSpaceResponse, error) {
+		return &databuddyv20260715.GetAnalysisSpaceResponse{Response: &databuddyv20260715.GetAnalysisSpaceResponseParams{
+			Data:      databuddyAnalysisSpaceTestItem(),
+			RequestId: databuddyAnalysisSpaceStr("fake-request-id"),
+		}}, nil
+	})
+
+	// ONLY the order of example_questions changed: state [A, B] -> plan [B, A].
+	// With set semantics this would be a no-change plan; with the ordered list
+	// semantics confirmed against the live API it MUST trigger the update.
+	plannedModel := databuddyAnalysisSpaceTestModel()
+	plannedModel.ExampleQuestions = types.ListValueMust(types.StringType, []attr.Value{
+		types.StringValue(databuddyAnalysisSpaceTestQuestionB),
+		types.StringValue(databuddyAnalysisSpaceTestQuestionA),
+	})
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, databuddyAnalysisSpaceTestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, databuddyAnalysisSpaceTestModel()),
+		}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if updateCalls != 1 {
+		t.Errorf("UpdateAnalysisSpace was called %d time(s), want 1 for a reorder-only change (ordered list, not set semantics)", updateCalls)
+	}
+	if captured == nil {
+		t.Fatal("UpdateAnalysisSpace request is nil")
+	}
+	if len(captured.ExampleQuestions) != 2 ||
+		*captured.ExampleQuestions[0] != databuddyAnalysisSpaceTestQuestionB ||
+		*captured.ExampleQuestions[1] != databuddyAnalysisSpaceTestQuestionA {
+		t.Errorf("update request example_questions = %v, want the reordered list [%q %q]", captured.ExampleQuestions, databuddyAnalysisSpaceTestQuestionB, databuddyAnalysisSpaceTestQuestionA)
+	}
+
+	var got svdatabuddy.DatabuddyAnalysisSpaceResourceModel
+	if diags := updateResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+	var questions []string
+	if diags := got.ExampleQuestions.ElementsAs(context.Background(), &questions, false); diags.HasError() {
+		t.Fatalf("example_questions: %v", diags.Errors())
+	}
+	if len(questions) != 2 || questions[0] != databuddyAnalysisSpaceTestQuestionB || questions[1] != databuddyAnalysisSpaceTestQuestionA {
+		t.Errorf("example_questions = %v, want the reordered planned list [%q %q]", questions, databuddyAnalysisSpaceTestQuestionB, databuddyAnalysisSpaceTestQuestionA)
+	}
 }
 
 // TestDatabuddyAnalysisSpaceSpaceType verifies space_type handling: an

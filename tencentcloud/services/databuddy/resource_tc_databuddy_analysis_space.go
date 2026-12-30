@@ -150,7 +150,7 @@ func (r *DatabuddyAnalysisSpaceResource) Schema(_ context.Context, _ resource.Sc
 				Optional:    true,
 				Computed:    true,
 				ElementType: types.StringType,
-				Description: "List of example questions, up to 20 items, each no more than 500 characters. When not configured, the cloud-side value is kept. Updates use full-coverage semantics: the whole list must be passed back, and an empty list clears all questions.",
+				Description: "List of example questions, up to 20 items, each no more than 500 characters. The list is ORDERED and order-sensitive (confirmed against the live API: an ordered list, not a set): the questions are sent to the cloud and stored in the configured order, so reordering them triggers an update. When not configured, the cloud-side value is kept. Updates use full-coverage semantics: the whole list must be passed back, and an empty list clears all questions.",
 				PlanModifiers: []planmodifier.List{
 					listplanmodifier.UseStateForUnknown(),
 				},
