@@ -2845,6 +2845,9 @@ tencentcloud_csip_organization_user_info
 Resource
 tencentcloud_csip_risk_center
 
+Action
+tencentcloud_csip_operate_risk_rule_policy
+
 CDC
 Data Source
 tencentcloud_cdc_dedicated_cluster_hosts
