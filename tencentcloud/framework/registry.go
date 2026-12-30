@@ -35,6 +35,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/antiddos"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/bdrc"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cam"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cbs"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cetcd"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ckafka"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cloudaudit"
@@ -81,6 +82,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_antiddos_protection_resource":                   antiddos.NewAntiddosProtectionResourceResource,
 	"tencentcloud_cam_update_password_rule_config":                cam.NewCamUpdatePasswordRuleConfigResource,
 	"tencentcloud_cam_user_wo":                                    cam.NewCamUserWoResource,
+	"tencentcloud_cbs_disk_security_configurations":               cbs.NewCbsDiskSecurityConfigurationsResource,
 	"tencentcloud_cetcd_etcd_instance":                            cetcd.NewEtcdInstanceResource,
 	"tencentcloud_cetcd_etcd_snapshot":                            cetcd.NewCetcdEtcdSnapshotResource,
 	"tencentcloud_cetcd_etcd_snapshot_policy":                     cetcd.NewCetcdEtcdSnapshotPolicyResource,
