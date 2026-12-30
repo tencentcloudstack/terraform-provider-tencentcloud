@@ -51,6 +51,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/makers"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/mongodb"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/monitor"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/mqtt"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/oceanus"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/organization"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ssl"
@@ -104,6 +105,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_makers_project_envs":                            makers.NewMakersProjectEnvsResource,
 	"tencentcloud_makers_zone_custom_domain":                      makers.NewMakersZoneCustomDomainResource,
 	"tencentcloud_monitor_dispense_external_rule":                 monitor.NewMonitorDispenseExternalRuleResource,
+	"tencentcloud_mqtt_device_identity":                           mqtt.NewMqttDeviceIdentityResource,
 	"tencentcloud_oceanus_cluster":                                oceanus.NewOceanusClusterResource,
 	"tencentcloud_organization_attach_policy":                     tco.NewOrganizationAttachPolicyResource,
 	"tencentcloud_organization_enable_policy_type":                tco.NewOrganizationEnablePolicyTypeResource,
