@@ -983,7 +983,6 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.101/go.mod 
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.102/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.105/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.108/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
-github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.110/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.112/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.121/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.124/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
@@ -1106,8 +1105,6 @@ github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/mqtt v1.3.218 h1:IVQ5hc
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/mqtt v1.3.218/go.mod h1:F40vyOKDv+N/Cxo4n7kMiJHVdi9z3dKhF8SRV6dYkoo=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/oceanus v1.3.214 h1:dcA/fgVB+0VOCcs8EpOX7VppBmEZq/bYQ5xfHaRo5+c=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/oceanus v1.3.214/go.mod h1:8PT5OyCGEVj9sdhx8rERRIyggzD9Xf1C8K9QQK+PWU0=
-github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/organization v1.3.110 h1:3hLFcHVgG8y+6+MqfOB8Uodqn3wl1RX1i0bZFXjKuXA=
-github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/organization v1.3.110/go.mod h1:ICHm80O3Lq/iNLLnNeCK+UbiWhgnPZyyHJoeqxqJEiw=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/organization v1.3.235 h1:ZwvE8N42cxHVwTobNkl1gjz9neisRxEy0WrNyS+uN0E=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/organization v1.3.235/go.mod h1:tpY63HEsfSnWUvD9q4RSfVQQulktDxOyVBNd9vIA93I=
 github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/postgres v1.3.172 h1:ryonolx2dTGrHEyW9PcbNYCNL/i0oSRDG3YO4XNOryA=

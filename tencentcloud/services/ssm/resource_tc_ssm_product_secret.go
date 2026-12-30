@@ -119,11 +119,15 @@ func ResourceTencentCloudSsmProductSecret() *schema.Resource {
 				Description: "Rotation frequency in days. Default value: 1 day.",
 			},
 			"status": {
-				Optional:     true,
-				Type:         schema.TypeString,
-				Computed:     true,
-				ValidateFunc: tccommon.ValidateAllowedStringValue([]string{"Enabled", "Disabled"}),
-				Description:  "Enable or Disable Secret. Valid values is `Enabled` or `Disabled`. Default is `Enabled`.",
+				Optional:    true,
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "Enable or Disable Secret. Valid values is `Enabled` or `Disabled`. Default is `Enabled`.",
+			},
+			"delete_mode": {
+				Type:        schema.TypeInt,
+				Optional:    true,
+				Description: "Deletion mode Valid values: 0: Deletes only the credential.; 1: Deletes both the credential and the account.",
 			},
 			"create_time": {
 				Type:        schema.TypeInt,
@@ -232,6 +236,10 @@ func resourceTencentCloudSsmProductSecretCreate(d *schema.ResourceData, meta int
 			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
 		}
 
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Create product secret, Response is nil"))
+		}
+
 		response = result
 		return nil
 	})
@@ -241,11 +249,15 @@ func resourceTencentCloudSsmProductSecretCreate(d *schema.ResourceData, meta int
 		return err
 	}
 
+	if response.Response.SecretName == nil {
+		return fmt.Errorf("SecretName is nil")
+	}
+
 	secretName = *response.Response.SecretName
 	d.SetId(secretName)
+
 	flowId := *response.Response.FlowID
 	conf := tccommon.BuildStateChangeConf([]string{}, []string{"1"}, tccommon.ReadRetryTimeout, time.Second, service.SsmProductSecretStateRefreshFunc(flowId, []string{"0"}))
-
 	if _, e := conf.WaitForState(); e != nil {
 		return e
 	}
@@ -305,8 +317,8 @@ func resourceTencentCloudSsmProductSecretRead(d *schema.ResourceData, meta inter
 	}
 
 	if productSecret == nil {
+		log.Printf("[WARN]%s resource `tencentcloud_ssm_product_secret` [%s] not found, please check if it has been deleted.\n", logId, d.Id())
 		d.SetId("")
-		log.Printf("[WARN]%s resource `SsmProductSecret` [%s] not found, please check if it has been deleted.\n", logId, d.Id())
 		return nil
 	}
 
@@ -351,6 +363,10 @@ func resourceTencentCloudSsmProductSecretRead(d *schema.ResourceData, meta inter
 
 	if productSecret.SecretType != nil {
 		_ = d.Set("secret_type", productSecret.SecretType)
+	}
+
+	if productSecret.Status != nil {
+		_ = d.Set("status", productSecret.Status)
 	}
 
 	outErr := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
@@ -415,8 +431,10 @@ func resourceTencentCloudSsmProductSecretUpdate(d *schema.ResourceData, meta int
 			} else {
 				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
 			}
+
 			return nil
 		})
+
 		if err != nil {
 			log.Printf("[CRITAL]%s update ssm productSecret failed, reason:%+v", logId, err)
 			return err
@@ -424,17 +442,15 @@ func resourceTencentCloudSsmProductSecretUpdate(d *schema.ResourceData, meta int
 	}
 
 	if d.HasChange("status") {
-		service := SsmService{client: meta.(tccommon.ProviderMeta).GetAPIV3Conn()}
-
 		if v, ok := d.GetOk("status"); ok {
 			status := v.(string)
 			if status == "Disabled" {
-				err := service.DisableSecret(ctx, secretName)
+				err := ssmService.DisableSecret(ctx, secretName)
 				if err != nil {
 					return err
 				}
 			} else {
-				err := service.EnableSecret(ctx, secretName)
+				err := ssmService.EnableSecret(ctx, secretName)
 				if err != nil {
 					return err
 				}
@@ -465,8 +481,10 @@ func resourceTencentCloudSsmProductSecretUpdate(d *schema.ResourceData, meta int
 			} else {
 				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
 			}
+
 			return nil
 		})
+
 		if err != nil {
 			log.Printf("[CRITAL]%s update ssm productSecret failed, reason:%+v", logId, err)
 			return err
@@ -511,7 +529,12 @@ func resourceTencentCloudSsmProductSecretDelete(d *schema.ResourceData, meta int
 		return err
 	}
 
-	if err = service.DeleteSsmProductSecretById(ctx, secretName); err != nil {
+	var deleteMode *uint64
+	if v, ok := d.GetOkExists("delete_mode"); ok {
+		deleteMode = helper.Uint64(uint64(v.(int)))
+	}
+
+	if err = service.DeleteSsmProductSecretById(ctx, secretName, deleteMode); err != nil {
 		return err
 	}
 

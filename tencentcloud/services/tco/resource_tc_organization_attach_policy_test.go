@@ -58,7 +58,7 @@ func organizationAttachPolicyTestTarget() *organizationv20210331.ListTargetsForP
 // and returns the mock SDK client whose methods the test patches next.
 func patchOrganizationAttachPolicySdkClient(patches *gomonkey.Patches, client *connectivity.TencentCloudClient) *organizationv20210331.Client {
 	organizationClient := &organizationv20210331.Client{}
-	patches.ApplyMethodReturn(client, "UseOrganizationV20210331Client", organizationClient)
+	patches.ApplyMethodReturn(client, "UseOrganizationClient", organizationClient)
 
 	return organizationClient
 }
