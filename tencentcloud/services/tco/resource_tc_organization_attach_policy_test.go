@@ -1,4 +1,4 @@
-package organization_test
+package tco_test
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
-	svorganization "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/organization"
+	svtco "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tco"
 )
 
 const (
@@ -33,8 +33,8 @@ func organizationAttachPolicyTestUint64(v uint64) *uint64 { return &v }
 
 // organizationAttachPolicyTestModel builds the terraform model used for
 // plan/state. Every unset attribute carries an explicit typed null value.
-func organizationAttachPolicyTestModel() svorganization.OrganizationAttachPolicyResourceModel {
-	return svorganization.OrganizationAttachPolicyResourceModel{
+func organizationAttachPolicyTestModel() svtco.OrganizationAttachPolicyResourceModel {
+	return svtco.OrganizationAttachPolicyResourceModel{
 		Id:         types.StringValue(organizationAttachPolicyTestId),
 		PolicyId:   types.Int64Value(organizationAttachPolicyTestPolicyId),
 		TargetType: types.StringValue("MEMBER"),
@@ -83,7 +83,7 @@ func newOrganizationAttachPolicyTestContext(t *testing.T) *organizationAttachPol
 
 	client := &connectivity.TencentCloudClient{}
 
-	res := svorganization.NewOrganizationAttachPolicyResource()
+	res := svtco.NewOrganizationAttachPolicyResource()
 	configured, ok := res.(resource.ResourceWithConfigure)
 	if !ok {
 		t.Fatalf("resource does not implement resource.ResourceWithConfigure")
@@ -108,7 +108,7 @@ func newOrganizationAttachPolicyTestContext(t *testing.T) *organizationAttachPol
 	return &organizationAttachPolicyTestContext{resource: res, schema: schemaResp.Schema, client: client}
 }
 
-func (c *organizationAttachPolicyTestContext) plan(t *testing.T, m svorganization.OrganizationAttachPolicyResourceModel) tfsdk.Plan {
+func (c *organizationAttachPolicyTestContext) plan(t *testing.T, m svtco.OrganizationAttachPolicyResourceModel) tfsdk.Plan {
 	t.Helper()
 
 	plan := tfsdk.Plan{Schema: c.schema}
@@ -119,7 +119,7 @@ func (c *organizationAttachPolicyTestContext) plan(t *testing.T, m svorganizatio
 	return plan
 }
 
-func (c *organizationAttachPolicyTestContext) state(t *testing.T, m svorganization.OrganizationAttachPolicyResourceModel) tfsdk.State {
+func (c *organizationAttachPolicyTestContext) state(t *testing.T, m svtco.OrganizationAttachPolicyResourceModel) tfsdk.State {
 	t.Helper()
 
 	state := tfsdk.State{Schema: c.schema}
@@ -177,7 +177,7 @@ func TestOrganizationAttachPolicyCreateSuccess(t *testing.T) {
 		t.Errorf("attach request type = %v, want %q", captured.Type, organizationAttachPolicyTestType)
 	}
 
-	var got svorganization.OrganizationAttachPolicyResourceModel
+	var got svtco.OrganizationAttachPolicyResourceModel
 	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
@@ -242,7 +242,7 @@ func TestOrganizationAttachPolicyReadSuccess(t *testing.T) {
 		t.Errorf("ListTargetsForPolicy called with policy_id %d, want %d", gotPolicyId, organizationAttachPolicyTestPolicyId)
 	}
 
-	var got svorganization.OrganizationAttachPolicyResourceModel
+	var got svtco.OrganizationAttachPolicyResourceModel
 	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
@@ -349,7 +349,7 @@ func TestOrganizationAttachPolicyImportState(t *testing.T) {
 		t.Fatalf("ImportState failed: %v", resp.Diagnostics.Errors())
 	}
 
-	var got svorganization.OrganizationAttachPolicyResourceModel
+	var got svtco.OrganizationAttachPolicyResourceModel
 	if diags := resp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
