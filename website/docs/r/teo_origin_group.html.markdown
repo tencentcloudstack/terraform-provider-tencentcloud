@@ -4,35 +4,44 @@ layout: "tencentcloud"
 page_title: "TencentCloud: tencentcloud_teo_origin_group"
 sidebar_current: "docs-tencentcloud-resource-teo_origin_group"
 description: |-
-  Provides a resource to create a TEO origin_group
+  Provides a resource to create a TEO origin group
 ---
 
 # tencentcloud_teo_origin_group
 
-Provides a resource to create a TEO origin_group
+Provides a resource to create a TEO origin group
 
 ~> **NOTE:** Please note that `tencentcloud_teo_origin_group` had to undergo incompatible changes in version v1.81.96.
 
 ## Example Usage
 
-### Self origin group
+### If type is HTTP
 
 ```hcl
-resource "tencentcloud_teo_origin_group" "basic" {
-  name    = "keep-group-1"
-  type    = "GENERAL"
-  zone_id = "zone-197z8rf93cfw"
+resource "tencentcloud_teo_origin_group" "example" {
+  name    = "tf-example"
+  type    = "HTTP"
+  zone_id = "zone-3fkff38fyw8s"
 
   records {
-    record  = "tf-teo.xyz"
-    type    = "IP_DOMAIN"
-    weight  = 100
-    private = true
+    record = "1.1.1.1"
+    type   = "IP_DOMAIN"
+    weight = 10
+  }
+}
+```
 
-    private_parameters {
-      name  = "SecretAccessKey"
-      value = "test"
-    }
+### If type is GENERAL
+
+```hcl
+resource "tencentcloud_teo_origin_group" "example" {
+  name    = "tf-example"
+  type    = "GENERAL"
+  zone_id = "zone-3fkff38fyw8s"
+
+  records {
+    record = "domain.com"
+    type   = "IP_DOMAIN"
   }
 }
 ```
@@ -103,8 +112,9 @@ This resource interacts with the following TencentCloud APIs:
 
 ## Import
 
-teo origin_group can be imported using the zone_id#originGroup_id, e.g.
+TEO origin group can be imported using the zone_id#originGroup_id, e.g.
+
 ````
-terraform import tencentcloud_teo_origin_group.origin_group zone-297z8rf93cfw#origin-4f8a30b2-3720-11ed-b66b-525400dceb86
+terraform import tencentcloud_teo_origin_group.example zone-3fkff38fyw8s#og-3z88b2ai8uf1
 ````
 
