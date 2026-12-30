@@ -246,14 +246,26 @@ func (me *CsipService) CreateCFGRiskPDFReportExportJob(ctx context.Context, requ
 	return
 }
 
+// CFGRiskPDFReportExportJobResult is the terminal result of a cfg risk PDF
+// report export job polled by WaitCFGRiskPDFReportExportJobResult. It carries
+// the job id and terminal export status plus the pre-signed DownloadURL
+// returned by DescribeExportJobDownloadURL on SUCCESS (empty when the API
+// returns no URL).
+type CFGRiskPDFReportExportJobResult struct {
+	JobId        string
+	ExportStatus string
+	DownloadURL  string
+}
+
 // WaitCFGRiskPDFReportExportJobResult polls DescribeExportJobDownloadURL until
 // the cfg risk PDF report export job reaches a terminal status. SUCCESS ends
-// the wait successfully; FAILURE and USER_CANCELED are failure terminal states
+// the wait successfully and returns the terminal job result including the
+// pre-signed DownloadURL; FAILURE and USER_CANCELED are failure terminal states
 // (the USER_CANCELED value is part of the documented execution-result enum and
 // must not spin the retry loop until the timeout elapses). Any other status
 // keeps polling until the given timeout is exceeded. The export job id and the
 // member ids of the creation call address the job on the polling API.
-func (me *CsipService) WaitCFGRiskPDFReportExportJobResult(ctx context.Context, jobId string, memberIds []*string, timeout time.Duration) (errRet error) {
+func (me *CsipService) WaitCFGRiskPDFReportExportJobResult(ctx context.Context, jobId string, memberIds []*string, timeout time.Duration) (jobResult *CFGRiskPDFReportExportJobResult, errRet error) {
 	logId := tccommon.GetLogId(ctx)
 	request := csip.NewDescribeExportJobDownloadURLRequest()
 	request.JobID = &jobId
@@ -274,6 +286,15 @@ func (me *CsipService) WaitCFGRiskPDFReportExportJobResult(ctx context.Context, 
 
 		switch *result.Response.ExportStatus {
 		case "SUCCESS":
+			downloadURL := ""
+			if result.Response.DownloadURL != nil {
+				downloadURL = *result.Response.DownloadURL
+			}
+			jobResult = &CFGRiskPDFReportExportJobResult{
+				JobId:        jobId,
+				ExportStatus: *result.Response.ExportStatus,
+				DownloadURL:  downloadURL,
+			}
 			return nil
 		case "FAILURE", "USER_CANCELED":
 			return resource.NonRetryableError(fmt.Errorf("cfg risk pdf report export job %s ended with status %s", jobId, *result.Response.ExportStatus))
@@ -285,9 +306,10 @@ func (me *CsipService) WaitCFGRiskPDFReportExportJobResult(ctx context.Context, 
 	if errRet != nil {
 		log.Printf("[CRITAL]%s api[%s] fail, job[%s], reason[%s]\n",
 			logId, request.GetAction(), jobId, errRet.Error())
+		return nil, errRet
 	}
 
-	return
+	return jobResult, nil
 }
 
 const csipOrganizationUserInfoPageSize = int64(100)

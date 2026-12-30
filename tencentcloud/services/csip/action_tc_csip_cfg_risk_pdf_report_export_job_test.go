@@ -2,7 +2,11 @@ package csip_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/agiledragon/gomonkey/v2"
@@ -70,15 +74,16 @@ func csipCfgRiskPDFReportExportJobFilterType() tftypes.Object {
 func csipCfgRiskPDFReportExportJobConfigType() tftypes.Object {
 	return tftypes.Object{
 		AttributeTypes: map[string]tftypes.Type{
-			"standard_id":   tftypes.Number,
-			"member_id":     tftypes.Set{ElementType: tftypes.String},
-			"filters":       tftypes.Set{ElementType: csipCfgRiskPDFReportExportJobFilterType()},
-			"limit":         tftypes.Number,
-			"offset":        tftypes.Number,
-			"order":         tftypes.String,
-			"by":            tftypes.String,
-			"asset_tag_ids": tftypes.Set{ElementType: tftypes.Number},
-			"timeouts":      csipCfgRiskPDFReportExportJobTimeoutsType(),
+			"standard_id":        tftypes.Number,
+			"member_id":          tftypes.Set{ElementType: tftypes.String},
+			"filters":            tftypes.Set{ElementType: csipCfgRiskPDFReportExportJobFilterType()},
+			"limit":              tftypes.Number,
+			"offset":             tftypes.Number,
+			"order":              tftypes.String,
+			"by":                 tftypes.String,
+			"asset_tag_ids":      tftypes.Set{ElementType: tftypes.Number},
+			"result_output_file": tftypes.String,
+			"timeouts":           csipCfgRiskPDFReportExportJobTimeoutsType(),
 		},
 	}
 }
@@ -86,15 +91,16 @@ func csipCfgRiskPDFReportExportJobConfigType() tftypes.Object {
 // csipCfgRiskPDFReportExportJobConfigValue carries the inputs of one invoke.
 // A nil pointer leaves the attribute unset.
 type csipCfgRiskPDFReportExportJobConfigValue struct {
-	standardId  *int64
-	memberIds   []string
-	filters     []tftypes.Value
-	limit       *int64
-	offset      *int64
-	order       *string
-	by          *string
-	assetTagIds []int64
-	invoke      *string
+	standardId       *int64
+	memberIds        []string
+	filters          []tftypes.Value
+	limit            *int64
+	offset           *int64
+	order            *string
+	by               *string
+	assetTagIds      []int64
+	resultOutputFile *string
+	invoke           *string
 }
 
 // buildCsipCfgRiskPDFReportExportJobRaw builds the raw tftypes value mirroring
@@ -148,6 +154,11 @@ func buildCsipCfgRiskPDFReportExportJobRaw(v csipCfgRiskPDFReportExportJobConfig
 		assetTagIds = elems
 	}
 
+	var resultOutputFile interface{}
+	if v.resultOutputFile != nil {
+		resultOutputFile = *v.resultOutputFile
+	}
+
 	timeouts := tftypes.NewValue(csipCfgRiskPDFReportExportJobTimeoutsType(), nil)
 	if v.invoke != nil {
 		timeouts = tftypes.NewValue(csipCfgRiskPDFReportExportJobTimeoutsType(), map[string]tftypes.Value{
@@ -156,15 +167,16 @@ func buildCsipCfgRiskPDFReportExportJobRaw(v csipCfgRiskPDFReportExportJobConfig
 	}
 
 	return tftypes.NewValue(csipCfgRiskPDFReportExportJobConfigType(), map[string]tftypes.Value{
-		"standard_id":   tftypes.NewValue(tftypes.Number, standardId),
-		"member_id":     tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, memberIds),
-		"filters":       tftypes.NewValue(tftypes.Set{ElementType: csipCfgRiskPDFReportExportJobFilterType()}, filters),
-		"limit":         tftypes.NewValue(tftypes.Number, limit),
-		"offset":        tftypes.NewValue(tftypes.Number, offset),
-		"order":         tftypes.NewValue(tftypes.String, order),
-		"by":            tftypes.NewValue(tftypes.String, by),
-		"asset_tag_ids": tftypes.NewValue(tftypes.Set{ElementType: tftypes.Number}, assetTagIds),
-		"timeouts":      timeouts,
+		"standard_id":        tftypes.NewValue(tftypes.Number, standardId),
+		"member_id":          tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, memberIds),
+		"filters":            tftypes.NewValue(tftypes.Set{ElementType: csipCfgRiskPDFReportExportJobFilterType()}, filters),
+		"limit":              tftypes.NewValue(tftypes.Number, limit),
+		"offset":             tftypes.NewValue(tftypes.Number, offset),
+		"order":              tftypes.NewValue(tftypes.String, order),
+		"by":                 tftypes.NewValue(tftypes.String, by),
+		"asset_tag_ids":      tftypes.NewValue(tftypes.Set{ElementType: tftypes.Number}, assetTagIds),
+		"result_output_file": tftypes.NewValue(tftypes.String, resultOutputFile),
+		"timeouts":           timeouts,
 	})
 }
 
@@ -222,6 +234,23 @@ func invokeCsipCfgRiskPDFReportExportJob(t *testing.T, a action.Action, raw tfty
 	return &resp
 }
 
+// invokeCsipCfgRiskPDFReportExportJobWithProgress runs the action with a
+// SendProgress callback that captures every progress message.
+func invokeCsipCfgRiskPDFReportExportJobWithProgress(t *testing.T, a action.Action, raw tftypes.Value) (*action.InvokeResponse, []string) {
+	t.Helper()
+
+	var messages []string
+	var resp action.InvokeResponse
+	resp.SendProgress = func(event action.InvokeProgressEvent) {
+		messages = append(messages, event.Message)
+	}
+	a.Invoke(context.Background(), action.InvokeRequest{
+		Config: tfsdk.Config{Schema: csipCfgRiskPDFReportExportJobSchema(t), Raw: raw},
+	}, &resp)
+
+	return &resp, messages
+}
+
 // go test ./tencentcloud/services/csip/ -run "TestCsipCfgRiskPDFReportExportJob" -v -count=1 -gcflags="all=-l"
 
 // TestCsipCfgRiskPDFReportExportJobMetadataAndSchema verifies the type name and
@@ -250,6 +279,12 @@ func TestCsipCfgRiskPDFReportExportJobMetadataAndSchema(t *testing.T) {
 	assert.Contains(t, attrs, "order")
 	assert.Contains(t, attrs, "by")
 	assert.Contains(t, attrs, "asset_tag_ids")
+
+	assert.Contains(t, attrs, "result_output_file")
+	resultOutputFileAttr, ok := attrs["result_output_file"].(action_schema.StringAttribute)
+	assert.True(t, ok)
+	assert.True(t, resultOutputFileAttr.Optional)
+	assert.False(t, resultOutputFileAttr.Required)
 
 	// An action has no state: the schema must not declare an id attribute.
 	assert.NotContains(t, attrs, "id")
@@ -289,6 +324,7 @@ func TestCsipCfgRiskPDFReportExportJobInvokeSuccess(t *testing.T) {
 		return &csipv20221121.DescribeExportJobDownloadURLResponse{
 			Response: &csipv20221121.DescribeExportJobDownloadURLResponseParams{
 				ExportStatus: csipCfgRiskPDFReportExportJobStr("SUCCESS"),
+				DownloadURL:  csipCfgRiskPDFReportExportJobStr("https://example.invalid/export.pdf?signature=fake"),
 				RequestId:    csipCfgRiskPDFReportExportJobStr("fake-request-id"),
 			},
 		}, nil
@@ -383,6 +419,7 @@ func TestCsipCfgRiskPDFReportExportJobInvokeApiError(t *testing.T) {
 func TestCsipCfgRiskPDFReportExportJobInvokeWaitFailed(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
+	outputPath := filepath.Join(t.TempDir(), "failed.json")
 
 	client := &connectivity.TencentCloudClient{}
 	csipClient := &csipv20221121.Client{}
@@ -408,12 +445,14 @@ func TestCsipCfgRiskPDFReportExportJobInvokeWaitFailed(t *testing.T) {
 
 	a := newCsipCfgRiskPDFReportExportJobTestAction(t, client)
 	resp := invokeCsipCfgRiskPDFReportExportJob(t, a, buildCsipCfgRiskPDFReportExportJobRaw(csipCfgRiskPDFReportExportJobConfigValue{
-		standardId: csipCfgRiskPDFReportExportJobInt64Ptr(100646),
-		invoke:     csipCfgRiskPDFReportExportJobStr(csipCfgRiskPDFReportExportJobTestTimeoutS),
+		standardId:       csipCfgRiskPDFReportExportJobInt64Ptr(100646),
+		resultOutputFile: &outputPath,
+		invoke:           csipCfgRiskPDFReportExportJobStr(csipCfgRiskPDFReportExportJobTestTimeoutS),
 	}))
 
 	assert.True(t, resp.Diagnostics.HasError())
 	assert.Contains(t, resp.Diagnostics.Errors()[0].Summary(), "waiting for csip cfg risk pdf report export job")
+	assert.NoFileExists(t, outputPath)
 }
 
 // TestCsipCfgRiskPDFReportExportJobInvokeWaitUserCanceled verifies that the
@@ -423,6 +462,7 @@ func TestCsipCfgRiskPDFReportExportJobInvokeWaitFailed(t *testing.T) {
 func TestCsipCfgRiskPDFReportExportJobInvokeWaitUserCanceled(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
+	outputPath := filepath.Join(t.TempDir(), "canceled.json")
 
 	client := &connectivity.TencentCloudClient{}
 	csipClient := &csipv20221121.Client{}
@@ -448,12 +488,14 @@ func TestCsipCfgRiskPDFReportExportJobInvokeWaitUserCanceled(t *testing.T) {
 
 	a := newCsipCfgRiskPDFReportExportJobTestAction(t, client)
 	resp := invokeCsipCfgRiskPDFReportExportJob(t, a, buildCsipCfgRiskPDFReportExportJobRaw(csipCfgRiskPDFReportExportJobConfigValue{
-		standardId: csipCfgRiskPDFReportExportJobInt64Ptr(6),
-		invoke:     csipCfgRiskPDFReportExportJobStr(csipCfgRiskPDFReportExportJobTestTimeoutS),
+		standardId:       csipCfgRiskPDFReportExportJobInt64Ptr(6),
+		resultOutputFile: &outputPath,
+		invoke:           csipCfgRiskPDFReportExportJobStr(csipCfgRiskPDFReportExportJobTestTimeoutS),
 	}))
 
 	assert.True(t, resp.Diagnostics.HasError())
 	assert.Contains(t, resp.Diagnostics.Errors()[0].Summary(), "waiting for csip cfg risk pdf report export job")
+	assert.NoFileExists(t, outputPath)
 }
 
 // TestCsipCfgRiskPDFReportExportJobInvokeWaitTimeout verifies a job that never
@@ -462,6 +504,7 @@ func TestCsipCfgRiskPDFReportExportJobInvokeWaitUserCanceled(t *testing.T) {
 func TestCsipCfgRiskPDFReportExportJobInvokeWaitTimeout(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
+	outputPath := filepath.Join(t.TempDir(), "timeout.json")
 
 	client := &connectivity.TencentCloudClient{}
 	csipClient := &csipv20221121.Client{}
@@ -487,10 +530,152 @@ func TestCsipCfgRiskPDFReportExportJobInvokeWaitTimeout(t *testing.T) {
 
 	a := newCsipCfgRiskPDFReportExportJobTestAction(t, client)
 	resp := invokeCsipCfgRiskPDFReportExportJob(t, a, buildCsipCfgRiskPDFReportExportJobRaw(csipCfgRiskPDFReportExportJobConfigValue{
-		standardId: csipCfgRiskPDFReportExportJobInt64Ptr(100646),
-		invoke:     csipCfgRiskPDFReportExportJobStr(csipCfgRiskPDFReportExportJobTestTimeoutMs),
+		standardId:       csipCfgRiskPDFReportExportJobInt64Ptr(100646),
+		resultOutputFile: &outputPath,
+		invoke:           csipCfgRiskPDFReportExportJobStr(csipCfgRiskPDFReportExportJobTestTimeoutMs),
 	}))
 
 	assert.True(t, resp.Diagnostics.HasError())
 	assert.Contains(t, resp.Diagnostics.Errors()[0].Summary(), "waiting for csip cfg risk pdf report export job")
+	assert.NoFileExists(t, outputPath)
+}
+
+// csipCfgRiskPDFReportExportJobSuccessStubs stubs a create + SUCCESS poll
+// returning a non-empty DownloadURL.
+func csipCfgRiskPDFReportExportJobSuccessStubs(patches *gomonkey.Patches, csipClient *csipv20221121.Client) {
+	patches.ApplyMethodFunc(csipClient, "CreateCFGRiskPDFReportExportJob", func(request *csipv20221121.CreateCFGRiskPDFReportExportJobRequest) (*csipv20221121.CreateCFGRiskPDFReportExportJobResponse, error) {
+		return &csipv20221121.CreateCFGRiskPDFReportExportJobResponse{
+			Response: &csipv20221121.CreateCFGRiskPDFReportExportJobResponseParams{
+				JobId:     csipCfgRiskPDFReportExportJobStr(csipCfgRiskPDFReportExportJobTestJobId),
+				RequestId: csipCfgRiskPDFReportExportJobStr("fake-request-id"),
+			},
+		}, nil
+	})
+
+	patches.ApplyMethodFunc(csipClient, "DescribeExportJobDownloadURL", func(request *csipv20221121.DescribeExportJobDownloadURLRequest) (*csipv20221121.DescribeExportJobDownloadURLResponse, error) {
+		return &csipv20221121.DescribeExportJobDownloadURLResponse{
+			Response: &csipv20221121.DescribeExportJobDownloadURLResponseParams{
+				ExportStatus: csipCfgRiskPDFReportExportJobStr("SUCCESS"),
+				DownloadURL:  csipCfgRiskPDFReportExportJobStr("https://example.invalid/export.pdf?signature=fake"),
+				RequestId:    csipCfgRiskPDFReportExportJobStr("fake-request-id"),
+			},
+		}, nil
+	})
+}
+
+// TestCsipCfgRiskPDFReportExportJobInvokeWritesResultOutputFile verifies that a
+// successful job with result_output_file writes valid JSON with the expected
+// fields (including the signed download_url from the poll response).
+func TestCsipCfgRiskPDFReportExportJobInvokeWritesResultOutputFile(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	client := &connectivity.TencentCloudClient{}
+	csipClient := &csipv20221121.Client{}
+	patches.ApplyMethodReturn(client, "UseCsipClient", csipClient)
+	csipCfgRiskPDFReportExportJobSuccessStubs(patches, csipClient)
+
+	outputPath := filepath.Join(t.TempDir(), "result.json")
+	a := newCsipCfgRiskPDFReportExportJobTestAction(t, client)
+	resp := invokeCsipCfgRiskPDFReportExportJob(t, a, buildCsipCfgRiskPDFReportExportJobRaw(csipCfgRiskPDFReportExportJobConfigValue{
+		standardId:       csipCfgRiskPDFReportExportJobInt64Ptr(100646),
+		resultOutputFile: &outputPath,
+		invoke:           csipCfgRiskPDFReportExportJobStr(csipCfgRiskPDFReportExportJobTestTimeoutS),
+	}))
+
+	assert.False(t, resp.Diagnostics.HasError(), "expected no error diagnostics, got: %v", resp.Diagnostics)
+
+	content, err := os.ReadFile(outputPath)
+	assert.NoError(t, err)
+
+	var payload map[string]interface{}
+	assert.NoError(t, json.Unmarshal(content, &payload))
+	assert.Equal(t, float64(100646), payload["standard_id"])
+	assert.Equal(t, csipCfgRiskPDFReportExportJobTestJobId, payload["job_id"])
+	assert.Equal(t, "SUCCESS", payload["export_status"])
+	assert.Equal(t, "https://example.invalid/export.pdf?signature=fake", payload["download_url"])
+}
+
+// TestCsipCfgRiskPDFReportExportJobInvokeProgressReportsJobId verifies that
+// SendProgress receives messages containing the job id and never leaks the
+// signed download URL.
+func TestCsipCfgRiskPDFReportExportJobInvokeProgressReportsJobId(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	client := &connectivity.TencentCloudClient{}
+	csipClient := &csipv20221121.Client{}
+	patches.ApplyMethodReturn(client, "UseCsipClient", csipClient)
+	csipCfgRiskPDFReportExportJobSuccessStubs(patches, csipClient)
+
+	a := newCsipCfgRiskPDFReportExportJobTestAction(t, client)
+	resp, messages := invokeCsipCfgRiskPDFReportExportJobWithProgress(t, a, buildCsipCfgRiskPDFReportExportJobRaw(csipCfgRiskPDFReportExportJobConfigValue{
+		standardId: csipCfgRiskPDFReportExportJobInt64Ptr(100646),
+		invoke:     csipCfgRiskPDFReportExportJobStr(csipCfgRiskPDFReportExportJobTestTimeoutS),
+	}))
+
+	assert.False(t, resp.Diagnostics.HasError(), "expected no error diagnostics, got: %v", resp.Diagnostics)
+	assert.NotEmpty(t, messages)
+
+	foundJobId := false
+	for _, msg := range messages {
+		assert.NotContains(t, msg, "signature=fake", "progress output must not print the signed download URL")
+		if strings.Contains(msg, csipCfgRiskPDFReportExportJobTestJobId) {
+			foundJobId = true
+		}
+	}
+	assert.True(t, foundJobId, "expected a progress message containing job id %q, got: %v", csipCfgRiskPDFReportExportJobTestJobId, messages)
+}
+
+// TestCsipCfgRiskPDFReportExportJobInvokeNoResultOutputFileByDefault verifies
+// that omitting result_output_file succeeds without creating or touching any
+// file in the working directory.
+func TestCsipCfgRiskPDFReportExportJobInvokeNoResultOutputFileByDefault(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	workDir := t.TempDir()
+	t.Chdir(workDir)
+
+	client := &connectivity.TencentCloudClient{}
+	csipClient := &csipv20221121.Client{}
+	patches.ApplyMethodReturn(client, "UseCsipClient", csipClient)
+	csipCfgRiskPDFReportExportJobSuccessStubs(patches, csipClient)
+
+	a := newCsipCfgRiskPDFReportExportJobTestAction(t, client)
+	resp := invokeCsipCfgRiskPDFReportExportJob(t, a, buildCsipCfgRiskPDFReportExportJobRaw(csipCfgRiskPDFReportExportJobConfigValue{
+		standardId: csipCfgRiskPDFReportExportJobInt64Ptr(100646),
+		invoke:     csipCfgRiskPDFReportExportJobStr(csipCfgRiskPDFReportExportJobTestTimeoutS),
+	}))
+
+	assert.False(t, resp.Diagnostics.HasError(), "expected no error diagnostics, got: %v", resp.Diagnostics)
+
+	entries, err := os.ReadDir(workDir)
+	assert.NoError(t, err)
+	assert.Empty(t, entries, "no file must be written when result_output_file is omitted")
+}
+
+// TestCsipCfgRiskPDFReportExportJobInvokeResultOutputFileWriteError verifies
+// that a failure to write result_output_file surfaces an explicit error
+// diagnostic even though the cloud job succeeded.
+func TestCsipCfgRiskPDFReportExportJobInvokeResultOutputFileWriteError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	client := &connectivity.TencentCloudClient{}
+	csipClient := &csipv20221121.Client{}
+	patches.ApplyMethodReturn(client, "UseCsipClient", csipClient)
+	csipCfgRiskPDFReportExportJobSuccessStubs(patches, csipClient)
+
+	// Passing an existing directory makes tccommon.WriteToFile fail.
+	outputPath := t.TempDir()
+	a := newCsipCfgRiskPDFReportExportJobTestAction(t, client)
+	resp := invokeCsipCfgRiskPDFReportExportJob(t, a, buildCsipCfgRiskPDFReportExportJobRaw(csipCfgRiskPDFReportExportJobConfigValue{
+		standardId:       csipCfgRiskPDFReportExportJobInt64Ptr(100646),
+		resultOutputFile: &outputPath,
+		invoke:           csipCfgRiskPDFReportExportJobStr(csipCfgRiskPDFReportExportJobTestTimeoutS),
+	}))
+
+	assert.True(t, resp.Diagnostics.HasError())
+	assert.Contains(t, resp.Diagnostics.Errors()[0].Summary(), "writing csip cfg risk pdf report export job result")
 }
