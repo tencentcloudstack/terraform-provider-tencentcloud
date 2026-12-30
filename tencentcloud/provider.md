@@ -2145,6 +2145,9 @@ tencentcloud_tione_model_service
 tencentcloud_tione_export
 tencentcloud_tione_notebook
 
+Action
+tencentcloud_tione_stop_training_task
+
 TencentDB for DBbrain(dbbrain)
 Data Source
 tencentcloud_dbbrain_sql_filters
