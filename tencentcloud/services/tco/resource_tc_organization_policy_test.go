@@ -1,4 +1,4 @@
-package organization_test
+package tco_test
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
-	svorganization "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/organization"
+	svorganization "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tco"
 )
 
 const (

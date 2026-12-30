@@ -1,4 +1,4 @@
-package organization
+package tco
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 	organizationv20210331 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/organization/v20210331"
 
 	tccommon "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/common"
-	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
 	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
@@ -18,18 +17,6 @@ import (
 // service loops through ListPoliciesForTarget pages. The cloud API documents
 // 200 as the maximum value of Rp.
 const organizationListPoliciesForTargetPageSize uint64 = 200
-
-// NewOrganizationService returns an OrganizationService bound to the given
-// client.
-func NewOrganizationService(client *connectivity.TencentCloudClient) OrganizationService {
-	return OrganizationService{client: client}
-}
-
-// OrganizationService wraps the versioned SDK client of the organization
-// product: every API call lives here, with retry and logging.
-type OrganizationService struct {
-	client *connectivity.TencentCloudClient
-}
 
 // DescribeListPoliciesForTarget returns the full list of policies associated
 // with the target. The request carries Page/Rp, so the pagination loop is

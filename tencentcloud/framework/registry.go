@@ -52,7 +52,6 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/mongodb"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/monitor"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/oceanus"
-	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/organization"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ssl"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ssm"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tco"
@@ -107,7 +106,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_oceanus_cluster":                                oceanus.NewOceanusClusterResource,
 	"tencentcloud_organization_attach_policy":                     tco.NewOrganizationAttachPolicyResource,
 	"tencentcloud_organization_enable_policy_type":                tco.NewOrganizationEnablePolicyTypeResource,
-	"tencentcloud_organization_policy":                            organization.NewOrganizationPolicyResource,
+	"tencentcloud_organization_policy":                            tco.NewOrganizationPolicyResource,
 	"tencentcloud_ssm_secret_version_v2":                          ssm.NewSsmSecretVersionV2Resource,
 	"tencentcloud_tdmysql_clone_instance":                         tdmysql.NewTdmysqlCloneInstanceResource,
 	"tencentcloud_tdmysql_dbs_backup":                             tdmysql.NewTdmysqlDbsBackupResource,
@@ -153,9 +152,9 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_monitor_ext_metric":                                       monitor.NewMonitorExtMetricDataSource,
 	"tencentcloud_monitor_ext_namespace":                                    monitor.NewMonitorExtNamespaceDataSource,
 	"tencentcloud_monitor_prometheus_targets_tmp":                           monitor.NewMonitorPrometheusTargetsTmpDataSource,
-	"tencentcloud_organization_list_policies_for_target":                    organization.NewOrganizationListPoliciesForTargetDataSource,
+	"tencentcloud_organization_list_policies_for_target":                    tco.NewOrganizationListPoliciesForTargetDataSource,
 	"tencentcloud_organization_list_targets_for_policy":                     tco.NewOrganizationListTargetsForPolicyDataSource,
-	"tencentcloud_organization_policies":                                    organization.NewOrganizationPoliciesDataSource,
+	"tencentcloud_organization_policies":                                    tco.NewOrganizationPoliciesDataSource,
 	"tencentcloud_tdmysql_db_engines":                                       tdmysql.NewTdmysqlDbEnginesDataSource,
 	"tencentcloud_tdmysql_sale_info":                                        tdmysql.NewTdmysqlSaleInfoDataSource,
 	"tencentcloud_tdmysql_specs":                                            tdmysql.NewTdmysqlSpecsDataSource,
