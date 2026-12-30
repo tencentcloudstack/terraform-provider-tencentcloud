@@ -125,6 +125,11 @@ func ResourceTencentCloudSsmProductSecret() *schema.Resource {
 				ValidateFunc: tccommon.ValidateAllowedStringValue([]string{"Enabled", "Disabled"}),
 				Description:  "Enable or Disable Secret. Valid values is `Enabled` or `Disabled`. Default is `Enabled`.",
 			},
+			"delete_mode": {
+				Type:        schema.TypeInt,
+				Optional:    true,
+				Description: "Deletion mode Valid values: 0: Deletes only the credential.; 1: Deletes both the credential and the account.",
+			},
 			"create_time": {
 				Type:        schema.TypeInt,
 				Computed:    true,
@@ -511,7 +516,12 @@ func resourceTencentCloudSsmProductSecretDelete(d *schema.ResourceData, meta int
 		return err
 	}
 
-	if err = service.DeleteSsmProductSecretById(ctx, secretName); err != nil {
+	var deleteMode *uint64
+	if v, ok := d.GetOkExists("delete_mode"); ok {
+		deleteMode = helper.Uint64(uint64(v.(int)))
+	}
+
+	if err = service.DeleteSsmProductSecretById(ctx, secretName, deleteMode); err != nil {
 		return err
 	}
 

@@ -486,11 +486,15 @@ func (me *SsmService) DeleteSsmSshKeyPairSecretById(ctx context.Context, secretN
 	return
 }
 
-func (me *SsmService) DeleteSsmProductSecretById(ctx context.Context, secretName string) (errRet error) {
+func (me *SsmService) DeleteSsmProductSecretById(ctx context.Context, secretName string, deleteMode *uint64) (errRet error) {
 	logId := tccommon.GetLogId(ctx)
 
 	request := ssm.NewDeleteSecretRequest()
 	request.SecretName = &secretName
+
+	if deleteMode != nil {
+		request.DeleteMode = deleteMode
+	}
 
 	defer func() {
 		if errRet != nil {
