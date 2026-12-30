@@ -222,6 +222,7 @@ type TencentCloudClient struct {
 	ptsConn               *pts.Client
 	tatConn               *tat.Client
 	organizationConn      *organization.Client
+	orgV20210331Conn      *organizationv20210331.Client
 	tdcpgConn             *tdcpg.Client
 	dbbrainConn           *dbbrain.Client
 	dtsConn               *dts.Client
@@ -255,15 +256,14 @@ type TencentCloudClient struct {
 	regionConn            *region.Client
 	//internal version: replace client begin, please do not modify this annotation and refrain from inserting any code between the beginning and end lines of the annotation.
 	//internal version: replace client end, please do not modify this annotation and refrain from inserting any code between the beginning and end lines of the annotation.
-	tkev20220501Conn          *tkev20220501.Client
-	cdcConn                   *cdc.Client
-	cdwdorisConn              *cdwdoris.Client
-	controlcenterConn         *controlcenter.Client
-	thpcConn                  *thpc.Client
-	tionev20211111Conn        *tionev20211111.Client
-	tokenhubv20260322Conn     *tokenhubv20260322.Client
-	cngwv20230418Conn         *cngwv20230418.Client
-	organizationv20210331Conn *organizationv20210331.Client
+	tkev20220501Conn      *tkev20220501.Client
+	cdcConn               *cdc.Client
+	cdwdorisConn          *cdwdoris.Client
+	controlcenterConn     *controlcenter.Client
+	thpcConn              *thpc.Client
+	tionev20211111Conn    *tionev20211111.Client
+	tokenhubv20260322Conn *tokenhubv20260322.Client
+	cngwv20230418Conn     *cngwv20230418.Client
 	//omit nil client
 	omitNilConn                 *common.Client
 	emrv20190103Conn            *emr.Client
@@ -1527,16 +1527,18 @@ func (me *TencentCloudClient) UseOrganizationClient() *organization.Client {
 	return me.organizationConn
 }
 
-// UseOrganizationV20210331Client return ORGANIZATION V20210331 client for service
+// UseOrganizationV20210331Client returns the versioned organization client for
+// service.
 func (me *TencentCloudClient) UseOrganizationV20210331Client() *organizationv20210331.Client {
-	if me.organizationv20210331Conn != nil {
-		return me.organizationv20210331Conn
+	if me.orgV20210331Conn != nil {
+		return me.orgV20210331Conn
 	}
-	cpf := me.NewClientProfile(300)
-	me.organizationv20210331Conn, _ = organizationv20210331.NewClient(me.Credential, me.Region, cpf)
-	me.organizationv20210331Conn.WithHttpTransport(&LogRoundTripper{})
 
-	return me.organizationv20210331Conn
+	cpf := me.NewClientProfile(300)
+	me.orgV20210331Conn, _ = organizationv20210331.NewClient(me.Credential, me.Region, cpf)
+	me.orgV20210331Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.orgV20210331Conn
 }
 
 // UseTdcpgClient returns tdcpg client for service

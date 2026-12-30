@@ -15,6 +15,7 @@ import (
 
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	albv20251030 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
+	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
@@ -1551,5 +1552,79 @@ func TestAlbTargetGroupDeleteSuccess(t *testing.T) {
 	}
 	if jobCalls < 1 {
 		t.Error("the async job wait path was not exercised")
+	}
+}
+
+// TestAlbTargetGroupDeleteNotFound verifies that deleting an already-absent
+// target group (the cloud answers ResourceNotFound) succeeds idempotently
+// instead of surfacing the raw SDK error, and that no async job wait runs.
+func TestAlbTargetGroupDeleteNotFound(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbTargetGroupTestContext(t)
+	albClient := patchAlbTargetGroupSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(albClient, "DeleteTargetGroupsWithContext", func(_ context.Context, req *albv20251030.DeleteTargetGroupsRequest) (*albv20251030.DeleteTargetGroupsResponse, error) {
+		return nil, sdkErrors.NewTencentCloudSDKError(albv20251030.RESOURCENOTFOUND, "Resource `lbtg-12345678` not found.", albTargetGroupTestRequestId)
+	})
+
+	asyncCalls := 0
+	patches.ApplyMethodFunc(albClient, "DescribeAsyncJobsWithContext", func(_ context.Context, req *albv20251030.DescribeAsyncJobsRequest) (*albv20251030.DescribeAsyncJobsResponse, error) {
+		asyncCalls++
+		return &albv20251030.DescribeAsyncJobsResponse{Response: &albv20251030.DescribeAsyncJobsResponseParams{
+			RequestId: albTargetGroupStr("fake-request-id"),
+		}}, nil
+	})
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, albTargetGroupTestModel())}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete should succeed when the target group is already gone: %v", deleteResp.Diagnostics.Errors())
+	}
+	if asyncCalls != 0 {
+		t.Errorf("DescribeAsyncJobs was called %d time(s) for a not-found delete, want 0", asyncCalls)
+	}
+}
+
+// TestAlbTargetGroupDeleteWaitJobFailedButApplied verifies that a Failed
+// async job does not fail the delete when the describe-side check confirms
+// the target group is already gone (the cloud job state machine is not
+// reliable; see WaitAlbAsyncJobResult).
+func TestAlbTargetGroupDeleteWaitJobFailedButApplied(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbTargetGroupTestContext(t)
+	albClient := patchAlbTargetGroupSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(albClient, "DeleteTargetGroupsWithContext", func(_ context.Context, req *albv20251030.DeleteTargetGroupsRequest) (*albv20251030.DeleteTargetGroupsResponse, error) {
+		return &albv20251030.DeleteTargetGroupsResponse{Response: &albv20251030.DeleteTargetGroupsResponseParams{
+			RequestId: albTargetGroupStr(albTargetGroupTestRequestId),
+		}}, nil
+	})
+	patches.ApplyMethodFunc(albClient, "DescribeAsyncJobsWithContext", func(_ context.Context, req *albv20251030.DescribeAsyncJobsRequest) (*albv20251030.DescribeAsyncJobsResponse, error) {
+		return &albv20251030.DescribeAsyncJobsResponse{Response: &albv20251030.DescribeAsyncJobsResponseParams{
+			Jobs: []*albv20251030.Job{
+				{
+					ApiName:   albTargetGroupStr("DeleteTargetGroups"),
+					RequestId: albTargetGroupStr(albTargetGroupTestRequestId),
+					Status:    albTargetGroupStr("Failed"),
+				},
+			},
+			RequestId: albTargetGroupStr("fake-request-id"),
+		}}, nil
+	})
+	// DescribeTargetGroups confirms the target group is gone: the delete
+	// actually took effect despite the Failed job.
+	patches.ApplyMethodFunc(albClient, "DescribeTargetGroupsWithContext", func(_ context.Context, req *albv20251030.DescribeTargetGroupsRequest) (*albv20251030.DescribeTargetGroupsResponse, error) {
+		return &albv20251030.DescribeTargetGroupsResponse{Response: &albv20251030.DescribeTargetGroupsResponseParams{
+			TargetGroups: []*albv20251030.TargetGroupOutput{},
+			TotalCount:   albTargetGroupInt64(0),
+		}}, nil
+	})
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, albTargetGroupTestModel())}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete should succeed when the failed job actually applied: %v", deleteResp.Diagnostics.Errors())
 	}
 }

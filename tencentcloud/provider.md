@@ -960,6 +960,8 @@ tencentcloud_monitor_alarm_monitor_type
 tencentcloud_monitor_external_cluster_register_command
 tencentcloud_monitor_notice_content_tmpls
 tencentcloud_monitor_statistic_data
+tencentcloud_monitor_prometheus_targets_tmp
+tencentcloud_monitor_exporter_integrations
 
 Resource
 tencentcloud_monitor_binding_object
@@ -2052,7 +2054,9 @@ tencentcloud_organization_org_share_units
 tencentcloud_organization_org_share_unit_members
 tencentcloud_organization_org_share_unit_nodes
 tencentcloud_role_configuration_provisionings
+tencentcloud_organization_policies
 tencentcloud_organization_resource_to_share_member
+tencentcloud_organization_list_policies_for_target
 
 Resource
 tencentcloud_organization_instance
@@ -2094,6 +2098,7 @@ tencentcloud_provision_role_configuration_operation
 tencentcloud_organization_member_auth_policy_attachment
 tencentcloud_organization_external_saml_identity_provider
 tencentcloud_organization_ip_whitelist_config
+tencentcloud_organization_enable_policy_type
 tencentcloud_organization_policy
 
 Action
@@ -2122,6 +2127,9 @@ tencentcloud_tdmysql_user
 tencentcloud_tdmysql_user_privilege_config
 
 TencentCloud TI-ONE(tione)
+Resource
+tencentcloud_tione_training_task
+
 Data Source
 tencentcloud_tione_images
 tencentcloud_tione_training_tasks
@@ -2135,6 +2143,7 @@ tencentcloud_tione_billing_resource_group_attached_workspaces
 Resource
 tencentcloud_tione_model_service
 tencentcloud_tione_export
+tencentcloud_tione_notebook
 
 TencentDB for DBbrain(dbbrain)
 Data Source
@@ -2798,15 +2807,17 @@ tencentcloud_bi_embed_token_apply
 tencentcloud_bi_embed_interval_apply
 
 Cloud Native Etcd(CETCD)
+Resource
+tencentcloud_cetcd_etcd_instance
+tencentcloud_cetcd_etcd_snapshot
+tencentcloud_cetcd_etcd_snapshot_policy
+
 Data Source
 tencentcloud_cetcd_available_versions
 tencentcloud_cetcd_quota
 tencentcloud_cetcd_regions
 tencentcloud_cetcd_instances
 tencentcloud_cetcd_rpc_method_list
-
-Resource
-tencentcloud_cetcd_etcd_snapshot
 
 Ephemeral Resource
 tencentcloud_cetcd_credential
@@ -2827,6 +2838,7 @@ tencentcloud_cdwpg_userhba
 CSIP
 Data Source
 tencentcloud_csip_check_view_risks
+tencentcloud_csip_organization_user_info
 
 Resource
 tencentcloud_csip_risk_center

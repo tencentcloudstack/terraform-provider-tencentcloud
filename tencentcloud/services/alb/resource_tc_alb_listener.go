@@ -840,6 +840,16 @@ func (r *AlbListenerResource) Delete(ctx context.Context, req resource.DeleteReq
 
 	requestId, err := service.DeleteListener(ctx, deleteListenerRequest)
 	if err != nil {
+		// Deleting an already-absent listener succeeds idempotently.
+		if errors.Is(err, fwHelper.ErrNotFound) {
+			resp.Diagnostics.AddWarning(
+				"Resource not found",
+				fmt.Sprintf("ALB listener %s not found, skipping delete.", listenerId),
+			)
+
+			return
+		}
+
 		resp.Diagnostics.AddError(
 			"Error deleting ALB listener",
 			fmt.Sprintf("DeleteListener failed: %v", err),

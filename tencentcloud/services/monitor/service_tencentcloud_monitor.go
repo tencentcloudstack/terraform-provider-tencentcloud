@@ -3312,3 +3312,95 @@ func (me *MonitorService) DeleteDispenseExternalRule(ctx context.Context, ruleId
 
 	return
 }
+
+// DescribePrometheusTargetsTMP queries the targets of a TMP instance. The
+// API pages with Offset/Limit, so this single method drives the paging loop
+// and returns the complete job list.
+func (me *MonitorService) DescribePrometheusTargetsTMP(ctx context.Context, request *monitorv20180724.DescribePrometheusTargetsTMPRequest) (jobs []*monitorv20180724.PrometheusJobTargets, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *monitorv20180724.DescribePrometheusTargetsTMPResponse
+		offset   = uint64(0)
+		limit    = uint64(200)
+	)
+
+	jobs = make([]*monitorv20180724.PrometheusJobTargets, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseMonitorV20180724Client().DescribePrometheusTargetsTMP(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("DescribePrometheusTargetsTMP failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+			return nil, errRet
+		}
+
+		if len(response.Response.Jobs) < 1 {
+			break
+		}
+
+		jobs = append(jobs, response.Response.Jobs...)
+
+		if len(response.Response.Jobs) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// DescribeExporterIntegrations queries the exporter integrations of a
+// Cloud Monitor Prometheus instance.
+func (me *MonitorService) DescribeExporterIntegrations(ctx context.Context, request *monitorv20180724.DescribeExporterIntegrationsRequest) (integrations []*monitorv20180724.IntegrationConfiguration, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *monitorv20180724.DescribeExporterIntegrationsResponse
+	)
+
+	integrations = make([]*monitorv20180724.IntegrationConfiguration, 0)
+
+	errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseMonitorV20180724Client().DescribeExporterIntegrations(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe exporter integrations failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s describe exporter integrations failed, reason:%+v", logId, errRet)
+		return nil, errRet
+	}
+
+	integrations = append(integrations, response.Response.IntegrationSet...)
+
+	return
+}
