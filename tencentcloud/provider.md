@@ -355,7 +355,7 @@ tencentcloud_cbs_snapshot_share_permission
 tencentcloud_cbs_disk_backup
 tencentcloud_cbs_disk_backup_rollback_operation
 tencentcloud_cbs_copy_snapshot_cross_region
-tencentcloud_cbs_disk_security_configurations
+tencentcloud_cbs_disk_security_configuration
 
 Cloud Connect Network(CCN)
 Data Source

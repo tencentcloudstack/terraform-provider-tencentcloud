@@ -1,20 +1,20 @@
 ---
 subcategory: "Cloud Block Storage(CBS)"
 layout: "tencentcloud"
-page_title: "TencentCloud: tencentcloud_cbs_disk_security_configurations"
-sidebar_current: "docs-tencentcloud-resource-cbs_disk_security_configurations"
+page_title: "TencentCloud: tencentcloud_cbs_disk_security_configuration"
+sidebar_current: "docs-tencentcloud-resource-cbs_disk_security_configuration"
 description: |-
   Provides a resource to manage the CBS disk security configurations. Create and update both call the ModifyDiskSecurityConfigurations API, read calls DescribeDiskSecurityConfigurations. Destroying this resource only removes it from state; the cloud-side configuration stays as it is.
 ---
 
-# tencentcloud_cbs_disk_security_configurations
+# tencentcloud_cbs_disk_security_configuration
 
 Provides a resource to manage the CBS disk security configurations. Create and update both call the ModifyDiskSecurityConfigurations API, read calls DescribeDiskSecurityConfigurations. Destroying this resource only removes it from state; the cloud-side configuration stays as it is.
 
 ## Example Usage
 
 ```hcl
-resource "tencentcloud_cbs_disk_security_configurations" "example" {
+resource "tencentcloud_cbs_disk_security_configuration" "example" {
   bind_auto_snapshot_policy = ["ap-guangzhou-3"]
   backup_delete_disk        = ["ap-shanghai-2"]
 }
@@ -50,6 +50,6 @@ This resource interacts with the following TencentCloud APIs:
 CBS disk security configurations can be imported using any non-empty id, e.g.
 
 ```
-terraform import tencentcloud_cbs_disk_security_configurations.example default
+terraform import tencentcloud_cbs_disk_security_configuration.example default
 ```
 
