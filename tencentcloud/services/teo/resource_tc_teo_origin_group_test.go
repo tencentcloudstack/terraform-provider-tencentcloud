@@ -351,6 +351,134 @@ func TestTeoOriginGroup_Read_NilZoneFields(t *testing.T) {
 	assert.Equal(t, "", ref0["alias_zone_name"])
 }
 
+// TestTeoOriginGroup_Create_WeightHandling verifies that an omitted record
+// weight is not sent as an explicit 0, while a configured weight is sent.
+func TestTeoOriginGroup_Create_WeightHandling(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	teoClient := &teov20220901.Client{}
+	mockClient := newMockMetaForOriginGroup().client
+	patches.ApplyMethodReturn(mockClient, "UseTeoClient", teoClient)
+
+	var captured *teov20220901.CreateOriginGroupRequest
+	patches.ApplyMethodFunc(teoClient, "CreateOriginGroupWithContext", func(ctx context.Context, request *teov20220901.CreateOriginGroupRequest) (*teov20220901.CreateOriginGroupResponse, error) {
+		captured = request
+		resp := teov20220901.NewCreateOriginGroupResponse()
+		resp.Response = &teov20220901.CreateOriginGroupResponseParams{
+			OriginGroupId: ptrStrOriginGroup("og-weight"),
+		}
+		return resp, nil
+	})
+	patches.ApplyMethodFunc(teoClient, "DescribeOriginGroup", func(request *teov20220901.DescribeOriginGroupRequest) (*teov20220901.DescribeOriginGroupResponse, error) {
+		resp := teov20220901.NewDescribeOriginGroupResponse()
+		resp.Response = &teov20220901.DescribeOriginGroupResponseParams{
+			OriginGroups: []*teov20220901.OriginGroup{
+				{
+					GroupId: ptrStrOriginGroup("og-weight"),
+					Name:    ptrStrOriginGroup("test-origin-group"),
+					Type:    ptrStrOriginGroup("GENERAL"),
+				},
+			},
+		}
+		return resp, nil
+	})
+
+	res := svcteo.ResourceTencentCloudTeoOriginGroup()
+	d := schema.TestResourceDataRaw(t, res.Schema, map[string]interface{}{
+		"zone_id": "zone-1",
+		"type":    "GENERAL",
+		"records": []interface{}{
+			map[string]interface{}{
+				"record": "1.1.1.1",
+				"type":   "IP_DOMAIN",
+			},
+			map[string]interface{}{
+				"record": "2.2.2.2",
+				"type":   "IP_DOMAIN",
+				"weight": 100,
+			},
+		},
+	})
+
+	err := res.Create(d, newMockMetaForOriginGroup())
+	assert.NoError(t, err)
+	assert.NotNil(t, captured)
+	assert.Len(t, captured.Records, 2)
+
+	weights := make(map[string]*uint64, len(captured.Records))
+	for _, record := range captured.Records {
+		if record.Record != nil {
+			weights[*record.Record] = record.Weight
+		}
+	}
+	assert.Nil(t, weights["1.1.1.1"])
+	if assert.NotNil(t, weights["2.2.2.2"]) {
+		assert.Equal(t, uint64(100), *weights["2.2.2.2"])
+	}
+}
+
+// TestTeoOriginGroup_NoDriftWhenRecordIdComputed verifies a configured record
+// without record_id/weight does not diff after Read returns the computed
+// record_id and a nil weight.
+func TestTeoOriginGroup_NoDriftWhenRecordIdComputed(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	teoClient := &teov20220901.Client{}
+	mockClient := newMockMetaForOriginGroup().client
+	patches.ApplyMethodReturn(mockClient, "UseTeoClient", teoClient)
+	patches.ApplyMethodFunc(teoClient, "DescribeOriginGroup", func(request *teov20220901.DescribeOriginGroupRequest) (*teov20220901.DescribeOriginGroupResponse, error) {
+		resp := teov20220901.NewDescribeOriginGroupResponse()
+		resp.Response = &teov20220901.DescribeOriginGroupResponseParams{
+			OriginGroups: []*teov20220901.OriginGroup{
+				{
+					GroupId: ptrStrOriginGroup("og-nodrift"),
+					Name:    ptrStrOriginGroup("tf-example"),
+					Type:    ptrStrOriginGroup("HTTP"),
+					Records: []*teov20220901.OriginRecord{
+						{
+							Record:   ptrStrOriginGroup("1.1.1.1"),
+							Type:     ptrStrOriginGroup("IP_DOMAIN"),
+							RecordId: ptrStrOriginGroup("record-ae6efa97-041a-11f2-8d2c-5254000452b6"),
+							Private:  func() *bool { b := false; return &b }(),
+						},
+					},
+					References: []*teov20220901.OriginGroupReference{},
+				},
+			},
+		}
+		return resp, nil
+	})
+
+	res := svcteo.ResourceTencentCloudTeoOriginGroup()
+	config := map[string]interface{}{
+		"zone_id": "zone-1",
+		"name":    "tf-example",
+		"type":    "HTTP",
+		"records": []interface{}{
+			map[string]interface{}{
+				"record":  "1.1.1.1",
+				"type":    "IP_DOMAIN",
+				"private": false,
+			},
+		},
+	}
+	d := schema.TestResourceDataRaw(t, res.Schema, config)
+	d.SetId("zone-1#og-nodrift")
+
+	err := res.Read(d, newMockMetaForOriginGroup())
+	assert.NoError(t, err)
+
+	diff, err := res.Diff(context.Background(), d.State(), terraform.NewResourceConfigRaw(config), newMockMetaForOriginGroup())
+	assert.NoError(t, err)
+	if diff != nil && len(diff.Attributes) > 0 {
+		for k, v := range diff.Attributes {
+			t.Errorf("unexpected diff attribute %s: %+v", k, v)
+		}
+	}
+}
+
 // TestTeoOriginGroup_ReferencesSchema tests the references schema includes zone fields
 func TestTeoOriginGroup_ReferencesSchema(t *testing.T) {
 	res := svcteo.ResourceTencentCloudTeoOriginGroup()
