@@ -82,7 +82,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_antiddos_protection_resource":                   antiddos.NewAntiddosProtectionResourceResource,
 	"tencentcloud_cam_update_password_rule_config":                cam.NewCamUpdatePasswordRuleConfigResource,
 	"tencentcloud_cam_user_wo":                                    cam.NewCamUserWoResource,
-	"tencentcloud_cbs_disk_security_configuration":               cbs.NewCbsDiskSecurityConfigurationResource,
+	"tencentcloud_cbs_disk_security_configuration":                cbs.NewCbsDiskSecurityConfigurationResource,
 	"tencentcloud_cetcd_etcd_instance":                            cetcd.NewEtcdInstanceResource,
 	"tencentcloud_cetcd_etcd_snapshot":                            cetcd.NewCetcdEtcdSnapshotResource,
 	"tencentcloud_cetcd_etcd_snapshot_policy":                     cetcd.NewCetcdEtcdSnapshotPolicyResource,
