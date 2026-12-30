@@ -25,6 +25,14 @@ type CsipService struct {
 const csipCheckViewRisksPageSize = uint64(100)
 const csipCustomRiskRulesPageSize = uint64(100)
 
+// Terminal states of the async CSIP export job, as reported by the
+// ExportStatus field of DescribeExportJobDownloadURL.
+const (
+	csipCfgRisksExportJobStatusSuccess      = "SUCCESS"
+	csipCfgRisksExportJobStatusFailure      = "FAILURE"
+	csipCfgRisksExportJobStatusUserCanceled = "USER_CANCELED"
+)
+
 // DescribeCheckViewRisks queries the cloud asset configuration risks under the
 // check item view. The API pages (Offset/Limit), so this method carries the
 // paging loop internally and returns the complete lists; the TotalCount is an
@@ -298,6 +306,106 @@ func (me *CsipService) DeleteCsipRiskCenterById(ctx context.Context, taskId stri
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
 
 	return
+}
+
+// CreateCFGRisksExportJob creates an export job for the cloud asset
+// configuration risks in the check view and returns the export job id. The
+// job id is the only input of the async task-query API (see
+// WaitCFGRisksExportJobResult); it never reaches a schema.
+func (me *CsipService) CreateCFGRisksExportJob(ctx context.Context, request *csip.CreateCFGRisksExportJobRequest) (jobId string, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	var response *csip.CreateCFGRisksExportJobResponse
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipClient().CreateCFGRisksExportJobWithContext(ctx, request)
+		if e != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, reason:%s", logId, request.GetAction(), e.Error())
+			return tccommon.RetryError(e)
+		}
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response == nil || response.Response == nil || response.Response.JobId == nil {
+		errRet = fmt.Errorf("[CRITAL]%s api[%s] fail, response is nil or JobId is nil", logId, request.GetAction())
+		return
+	}
+
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+		logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+	jobId = *response.Response.JobId
+	return
+}
+
+// CFGRisksExportJobResult is the terminal result of a cfg risks export job
+// polled by WaitCFGRisksExportJobResult. It carries the job id and terminal
+// export status plus the pre-signed DownloadURL returned by
+// DescribeExportJobDownloadURL on SUCCESS (empty when the API returns no URL).
+type CFGRisksExportJobResult struct {
+	JobId        string
+	ExportStatus string
+	DownloadURL  string
+}
+
+// WaitCFGRisksExportJobResult polls DescribeExportJobDownloadURL until the
+// export job reaches its terminal state. SUCCESS is the success terminal
+// state and returns the terminal job result including the pre-signed
+// DownloadURL; FAILURE (and USER_CANCELED, reported through the Status filter
+// of the same API) are failure terminal states. Any other status keeps
+// polling until the given timeout is exceeded. The export job id and the
+// member ids of the creation call address the job on the polling API.
+func (me *CsipService) WaitCFGRisksExportJobResult(ctx context.Context, jobId string, memberIds []*string, timeout time.Duration) (jobResult *CFGRisksExportJobResult, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	request := csip.NewDescribeExportJobDownloadURLRequest()
+	request.JobID = &jobId
+	request.MemberId = memberIds
+
+	err := resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCsipClient().DescribeExportJobDownloadURL(request)
+		if e != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, reason:%s", logId, request.GetAction(), e.Error())
+			return tccommon.RetryError(e)
+		}
+		if result == nil || result.Response == nil || result.Response.ExportStatus == nil {
+			return resource.NonRetryableError(fmt.Errorf("[CRITAL]%s api[%s] response is nil or ExportStatus is nil", logId, request.GetAction()))
+		}
+		switch *result.Response.ExportStatus {
+		case csipCfgRisksExportJobStatusSuccess:
+			downloadURL := ""
+			if result.Response.DownloadURL != nil {
+				downloadURL = *result.Response.DownloadURL
+			}
+			jobResult = &CFGRisksExportJobResult{
+				JobId:        jobId,
+				ExportStatus: *result.Response.ExportStatus,
+				DownloadURL:  downloadURL,
+			}
+			return nil
+		case csipCfgRisksExportJobStatusFailure, csipCfgRisksExportJobStatusUserCanceled:
+			return resource.NonRetryableError(fmt.Errorf("[CRITAL]%s api[%s] export job %s ended with status %s", logId, request.GetAction(), jobId, *result.Response.ExportStatus))
+		default:
+			return resource.RetryableError(fmt.Errorf("[CRITAL]%s api[%s] export job %s is %s, retrying", logId, request.GetAction(), jobId, *result.Response.ExportStatus))
+		}
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	return jobResult, nil
 }
 
 // CreateCFGRiskPDFReportExportJob creates a cloud asset configuration

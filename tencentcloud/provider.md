@@ -2848,6 +2848,7 @@ tencentcloud_csip_risk_center
 
 Action
 tencentcloud_csip_cfg_risk_pdf_report_export_job
+tencentcloud_csip_cfg_risks_export_job
 
 CDC
 Data Source

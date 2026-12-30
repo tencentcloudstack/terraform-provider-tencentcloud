@@ -190,6 +190,7 @@ var actionsMap = map[string]func() action.Action{
 	"tencentcloud_antiddos_unblock_resources":                antiddos.NewAntiddosUnblockResources,
 	"tencentcloud_bdrc_run_copy_pair_tasks":                  bdrc.NewBdrcRunCopyPairTasks,
 	"tencentcloud_csip_cfg_risk_pdf_report_export_job":       csip.NewCsipCfgRiskPDFReportExportJob,
+	"tencentcloud_csip_cfg_risks_export_job":                 csip.NewCsipCfgRisksExportJob,
 	"tencentcloud_dlc_initialize_tc_lake":                    dlc.NewDlcInitializeTCLake,
 	"tencentcloud_fwm_dispatch_strategy":                     fwm.NewFwmDispatchStrategy,
 	"tencentcloud_kms_instance":                              kms.NewKmsInstance,
