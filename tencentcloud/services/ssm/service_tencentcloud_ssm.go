@@ -386,16 +386,16 @@ func (me *SsmService) DescribeSecretById(ctx context.Context, secretName string,
 		}
 	}()
 
-	ratelimit.Check(request.GetAction())
-
 	var (
 		offset uint64 = 0
-		limit  uint64 = 20
+		limit  uint64 = 100
 	)
+
 	instances := make([]*ssm.SecretMetadata, 0)
 	for {
 		request.Offset = &offset
 		request.Limit = &limit
+		ratelimit.Check(request.GetAction())
 		response, err := me.client.UseSsmClient().ListSecrets(request)
 		if err != nil {
 			errRet = err
@@ -486,11 +486,15 @@ func (me *SsmService) DeleteSsmSshKeyPairSecretById(ctx context.Context, secretN
 	return
 }
 
-func (me *SsmService) DeleteSsmProductSecretById(ctx context.Context, secretName string) (errRet error) {
+func (me *SsmService) DeleteSsmProductSecretById(ctx context.Context, secretName string, deleteMode *uint64) (errRet error) {
 	logId := tccommon.GetLogId(ctx)
 
 	request := ssm.NewDeleteSecretRequest()
 	request.SecretName = &secretName
+
+	if deleteMode != nil {
+		request.DeleteMode = deleteMode
+	}
 
 	defer func() {
 		if errRet != nil {
