@@ -15,8 +15,8 @@ Use this data source to query the list of Organization policies.
 
 ```hcl
 data "tencentcloud_organization_policies" "example" {
-  keyword     = "tf-example-policy"
-  policy_type = "SERVICE_CONTROL_POLICY"
+  keyword     = "tftest"
+  policy_type = "TAG_POLICY"
   scope       = "All"
 }
 ```
