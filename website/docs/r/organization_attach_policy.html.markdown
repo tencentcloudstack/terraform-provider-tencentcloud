@@ -35,7 +35,7 @@ The following arguments are supported:
 
 In addition to all arguments above, the following attributes are exported:
 
-* `id` - ID of the attachment, formatted as `policy_id#target_type#target_id#policy_type`.
+* `id` - ID of the attachment, formatted as `policy_id#policy_type#target_id#target_type`.
 
 ## API Reference
 
@@ -49,9 +49,9 @@ This resource interacts with the following TencentCloud APIs:
 
 ## Import
 
-Organization attach policy can be imported using the composite id policy_id#target_type#target_id#policy_type, e.g.
+Organization attach policy can be imported using the composite id policy_id#policy_type#target_id#target_type, e.g.
 
 ```
-terraform import tencentcloud_organization_attach_policy.example 100001#MEMBER#100022242314#SERVICE_CONTROL_POLICY
+terraform import tencentcloud_organization_attach_policy.example 100001#SERVICE_CONTROL_POLICY#100022242314#MEMBER
 ```
 

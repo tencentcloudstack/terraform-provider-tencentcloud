@@ -22,8 +22,8 @@ import (
 const (
 	organizationAttachPolicyTestPolicyId  = int64(100001)
 	organizationAttachPolicyTestTargetId  = int64(100022242314)
-	organizationAttachPolicyTestTagTypeId = "100001#MEMBER#100022242314#TAG_POLICY"
-	organizationAttachPolicyTestId        = "100001#MEMBER#100022242314#SERVICE_CONTROL_POLICY"
+	organizationAttachPolicyTestTagTypeId = "100001#TAG_POLICY#100022242314#MEMBER"
+	organizationAttachPolicyTestId        = "100001#SERVICE_CONTROL_POLICY#100022242314#MEMBER"
 	organizationAttachPolicyTestType      = "SERVICE_CONTROL_POLICY"
 )
 
