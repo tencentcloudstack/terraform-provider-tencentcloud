@@ -1,3 +1,36 @@
+## 1.83.53(December 30, 2026)
+
+FEATURES:
+
+* **New Action:** `tencentcloud_csip_cfg_risk_pdf_report_export_job` ([#4746](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4746))
+* **New Data Source:** `tencentcloud_csip_custom_risk_rules` ([#4728](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4728))
+* **New Data Source:** `tencentcloud_csip_organization_user_info` ([#4742](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4742))
+* **New Data Source:** `tencentcloud_monitor_exporter_integrations` ([#4897](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4897))
+* **New Data Source:** `tencentcloud_monitor_prometheus_targets_tmp` ([#4898](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4898))
+* **New Data Source:** `tencentcloud_organization_list_policies_for_target` ([#4903](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4903))
+* **New Data Source:** `tencentcloud_organization_list_targets_for_policy` ([#4904](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4904))
+* **New Data Source:** `tencentcloud_organization_policies` ([#4901](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4901))
+* **New Resource:** `tencentcloud_alb_load_balancer_bandwidth_package_attachment` ([#4832](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4832))
+* **New Resource:** `tencentcloud_cbs_disk_security_configuration` ([#4918](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4918))
+* **New Resource:** `tencentcloud_cetcd_etcd_instance` ([#4896](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4896))
+* **New Resource:** `tencentcloud_cetcd_etcd_snapshot` ([#4878](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4878))
+* **New Resource:** `tencentcloud_cetcd_etcd_snapshot_policy` ([#4880](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4880))
+* **New Resource:** `tencentcloud_organization_attach_policy` ([#4911](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4911))
+* **New Resource:** `tencentcloud_organization_enable_policy_type` ([#4906](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4906))
+* **New Resource:** `tencentcloud_organization_policy` ([#4905](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4905))
+* **New Resource:** `tencentcloud_tione_notebook` ([#4888](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4888))
+* **New Resource:** `tencentcloud_tione_training_task` ([#4806](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4806))
+
+ENHANCEMENTS:
+
+* resource/tencentcloud_alb_load_balancer, tencentcloud_alb_target_group, tencentcloud_alb_listener, tencentcloud_alb_listener_additional_certificate_attachment: deleting an already-absent resource (drift or out-of-band deletion) no longer fails the destroy; it is treated as an idempotent success ([#4907](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4907))
+* resource/tencentcloud_alb_load_balancer: disabling modification protection together with other attribute updates no longer fails with UnsupportedOperation on every apply (the modification-protection write is sent first) ([#4907](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4907))
+* resource/tencentcloud_alb_load_balancer: fix the endless replacement caused by the cloud-filled `load_balancer_billing_config.bandwidth_package_id` (now Optional+Computed, replacement modifiers moved from the object onto the individual fields) ([#4832](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4832))
+* resource/tencentcloud_alb_load_balancer: removing the deletion_protection or modification_protection block from the configuration now disables the protection on the cloud instead of being silently ignored, and the plan shows the disable as a real change ([#4907](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4907))
+* resource/tencentcloud_alb_target_group: a failed async job is no longer taken at face value during create/update/delete waits; the expected effect is verified against the describe API before failing ([#4907](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4907))
+* resource/tencentcloud_ssm_product_secret: support setting delete mode when deleting the resource ([#4916](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4916))
+* resource/tencentcloud_teo_origin_group: optimize code logic for weight ([#4915](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4915))
+
 ## 1.83.52(December 28, 2026)
 
 FEATURES:
