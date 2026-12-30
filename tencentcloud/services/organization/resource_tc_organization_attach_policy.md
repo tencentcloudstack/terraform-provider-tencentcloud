@@ -13,8 +13,8 @@ resource "tencentcloud_organization_attach_policy" "example" {
 
 Import
 
-Organization attach policy can be imported using the composite id policy_id#target_type#target_id, e.g.
+Organization attach policy can be imported using the composite id policy_id#target_type#target_id#policy_type, e.g.
 
 ```
-terraform import tencentcloud_organization_attach_policy.example 100001#MEMBER#100022242314
+terraform import tencentcloud_organization_attach_policy.example 100001#MEMBER#100022242314#SERVICE_CONTROL_POLICY
 ```

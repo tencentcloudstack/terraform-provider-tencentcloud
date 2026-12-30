@@ -42,9 +42,9 @@ type OrganizationAttachPolicyResource struct {
 }
 
 // OrganizationAttachPolicyResourceModel maps the schema attributes.
-// policy_id, target_type and target_id are the composite id segments; every
-// configurable attribute carries RequiresReplace because the attachment has
-// no in-place update API.
+// policy_id, target_type, target_id and type are the composite id segments;
+// every configurable attribute carries RequiresReplace because the attachment
+// has no in-place update API.
 type OrganizationAttachPolicyResourceModel struct {
 	Id         types.String `tfsdk:"id"`
 	PolicyId   types.Int64  `tfsdk:"policy_id"`
@@ -63,7 +63,7 @@ func (r *OrganizationAttachPolicyResource) Schema(_ context.Context, _ resource.
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
-				Description: "ID of the attachment, formatted as `policy_id#target_type#target_id`.",
+				Description: "ID of the attachment, formatted as `policy_id#target_type#target_id#policy_type`.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
@@ -129,6 +129,8 @@ func (r *OrganizationAttachPolicyResource) Create(ctx context.Context, req resou
 		return
 	}
 
+	policyType := organizationAttachPolicyNormalizeType(plan.Type)
+
 	attachPolicyRequest := organizationv20210331.NewAttachPolicyRequest()
 	attachPolicyRequest.PolicyId = fwHelper.Uint64PointerFromValue(plan.PolicyId)
 	attachPolicyRequest.TargetType = fwHelper.StringPointerFromValue(plan.TargetType)
@@ -146,11 +148,14 @@ func (r *OrganizationAttachPolicyResource) Create(ctx context.Context, req resou
 		return
 	}
 
-	// Composite id, parent-first: policy_id#target_type#target_id.
+	// Composite id, parent-first: policy_id#target_type#target_id#policy_type.
+	// The policy type is part of the identity because both the target list
+	// filter and the detach request address it.
 	plan.Id = types.StringValue(fwHelper.IdFormat(
 		strconv.FormatInt(policyId, 10),
 		targetType,
 		strconv.FormatInt(targetId, 10),
+		policyType,
 	))
 
 	// The defensive persist below stores a normalized COPY (unknown -> null);
@@ -170,7 +175,7 @@ func (r *OrganizationAttachPolicyResource) Create(ctx context.Context, req resou
 	// present after the attach.
 	listTargetsForPolicyRequest := organizationv20210331.NewListTargetsForPolicyRequest()
 	listTargetsForPolicyRequest.PolicyId = fwHelper.Uint64(uint64(policyId))
-	listTargetsForPolicyRequest.PolicyType = fwHelper.StringPointerFromValue(plan.Type)
+	listTargetsForPolicyRequest.PolicyType = fwHelper.String(policyType)
 	if describeTargetType := organizationAttachPolicyDescribeTargetType(targetType); describeTargetType != "" {
 		listTargetsForPolicyRequest.TargetType = fwHelper.String(describeTargetType)
 	}
@@ -203,29 +208,15 @@ func (r *OrganizationAttachPolicyResource) Read(ctx context.Context, req resourc
 		return
 	}
 
-	parts, err := fwHelper.IdParseErr(state.Id.ValueString(), 3)
+	policyId, targetType, targetId, policyType, err := parseOrganizationAttachPolicyId(state.Id.ValueString(), state.Type)
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid resource id", err.Error())
 		return
 	}
 
-	policyId, err := strconv.ParseUint(parts[0], 10, 64)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid resource id", fmt.Sprintf("policy_id segment %q is not a valid integer: %v", parts[0], err))
-		return
-	}
-
-	targetType := parts[1]
-
-	targetId, err := strconv.ParseUint(parts[2], 10, 64)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid resource id", fmt.Sprintf("target_id segment %q is not a valid integer: %v", parts[2], err))
-		return
-	}
-
 	listTargetsForPolicyRequest := organizationv20210331.NewListTargetsForPolicyRequest()
 	listTargetsForPolicyRequest.PolicyId = fwHelper.Uint64(policyId)
-	listTargetsForPolicyRequest.PolicyType = fwHelper.StringPointerFromValue(state.Type)
+	listTargetsForPolicyRequest.PolicyType = fwHelper.String(policyType)
 	if describeTargetType := organizationAttachPolicyDescribeTargetType(targetType); describeTargetType != "" {
 		listTargetsForPolicyRequest.TargetType = fwHelper.String(describeTargetType)
 	}
@@ -279,23 +270,9 @@ func (r *OrganizationAttachPolicyResource) Delete(ctx context.Context, req resou
 		return
 	}
 
-	parts, err := fwHelper.IdParseErr(state.Id.ValueString(), 3)
+	policyId, targetType, targetId, policyType, err := parseOrganizationAttachPolicyId(state.Id.ValueString(), state.Type)
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid resource id", err.Error())
-		return
-	}
-
-	policyId, err := strconv.ParseUint(parts[0], 10, 64)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid resource id", fmt.Sprintf("policy_id segment %q is not a valid integer: %v", parts[0], err))
-		return
-	}
-
-	targetType := parts[1]
-
-	targetId, err := strconv.ParseUint(parts[2], 10, 64)
-	if err != nil {
-		resp.Diagnostics.AddError("Invalid resource id", fmt.Sprintf("target_id segment %q is not a valid integer: %v", parts[2], err))
 		return
 	}
 
@@ -303,7 +280,7 @@ func (r *OrganizationAttachPolicyResource) Delete(ctx context.Context, req resou
 	detachPolicyRequest.PolicyId = fwHelper.Uint64(policyId)
 	detachPolicyRequest.TargetType = fwHelper.String(targetType)
 	detachPolicyRequest.TargetId = fwHelper.Uint64(targetId)
-	detachPolicyRequest.Type = fwHelper.StringPointerFromValue(state.Type)
+	detachPolicyRequest.Type = fwHelper.String(policyType)
 
 	service := NewOrganizationService(r.Client())
 
@@ -321,13 +298,13 @@ func (r *OrganizationAttachPolicyResource) Delete(ctx context.Context, req resou
 }
 
 // ImportState supports `terraform import` with the composite id
-// `policy_id#target_type#target_id`, setting each segment attribute.
+// `policy_id#target_type#target_id#policy_type`, setting each segment attribute.
 func (r *OrganizationAttachPolicyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	parts, err := fwHelper.IdParseErr(req.ID, 3)
+	parts, err := fwHelper.IdParseErr(req.ID, 4)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Invalid organization policy attachment id",
-			fmt.Sprintf("expected policy_id#target_type#target_id: %v", err),
+			fmt.Sprintf("expected policy_id#target_type#target_id#policy_type: %v", err),
 		)
 
 		return
@@ -353,10 +330,59 @@ func (r *OrganizationAttachPolicyResource) ImportState(ctx context.Context, req 
 		return
 	}
 
+	policyType := organizationAttachPolicyNormalizeType(types.StringValue(parts[3]))
+
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("policy_id"), policyId)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("target_type"), parts[1])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("target_id"), targetId)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("type"), policyType)...)
+}
+
+// organizationAttachPolicyDefaultType is the policy type the cloud API applies
+// when the request does not carry one.
+const organizationAttachPolicyDefaultType = "SERVICE_CONTROL_POLICY"
+
+// organizationAttachPolicyNormalizeType returns the effective policy type: the
+// configured one when set, otherwise the API default.
+func organizationAttachPolicyNormalizeType(v types.String) string {
+	if v.IsNull() || v.IsUnknown() || v.ValueString() == "" {
+		return organizationAttachPolicyDefaultType
+	}
+
+	return v.ValueString()
+}
+
+// parseOrganizationAttachPolicyId splits a composite id into its addressing
+// segments. The policy type is read from the fourth id segment; a legacy
+// three-segment id falls back to the state attribute and finally to the API
+// default, so imported TAG_POLICY bindings stay readable and deletable.
+func parseOrganizationAttachPolicyId(id string, stateType types.String) (policyId uint64, targetType string, targetId uint64, policyType string, err error) {
+	parts, err := fwHelper.IdParseErr(id, 4)
+	if err != nil {
+		parts, err = fwHelper.IdParseErr(id, 3)
+		if err != nil {
+			return 0, "", 0, "", err
+		}
+
+		policyType = organizationAttachPolicyNormalizeType(stateType)
+	} else {
+		policyType = organizationAttachPolicyNormalizeType(types.StringValue(parts[3]))
+	}
+
+	policyId, err = strconv.ParseUint(parts[0], 10, 64)
+	if err != nil {
+		return 0, "", 0, "", fmt.Errorf("policy_id segment %q is not a valid integer: %v", parts[0], err)
+	}
+
+	targetType = parts[1]
+
+	targetId, err = strconv.ParseUint(parts[2], 10, 64)
+	if err != nil {
+		return 0, "", 0, "", fmt.Errorf("target_id segment %q is not a valid integer: %v", parts[2], err)
+	}
+
+	return policyId, targetType, targetId, policyType, nil
 }
 
 // organizationAttachPolicyDescribeTargetType maps the AttachPolicy TargetType

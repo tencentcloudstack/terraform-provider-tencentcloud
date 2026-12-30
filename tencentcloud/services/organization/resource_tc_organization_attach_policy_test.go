@@ -20,10 +20,11 @@ import (
 )
 
 const (
-	organizationAttachPolicyTestPolicyId = int64(100001)
-	organizationAttachPolicyTestTargetId = int64(100022242314)
-	organizationAttachPolicyTestId       = "100001#MEMBER#100022242314"
-	organizationAttachPolicyTestType     = "SERVICE_CONTROL_POLICY"
+	organizationAttachPolicyTestPolicyId  = int64(100001)
+	organizationAttachPolicyTestTargetId  = int64(100022242314)
+	organizationAttachPolicyTestTagTypeId = "100001#MEMBER#100022242314#TAG_POLICY"
+	organizationAttachPolicyTestId        = "100001#MEMBER#100022242314#SERVICE_CONTROL_POLICY"
+	organizationAttachPolicyTestType      = "SERVICE_CONTROL_POLICY"
 )
 
 func organizationAttachPolicyTestStr(v string) *string { return &v }
@@ -358,6 +359,58 @@ func TestOrganizationAttachPolicyImportState(t *testing.T) {
 		t.Errorf("segments = %d / %q / %d, want %d / %q / %d",
 			got.PolicyId.ValueInt64(), got.TargetType.ValueString(), got.TargetId.ValueInt64(),
 			organizationAttachPolicyTestPolicyId, "MEMBER", organizationAttachPolicyTestTargetId)
+	}
+	if got.Type.ValueString() != organizationAttachPolicyTestType {
+		t.Errorf("type = %q, want %q", got.Type.ValueString(), organizationAttachPolicyTestType)
+	}
+}
+
+// TestOrganizationAttachPolicyImportTagPolicyAndRead verifies a TAG_POLICY
+// binding imported by its composite id keeps its policy type and is found by
+// the read-back list query (the policy type is part of the id, so a binding
+// that is not the default SERVICE_CONTROL_POLICY is not treated as missing).
+func TestOrganizationAttachPolicyImportTagPolicyAndRead(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newOrganizationAttachPolicyTestContext(t)
+	organizationClient := patchOrganizationAttachPolicySdkClient(patches, ctx.client)
+
+	importer, ok := ctx.resource.(resource.ResourceWithImportState)
+	if !ok {
+		t.Fatal("resource does not implement resource.ResourceWithImportState")
+	}
+
+	var importResp resource.ImportStateResponse
+	importResp.State = ctx.state(t, organizationAttachPolicyTestModel())
+	importer.ImportState(context.Background(), resource.ImportStateRequest{ID: organizationAttachPolicyTestTagTypeId}, &importResp)
+	if importResp.Diagnostics.HasError() {
+		t.Fatalf("ImportState failed: %v", importResp.Diagnostics.Errors())
+	}
+
+	var gotPolicyType string
+	patches.ApplyMethodFunc(organizationClient, "ListTargetsForPolicy", func(request *organizationv20210331.ListTargetsForPolicyRequest) (*organizationv20210331.ListTargetsForPolicyResponse, error) {
+		if request.PolicyType != nil {
+			gotPolicyType = *request.PolicyType
+		}
+
+		return &organizationv20210331.ListTargetsForPolicyResponse{Response: &organizationv20210331.ListTargetsForPolicyResponseParams{
+			List:      []*organizationv20210331.ListTargetsForPolicyNode{organizationAttachPolicyTestTarget()},
+			RequestId: organizationAttachPolicyTestStr("fake-request-id"),
+		}}, nil
+	})
+
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, organizationAttachPolicyTestModel())
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: importResp.State}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+	if gotPolicyType != "TAG_POLICY" {
+		t.Errorf("ListTargetsForPolicy policy_type = %q, want %q", gotPolicyType, "TAG_POLICY")
+	}
+	if readResp.State.Raw.IsNull() {
+		t.Fatal("imported TAG_POLICY binding must not be removed from state")
 	}
 }
 

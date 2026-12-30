@@ -37,6 +37,15 @@ var (
 // through the `timeouts` block, e.g. `timeouts { create = "20m" }`.
 const defaultAlbLoadBalancerAsyncTimeout = 15 * time.Minute
 
+// albLoadBalancerProtectionClearReason accompanies an explicit protection
+// disable issued when the user REMOVES the protection block from the
+// configuration. The APIs require a 1~255 character reason for a write, and
+// an empty reason is rejected by the cloud, so the disable carries this
+// placeholder (the previous cloud reason cannot be kept: the request would
+// then read as a no-op change for the API). The reason must not contain
+// spaces: the cloud rejects them (verified on the real cloud).
+const albLoadBalancerProtectionClearReason = "cleared-by-terraform"
+
 // NewAlbLoadBalancerResource is the factory referenced by
 // tencentcloud/framework/registry.go to register this resource.
 func NewAlbLoadBalancerResource() resource.Resource {
@@ -154,6 +163,25 @@ func (r *AlbLoadBalancerResource) ModifyPlan(ctx context.Context, req resource.M
 		state.LoadBalancerBillingConfig,
 		config.LoadBalancerBillingConfig,
 		&resp.Diagnostics,
+	)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Surface protection-block removals as a real plan change. Both blocks
+	// are Optional+Computed with UseStateForUnknown: when the user REMOVES
+	// a block the plan would otherwise carry the prior state value and show
+	// no diff at all, while Update turns the removal into an explicit
+	// disable (the cloud keeps the protection otherwise - verified on the
+	// real cloud). Planning enabled=false here makes the intent visible;
+	// the operator_uin/reason leaves follow the disable semantics (reason
+	// gets the placeholder Update will send, operator_uin is cleared by the
+	// cloud on disable).
+	plan.DeletionProtection = albLoadBalancerPlanRemovalDisableDeletion(
+		ctx, config.DeletionProtection, plan.DeletionProtection, state.DeletionProtection, &resp.Diagnostics,
+	)
+	plan.ModificationProtection = albLoadBalancerPlanRemovalDisableModification(
+		ctx, config.ModificationProtection, plan.ModificationProtection, state.ModificationProtection, &resp.Diagnostics,
 	)
 	if resp.Diagnostics.HasError() {
 		return
@@ -648,6 +676,21 @@ func (r *AlbLoadBalancerResource) Read(ctx context.Context, req resource.ReadReq
 // Update handles in-place modifications. Each update API is called only when
 // an attribute it is responsible for changed; the read-back always runs.
 func (r *AlbLoadBalancerResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	// The configuration drives the removal semantics below (a removed block
+	// means config null while the state holds the prior cloud value). A nil
+	// raw config (unit tests and legacy callers that only pass plan/state)
+	// has no removal information; `configHasValues=false` then disables the
+	// config-driven guards and restores the plain plan-vs-state behavior.
+	var config AlbLoadBalancerResourceModel
+	configHasValues := false
+	if !req.Config.Raw.IsNull() {
+		resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		configHasValues = true
+	}
+
 	var plan AlbLoadBalancerResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
@@ -664,42 +707,122 @@ func (r *AlbLoadBalancerResource) Update(ctx context.Context, req resource.Updat
 
 	service := NewAlbService(r.Client())
 
-	attributesChanged := !plan.LoadBalancerName.Equal(state.LoadBalancerName) ||
-		!plan.DeletionProtection.Equal(state.DeletionProtection)
-	if attributesChanged {
+	// The modification protection toggle MUST be applied before any other
+	// attribute write: while modification protection is ENABLED the cloud
+	// rejects ModifyLoadBalancerAttributes with UnsupportedOperation
+	// (verified on the real cloud), so disabling it first is the only order
+	// that lets a combined "disable modification protection + change other
+	// attributes" update succeed.
+	//
+	// The guard is config-driven, not a bare plan/state Equal: both blocks
+	// are Optional+Computed with UseStateForUnknown, so a REMOVED block
+	// plans equal to the state (the prior cloud value) and a bare Equal
+	// would silently drop the user's removal - the protection would stay
+	// enabled on the cloud with no plan diff at all (verified on the real
+	// cloud). The semantics below are:
+	//
+	//   config set (object or explicit enabled)   -> send the planned value
+	//   config omitted, state null (never set)    -> no-op
+	//   config omitted, state set (block removed) -> disable on the cloud
+	// NOTE on the state shape: the cloud ALWAYS reports a
+	// modification_protection object (with enabled=false once untouched), so
+	// "state non-null" alone does NOT mean the user configured the block.
+	// A removal must only fire when the protection is actually ON in the
+	// prior state; otherwise every attribute-only update would carry a
+	// spurious disable (whose placeholder reason the cloud rejects while
+	// the protection is off).
+	mpPriorEnabled := albLoadBalancerModificationProtectionEnabled(state.ModificationProtection)
+	mpConfigured := configHasValues && !config.ModificationProtection.IsNull()
+	mpRemoval := configHasValues && !mpConfigured && mpPriorEnabled
+	mpChanged := !plan.ModificationProtection.Equal(state.ModificationProtection)
+
+	dpPriorEnabled := albLoadBalancerDeletionProtectionEnabled(state.DeletionProtection)
+	dpConfigured := configHasValues && !config.DeletionProtection.IsNull()
+	dpRemoval := configHasValues && !dpConfigured && dpPriorEnabled
+	dpChanged := !plan.DeletionProtection.Equal(state.DeletionProtection)
+	nameChanged := !plan.LoadBalancerName.Equal(state.LoadBalancerName)
+	attributesChanged := nameChanged || dpChanged || dpRemoval
+
+	// Whether the modification protection write TURNS the protection on.
+	// While it is enabled the cloud rejects ModifyLoadBalancerAttributes, so
+	// a simultaneous deletion-protection removal must go through the
+	// attributes API BEFORE the enabling write, otherwise the whole apply
+	// deadlocks against the cloud-side ordering constraint.
+	mpTurningOn := false
+	if mpConfigured && !plan.ModificationProtection.IsNull() && !plan.ModificationProtection.IsUnknown() {
+		mpTurningOn = albLoadBalancerModificationProtectionEnabled(plan.ModificationProtection) && !mpPriorEnabled
+	}
+
+	// The attributes write runs first when a deletion-protection removal
+	// accompanies a modification-protection ENABLING; the modification
+	// protection write runs first in every other case (including its own
+	// removal, which must clear the lock before attributes can pass).
+	runAttributesFirst := dpRemoval && mpTurningOn
+	attributesWritten := false
+
+	if runAttributesFirst {
+		if err := r.modifyAlbLoadBalancerAttributes(ctx, service, loadBalancerId, plan, dpRemoval, dpConfigured, resp); err != nil {
+			return
+		}
+		attributesWritten = true
+	}
+
+	if mpConfigured || mpRemoval || mpChanged {
 		timeout, timeoutDiags := plan.Timeouts.Update(ctx, defaultAlbLoadBalancerAsyncTimeout)
 		resp.Diagnostics.Append(timeoutDiags...)
 		if resp.Diagnostics.HasError() {
 			return
 		}
 
-		modifyLoadBalancerAttributesRequest := albv20251030.NewModifyLoadBalancerAttributesRequest()
-		modifyLoadBalancerAttributesRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
-		modifyLoadBalancerAttributesRequest.LoadBalancerName = fwHelper.StringPointerFromValue(plan.LoadBalancerName)
-		modifyLoadBalancerAttributesRequest.ClientToken = fwHelper.String(fwHelper.BuildUUID())
+		var modifyLoadBalancerModificationProtectionRequest *albv20251030.ModifyLoadBalancerModificationProtectionRequest
+		if mpRemoval || (mpConfigured && plan.ModificationProtection.IsNull()) {
+			// The block was removed from the configuration (config null while
+			// the state/plan hold the prior cloud value through
+			// UseStateForUnknown): explicitly disable the protection, otherwise
+			// the removal would be a silent no-op.
+			modifyLoadBalancerModificationProtectionRequest = albv20251030.NewModifyLoadBalancerModificationProtectionRequest()
+			modifyLoadBalancerModificationProtectionRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+			modifyLoadBalancerModificationProtectionRequest.ModificationProtectionEnabled = fwHelper.Bool(false)
+			modifyLoadBalancerModificationProtectionRequest.Reason = fwHelper.String(albLoadBalancerProtectionClearReason)
+		} else if !plan.ModificationProtection.IsNull() && !plan.ModificationProtection.IsUnknown() {
+			modifyLoadBalancerModificationProtectionRequest = albv20251030.NewModifyLoadBalancerModificationProtectionRequest()
+			modifyLoadBalancerModificationProtectionRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
 
-		if !plan.DeletionProtection.IsNull() && !plan.DeletionProtection.IsUnknown() {
-			modifyLoadBalancerAttributesRequest.DeletionProtection = expandAlbLoadBalancerDeletionProtection(ctx, plan.DeletionProtection, &resp.Diagnostics)
+			var protection AlbLoadBalancerModificationProtectionModel
+			resp.Diagnostics.Append(plan.ModificationProtection.As(ctx, &protection, basetypes.ObjectAsOptions{})...)
 			if resp.Diagnostics.HasError() {
 				return
 			}
+
+			modifyLoadBalancerModificationProtectionRequest.ModificationProtectionEnabled = fwHelper.BoolPointerFromValue(protection.ModificationProtectionEnabled)
+			// The API requires 1~255 characters: an empty reason is not sent so
+			// the cloud keeps the current one instead of rejecting the request.
+			modifyLoadBalancerModificationProtectionRequest.Reason = albLoadBalancerReasonPointer(protection.Reason)
 		}
 
-		if err := service.ModifyLoadBalancerAttributes(ctx, modifyLoadBalancerAttributesRequest); err != nil {
-			resp.Diagnostics.AddError(
-				"Error updating ALB load balancer attributes",
-				fmt.Sprintf("ModifyLoadBalancerAttributes failed: %v", err),
-			)
+		if modifyLoadBalancerModificationProtectionRequest != nil {
+			if err := service.ModifyLoadBalancerModificationProtection(ctx, modifyLoadBalancerModificationProtectionRequest); err != nil {
+				resp.Diagnostics.AddError(
+					"Error updating ALB load balancer modification protection",
+					fmt.Sprintf("ModifyLoadBalancerModificationProtection failed: %v", err),
+				)
 
-			return
+				return
+			}
+
+			if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
+				resp.Diagnostics.AddError(
+					"Error waiting for ALB load balancer modification protection",
+					fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
+				)
+
+				return
+			}
 		}
+	}
 
-		if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
-			resp.Diagnostics.AddError(
-				"Error waiting for ALB load balancer attributes",
-				fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
-			)
-
+	if attributesChanged && !attributesWritten {
+		if err := r.modifyAlbLoadBalancerAttributes(ctx, service, loadBalancerId, plan, dpRemoval, dpConfigured, resp); err != nil {
 			return
 		}
 	}
@@ -744,49 +867,6 @@ func (r *AlbLoadBalancerResource) Update(ctx context.Context, req resource.Updat
 		if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
 			resp.Diagnostics.AddError(
 				"Error waiting for ALB load balancer address type",
-				fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
-			)
-
-			return
-		}
-	}
-
-	protectionChanged := !plan.ModificationProtection.Equal(state.ModificationProtection)
-	if protectionChanged {
-		timeout, timeoutDiags := plan.Timeouts.Update(ctx, defaultAlbLoadBalancerAsyncTimeout)
-		resp.Diagnostics.Append(timeoutDiags...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-
-		modifyLoadBalancerModificationProtectionRequest := albv20251030.NewModifyLoadBalancerModificationProtectionRequest()
-		modifyLoadBalancerModificationProtectionRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
-
-		if !plan.ModificationProtection.IsNull() && !plan.ModificationProtection.IsUnknown() {
-			var protection AlbLoadBalancerModificationProtectionModel
-			resp.Diagnostics.Append(plan.ModificationProtection.As(ctx, &protection, basetypes.ObjectAsOptions{})...)
-			if resp.Diagnostics.HasError() {
-				return
-			}
-
-			modifyLoadBalancerModificationProtectionRequest.ModificationProtectionEnabled = fwHelper.BoolPointerFromValue(protection.ModificationProtectionEnabled)
-			// The API requires 1~255 characters: an empty reason is not sent so
-			// the cloud keeps the current one instead of rejecting the request.
-			modifyLoadBalancerModificationProtectionRequest.Reason = albLoadBalancerReasonPointer(protection.Reason)
-		}
-
-		if err := service.ModifyLoadBalancerModificationProtection(ctx, modifyLoadBalancerModificationProtectionRequest); err != nil {
-			resp.Diagnostics.AddError(
-				"Error updating ALB load balancer modification protection",
-				fmt.Sprintf("ModifyLoadBalancerModificationProtection failed: %v", err),
-			)
-
-			return
-		}
-
-		if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
-			resp.Diagnostics.AddError(
-				"Error waiting for ALB load balancer modification protection",
 				fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
 			)
 
@@ -857,7 +937,88 @@ func (r *AlbLoadBalancerResource) Update(ctx context.Context, req resource.Updat
 		return
 	}
 
+	// A removal-disable carries a placeholder reason that only exists to
+	// satisfy the request; the cloud stores/reset its own values. Refresh
+	// the removed blocks from the describe answer so the persisted state
+	// matches what a fresh Read would report (otherwise the apply fails
+	// with a plan-vs-state inconsistency).
+	if dpRemoval {
+		plan.DeletionProtection = flattenAlbLoadBalancerDeletionProtection(detail.DeletionProtection, plan.DeletionProtection, &resp.Diagnostics)
+	}
+	if mpRemoval {
+		plan.ModificationProtection = flattenAlbLoadBalancerModificationProtection(detail.ModificationProtection, plan.ModificationProtection, &resp.Diagnostics)
+	}
+
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// modifyAlbLoadBalancerAttributes issues the ModifyLoadBalancerAttributes
+// write (load balancer name and/or deletion protection) and waits for the
+// instance to become active again. Extracted from Update so the deletion
+// protection removal can be ordered before or after the modification
+// protection write depending on the cloud-side locking constraint:
+//
+//   - while modification protection is ENABLED the cloud rejects this API
+//     (UnsupportedOperation), so its own disable must run first;
+//   - while modification protection is being ENABLED the removal must run
+//     first, or the disable would hit the just-enabled lock.
+func (r *AlbLoadBalancerResource) modifyAlbLoadBalancerAttributes(
+	ctx context.Context,
+	service AlbService,
+	loadBalancerId string,
+	plan AlbLoadBalancerResourceModel,
+	dpRemoval bool,
+	dpConfigured bool,
+	resp *resource.UpdateResponse,
+) error {
+	timeout, timeoutDiags := plan.Timeouts.Update(ctx, defaultAlbLoadBalancerAsyncTimeout)
+	resp.Diagnostics.Append(timeoutDiags...)
+	if resp.Diagnostics.HasError() {
+		return fmt.Errorf("timeouts")
+	}
+
+	modifyLoadBalancerAttributesRequest := albv20251030.NewModifyLoadBalancerAttributesRequest()
+	modifyLoadBalancerAttributesRequest.LoadBalancerId = fwHelper.String(loadBalancerId)
+	modifyLoadBalancerAttributesRequest.LoadBalancerName = fwHelper.StringPointerFromValue(plan.LoadBalancerName)
+	modifyLoadBalancerAttributesRequest.ClientToken = fwHelper.String(fwHelper.BuildUUID())
+
+	if dpRemoval || (dpConfigured && plan.DeletionProtection.IsNull()) {
+		// The deletion_protection block was removed from the configuration
+		// (config null while the state/plan hold the prior cloud value
+		// through UseStateForUnknown): explicitly disable the protection,
+		// otherwise the removal would be a silent no-op. The API requires
+		// 1~255 characters, so a non-empty placeholder reason accompanies
+		// the disable.
+		modifyLoadBalancerAttributesRequest.DeletionProtection = &albv20251030.DeletionProtectionConfig{
+			DeletionProtectionEnabled: fwHelper.Bool(false),
+			Reason:                    fwHelper.String(albLoadBalancerProtectionClearReason),
+		}
+	} else if !plan.DeletionProtection.IsNull() && !plan.DeletionProtection.IsUnknown() {
+		modifyLoadBalancerAttributesRequest.DeletionProtection = expandAlbLoadBalancerDeletionProtection(ctx, plan.DeletionProtection, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return fmt.Errorf("deletion protection")
+		}
+	}
+
+	if err := service.ModifyLoadBalancerAttributes(ctx, modifyLoadBalancerAttributesRequest); err != nil {
+		resp.Diagnostics.AddError(
+			"Error updating ALB load balancer attributes",
+			fmt.Sprintf("ModifyLoadBalancerAttributes failed: %v", err),
+		)
+
+		return err
+	}
+
+	if err := service.WaitLoadBalancerActive(ctx, loadBalancerId, timeout); err != nil {
+		resp.Diagnostics.AddError(
+			"Error waiting for ALB load balancer attributes",
+			fmt.Sprintf("load balancer %s wait failed: %v", loadBalancerId, err),
+		)
+
+		return err
+	}
+
+	return nil
 }
 
 // Delete handles resource deletion.
@@ -1417,9 +1578,17 @@ func flattenAlbLoadBalancerModificationProtection(cloud *albv20251030.Modificati
 		prevReason = model.Reason
 	}
 
+	// The cloud reports an empty OperatorUin (non-nil "") once the
+	// modification protection is disabled; normalize it to null so the
+	// state matches a configuration that omits the block.
+	operatorUin := fwHelper.StringPointerValueOrNull(cloud.OperatorUin)
+	if !operatorUin.IsNull() && operatorUin.ValueString() == "" {
+		operatorUin = types.StringNull()
+	}
+
 	value, d := types.ObjectValue(albLoadBalancerModificationProtectionAttrTypes(), map[string]attr.Value{
 		"modification_protection_enabled": fwHelper.BoolValueOrNull(cloud.ModificationProtectionEnabled),
-		"operator_uin":                    fwHelper.StringPointerValueOrNull(cloud.OperatorUin),
+		"operator_uin":                    operatorUin,
 		"reason":                          albLoadBalancerStringValueOrPrev(cloud.Reason, prevReason),
 	})
 	diags.Append(d...)
@@ -1459,6 +1628,86 @@ func (v albLoadBalancerNonEmptyReasonValidator) ValidateString(_ context.Context
 // into the request pointer. Null/unknown/empty all mean "not provided": the
 // documented length is 1~255 characters, so an empty string would be rejected by
 // the cloud.
+// albLoadBalancerDeletionProtectionEnabled reports whether the deletion
+// protection object in the state carries enabled=true. The cloud always
+// reports the object (even with enabled=false for an untouched instance),
+// so presence alone does not mean the protection is on.
+// albLoadBalancerPlanRemovalDisable marks a removed deletion-protection
+// block as an explicit disable in the plan: when the configuration omits the
+// block but the state carries enabled=true, the planned object becomes
+// enabled=false with the placeholder reason, so the removal shows up as a
+// real in-place update instead of a silent no-op. Every other shape (config
+// set, never set, already disabled) keeps the plan value unchanged.
+func albLoadBalancerPlanRemovalDisableDeletion(ctx context.Context, config, plan, state types.Object, diags *diag.Diagnostics) types.Object {
+	if !config.IsNull() || state.IsNull() || state.IsUnknown() {
+		return plan
+	}
+	if !albLoadBalancerDeletionProtectionEnabled(state) {
+		// Already off: the removal is a no-op, keep the plan as-is.
+		return plan
+	}
+
+	value, d := types.ObjectValue(albLoadBalancerDeletionProtectionAttrTypes(), map[string]attr.Value{
+		"deletion_protection_enabled": types.BoolValue(false),
+		"reason":                      types.StringValue(albLoadBalancerProtectionClearReason),
+	})
+	diags.Append(d...)
+	return value
+}
+
+// albLoadBalancerPlanRemovalDisableModification is the modification-protection
+// counterpart of albLoadBalancerPlanRemovalDisableDeletion; operator_uin is
+// cleared because the cloud resets it when the protection is disabled.
+func albLoadBalancerPlanRemovalDisableModification(ctx context.Context, config, plan, state types.Object, diags *diag.Diagnostics) types.Object {
+	if !config.IsNull() || state.IsNull() || state.IsUnknown() {
+		return plan
+	}
+	if !albLoadBalancerModificationProtectionEnabled(state) {
+		// Already off: the removal is a no-op, keep the plan as-is.
+		return plan
+	}
+
+	value, d := types.ObjectValue(albLoadBalancerModificationProtectionAttrTypes(), map[string]attr.Value{
+		"modification_protection_enabled": types.BoolValue(false),
+		"operator_uin":                    types.StringNull(),
+		"reason":                          types.StringValue(albLoadBalancerProtectionClearReason),
+	})
+	diags.Append(d...)
+	return value
+}
+
+func albLoadBalancerDeletionProtectionEnabled(v types.Object) bool {
+	if v.IsNull() || v.IsUnknown() {
+		return false
+	}
+
+	var model AlbLoadBalancerDeletionProtectionModel
+	diags := v.As(context.Background(), &model, basetypes.ObjectAsOptions{})
+	if diags.HasError() || model.DeletionProtectionEnabled.IsNull() || model.DeletionProtectionEnabled.IsUnknown() {
+		return false
+	}
+
+	return model.DeletionProtectionEnabled.ValueBool()
+}
+
+// albLoadBalancerModificationProtectionEnabled reports whether the
+// modification protection object in the state carries enabled=true. The
+// cloud always reports the object (even with enabled=false for an untouched
+// instance), so presence alone does not mean the protection is on.
+func albLoadBalancerModificationProtectionEnabled(v types.Object) bool {
+	if v.IsNull() || v.IsUnknown() {
+		return false
+	}
+
+	var model AlbLoadBalancerModificationProtectionModel
+	diags := v.As(context.Background(), &model, basetypes.ObjectAsOptions{})
+	if diags.HasError() || model.ModificationProtectionEnabled.IsNull() || model.ModificationProtectionEnabled.IsUnknown() {
+		return false
+	}
+
+	return model.ModificationProtectionEnabled.ValueBool()
+}
+
 func albLoadBalancerReasonPointer(v types.String) *string {
 	if v.IsNull() || v.IsUnknown() || v.ValueString() == "" {
 		return nil
@@ -1595,6 +1844,13 @@ func applyAlbLoadBalancerModificationProtection(ctx context.Context, plan types.
 	operatorUin := types.StringNull()
 	if cloud != nil {
 		operatorUin = fwHelper.StringPointerValueOrNull(cloud.OperatorUin)
+		// The cloud reports an empty OperatorUin (non-nil "") whenever the
+		// protection is off; normalize it to null so the persisted state
+		// matches the plan (a configuration that omits the block) instead of
+		// failing the apply with an inconsistent-result error.
+		if !operatorUin.IsNull() && operatorUin.ValueString() == "" {
+			operatorUin = types.StringNull()
+		}
 	}
 
 	if enabled.IsNull() && reason.IsNull() && operatorUin.IsNull() {
