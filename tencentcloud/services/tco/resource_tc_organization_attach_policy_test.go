@@ -39,7 +39,7 @@ func organizationAttachPolicyTestModel() svtco.OrganizationAttachPolicyResourceM
 		PolicyId:   types.Int64Value(organizationAttachPolicyTestPolicyId),
 		TargetType: types.StringValue("MEMBER"),
 		TargetId:   types.Int64Value(organizationAttachPolicyTestTargetId),
-		Type:       types.StringNull(),
+		Type:       types.StringValue(organizationAttachPolicyTestType),
 	}
 }
 
@@ -152,7 +152,6 @@ func TestOrganizationAttachPolicyCreateSuccess(t *testing.T) {
 
 	model := organizationAttachPolicyTestModel()
 	model.Id = types.StringUnknown()
-	model.Type = types.StringValue(organizationAttachPolicyTestType)
 
 	var createResp resource.CreateResponse
 	createResp.State = ctx.state(t, model)

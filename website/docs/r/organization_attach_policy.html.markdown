@@ -29,7 +29,7 @@ The following arguments are supported:
 * `policy_id` - (Required, Int) Policy Id. you can call the ListPolicies api to obtain it.
 * `target_id` - (Required, Int) Bind policy target ID. member Uin or department ID.
 * `target_type` - (Required, String) Target type. valid values: NODE-department, MEMBER-MEMBER.
-* `type` - (Optional, String) POLICY type. default value: SERVICE_CONTROL_POLICY. valid values: SERVICE_CONTROL_POLICY (SERVICE CONTROL POLICY) and TAG_POLICY (TAG POLICY).
+* `type` - (Required, String) POLICY type. default value: SERVICE_CONTROL_POLICY. valid values: SERVICE_CONTROL_POLICY (SERVICE CONTROL POLICY) and TAG_POLICY (TAG POLICY).
 
 ## Attributes Reference
 

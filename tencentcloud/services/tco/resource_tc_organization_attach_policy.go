@@ -90,7 +90,7 @@ func (r *OrganizationAttachPolicyResource) Schema(_ context.Context, _ resource.
 				},
 			},
 			"type": schema.StringAttribute{
-				Optional:    true,
+				Required:    true,
 				Description: "POLICY type. default value: SERVICE_CONTROL_POLICY. valid values: SERVICE_CONTROL_POLICY (SERVICE CONTROL POLICY) and TAG_POLICY (TAG POLICY).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
@@ -124,6 +124,15 @@ func (r *OrganizationAttachPolicyResource) Create(ctx context.Context, req resou
 		resp.Diagnostics.AddError(
 			"Missing attachment identifiers",
 			"target_type is required.",
+		)
+
+		return
+	}
+
+	if plan.Type.IsNull() || plan.Type.IsUnknown() || plan.Type.ValueString() == "" {
+		resp.Diagnostics.AddError(
+			"Missing attachment identifiers",
+			"type is required.",
 		)
 
 		return
