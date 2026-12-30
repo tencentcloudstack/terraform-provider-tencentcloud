@@ -2,6 +2,7 @@ package alb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -321,6 +322,19 @@ func (r *AlbListenerAdditionalCertificateAttachmentResource) Delete(ctx context.
 
 	requestId, err := service.DisassociateListenerAdditionalCertificates(ctx, disassociateListenerAdditionalCertificatesRequest)
 	if err != nil {
+		// Detaching an already-absent binding succeeds idempotently
+		// (the cloud reports it as ResourceNotFound or
+		// UnsupportedOperation.CertificateNotBound; both are translated
+		// to the shared sentinel by the service layer).
+		if errors.Is(err, fwHelper.ErrNotFound) {
+			resp.Diagnostics.AddWarning(
+				"Resource not found",
+				fmt.Sprintf("ALB listener additional certificate %s is not bound to listener %s, skipping detach.", certificateId, listenerId),
+			)
+
+			return
+		}
+
 		resp.Diagnostics.AddError(
 			"Error detaching ALB listener additional certificate",
 			fmt.Sprintf("DisassociateListenerAdditionalCertificates failed: %v", err),

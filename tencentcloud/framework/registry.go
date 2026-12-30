@@ -52,6 +52,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/mongodb"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/monitor"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/oceanus"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/organization"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ssl"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ssm"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tco"
@@ -104,6 +105,8 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_makers_zone_custom_domain":                      makers.NewMakersZoneCustomDomainResource,
 	"tencentcloud_monitor_dispense_external_rule":                 monitor.NewMonitorDispenseExternalRuleResource,
 	"tencentcloud_oceanus_cluster":                                oceanus.NewOceanusClusterResource,
+	"tencentcloud_organization_enable_policy_type":                tco.NewOrganizationEnablePolicyTypeResource,
+	"tencentcloud_organization_policy":                            organization.NewOrganizationPolicyResource,
 	"tencentcloud_ssm_secret_version_v2":                          ssm.NewSsmSecretVersionV2Resource,
 	"tencentcloud_tdmysql_clone_instance":                         tdmysql.NewTdmysqlCloneInstanceResource,
 	"tencentcloud_tdmysql_dbs_backup":                             tdmysql.NewTdmysqlDbsBackupResource,
@@ -115,6 +118,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_tione_export":                                   tione.NewTioneExportResource,
 	"tencentcloud_tione_model_service":                            tione.NewTioneModelServiceResource,
 	"tencentcloud_tione_notebook":                                 tione.NewTioneNotebookResource,
+	"tencentcloud_tione_training_task":                            tione.NewTioneTrainingTaskResource,
 	"tencentcloud_tokenhub_api_key":                               tokenhub.NewTokenhubApiKeyResource,
 	"tencentcloud_waf_block_page":                                 waf.NewWafBlockPageResource,
 	"tencentcloud_waf_response_page":                              waf.NewWafResponsePageResource,
@@ -139,14 +143,17 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_cos_vector_buckets":                                       cos.NewCosVectorBucketsDataSource,
 	"tencentcloud_cos_vector_indexes":                                       cos.NewCosVectorIndexesDataSource,
 	"tencentcloud_csip_check_view_risks":                                    csip.NewCsipCheckViewRisksDataSource,
+	"tencentcloud_csip_organization_user_info":                              csip.NewCsipOrganizationUserInfoDataSource,
 	"tencentcloud_makers_deployment_log":                                    makers.NewMakersDeploymentLogDataSource,
-	"tencentcloud_organization_list_targets_for_policy":                     tco.NewOrganizationListTargetsForPolicyDataSource,
 	"tencentcloud_makers_deployments":                                       makers.NewMakersDeploymentsDataSource,
 	"tencentcloud_monitor_dispense_region":                                  monitor.NewMonitorDispenseRegionDataSource,
 	"tencentcloud_monitor_exporter_integrations":                            monitor.NewMonitorExporterIntegrationsDataSource,
 	"tencentcloud_monitor_ext_metric":                                       monitor.NewMonitorExtMetricDataSource,
 	"tencentcloud_monitor_ext_namespace":                                    monitor.NewMonitorExtNamespaceDataSource,
 	"tencentcloud_monitor_prometheus_targets_tmp":                           monitor.NewMonitorPrometheusTargetsTmpDataSource,
+	"tencentcloud_organization_list_policies_for_target":                    organization.NewOrganizationListPoliciesForTargetDataSource,
+	"tencentcloud_organization_list_targets_for_policy":                     tco.NewOrganizationListTargetsForPolicyDataSource,
+	"tencentcloud_organization_policies":                                    organization.NewOrganizationPoliciesDataSource,
 	"tencentcloud_tdmysql_db_engines":                                       tdmysql.NewTdmysqlDbEnginesDataSource,
 	"tencentcloud_tdmysql_sale_info":                                        tdmysql.NewTdmysqlSaleInfoDataSource,
 	"tencentcloud_tdmysql_specs":                                            tdmysql.NewTdmysqlSpecsDataSource,

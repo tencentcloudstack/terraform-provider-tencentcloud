@@ -1,0 +1,15 @@
+```release-note:enhancement
+resource/tencentcloud_alb_load_balancer, tencentcloud_alb_target_group, tencentcloud_alb_listener, tencentcloud_alb_listener_additional_certificate_attachment: deleting an already-absent resource (drift or out-of-band deletion) no longer fails the destroy; it is treated as an idempotent success
+```
+
+```release-note:enhancement
+resource/tencentcloud_alb_load_balancer: removing the deletion_protection or modification_protection block from the configuration now disables the protection on the cloud instead of being silently ignored, and the plan shows the disable as a real change
+```
+
+```release-note:enhancement
+resource/tencentcloud_alb_load_balancer: disabling modification protection together with other attribute updates no longer fails with UnsupportedOperation on every apply (the modification-protection write is sent first)
+```
+
+```release-note:enhancement
+resource/tencentcloud_alb_target_group: a failed async job is no longer taken at face value during create/update/delete waits; the expected effect is verified against the describe API before failing
+```

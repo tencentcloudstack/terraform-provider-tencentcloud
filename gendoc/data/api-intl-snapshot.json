@@ -1,6 +1,6 @@
 {
   "source": "https://www.tencentcloud.com",
-  "saved": "2026-12-29T08:02:03Z",
+  "saved": "2026-12-29T12:27:04Z",
   "entries": {
     "advisor.API Category": "https://www.tencentcloud.com/document/api/1079/63094",
     "advisor.Common Params": "https://www.tencentcloud.com/document/api/1079/63097",
@@ -9189,6 +9189,7 @@
     "teo.DescribeInferenceHardwareSpecifications": "https://www.tencentcloud.com/document/api/1145/82038",
     "teo.DescribeInferenceServiceDeploymentLogs": "https://www.tencentcloud.com/document/api/1145/82037",
     "teo.DescribeInferenceServiceDeploymentRecords": "https://www.tencentcloud.com/document/api/1145/82036",
+    "teo.DescribeInferenceServiceInstances": "https://www.tencentcloud.com/document/api/1145/87711",
     "teo.DescribeInferenceServiceMonitorData": "https://www.tencentcloud.com/document/api/1145/82035",
     "teo.DescribeInferenceServices": "https://www.tencentcloud.com/document/api/1145/82034",
     "teo.DescribeJustInTimeTranscodeTemplates": "https://www.tencentcloud.com/document/api/1145/72307",

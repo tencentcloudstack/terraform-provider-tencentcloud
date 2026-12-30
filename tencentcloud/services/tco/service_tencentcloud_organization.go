@@ -2,6 +2,7 @@ package tco
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
 
@@ -3089,6 +3091,85 @@ func (me *OrganizationService) ListTargetsForPolicy(ctx context.Context, request
 
 		page++
 	}
+
+	return
+}
+
+// DescribePolicyConfig queries the policy type configuration of an
+// organization. It is a singleton-shaped describe: when the queried policy
+// type is not enabled the shared fwHelper.ErrNotFound sentinel is returned.
+func (me *OrganizationService) DescribePolicyConfig(ctx context.Context, request *organization.DescribePolicyConfigRequest) (ret *organization.DescribePolicyConfigResponseParams, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	var response *organization.DescribePolicyConfigResponse
+
+	defer func() {
+		if errRet != nil && !errors.Is(errRet, fwHelper.ErrNotFound) {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseOrganizationClient().DescribePolicyConfig(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("DescribePolicyConfig failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response.Response.Status == nil || *response.Response.Status != 1 {
+		errRet = fwHelper.ErrNotFound
+		return
+	}
+
+	ret = response.Response
+	return
+}
+
+// EnablePolicyType enables one policy type for an organization. Synchronous
+// write: no task id is returned.
+func (me *OrganizationService) EnablePolicyType(ctx context.Context, request *organization.EnablePolicyTypeRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n",
+				logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseOrganizationClient().EnablePolicyType(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("EnablePolicyType failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n",
+			logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		return nil
+	})
 
 	return
 }

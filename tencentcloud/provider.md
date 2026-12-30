@@ -2055,7 +2055,9 @@ tencentcloud_organization_org_share_units
 tencentcloud_organization_org_share_unit_members
 tencentcloud_organization_org_share_unit_nodes
 tencentcloud_role_configuration_provisionings
+tencentcloud_organization_policies
 tencentcloud_organization_resource_to_share_member
+tencentcloud_organization_list_policies_for_target
 
 Resource
 tencentcloud_organization_instance
@@ -2097,6 +2099,8 @@ tencentcloud_provision_role_configuration_operation
 tencentcloud_organization_member_auth_policy_attachment
 tencentcloud_organization_external_saml_identity_provider
 tencentcloud_organization_ip_whitelist_config
+tencentcloud_organization_enable_policy_type
+tencentcloud_organization_policy
 
 Action
 tencentcloud_organization_provision_role_configuration
@@ -2124,6 +2128,9 @@ tencentcloud_tdmysql_user
 tencentcloud_tdmysql_user_privilege_config
 
 TencentCloud TI-ONE(tione)
+Resource
+tencentcloud_tione_training_task
+
 Data Source
 tencentcloud_tione_images
 tencentcloud_tione_training_tasks
@@ -2832,6 +2839,7 @@ tencentcloud_cdwpg_userhba
 CSIP
 Data Source
 tencentcloud_csip_check_view_risks
+tencentcloud_csip_organization_user_info
 
 Resource
 tencentcloud_csip_risk_center
