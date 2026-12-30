@@ -2840,6 +2840,7 @@ tencentcloud_cdwpg_userhba
 CSIP
 Data Source
 tencentcloud_csip_check_view_risks
+tencentcloud_csip_custom_risk_rules
 tencentcloud_csip_organization_user_info
 
 Resource
