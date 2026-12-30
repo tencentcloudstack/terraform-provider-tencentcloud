@@ -1,0 +1,3 @@
+```release-note:new-resource
+tencentcloud_mqtt_device_identity
+```
