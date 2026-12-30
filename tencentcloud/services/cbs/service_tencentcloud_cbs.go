@@ -15,6 +15,7 @@ import (
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
@@ -1000,5 +1001,119 @@ func (me *CbsService) DescribeDiskConfigQuota(ctx context.Context, cvmInfo map[s
 		log.Printf("[CRITAL]%s create cbs DiskBackup failed, reason:%+v", logId, err)
 		return
 	}
+	return
+}
+
+// DescribeDiskSecurityConfigurations reads the account-level disk security
+// configuration through DescribeDiskSecurityConfigurations. The API takes no
+// request parameter and the cloud holds a single configuration, so the whole
+// response is returned as-is; a response without either configuration list
+// is reported as the shared fwHelper.ErrNotFound sentinel.
+func (me *CbsService) DescribeDiskSecurityConfigurations(ctx context.Context, request *cbs.DescribeDiskSecurityConfigurationsRequest) (ret *cbs.DescribeDiskSecurityConfigurationsResponseParams, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	response := cbs.NewDescribeDiskSecurityConfigurationsResponse()
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCbsV20170312Client().DescribeDiskSecurityConfigurations(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Describe cbs disk security configurations failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response.Response.BindAutoSnapshotPolicy == nil && response.Response.BackupDeleteDisk == nil {
+		errRet = fwHelper.ErrNotFound
+		return
+	}
+
+	ret = response.Response
+	return
+}
+
+// ModifyDiskSecurityConfigurations writes the account-level disk security
+// configuration through ModifyDiskSecurityConfigurations. Synchronous write:
+// no task id is returned, the caller reads the configuration back through
+// DescribeDiskSecurityConfigurations.
+func (me *CbsService) ModifyDiskSecurityConfigurations(ctx context.Context, request *cbs.ModifyDiskSecurityConfigurationsRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCbsV20170312Client().ModifyDiskSecurityConfigurations(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Modify cbs disk security configurations failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	return
+}
+
+// DeleteDiskSecurityConfigurations deletes the account-level disk security
+// configuration items through DeleteDiskSecurityConfigurations. Synchronous
+// write: no task id is returned.
+func (me *CbsService) DeleteDiskSecurityConfigurations(ctx context.Context, request *cbs.DeleteDiskSecurityConfigurationsRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseCbsV20170312Client().DeleteDiskSecurityConfigurations(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Delete cbs disk security configurations failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		errRet = err
+		return
+	}
+
 	return
 }
