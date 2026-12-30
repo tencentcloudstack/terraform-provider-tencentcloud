@@ -46,6 +46,8 @@ func monitorExporterIntegrationsItemType() tftypes.Object {
 			"category":              tftypes.String,
 			"instance_desc":         tftypes.String,
 			"grafana_dashboard_url": tftypes.String,
+			"monitor_name":          tftypes.String,
+			"monitor_type":          tftypes.String,
 		},
 	}
 }
@@ -151,8 +153,10 @@ func TestMonitorExporterIntegrations_MetadataAndSchema(t *testing.T) {
 	assert.True(t, nested["category"].(schema.StringAttribute).Computed)
 	assert.True(t, nested["instance_desc"].(schema.StringAttribute).Computed)
 	assert.True(t, nested["grafana_dashboard_url"].(schema.StringAttribute).Computed)
+	assert.True(t, nested["monitor_name"].(schema.StringAttribute).Computed)
+	assert.True(t, nested["monitor_type"].(schema.StringAttribute).Computed)
 
-	assert.Len(t, nested, 7)
+	assert.Len(t, nested, 9)
 	assert.NotContains(t, attrs, "limit")
 	assert.NotContains(t, attrs, "offset")
 	assert.NotContains(t, attrs, "total_count")
@@ -195,6 +199,8 @@ func TestMonitorExporterIntegrations_ReadBasic(t *testing.T) {
 					Category:            monitorExporterIntegrationsStr("tke"),
 					InstanceDesc:        monitorExporterIntegrationsStr("instance-desc"),
 					GrafanaDashboardURL: monitorExporterIntegrationsStr("https://grafana.example.com/d/abc"),
+					MonitorName:         monitorExporterIntegrationsStr("pod-monitor"),
+					MonitorType:         monitorExporterIntegrationsStr("PodMonitor"),
 				},
 			},
 			RequestId: monitorExporterIntegrationsStr("fake-request-id"),
@@ -234,6 +240,8 @@ func TestMonitorExporterIntegrations_ReadBasic(t *testing.T) {
 	assert.Equal(t, "tke", items[0].Category.ValueString())
 	assert.Equal(t, "instance-desc", items[0].InstanceDesc.ValueString())
 	assert.Equal(t, "https://grafana.example.com/d/abc", items[0].GrafanaDashboardURL.ValueString())
+	assert.Equal(t, "pod-monitor", items[0].MonitorName.ValueString())
+	assert.Equal(t, "PodMonitor", items[0].MonitorType.ValueString())
 }
 
 // TestMonitorExporterIntegrations_ReadEmpty covers an empty result: a

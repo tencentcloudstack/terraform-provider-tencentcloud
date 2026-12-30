@@ -20,6 +20,67 @@ import (
     "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/json"
 )
 
+// Predefined struct for user
+type AddSubnetToManagedClusterRequestParams struct {
+	// <p>Prometheus实例ID</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>子网ID</p>
+	SubnetId *string `json:"SubnetId,omitnil,omitempty" name:"SubnetId"`
+}
+
+type AddSubnetToManagedClusterRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>Prometheus实例ID</p>
+	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>子网ID</p>
+	SubnetId *string `json:"SubnetId,omitnil,omitempty" name:"SubnetId"`
+}
+
+func (r *AddSubnetToManagedClusterRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *AddSubnetToManagedClusterRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "InstanceId")
+	delete(f, "SubnetId")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "AddSubnetToManagedClusterRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type AddSubnetToManagedClusterResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type AddSubnetToManagedClusterResponse struct {
+	*tchttp.BaseResponse
+	Response *AddSubnetToManagedClusterResponseParams `json:"Response"`
+}
+
+func (r *AddSubnetToManagedClusterResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *AddSubnetToManagedClusterResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
 type AlarmConditionFilter struct {
 	// <p>类型</p><p>枚举值：</p><ul><li>EXPRESSION： 用表达式过滤</li><li>DIMENSION： 用维度条件过滤</li><li>BIND_ALL： 绑定全部实例</li><li>LOG_ALARM： 日志告警专用过滤</li></ul>
 	// 注意：此字段可能返回 null，表示取不到有效值。
@@ -3769,26 +3830,42 @@ func (r *CreateSSOAccountResponse) FromJsonString(s string) error {
 }
 
 type DataPoint struct {
-	// 实例对象维度组合
+	// <p>实例对象维度组合</p>
 	Dimensions []*Dimension `json:"Dimensions,omitnil,omitempty" name:"Dimensions"`
 
-	// 时间戳数组，表示那些时间点有数据，缺失的时间戳，没有数据点，可以理解为掉点了
+	// <p>时间戳数组，表示那些时间点有数据，缺失的时间戳，没有数据点，可以理解为掉点了</p>
 	Timestamps []*float64 `json:"Timestamps,omitnil,omitempty" name:"Timestamps"`
 
-	// 监控值数组，该数组和Timestamps一一对应
+	// <p>监控值数组，该数组和Timestamps一一对应</p>
 	Values []*float64 `json:"Values,omitnil,omitempty" name:"Values"`
 
-	// 监控值数组，该数组和Timestamps一一对应
+	// <p>监控值数组，该数组和Timestamps一一对应</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	MaxValues []*float64 `json:"MaxValues,omitnil,omitempty" name:"MaxValues"`
 
-	// 监控值数组，该数组和Timestamps一一对应
+	// <p>监控值数组，该数组和Timestamps一一对应</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	MinValues []*float64 `json:"MinValues,omitnil,omitempty" name:"MinValues"`
 
-	// 监控值数组，该数组和Timestamps一一对应
+	// <p>监控值数组，该数组和Timestamps一一对应</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	AvgValues []*float64 `json:"AvgValues,omitnil,omitempty" name:"AvgValues"`
+
+	// <p>监控值数组，该数组和Timestamps一一对应</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	P50Values []*float64 `json:"P50Values,omitnil,omitempty" name:"P50Values"`
+
+	// <p>监控值数组，该数组和Timestamps一一对应</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	P90Values []*float64 `json:"P90Values,omitnil,omitempty" name:"P90Values"`
+
+	// <p>监控值数组，该数组和Timestamps一一对应</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	P95Values []*float64 `json:"P95Values,omitnil,omitempty" name:"P95Values"`
+
+	// <p>监控值数组，该数组和Timestamps一一对应</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	P99Values []*float64 `json:"P99Values,omitnil,omitempty" name:"P99Values"`
 }
 
 // Predefined struct for user
@@ -4316,21 +4393,29 @@ func (r *DeleteGrafanaIntegrationResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DeleteGrafanaNotificationChannelRequestParams struct {
-	// <p>通道 ID 数组。例如：nchannel-abcd1234，通过 DescribeGrafanaChannels 获取</p>
-	ChannelIDs []*string `json:"ChannelIDs,omitnil,omitempty" name:"ChannelIDs"`
-
 	// <p>Grafana 实例 ID，例如：grafana-abcdefgh</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>通道 ID 数组</p><p>通过 DescribeGrafanaChannels 获取</p>
+	//
+	// Deprecated: ChannelIDs is deprecated.
+	ChannelIDs []*string `json:"ChannelIDs,omitnil,omitempty" name:"ChannelIDs"`
+
+	// <p>通道 ID 数组</p><p>通过 DescribeGrafanaChannels 获取</p>
+	ChannelIds []*string `json:"ChannelIds,omitnil,omitempty" name:"ChannelIds"`
 }
 
 type DeleteGrafanaNotificationChannelRequest struct {
 	*tchttp.BaseRequest
 	
-	// <p>通道 ID 数组。例如：nchannel-abcd1234，通过 DescribeGrafanaChannels 获取</p>
-	ChannelIDs []*string `json:"ChannelIDs,omitnil,omitempty" name:"ChannelIDs"`
-
 	// <p>Grafana 实例 ID，例如：grafana-abcdefgh</p>
 	InstanceId *string `json:"InstanceId,omitnil,omitempty" name:"InstanceId"`
+
+	// <p>通道 ID 数组</p><p>通过 DescribeGrafanaChannels 获取</p>
+	ChannelIDs []*string `json:"ChannelIDs,omitnil,omitempty" name:"ChannelIDs"`
+
+	// <p>通道 ID 数组</p><p>通过 DescribeGrafanaChannels 获取</p>
+	ChannelIds []*string `json:"ChannelIds,omitnil,omitempty" name:"ChannelIds"`
 }
 
 func (r *DeleteGrafanaNotificationChannelRequest) ToJsonString() string {
@@ -4345,8 +4430,9 @@ func (r *DeleteGrafanaNotificationChannelRequest) FromJsonString(s string) error
 	if err := json.Unmarshal([]byte(s), &f); err != nil {
 		return err
 	}
-	delete(f, "ChannelIDs")
 	delete(f, "InstanceId")
+	delete(f, "ChannelIDs")
+	delete(f, "ChannelIds")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DeleteGrafanaNotificationChannelRequest has unknown keys!", "")
 	}
@@ -8141,7 +8227,12 @@ type DescribeGrafanaNotificationChannelsRequestParams struct {
 	ChannelName *string `json:"ChannelName,omitnil,omitempty" name:"ChannelName"`
 
 	// <p>告警通道 ID，例如：nchannel-abcd1234</p>
+	//
+	// Deprecated: ChannelIDs is deprecated.
 	ChannelIDs []*string `json:"ChannelIDs,omitnil,omitempty" name:"ChannelIDs"`
+
+	// <p>告警通道 ID</p>
+	ChannelIds []*string `json:"ChannelIds,omitnil,omitempty" name:"ChannelIds"`
 
 	// <p>告警通道状态</p>
 	ChannelState *int64 `json:"ChannelState,omitnil,omitempty" name:"ChannelState"`
@@ -8165,6 +8256,9 @@ type DescribeGrafanaNotificationChannelsRequest struct {
 	// <p>告警通道 ID，例如：nchannel-abcd1234</p>
 	ChannelIDs []*string `json:"ChannelIDs,omitnil,omitempty" name:"ChannelIDs"`
 
+	// <p>告警通道 ID</p>
+	ChannelIds []*string `json:"ChannelIds,omitnil,omitempty" name:"ChannelIds"`
+
 	// <p>告警通道状态</p>
 	ChannelState *int64 `json:"ChannelState,omitnil,omitempty" name:"ChannelState"`
 }
@@ -8186,6 +8280,7 @@ func (r *DescribeGrafanaNotificationChannelsRequest) FromJsonString(s string) er
 	delete(f, "Limit")
 	delete(f, "ChannelName")
 	delete(f, "ChannelIDs")
+	delete(f, "ChannelIds")
 	delete(f, "ChannelState")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DescribeGrafanaNotificationChannelsRequest has unknown keys!", "")
@@ -13520,6 +13615,14 @@ type IntegrationConfiguration struct {
 
 	// <p>dashboard 的 URL</p>
 	GrafanaDashboardURL *string `json:"GrafanaDashboardURL,omitnil,omitempty" name:"GrafanaDashboardURL"`
+
+	// <p>Target名</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	MonitorName *string `json:"MonitorName,omitnil,omitempty" name:"MonitorName"`
+
+	// <p>监控类型。值包括 PodMonitor、ServiceMonitor、Probe、RawJob</p>
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	MonitorType *string `json:"MonitorType,omitnil,omitempty" name:"MonitorType"`
 }
 
 type IntegrationMetric struct {
@@ -16022,6 +16125,9 @@ type PrometheusClusterAgentBasic struct {
 
 	// <p>是否开启默认预聚合规则</p>
 	OpenDefaultRecord *bool `json:"OpenDefaultRecord,omitnil,omitempty" name:"OpenDefaultRecord"`
+
+	// <p>全局采集间隔</p>
+	ScrapeInterval *string `json:"ScrapeInterval,omitnil,omitempty" name:"ScrapeInterval"`
 }
 
 type PrometheusClusterAgentPodConfig struct {
@@ -17220,6 +17326,10 @@ type StaffInfo struct {
 	// 值班人员id组
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	StaffIDs []*string `json:"StaffIDs,omitnil,omitempty" name:"StaffIDs"`
+
+	// 班次持续天数，仅 RotationType 为 custom 时生效，取值 1-365
+	// 注意：此字段可能返回 null，表示取不到有效值。
+	ShiftDays *int64 `json:"ShiftDays,omitnil,omitempty" name:"ShiftDays"`
 }
 
 // Predefined struct for user
