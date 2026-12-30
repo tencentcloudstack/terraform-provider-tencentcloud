@@ -22,6 +22,7 @@ import (
 
 const (
 	cbsDiskSecurityConfigurationTestImportedId = "imported-id"
+	cbsDiskSecurityConfigurationTestRegion     = "ap-guangzhou"
 	cbsDiskSecurityConfigurationTestAzA        = "ap-guangzhou-3"
 	cbsDiskSecurityConfigurationTestAzB        = "ap-shanghai-2"
 	cbsDiskSecurityConfigurationTestAzDrifted  = "ap-beijing-3"
@@ -49,8 +50,8 @@ func cbsDiskSecurityConfigurationTestModel() svcbs.CbsDiskSecurityConfigurationR
 }
 
 // cbsDiskSecurityConfigurationTestCreatePlan is the plan of a real CREATE:
-// the Computed `id` is UNKNOWN there (the provider mints it with
-// fwHelper.BuildToken()); the configured sets keep their planned values.
+// the Computed `id` is UNKNOWN there (Create sets it to the client region);
+// the configured sets keep their planned values.
 func cbsDiskSecurityConfigurationTestCreatePlan() svcbs.CbsDiskSecurityConfigurationResourceModel {
 	m := cbsDiskSecurityConfigurationTestModel()
 	m.Id = types.StringUnknown()
@@ -69,7 +70,7 @@ type cbsDiskSecurityConfigurationTestContext struct {
 func newCbsDiskSecurityConfigurationTestContext(t *testing.T) *cbsDiskSecurityConfigurationTestContext {
 	t.Helper()
 
-	client := &connectivity.TencentCloudClient{}
+	client := &connectivity.TencentCloudClient{Region: cbsDiskSecurityConfigurationTestRegion}
 
 	res := svcbs.NewCbsDiskSecurityConfigurationResource()
 	configured, ok := res.(resource.ResourceWithConfigure)
@@ -181,8 +182,8 @@ func TestCbsDiskSecurityConfigurationSchemaHasNoLocator(t *testing.T) {
 	}
 }
 
-// TestCbsDiskSecurityConfigurationCreateSuccess verifies Create mints the
-// state id with fwHelper.BuildToken(), sends the configured sets through
+// TestCbsDiskSecurityConfigurationCreateSuccess verifies Create uses the
+// client region as the state id, sends the configured sets through
 // ModifyDiskSecurityConfigurations and keeps the known planned values.
 func TestCbsDiskSecurityConfigurationCreateSuccess(t *testing.T) {
 	patches := gomonkey.NewPatches()
@@ -219,15 +220,8 @@ func TestCbsDiskSecurityConfigurationCreateSuccess(t *testing.T) {
 	if diags := createResp.State.Get(context.Background(), &got); diags.HasError() {
 		t.Fatalf("failed to read back state: %v", diags.Errors())
 	}
-	// The id is an opaque provider-minted token (fwHelper.BuildToken encodes
-	// 16 random bytes as base64 -> 24 characters): assert its shape, never its
-	// value.
-	minted := got.Id.ValueString()
-	if len(minted) != 24 {
-		t.Errorf("id = %q, want a 24-character provider-minted token", minted)
-	}
-	if minted == cbsDiskSecurityConfigurationTestImportedId {
-		t.Error("id must be minted by Create, not copied from the plan")
+	if got.Id.ValueString() != cbsDiskSecurityConfigurationTestRegion {
+		t.Errorf("id = %q, want the client region %q", got.Id.ValueString(), cbsDiskSecurityConfigurationTestRegion)
 	}
 	if !got.BindAutoSnapshotPolicy.Equal(model.BindAutoSnapshotPolicy) {
 		t.Errorf("bind_auto_snapshot_policy = %v, want the planned value", got.BindAutoSnapshotPolicy)
