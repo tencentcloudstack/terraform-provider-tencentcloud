@@ -83,6 +83,15 @@ const (
 	// 解码元数据文档失败。
 	FAILEDOPERATION_DECODEMETADATADOCUMENTFAILED = "FailedOperation.DecodeMetadataDocumentFailed"
 
+	// 委派管理员不能修改已部署到集团管理账号的配置
+	FAILEDOPERATION_DELEGATEDADMINCANNOTMODIFYDEPLOYEDCONFIG = "FailedOperation.DelegatedAdminCannotModifyDeployedConfig"
+
+	// 委派管理员不能操作策略（添加、编辑、删除）
+	FAILEDOPERATION_DELEGATEDADMINCANNOTMODIFYPOLICY = "FailedOperation.DelegatedAdminCannotModifyPolicy"
+
+	// 委派管理员不能操作集团管理账号
+	FAILEDOPERATION_DELEGATEDADMINCANNOTOPERATEORGMANAGER = "FailedOperation.DelegatedAdminCannotOperateOrgManager"
+
 	// 用户组还存在用户，不允许删除用户
 	FAILEDOPERATION_DELETEGROUPNOTALLOWEXISTUSER = "FailedOperation.DeleteGroupNotAllowExistUser"
 
@@ -287,6 +296,9 @@ const (
 	// 代付者不合法。
 	FAILEDOPERATION_PAYUINILLEGAL = "FailedOperation.PayUinIllegal"
 
+	// 申请单非待审核，不可重复审批
+	FAILEDOPERATION_PERMISSIONAPPLYORDERSTATUSINVALID = "FailedOperation.PermissionApplyOrderStatusInvalid"
+
 	// 操作权限被拒绝，OwnerUin不一致
 	FAILEDOPERATION_PERMISSIONDENIED = "FailedOperation.PermissionDenied"
 
@@ -310,6 +322,9 @@ const (
 
 	// 重复发送邀请。
 	FAILEDOPERATION_RESENTINVITATION = "FailedOperation.ReSentInvitation"
+
+	// 远程调用失败
+	FAILEDOPERATION_REMOTECALLERROR = "FailedOperation.RemoteCallError"
 
 	// 资源超过最大上限。
 	FAILEDOPERATION_RESOURCEOVERLIMIT = "FailedOperation.ResourceOverLimit"
@@ -377,6 +392,9 @@ const (
 	// 子账号不存在。
 	FAILEDOPERATION_SUBACCOUNTNOTEXIST = "FailedOperation.SubAccountNotExist"
 
+	// 存在密钥，不允许删除
+	FAILEDOPERATION_SYNCUSERHASACCESSKEY = "FailedOperation.SyncUserHasAccessKey"
+
 	// 同步的用户组不允许添加用户
 	FAILEDOPERATION_SYNCHRONIZEDGROUPNOTADDUSER = "FailedOperation.SynchronizedGroupNotAddUser"
 
@@ -400,6 +418,9 @@ const (
 
 	// 打标签异常。
 	FAILEDOPERATION_TAGRESOURCESERROR = "FailedOperation.TagResourcesError"
+
+	// 特殊子用户不支持覆盖
+	FAILEDOPERATION_TAKEOVERUNSUPPORTEDUSERTYPE = "FailedOperation.TakeOverUnsupportedUserType"
 
 	// 上传数据文件失败。
 	FAILEDOPERATION_UPLOADMETADATAFAILED = "FailedOperation.UploadMetadataFailed"
@@ -583,6 +604,9 @@ const (
 
 	// PrincipalService不存在。
 	INVALIDPARAMETER_PRINCIPALSERVICENOTEXIST = "InvalidParameter.PrincipalServiceNotExist"
+
+	// RelayState格式错误或域名不允许
+	INVALIDPARAMETER_RELAYSTATEFORMATERROR = "InvalidParameter.RelayStateFormatError"
 
 	// 系统预留标签键 qcloud、tencent和project 禁止创建。
 	INVALIDPARAMETER_RESERVEDTAGKEY = "InvalidParameter.ReservedTagKey"
@@ -797,6 +821,12 @@ const (
 	// 集团服务不存在。
 	RESOURCENOTFOUND_ORGANIZATIONSERVICENOTEXIST = "ResourceNotFound.OrganizationServiceNotExist"
 
+	// 权限申请单不存在
+	RESOURCENOTFOUND_PERMISSIONAPPLYORDERNOTFOUND = "ResourceNotFound.PermissionApplyOrderNotFound"
+
+	// 权限申请范围不存在
+	RESOURCENOTFOUND_PERMISSIONAPPLYSCOPENOTFOUND = "ResourceNotFound.PermissionApplyScopeNotFound"
+
 	// 策略不存在。
 	RESOURCENOTFOUND_POLICYIDNOTFOUND = "ResourceNotFound.PolicyIdNotFound"
 
@@ -860,6 +890,12 @@ const (
 	// 不允许添加优惠继承关系。
 	UNSUPPORTEDOPERATION_ADDDISCOUNTINHERITNOTALLOW = "UnsupportedOperation.AddDiscountInheritNotAllow"
 
+	// 管理员账号下存在未解除部署的权限配置
+	UNSUPPORTEDOPERATION_ADMINACCOUNTEXISTCICROLECONFIG = "UnsupportedOperation.AdminAccountExistCICRoleConfig"
+
+	// 管理员账号下存在未删除的用户同步
+	UNSUPPORTEDOPERATION_ADMINACCOUNTEXISTCICUSERCONFIG = "UnsupportedOperation.AdminAccountExistCICUserConfig"
+
 	// 管理员和成员的经销商不一致。
 	UNSUPPORTEDOPERATION_AGENTNOTSAME = "UnsupportedOperation.AgentNotSame"
 
@@ -895,6 +931,12 @@ const (
 
 	// 成员账户欠费。
 	UNSUPPORTEDOPERATION_MEMBERACCOUNTARREARS = "UnsupportedOperation.MemberAccountArrears"
+
+	// 成员存在身份中心权限部署信息。
+	UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTCICROLECONFIG = "UnsupportedOperation.MemberAccountExistCICRoleConfig"
+
+	// 成员存在身份中心CAM用户同步信息。
+	UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTCICUSERCONFIG = "UnsupportedOperation.MemberAccountExistCICUserConfig"
 
 	// 成员账号存在资源，不允许删除。
 	UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTRESOURCE = "UnsupportedOperation.MemberAccountExistResource"
@@ -949,4 +991,7 @@ const (
 
 	// 不支持共享给其他组织成员。
 	UNSUPPORTEDOPERATION_SHARINGTOOTHERORGANIZATIONMEMBER = "UnsupportedOperation.SharingToOtherOrganizationMember"
+
+	// 具备代金券的经销子客不允许创建集团组织
+	UNSUPPORTEDOPERATION_SUBCLIENTHASVOUCHERNOTALLOWCREATEORGANIZATION = "UnsupportedOperation.SubClientHasVoucherNotAllowCreateOrganization"
 )

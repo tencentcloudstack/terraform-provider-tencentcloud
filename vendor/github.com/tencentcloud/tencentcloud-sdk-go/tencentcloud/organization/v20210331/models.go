@@ -140,33 +140,39 @@ func (r *AddExternalSAMLIdPCertificateResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type AddOrganizationMemberEmailRequestParams struct {
-	// 成员Uin。
+	// <p>成员Uin。</p>
 	MemberUin *int64 `json:"MemberUin,omitnil,omitempty" name:"MemberUin"`
 
-	// 邮箱地址。
+	// <p>邮箱地址。</p>
 	Email *string `json:"Email,omitnil,omitempty" name:"Email"`
 
-	// 国际区号。
+	// <p>国际区号。</p>
 	CountryCode *string `json:"CountryCode,omitnil,omitempty" name:"CountryCode"`
 
-	// 手机号。
+	// <p>手机号。</p>
 	Phone *string `json:"Phone,omitnil,omitempty" name:"Phone"`
+
+	// <p>是否同步联系手机</p><p>枚举值：</p><ul><li>true： 同步</li><li>false： 不同步</li></ul>
+	IsSyncReceiver *bool `json:"IsSyncReceiver,omitnil,omitempty" name:"IsSyncReceiver"`
 }
 
 type AddOrganizationMemberEmailRequest struct {
 	*tchttp.BaseRequest
 	
-	// 成员Uin。
+	// <p>成员Uin。</p>
 	MemberUin *int64 `json:"MemberUin,omitnil,omitempty" name:"MemberUin"`
 
-	// 邮箱地址。
+	// <p>邮箱地址。</p>
 	Email *string `json:"Email,omitnil,omitempty" name:"Email"`
 
-	// 国际区号。
+	// <p>国际区号。</p>
 	CountryCode *string `json:"CountryCode,omitnil,omitempty" name:"CountryCode"`
 
-	// 手机号。
+	// <p>手机号。</p>
 	Phone *string `json:"Phone,omitnil,omitempty" name:"Phone"`
+
+	// <p>是否同步联系手机</p><p>枚举值：</p><ul><li>true： 同步</li><li>false： 不同步</li></ul>
+	IsSyncReceiver *bool `json:"IsSyncReceiver,omitnil,omitempty" name:"IsSyncReceiver"`
 }
 
 func (r *AddOrganizationMemberEmailRequest) ToJsonString() string {
@@ -185,6 +191,7 @@ func (r *AddOrganizationMemberEmailRequest) FromJsonString(s string) error {
 	delete(f, "Email")
 	delete(f, "CountryCode")
 	delete(f, "Phone")
+	delete(f, "IsSyncReceiver")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "AddOrganizationMemberEmailRequest has unknown keys!", "")
 	}
@@ -193,7 +200,7 @@ func (r *AddOrganizationMemberEmailRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type AddOrganizationMemberEmailResponseParams struct {
-	// 绑定Id
+	// <p>绑定Id</p>
 	BindId *uint64 `json:"BindId,omitnil,omitempty" name:"BindId"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -296,51 +303,57 @@ func (r *AddOrganizationNodeResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type AddPermissionPolicyToRoleConfigurationRequestParams struct {
-	// 空间 ID
+	// <p>空间 ID</p>
 	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
 
-	// 权限配置 ID
+	// <p>权限配置 ID</p>
 	RoleConfigurationId *string `json:"RoleConfigurationId,omitnil,omitempty" name:"RoleConfigurationId"`
 
-	// 权限策略类型。取值：  System：系统策略。复用 CAM 的系统策略。 Custom: 自定义策略。按照 CAM 权限策略语法和结构编写的自定义策略。 
+	// <p>权限策略类型。取值：  System：系统策略。复用 CAM 的系统策略。 Custom: 自定义策略。按照 CAM 权限策略语法和结构编写的自定义策略。</p>
 	RolePolicyType *string `json:"RolePolicyType,omitnil,omitempty" name:"RolePolicyType"`
 
-	// 权限策略名称，长度最大为 20策略，每个策略长度最大32个字符。如果要添加系统策略，建议使用RolePolicies参数。自定义策略时，数组长度最大为1。
+	// <p>权限策略名称，长度最大为 20策略，每个策略长度最大32个字符。如果要添加系统策略，建议使用RolePolicies参数。自定义策略时，数组长度最大为1。</p>
 	RolePolicyNames []*string `json:"RolePolicyNames,omitnil,omitempty" name:"RolePolicyNames"`
 
-	// 添加的系统策略详情。
+	// <p>添加的系统策略详情。</p>
 	RolePolicies []*PolicyDetail `json:"RolePolicies,omitnil,omitempty" name:"RolePolicies"`
 
-	// 自定义策略内容。长度：最大 4096 个字符。当RolePolicyType为Inline时，该参数必须配置。关于权限策略的语法和结构，请参见权限策略语法和结构。
+	// <p>自定义策略内容。长度：最大 4096 个字符。当RolePolicyType为Inline时，该参数必须配置。关于权限策略的语法和结构，请参见权限策略语法和结构。</p>
 	CustomPolicyDocument *string `json:"CustomPolicyDocument,omitnil,omitempty" name:"CustomPolicyDocument"`
 
-	// 自定义策略内容列表（跟RolePolicyNames一一对应）
+	// <p>自定义策略内容列表（跟RolePolicyNames一一对应）</p>
 	CustomPolicyDocuments []*string `json:"CustomPolicyDocuments,omitnil,omitempty" name:"CustomPolicyDocuments"`
+
+	// <p>是否公共策略</p><p>枚举值：</p><ul><li>1： 是</li><li>0： 不是</li></ul><p>默认值：1</p>
+	PolicyType *int64 `json:"PolicyType,omitnil,omitempty" name:"PolicyType"`
 }
 
 type AddPermissionPolicyToRoleConfigurationRequest struct {
 	*tchttp.BaseRequest
 	
-	// 空间 ID
+	// <p>空间 ID</p>
 	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
 
-	// 权限配置 ID
+	// <p>权限配置 ID</p>
 	RoleConfigurationId *string `json:"RoleConfigurationId,omitnil,omitempty" name:"RoleConfigurationId"`
 
-	// 权限策略类型。取值：  System：系统策略。复用 CAM 的系统策略。 Custom: 自定义策略。按照 CAM 权限策略语法和结构编写的自定义策略。 
+	// <p>权限策略类型。取值：  System：系统策略。复用 CAM 的系统策略。 Custom: 自定义策略。按照 CAM 权限策略语法和结构编写的自定义策略。</p>
 	RolePolicyType *string `json:"RolePolicyType,omitnil,omitempty" name:"RolePolicyType"`
 
-	// 权限策略名称，长度最大为 20策略，每个策略长度最大32个字符。如果要添加系统策略，建议使用RolePolicies参数。自定义策略时，数组长度最大为1。
+	// <p>权限策略名称，长度最大为 20策略，每个策略长度最大32个字符。如果要添加系统策略，建议使用RolePolicies参数。自定义策略时，数组长度最大为1。</p>
 	RolePolicyNames []*string `json:"RolePolicyNames,omitnil,omitempty" name:"RolePolicyNames"`
 
-	// 添加的系统策略详情。
+	// <p>添加的系统策略详情。</p>
 	RolePolicies []*PolicyDetail `json:"RolePolicies,omitnil,omitempty" name:"RolePolicies"`
 
-	// 自定义策略内容。长度：最大 4096 个字符。当RolePolicyType为Inline时，该参数必须配置。关于权限策略的语法和结构，请参见权限策略语法和结构。
+	// <p>自定义策略内容。长度：最大 4096 个字符。当RolePolicyType为Inline时，该参数必须配置。关于权限策略的语法和结构，请参见权限策略语法和结构。</p>
 	CustomPolicyDocument *string `json:"CustomPolicyDocument,omitnil,omitempty" name:"CustomPolicyDocument"`
 
-	// 自定义策略内容列表（跟RolePolicyNames一一对应）
+	// <p>自定义策略内容列表（跟RolePolicyNames一一对应）</p>
 	CustomPolicyDocuments []*string `json:"CustomPolicyDocuments,omitnil,omitempty" name:"CustomPolicyDocuments"`
+
+	// <p>是否公共策略</p><p>枚举值：</p><ul><li>1： 是</li><li>0： 不是</li></ul><p>默认值：1</p>
+	PolicyType *int64 `json:"PolicyType,omitnil,omitempty" name:"PolicyType"`
 }
 
 func (r *AddPermissionPolicyToRoleConfigurationRequest) ToJsonString() string {
@@ -362,6 +375,7 @@ func (r *AddPermissionPolicyToRoleConfigurationRequest) FromJsonString(s string)
 	delete(f, "RolePolicies")
 	delete(f, "CustomPolicyDocument")
 	delete(f, "CustomPolicyDocuments")
+	delete(f, "PolicyType")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "AddPermissionPolicyToRoleConfigurationRequest has unknown keys!", "")
 	}
@@ -740,6 +754,17 @@ func (r *AddUserToGroupResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
+type ApplyRoleConfiguration struct {
+	// <p>权限配置 ID</p>
+	RoleConfigurationId *string `json:"RoleConfigurationId,omitnil,omitempty" name:"RoleConfigurationId"`
+
+	// <p>权限配置名称</p>
+	RoleConfigurationName *string `json:"RoleConfigurationName,omitnil,omitempty" name:"RoleConfigurationName"`
+
+	// <p>说明</p>
+	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
+}
+
 // Predefined struct for user
 type AttachPolicyRequestParams struct {
 	// <p>绑定策略目标ID。成员Uin或部门ID</p>
@@ -812,6 +837,84 @@ func (r *AttachPolicyResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *AttachPolicyResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type AuditPermissionApplyOrderRequestParams struct {
+	// <p>空间 ID</p>
+	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
+
+	// <p>申请单 ID</p>
+	ApplyId *string `json:"ApplyId,omitnil,omitempty" name:"ApplyId"`
+
+	// <p>审批结果</p><p>枚举值：</p><ul><li>Approve： 通过</li><li>Reject： 拒绝</li></ul>
+	AuditResult *string `json:"AuditResult,omitnil,omitempty" name:"AuditResult"`
+
+	// <p>审批意见</p>
+	AuditOpinion *string `json:"AuditOpinion,omitnil,omitempty" name:"AuditOpinion"`
+}
+
+type AuditPermissionApplyOrderRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>空间 ID</p>
+	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
+
+	// <p>申请单 ID</p>
+	ApplyId *string `json:"ApplyId,omitnil,omitempty" name:"ApplyId"`
+
+	// <p>审批结果</p><p>枚举值：</p><ul><li>Approve： 通过</li><li>Reject： 拒绝</li></ul>
+	AuditResult *string `json:"AuditResult,omitnil,omitempty" name:"AuditResult"`
+
+	// <p>审批意见</p>
+	AuditOpinion *string `json:"AuditOpinion,omitnil,omitempty" name:"AuditOpinion"`
+}
+
+func (r *AuditPermissionApplyOrderRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *AuditPermissionApplyOrderRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ZoneId")
+	delete(f, "ApplyId")
+	delete(f, "AuditResult")
+	delete(f, "AuditOpinion")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "AuditPermissionApplyOrderRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type AuditPermissionApplyOrderResponseParams struct {
+	// <p>同步任务列表</p>
+	Tasks []*TaskInfo `json:"Tasks,omitnil,omitempty" name:"Tasks"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type AuditPermissionApplyOrderResponse struct {
+	*tchttp.BaseResponse
+	Response *AuditPermissionApplyOrderResponseParams `json:"Response"`
+}
+
+func (r *AuditPermissionApplyOrderResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *AuditPermissionApplyOrderResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -1990,6 +2093,70 @@ func (r *CreateRoleAssignmentResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type CreateRoleConfigurationApplyScopeRequestParams struct {
+	// <p>用户目录</p>
+	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
+
+	// <p>申请范围条目</p>
+	ApplyScopeInfo []*RoleAssignmentInfo `json:"ApplyScopeInfo,omitnil,omitempty" name:"ApplyScopeInfo"`
+}
+
+type CreateRoleConfigurationApplyScopeRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>用户目录</p>
+	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
+
+	// <p>申请范围条目</p>
+	ApplyScopeInfo []*RoleAssignmentInfo `json:"ApplyScopeInfo,omitnil,omitempty" name:"ApplyScopeInfo"`
+}
+
+func (r *CreateRoleConfigurationApplyScopeRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateRoleConfigurationApplyScopeRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ZoneId")
+	delete(f, "ApplyScopeInfo")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "CreateRoleConfigurationApplyScopeRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type CreateRoleConfigurationApplyScopeResponseParams struct {
+	// <p>成功 upsert 的条目数</p>
+	SuccessCount *int64 `json:"SuccessCount,omitnil,omitempty" name:"SuccessCount"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type CreateRoleConfigurationApplyScopeResponse struct {
+	*tchttp.BaseResponse
+	Response *CreateRoleConfigurationApplyScopeResponseParams `json:"Response"`
+}
+
+func (r *CreateRoleConfigurationApplyScopeResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *CreateRoleConfigurationApplyScopeResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type CreateRoleConfigurationRequestParams struct {
 	// 空间 ID。
 	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
@@ -3008,6 +3175,88 @@ func (r *DeleteRoleAssignmentResponse) ToJsonString() string {
 // FromJsonString It is highly **NOT** recommended to use this function
 // because it has no param check, nor strict type check
 func (r *DeleteRoleAssignmentResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteRoleConfigurationApplyScopeRequestParams struct {
+	// <p>空间ID</p>
+	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
+
+	// <p>权限配置 ID 列表</p>
+	RoleConfigurationIds []*string `json:"RoleConfigurationIds,omitnil,omitempty" name:"RoleConfigurationIds"`
+
+	// <p>目标账号 UIN</p>
+	TargetUin *int64 `json:"TargetUin,omitnil,omitempty" name:"TargetUin"`
+
+	// <p>身份 ID</p>
+	PrincipalId *string `json:"PrincipalId,omitnil,omitempty" name:"PrincipalId"`
+
+	// <p>身份类型</p><p>枚举值：</p><ul><li>User： 用户</li><li>Group： 用户组</li></ul>
+	PrincipalType *string `json:"PrincipalType,omitnil,omitempty" name:"PrincipalType"`
+}
+
+type DeleteRoleConfigurationApplyScopeRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>空间ID</p>
+	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
+
+	// <p>权限配置 ID 列表</p>
+	RoleConfigurationIds []*string `json:"RoleConfigurationIds,omitnil,omitempty" name:"RoleConfigurationIds"`
+
+	// <p>目标账号 UIN</p>
+	TargetUin *int64 `json:"TargetUin,omitnil,omitempty" name:"TargetUin"`
+
+	// <p>身份 ID</p>
+	PrincipalId *string `json:"PrincipalId,omitnil,omitempty" name:"PrincipalId"`
+
+	// <p>身份类型</p><p>枚举值：</p><ul><li>User： 用户</li><li>Group： 用户组</li></ul>
+	PrincipalType *string `json:"PrincipalType,omitnil,omitempty" name:"PrincipalType"`
+}
+
+func (r *DeleteRoleConfigurationApplyScopeRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteRoleConfigurationApplyScopeRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ZoneId")
+	delete(f, "RoleConfigurationIds")
+	delete(f, "TargetUin")
+	delete(f, "PrincipalId")
+	delete(f, "PrincipalType")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "DeleteRoleConfigurationApplyScopeRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type DeleteRoleConfigurationApplyScopeResponseParams struct {
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type DeleteRoleConfigurationApplyScopeResponse struct {
+	*tchttp.BaseResponse
+	Response *DeleteRoleConfigurationApplyScopeResponseParams `json:"Response"`
+}
+
+func (r *DeleteRoleConfigurationApplyScopeResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *DeleteRoleConfigurationApplyScopeResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
 }
 
@@ -4316,38 +4565,38 @@ func (r *DescribeOrganizationMemberPoliciesResponse) FromJsonString(s string) er
 
 // Predefined struct for user
 type DescribeOrganizationMembersAuthPolicyRequestParams struct {
-	// 偏移量。取值是limit的整数倍。默认值 : 0。
+	// <p>偏移量。取值是limit的整数倍。默认值 : 0。</p>
 	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 
-	// 限制数目。取值范围：1~50。默认值：10。
+	// <p>限制数目。取值范围：1~50。默认值：10。</p>
 	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 成员uin。
+	// <p>成员uin。</p>
 	MemberUin *int64 `json:"MemberUin,omitnil,omitempty" name:"MemberUin"`
 
-	// 集团管理员子账号uin。
+	// <p>集团管理员子账号uin。</p>
 	OrgSubAccountUin *int64 `json:"OrgSubAccountUin,omitnil,omitempty" name:"OrgSubAccountUin"`
 
-	// 成员访问策略Id。
+	// <p>成员访问策略Id。</p>
 	PolicyId *int64 `json:"PolicyId,omitnil,omitempty" name:"PolicyId"`
 }
 
 type DescribeOrganizationMembersAuthPolicyRequest struct {
 	*tchttp.BaseRequest
 	
-	// 偏移量。取值是limit的整数倍。默认值 : 0。
+	// <p>偏移量。取值是limit的整数倍。默认值 : 0。</p>
 	Offset *int64 `json:"Offset,omitnil,omitempty" name:"Offset"`
 
-	// 限制数目。取值范围：1~50。默认值：10。
+	// <p>限制数目。取值范围：1~50。默认值：10。</p>
 	Limit *int64 `json:"Limit,omitnil,omitempty" name:"Limit"`
 
-	// 成员uin。
+	// <p>成员uin。</p>
 	MemberUin *int64 `json:"MemberUin,omitnil,omitempty" name:"MemberUin"`
 
-	// 集团管理员子账号uin。
+	// <p>集团管理员子账号uin。</p>
 	OrgSubAccountUin *int64 `json:"OrgSubAccountUin,omitnil,omitempty" name:"OrgSubAccountUin"`
 
-	// 成员访问策略Id。
+	// <p>成员访问策略Id。</p>
 	PolicyId *int64 `json:"PolicyId,omitnil,omitempty" name:"PolicyId"`
 }
 
@@ -4376,11 +4625,11 @@ func (r *DescribeOrganizationMembersAuthPolicyRequest) FromJsonString(s string) 
 
 // Predefined struct for user
 type DescribeOrganizationMembersAuthPolicyResponseParams struct {
-	// 访问授权策略列表。
+	// <p>访问授权策略列表。</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Items []*OrgMembersAuthPolicy `json:"Items,omitnil,omitempty" name:"Items"`
 
-	// 总数目。
+	// <p>总数目。</p>
 	// 注意：此字段可能返回 null，表示取不到有效值。
 	Total *uint64 `json:"Total,omitnil,omitempty" name:"Total"`
 
@@ -4596,20 +4845,20 @@ func (r *DescribeOrganizationNodesResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeOrganizationRequestParams struct {
-	// 国际站：en，国内站：zh
+	// <p>国际站：en，国内站：zh</p>
 	Lang *string `json:"Lang,omitnil,omitempty" name:"Lang"`
 
-	// 可信服务产品简称。查询是否该可信服务管理员时必须指定
+	// <p>可信服务产品简称。查询是否该可信服务管理员时必须指定</p>
 	Product *string `json:"Product,omitnil,omitempty" name:"Product"`
 }
 
 type DescribeOrganizationRequest struct {
 	*tchttp.BaseRequest
 	
-	// 国际站：en，国内站：zh
+	// <p>国际站：en，国内站：zh</p>
 	Lang *string `json:"Lang,omitnil,omitempty" name:"Lang"`
 
-	// 可信服务产品简称。查询是否该可信服务管理员时必须指定
+	// <p>可信服务产品简称。查询是否该可信服务管理员时必须指定</p>
 	Product *string `json:"Product,omitnil,omitempty" name:"Product"`
 }
 
@@ -4635,53 +4884,59 @@ func (r *DescribeOrganizationRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type DescribeOrganizationResponseParams struct {
-	// 企业组织ID。
+	// <p>企业组织ID。</p>
 	OrgId *int64 `json:"OrgId,omitnil,omitempty" name:"OrgId"`
 
-	// 创建者UIN。
+	// <p>创建者UIN。</p>
 	HostUin *int64 `json:"HostUin,omitnil,omitempty" name:"HostUin"`
 
-	// 创建者昵称。
+	// <p>创建者昵称。</p>
 	NickName *string `json:"NickName,omitnil,omitempty" name:"NickName"`
 
-	// 企业组织类型。
+	// <p>企业组织类型。</p>
 	OrgType *int64 `json:"OrgType,omitnil,omitempty" name:"OrgType"`
 
-	// 是否组织管理员。是：true ，否：false
+	// <p>是否组织管理员。是：true ，否：false</p>
 	IsManager *bool `json:"IsManager,omitnil,omitempty" name:"IsManager"`
 
-	// 策略类型。财务管理：Financial
+	// <p>策略类型。财务管理：Financial</p>
 	OrgPolicyType *string `json:"OrgPolicyType,omitnil,omitempty" name:"OrgPolicyType"`
 
-	// 策略名。
+	// <p>策略名。</p>
 	OrgPolicyName *string `json:"OrgPolicyName,omitnil,omitempty" name:"OrgPolicyName"`
 
-	// 成员财务权限列表。
+	// <p>成员财务权限列表。</p>
 	OrgPermission []*OrgPermission `json:"OrgPermission,omitnil,omitempty" name:"OrgPermission"`
 
-	// 组织根节点ID。
+	// <p>组织根节点ID。</p>
 	RootNodeId *int64 `json:"RootNodeId,omitnil,omitempty" name:"RootNodeId"`
 
-	// 组织创建时间。
+	// <p>组织创建时间。</p>
 	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
 
-	// 成员加入时间。
+	// <p>成员加入时间。</p>
 	JoinTime *string `json:"JoinTime,omitnil,omitempty" name:"JoinTime"`
 
-	// 成员是否允许退出。允许：Allow，不允许：Denied
+	// <p>成员是否允许退出。允许：Allow，不允许：Denied</p>
 	IsAllowQuit *string `json:"IsAllowQuit,omitnil,omitempty" name:"IsAllowQuit"`
 
-	// 代付者Uin。
+	// <p>代付者Uin。</p>
 	PayUin *string `json:"PayUin,omitnil,omitempty" name:"PayUin"`
 
-	// 代付者名称。
+	// <p>代付者名称。</p>
 	PayName *string `json:"PayName,omitnil,omitempty" name:"PayName"`
 
-	// 是否可信服务管理员。是：true，否：false
+	// <p>是否可信服务管理员。是：true，否：false</p>
 	IsAssignManager *bool `json:"IsAssignManager,omitnil,omitempty" name:"IsAssignManager"`
 
-	// 是否实名主体管理员。是：true，否：false
+	// <p>是否实名主体管理员。是：true，否：false</p>
 	IsAuthManager *bool `json:"IsAuthManager,omitnil,omitempty" name:"IsAuthManager"`
+
+	// <p>创建/邀请成员时可设置的财务权限列表</p>
+	MemberPermissionOptions []*MemberPermissionOption `json:"MemberPermissionOptions,omitnil,omitempty" name:"MemberPermissionOptions"`
+
+	// <p>创建/邀请成员时的默认付费方式。</p><p>枚举值：</p><ul><li>SelfPay： 自付</li><li>BehalfPay： 代付</li></ul>
+	DefaultPayType *string `json:"DefaultPayType,omitnil,omitempty" name:"DefaultPayType"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
 	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
@@ -5635,6 +5890,14 @@ func (r *EnablePolicyTypeResponse) ToJsonString() string {
 // because it has no param check, nor strict type check
 func (r *EnablePolicyTypeResponse) FromJsonString(s string) error {
 	return json.Unmarshal([]byte(s), &r)
+}
+
+type FailedAccount struct {
+	// <p>下发失败的成员账号 UIN</p>
+	TargetUin *int64 `json:"TargetUin,omitnil,omitempty" name:"TargetUin"`
+
+	// <p>下发失败的成员账号名</p>
+	TargetName *string `json:"TargetName,omitnil,omitempty" name:"TargetName"`
 }
 
 // Predefined struct for user
@@ -7215,6 +7478,103 @@ func (r *ListOrganizationServiceResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type ListPermissionApplyOrdersRequestParams struct {
+	// <p>空间 ID</p>
+	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
+
+	// <p>搜索字段</p><p>按用户名 / 用户 ID 搜索</p>
+	SearchValue *string `json:"SearchValue,omitnil,omitempty" name:"SearchValue"`
+
+	// <p>状态值</p><p>枚举值：</p><ul><li>1： 待审核</li><li>2： 已通过 - 同步中</li><li>3： 已通过 - 同步成功</li><li>4： 已通过 - 同步失败</li><li>5： 已拒绝</li></ul>
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>每页条数</p><p>取值范围：[1, 100]</p><p>默认值：10</p>
+	MaxResults *int64 `json:"MaxResults,omitnil,omitempty" name:"MaxResults"`
+
+	// <p>翻页游标</p>
+	NextToken *string `json:"NextToken,omitnil,omitempty" name:"NextToken"`
+}
+
+type ListPermissionApplyOrdersRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>空间 ID</p>
+	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
+
+	// <p>搜索字段</p><p>按用户名 / 用户 ID 搜索</p>
+	SearchValue *string `json:"SearchValue,omitnil,omitempty" name:"SearchValue"`
+
+	// <p>状态值</p><p>枚举值：</p><ul><li>1： 待审核</li><li>2： 已通过 - 同步中</li><li>3： 已通过 - 同步成功</li><li>4： 已通过 - 同步失败</li><li>5： 已拒绝</li></ul>
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>每页条数</p><p>取值范围：[1, 100]</p><p>默认值：10</p>
+	MaxResults *int64 `json:"MaxResults,omitnil,omitempty" name:"MaxResults"`
+
+	// <p>翻页游标</p>
+	NextToken *string `json:"NextToken,omitnil,omitempty" name:"NextToken"`
+}
+
+func (r *ListPermissionApplyOrdersRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ListPermissionApplyOrdersRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ZoneId")
+	delete(f, "SearchValue")
+	delete(f, "Status")
+	delete(f, "MaxResults")
+	delete(f, "NextToken")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ListPermissionApplyOrdersRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ListPermissionApplyOrdersResponseParams struct {
+	// <p>申请单列表</p>
+	ApplyOrders []*PermissionApplyOrder `json:"ApplyOrders,omitnil,omitempty" name:"ApplyOrders"`
+
+	// <p>总数</p>
+	TotalCounts *int64 `json:"TotalCounts,omitnil,omitempty" name:"TotalCounts"`
+
+	// <p>翻页游标</p>
+	NextToken *string `json:"NextToken,omitnil,omitempty" name:"NextToken"`
+
+	// <p>是否还有下一页</p>
+	IsTruncated *bool `json:"IsTruncated,omitnil,omitempty" name:"IsTruncated"`
+
+	// <p>每页条数</p>
+	MaxResults *int64 `json:"MaxResults,omitnil,omitempty" name:"MaxResults"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ListPermissionApplyOrdersResponse struct {
+	*tchttp.BaseResponse
+	Response *ListPermissionApplyOrdersResponseParams `json:"Response"`
+}
+
+func (r *ListPermissionApplyOrdersResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ListPermissionApplyOrdersResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type ListPermissionPoliciesInRoleConfigurationRequestParams struct {
 	// 空间 ID
 	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
@@ -7649,6 +8009,117 @@ func (r *ListRoleAssignmentsResponse) FromJsonString(s string) error {
 }
 
 // Predefined struct for user
+type ListRoleConfigurationApplyScopesRequestParams struct {
+	// <p>空间 ID</p>
+	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
+
+	// <p>身份 ID</p>
+	PrincipalId *string `json:"PrincipalId,omitnil,omitempty" name:"PrincipalId"`
+
+	// <p>身份类型</p><p>枚举值：</p><ul><li>User： 用户</li><li>Group： 用户组</li></ul>
+	PrincipalType *string `json:"PrincipalType,omitnil,omitempty" name:"PrincipalType"`
+
+	// <p>目标账号 UIN</p>
+	TargetUin *int64 `json:"TargetUin,omitnil,omitempty" name:"TargetUin"`
+
+	// <p>过滤条件</p>
+	Filter *string `json:"Filter,omitnil,omitempty" name:"Filter"`
+
+	// <p>每页条数</p><p>取值范围：[1, 100]</p><p>默认值：10</p>
+	MaxResults *int64 `json:"MaxResults,omitnil,omitempty" name:"MaxResults"`
+
+	// <p>翻页游标</p>
+	NextToken *string `json:"NextToken,omitnil,omitempty" name:"NextToken"`
+}
+
+type ListRoleConfigurationApplyScopesRequest struct {
+	*tchttp.BaseRequest
+	
+	// <p>空间 ID</p>
+	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
+
+	// <p>身份 ID</p>
+	PrincipalId *string `json:"PrincipalId,omitnil,omitempty" name:"PrincipalId"`
+
+	// <p>身份类型</p><p>枚举值：</p><ul><li>User： 用户</li><li>Group： 用户组</li></ul>
+	PrincipalType *string `json:"PrincipalType,omitnil,omitempty" name:"PrincipalType"`
+
+	// <p>目标账号 UIN</p>
+	TargetUin *int64 `json:"TargetUin,omitnil,omitempty" name:"TargetUin"`
+
+	// <p>过滤条件</p>
+	Filter *string `json:"Filter,omitnil,omitempty" name:"Filter"`
+
+	// <p>每页条数</p><p>取值范围：[1, 100]</p><p>默认值：10</p>
+	MaxResults *int64 `json:"MaxResults,omitnil,omitempty" name:"MaxResults"`
+
+	// <p>翻页游标</p>
+	NextToken *string `json:"NextToken,omitnil,omitempty" name:"NextToken"`
+}
+
+func (r *ListRoleConfigurationApplyScopesRequest) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ListRoleConfigurationApplyScopesRequest) FromJsonString(s string) error {
+	f := make(map[string]interface{})
+	if err := json.Unmarshal([]byte(s), &f); err != nil {
+		return err
+	}
+	delete(f, "ZoneId")
+	delete(f, "PrincipalId")
+	delete(f, "PrincipalType")
+	delete(f, "TargetUin")
+	delete(f, "Filter")
+	delete(f, "MaxResults")
+	delete(f, "NextToken")
+	if len(f) > 0 {
+		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "ListRoleConfigurationApplyScopesRequest has unknown keys!", "")
+	}
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
+type ListRoleConfigurationApplyScopesResponseParams struct {
+	// <p>申请范围列表</p>
+	ApplyScopes []*RoleAssignments `json:"ApplyScopes,omitnil,omitempty" name:"ApplyScopes"`
+
+	// <p>总数</p>
+	TotalCounts *int64 `json:"TotalCounts,omitnil,omitempty" name:"TotalCounts"`
+
+	// <p>每页条数</p>
+	MaxResults *int64 `json:"MaxResults,omitnil,omitempty" name:"MaxResults"`
+
+	// <p>翻页游标</p>
+	NextToken *string `json:"NextToken,omitnil,omitempty" name:"NextToken"`
+
+	// <p>是否被截断</p>
+	IsTruncated *bool `json:"IsTruncated,omitnil,omitempty" name:"IsTruncated"`
+
+	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
+	RequestId *string `json:"RequestId,omitnil,omitempty" name:"RequestId"`
+}
+
+type ListRoleConfigurationApplyScopesResponse struct {
+	*tchttp.BaseResponse
+	Response *ListRoleConfigurationApplyScopesResponseParams `json:"Response"`
+}
+
+func (r *ListRoleConfigurationApplyScopesResponse) ToJsonString() string {
+    b, _ := json.Marshal(r)
+    return string(b)
+}
+
+// FromJsonString It is highly **NOT** recommended to use this function
+// because it has no param check, nor strict type check
+func (r *ListRoleConfigurationApplyScopesResponse) FromJsonString(s string) error {
+	return json.Unmarshal([]byte(s), &r)
+}
+
+// Predefined struct for user
 type ListRoleConfigurationProvisioningsRequestParams struct {
 	// 空间 ID。
 	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
@@ -7768,44 +8239,44 @@ func (r *ListRoleConfigurationProvisioningsResponse) FromJsonString(s string) er
 
 // Predefined struct for user
 type ListRoleConfigurationsRequestParams struct {
-	// 空间 ID。
+	// <p>空间 ID。</p>
 	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
 
-	// 查询返回结果下一页的令牌。首次调用 API 不需要NextToken。  当您首次调用 API 时，如果返回数据总条数超过MaxResults限制，数据会被截断，只返回MaxResults条数据，同时，返回参数IsTruncated为true，返回一个NextToken。您可以使用上一次返回的NextToken继续调用 API，其他请求参数保持不变，查询被截断的数据。您可以按此方法多次查询，直到IsTruncated为false，表示全部数据查询完毕。
+	// <p>查询返回结果下一页的令牌。首次调用 API 不需要NextToken。  当您首次调用 API 时，如果返回数据总条数超过MaxResults限制，数据会被截断，只返回MaxResults条数据，同时，返回参数IsTruncated为true，返回一个NextToken。您可以使用上一次返回的NextToken继续调用 API，其他请求参数保持不变，查询被截断的数据。您可以按此方法多次查询，直到IsTruncated为false，表示全部数据查询完毕。</p>
 	NextToken *string `json:"NextToken,omitnil,omitempty" name:"NextToken"`
 
-	// 每页的最大数据条数。  取值范围：1~100。  默认值：10。
+	// <p>每页的最大数据条数。  取值范围：1~100。  默认值：10。</p>
 	MaxResults *int64 `json:"MaxResults,omitnil,omitempty" name:"MaxResults"`
 
-	// 过滤文本。不区分大小写。目前，支持 RoleConfigurationName和Description. 示例：Filter = "test"，表示查询名称或描述里包含 test 的权限配置。
+	// <p>过滤文本。不区分大小写。目前，支持 RoleConfigurationName和Description. 示例：Filter = &quot;test&quot;，表示查询名称或描述里包含 test 的权限配置。</p>
 	Filter *string `json:"Filter,omitnil,omitempty" name:"Filter"`
 
-	// 检索成员账号是否配置过权限，如果配置过返回IsSelected: true, 否则返回false。
+	// <p>检索成员账号是否配置过权限，如果配置过返回IsSelected: true, 否则返回false。</p>
 	FilterTargets []*int64 `json:"FilterTargets,omitnil,omitempty" name:"FilterTargets"`
 
-	// 授权的用户UserId或者用户组的GroupId，必须和入参数FilterTargets一起设置
+	// <p>授权的用户UserId或者用户组的GroupId，必须和入参数FilterTargets一起设置</p>
 	PrincipalId *string `json:"PrincipalId,omitnil,omitempty" name:"PrincipalId"`
 }
 
 type ListRoleConfigurationsRequest struct {
 	*tchttp.BaseRequest
 	
-	// 空间 ID。
+	// <p>空间 ID。</p>
 	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
 
-	// 查询返回结果下一页的令牌。首次调用 API 不需要NextToken。  当您首次调用 API 时，如果返回数据总条数超过MaxResults限制，数据会被截断，只返回MaxResults条数据，同时，返回参数IsTruncated为true，返回一个NextToken。您可以使用上一次返回的NextToken继续调用 API，其他请求参数保持不变，查询被截断的数据。您可以按此方法多次查询，直到IsTruncated为false，表示全部数据查询完毕。
+	// <p>查询返回结果下一页的令牌。首次调用 API 不需要NextToken。  当您首次调用 API 时，如果返回数据总条数超过MaxResults限制，数据会被截断，只返回MaxResults条数据，同时，返回参数IsTruncated为true，返回一个NextToken。您可以使用上一次返回的NextToken继续调用 API，其他请求参数保持不变，查询被截断的数据。您可以按此方法多次查询，直到IsTruncated为false，表示全部数据查询完毕。</p>
 	NextToken *string `json:"NextToken,omitnil,omitempty" name:"NextToken"`
 
-	// 每页的最大数据条数。  取值范围：1~100。  默认值：10。
+	// <p>每页的最大数据条数。  取值范围：1~100。  默认值：10。</p>
 	MaxResults *int64 `json:"MaxResults,omitnil,omitempty" name:"MaxResults"`
 
-	// 过滤文本。不区分大小写。目前，支持 RoleConfigurationName和Description. 示例：Filter = "test"，表示查询名称或描述里包含 test 的权限配置。
+	// <p>过滤文本。不区分大小写。目前，支持 RoleConfigurationName和Description. 示例：Filter = &quot;test&quot;，表示查询名称或描述里包含 test 的权限配置。</p>
 	Filter *string `json:"Filter,omitnil,omitempty" name:"Filter"`
 
-	// 检索成员账号是否配置过权限，如果配置过返回IsSelected: true, 否则返回false。
+	// <p>检索成员账号是否配置过权限，如果配置过返回IsSelected: true, 否则返回false。</p>
 	FilterTargets []*int64 `json:"FilterTargets,omitnil,omitempty" name:"FilterTargets"`
 
-	// 授权的用户UserId或者用户组的GroupId，必须和入参数FilterTargets一起设置
+	// <p>授权的用户UserId或者用户组的GroupId，必须和入参数FilterTargets一起设置</p>
 	PrincipalId *string `json:"PrincipalId,omitnil,omitempty" name:"PrincipalId"`
 }
 
@@ -7835,19 +8306,19 @@ func (r *ListRoleConfigurationsRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type ListRoleConfigurationsResponseParams struct {
-	// 符合请求参数条件的数据总条数。
+	// <p>符合请求参数条件的数据总条数。</p>
 	TotalCounts *int64 `json:"TotalCounts,omitnil,omitempty" name:"TotalCounts"`
 
-	// 每页的最大数据条数。
+	// <p>每页的最大数据条数。</p>
 	MaxResults *int64 `json:"MaxResults,omitnil,omitempty" name:"MaxResults"`
 
-	// 返回结果是否被截断。取值：  true：已截断。 false：未截断。
+	// <p>返回结果是否被截断。取值：  true：已截断。 false：未截断。</p>
 	IsTruncated *bool `json:"IsTruncated,omitnil,omitempty" name:"IsTruncated"`
 
-	// 查询返回结果下一页的令牌。  说明 只有IsTruncated为true时，才显示该参数。
+	// <p>查询返回结果下一页的令牌。  说明 只有IsTruncated为true时，才显示该参数。</p>
 	NextToken *string `json:"NextToken,omitnil,omitempty" name:"NextToken"`
 
-	// 权限配置列表。
+	// <p>权限配置列表。</p>
 	RoleConfigurations []*RoleConfiguration `json:"RoleConfigurations,omitnil,omitempty" name:"RoleConfigurations"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -7938,59 +8409,65 @@ func (r *ListSCIMCredentialsResponse) FromJsonString(s string) error {
 }
 
 type ListTargetsForPolicyNode struct {
-	// scp账号uin或节点Id
+	// <p>scp账号uin或节点Id</p>
 	Uin *uint64 `json:"Uin,omitnil,omitempty" name:"Uin"`
 
-	// 关联类型 1-节点关联 2-用户关联
+	// <p>关联类型 1-节点关联 2-用户关联</p>
 	RelatedType *uint64 `json:"RelatedType,omitnil,omitempty" name:"RelatedType"`
 
-	// 账号或者节点名称
+	// <p>账号或者节点名称</p>
 	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
 
-	// 绑定时间
+	// <p>绑定时间</p>
 	AddTime *string `json:"AddTime,omitnil,omitempty" name:"AddTime"`
+
+	// <p>目标对象所属的组织层级名称路径</p>
+	NodePath []*string `json:"NodePath,omitnil,omitempty" name:"NodePath"`
+
+	// <p>对应的组织层级 ID 路径</p>
+	NodePathIds []*int64 `json:"NodePathIds,omitnil,omitempty" name:"NodePathIds"`
 }
 
 // Predefined struct for user
 type ListTargetsForPolicyRequestParams struct {
-	// 策略Id。
+	// <p>策略Id。</p>
 	PolicyId *uint64 `json:"PolicyId,omitnil,omitempty" name:"PolicyId"`
 
-	// 每页数量。默认值是 20，必须大于 0 且小于或等于 200
+	// <p>每页数量。默认值是 20，必须大于 0 且小于或等于 200</p>
 	Rp *uint64 `json:"Rp,omitnil,omitempty" name:"Rp"`
 
-	// 页码。默认值是 1，从 1开始，不能大于 200
+	// <p>页码。默认值是 1，从 1开始，不能大于 200</p>
 	Page *uint64 `json:"Page,omitnil,omitempty" name:"Page"`
 
-	// 策略类型。取值范围：All-全部、User-用户、Node-节点
+	// <p>策略类型。取值范围：All-全部、User-用户、Node-节点</p>
 	TargetType *string `json:"TargetType,omitnil,omitempty" name:"TargetType"`
 
-	// 策略类型。默认值SERVICE_CONTROL_POLICY，取值范围：SERVICE_CONTROL_POLICY-服务控制策略、TAG_POLICY-标签策略
+	// <p>策略类型。默认值SERVICE_CONTROL_POLICY，取值范围：SERVICE_CONTROL_POLICY-服务控制策略、TAG_POLICY-标签策略</p>
 	PolicyType *string `json:"PolicyType,omitnil,omitempty" name:"PolicyType"`
 
-	// 按照多个策略id搜索，空格隔开。
+	// <p>按照多个策略id搜索，空格隔开。</p>
 	Keyword *string `json:"Keyword,omitnil,omitempty" name:"Keyword"`
 }
 
 type ListTargetsForPolicyRequest struct {
 	*tchttp.BaseRequest
 	
-	// 策略Id。
+	// <p>策略Id。</p>
 	PolicyId *uint64 `json:"PolicyId,omitnil,omitempty" name:"PolicyId"`
 
-	// 每页数量。默认值是 20，必须大于 0 且小于或等于 200
+	// <p>每页数量。默认值是 20，必须大于 0 且小于或等于 200</p>
 	Rp *uint64 `json:"Rp,omitnil,omitempty" name:"Rp"`
 
-	// 页码。默认值是 1，从 1开始，不能大于 200
+	// <p>页码。默认值是 1，从 1开始，不能大于 200</p>
 	Page *uint64 `json:"Page,omitnil,omitempty" name:"Page"`
 
-	// 策略类型。取值范围：All-全部、User-用户、Node-节点
+	// <p>策略类型。取值范围：All-全部、User-用户、Node-节点</p>
 	TargetType *string `json:"TargetType,omitnil,omitempty" name:"TargetType"`
 
-	// 策略类型。默认值SERVICE_CONTROL_POLICY，取值范围：SERVICE_CONTROL_POLICY-服务控制策略、TAG_POLICY-标签策略
+	// <p>策略类型。默认值SERVICE_CONTROL_POLICY，取值范围：SERVICE_CONTROL_POLICY-服务控制策略、TAG_POLICY-标签策略</p>
 	PolicyType *string `json:"PolicyType,omitnil,omitempty" name:"PolicyType"`
 
-	// 按照多个策略id搜索，空格隔开。
+	// <p>按照多个策略id搜索，空格隔开。</p>
 	Keyword *string `json:"Keyword,omitnil,omitempty" name:"Keyword"`
 }
 
@@ -8020,10 +8497,10 @@ func (r *ListTargetsForPolicyRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type ListTargetsForPolicyResponseParams struct {
-	// 总数。
+	// <p>总数。</p>
 	TotalNum *uint64 `json:"TotalNum,omitnil,omitempty" name:"TotalNum"`
 
-	// 指定SCP策略关联目标列表。
+	// <p>指定SCP策略关联目标列表。</p>
 	List []*ListTargetsForPolicyNode `json:"List,omitnil,omitempty" name:"List"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。
@@ -8479,6 +8956,23 @@ type MemberMainInfo struct {
 	MemberName *string `json:"MemberName,omitnil,omitempty" name:"MemberName"`
 }
 
+type MemberPermissionOption struct {
+	// <p>权限 ID</p>
+	Id *uint64 `json:"Id,omitnil,omitempty" name:"Id"`
+
+	// <p>权限名</p>
+	Name *string `json:"Name,omitnil,omitempty" name:"Name"`
+
+	// <p>展示状态</p><p>枚举值：</p><ul><li>FIXED： 已勾选且置灰，不可修改</li><li>OPTIONAL： 正常可选</li><li>DISABLE： 置灰不可选，悬浮展示原因</li></ul><p>默认值：OPTIONAL</p>
+	Status *string `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>是否默认勾选</p>
+	DefaultChecked *bool `json:"DefaultChecked,omitnil,omitempty" name:"DefaultChecked"`
+
+	// <p>置灰原因码</p><p>枚举值：</p><ul><li>TransferNotAllowAdd： 资金划拨权限未命中白名单</li><li>CreditAmountsNotAllowAdd： 信用额度设置权限未命中白名单</li><li>AddDiscountInheritNotAllow： 校验不通过或异常</li></ul>
+	DisabledCode *string `json:"DisabledCode,omitnil,omitempty" name:"DisabledCode"`
+}
+
 // Predefined struct for user
 type MoveOrganizationNodeMembersRequestParams struct {
 	// 组织节点ID。可以通过[DescribeOrganizationNodes](https://cloud.tencent.com/document/product/850/82926)获取
@@ -8549,32 +9043,38 @@ type NodeMainInfo struct {
 }
 
 type NotAllowReason struct {
-	// 是否创建的成员。true-是、false-否；成员不是创建的成员不允许删除
+	// <p>是否创建的成员。true-是、false-否；成员不是创建的成员不允许删除</p>
 	IsCreateMember *bool `json:"IsCreateMember,omitnil,omitempty" name:"IsCreateMember"`
 
-	// 成员删除许可。true-开启、false-关闭；成员删除许可关闭时不允许删除
+	// <p>成员删除许可。true-开启、false-关闭；成员删除许可关闭时不允许删除</p>
 	DeletionPermission *bool `json:"DeletionPermission,omitnil,omitempty" name:"DeletionPermission"`
 
-	// 是否可信服务委派管理员。true-是、false-否；成员是可信服务委派管理员不允许删除
+	// <p>是否可信服务委派管理员。true-是、false-否；成员是可信服务委派管理员不允许删除</p>
 	IsAssignManager *bool `json:"IsAssignManager,omitnil,omitempty" name:"IsAssignManager"`
 
-	// 是否主体管理员。true-是、false-否；成员是主体管理员不允许删除
+	// <p>是否主体管理员。true-是、false-否；成员是主体管理员不允许删除</p>
 	IsAuthManager *bool `json:"IsAuthManager,omitnil,omitempty" name:"IsAuthManager"`
 
-	// 是否共享资源管理员。true-是、false-否；成员是共享资源管理员不允许删除
+	// <p>是否共享资源管理员。true-是、false-否；成员是共享资源管理员不允许删除</p>
 	IsShareManager *bool `json:"IsShareManager,omitnil,omitempty" name:"IsShareManager"`
 
-	// 成员是否设置了操作审批。true-是、false-否；成员设置了操作审批时不允许删除
+	// <p>成员是否设置了操作审批。true-是、false-否；成员设置了操作审批时不允许删除</p>
 	OperateProcess *bool `json:"OperateProcess,omitnil,omitempty" name:"OperateProcess"`
 
-	// 是否允许解除成员财务权限。true-是、false-否；成员不能解除财务权限时不允许删除
+	// <p>是否允许解除成员财务权限。true-是、false-否；成员不能解除财务权限时不允许删除</p>
 	BillingPermission *bool `json:"BillingPermission,omitnil,omitempty" name:"BillingPermission"`
 
-	// 存在的资源列表。账号存在资源时不允许删除
+	// <p>存在的资源列表。账号存在资源时不允许删除</p>
 	ExistResources []*string `json:"ExistResources,omitnil,omitempty" name:"ExistResources"`
 
-	// 检测失败的资源列表。账号有资源检测失败时不允许删除。
+	// <p>检测失败的资源列表。账号有资源检测失败时不允许删除。</p>
 	DetectFailedResources []*string `json:"DetectFailedResources,omitnil,omitempty" name:"DetectFailedResources"`
+
+	// <p>是否部署身份中心权限。部署权限不允许删除</p><p>枚举值：</p><ul><li>true： 是</li><li>false： 否</li></ul>
+	CICRoleConfig *bool `json:"CICRoleConfig,omitnil,omitempty" name:"CICRoleConfig"`
+
+	// <p>是否同步身份中心用户。同步用户不允许删除</p><p>枚举值：</p><ul><li>true： 是</li><li>false： 否</li></ul>
+	CICUserConfig *bool `json:"CICUserConfig,omitnil,omitempty" name:"CICUserConfig"`
 }
 
 // Predefined struct for user
@@ -8992,6 +9492,38 @@ type OrganizationServiceAssignMember struct {
 
 	// 管理的部门ID列表。ManagementScope值为2时该参数有效
 	ManagementScopeNodes []*NodeMainInfo `json:"ManagementScopeNodes,omitnil,omitempty" name:"ManagementScopeNodes"`
+}
+
+type PermissionApplyOrder struct {
+	// <p>申请单 ID</p>
+	ApplyId *string `json:"ApplyId,omitnil,omitempty" name:"ApplyId"`
+
+	// <p>申请人用户 ID</p>
+	UserId *string `json:"UserId,omitnil,omitempty" name:"UserId"`
+
+	// <p>申请人用户名</p>
+	UserName *string `json:"UserName,omitnil,omitempty" name:"UserName"`
+
+	// <p>目标成员账号 UIN</p>
+	TargetUin *int64 `json:"TargetUin,omitnil,omitempty" name:"TargetUin"`
+
+	// <p>目标成员账号名称</p>
+	TargetName *string `json:"TargetName,omitnil,omitempty" name:"TargetName"`
+
+	// <p>申请的权限配置</p>
+	RoleConfigurations []*ApplyRoleConfiguration `json:"RoleConfigurations,omitnil,omitempty" name:"RoleConfigurations"`
+
+	// <p>申请单状态</p><p>枚举值：</p><ul><li>1： 待审核</li><li>2： 已通过 - 同步中</li><li>3： 已通过 - 同步成功</li><li>4： 已通过 - 同步失败</li><li>5： 已拒绝</li></ul>
+	Status *int64 `json:"Status,omitnil,omitempty" name:"Status"`
+
+	// <p>创建时间</p><p>参数格式：YYYY-M-DD hh:mm:ss</p>
+	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
+
+	// <p>审批意见</p>
+	AuditOpinion *string `json:"AuditOpinion,omitnil,omitempty" name:"AuditOpinion"`
+
+	// <p>审批时间</p><p>参数格式：YYYY-M-DD hh:mm:ss</p><p>未审批为空</p>
+	AuditTime *string `json:"AuditTime,omitnil,omitempty" name:"AuditTime"`
 }
 
 type PolicyDetail struct {
@@ -9476,30 +10008,41 @@ type RoleAssignments struct {
 }
 
 type RoleConfiguration struct {
-	// 权限配置配置ID。
+	// <p>权限配置配置ID。</p>
 	RoleConfigurationId *string `json:"RoleConfigurationId,omitnil,omitempty" name:"RoleConfigurationId"`
 
-	// 权限配置配名称。
+	// <p>权限配置配名称。</p>
 	RoleConfigurationName *string `json:"RoleConfigurationName,omitnil,omitempty" name:"RoleConfigurationName"`
 
-	// 权限配置的描述。
+	// <p>权限配置的描述。</p>
 	Description *string `json:"Description,omitnil,omitempty" name:"Description"`
 
-	// 会话持续时间。CIC 用户使用访问配置访问成员账号时，会话最多保持的时间。
-	// 单位：秒。
+	// <p>会话持续时间。CIC 用户使用访问配置访问成员账号时，会话最多保持的时间。<br>单位：秒。</p>
 	SessionDuration *int64 `json:"SessionDuration,omitnil,omitempty" name:"SessionDuration"`
 
-	// 初始访问页面。CIC 用户使用访问配置访问成员账号时，初始访问的页面地址。
+	// <p>初始访问页面。CIC 用户使用访问配置访问成员账号时，初始访问的页面地址。</p>
 	RelayState *string `json:"RelayState,omitnil,omitempty" name:"RelayState"`
 
-	// 权限配置的创建时间。
+	// <p>权限配置的创建时间。</p>
 	CreateTime *string `json:"CreateTime,omitnil,omitempty" name:"CreateTime"`
 
-	// 权限配置的更新时间。
+	// <p>权限配置的更新时间。</p>
 	UpdateTime *string `json:"UpdateTime,omitnil,omitempty" name:"UpdateTime"`
 
-	// 如果有入参FilterTargets查询成员账号是否配置过权限，配置了返回true，否则返回false。
+	// <p>如果有入参FilterTargets查询成员账号是否配置过权限，配置了返回true，否则返回false。</p>
 	IsSelected *bool `json:"IsSelected,omitnil,omitempty" name:"IsSelected"`
+
+	// <p>会话时长应用状态</p><p>枚举值：</p><ul><li>Success： 全部账号应用成功</li><li>Failed： 存在失败账号</li><li>Applying： 任务在途</li><li>Unknown： 已部署账号超查询上限</li></ul>
+	ApplyStatus *string `json:"ApplyStatus,omitnil,omitempty" name:"ApplyStatus"`
+
+	// <p>当前已真实下发到 CAM 的会话时长</p><p>取值范围：[900, 43200]</p><p>单位：秒</p>
+	AppliedSessionDuration *uint64 `json:"AppliedSessionDuration,omitnil,omitempty" name:"AppliedSessionDuration"`
+
+	// <p>最近一次成功下发时间</p><p>参数格式： YYYY-MM-DD hh:mm:ss</p>
+	SessionDurationUpdateTime *string `json:"SessionDurationUpdateTime,omitnil,omitempty" name:"SessionDurationUpdateTime"`
+
+	// <p>未成功应用的账号明细</p><p>仅 Failed 态返回</p>
+	FailedAccounts []*FailedAccount `json:"FailedAccounts,omitnil,omitempty" name:"FailedAccounts"`
 }
 
 type RoleConfigurationProvisionings struct {
@@ -10264,39 +10807,45 @@ func (r *UpdateOrganizationIdentityResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type UpdateOrganizationMemberEmailBindRequestParams struct {
-	// 成员Uin。
+	// <p>成员Uin。</p>
 	MemberUin *int64 `json:"MemberUin,omitnil,omitempty" name:"MemberUin"`
 
-	// 绑定ID。可以通过[DescribeOrganizationMemberEmailBind](https://cloud.tencent.com/document/product/850/93332)获取
+	// <p>绑定ID。可以通过<a href="https://cloud.tencent.com/document/product/850/93332">DescribeOrganizationMemberEmailBind</a>获取</p>
 	BindId *int64 `json:"BindId,omitnil,omitempty" name:"BindId"`
 
-	// 邮箱地址。
+	// <p>邮箱地址。</p>
 	Email *string `json:"Email,omitnil,omitempty" name:"Email"`
 
-	// 国际区号。
+	// <p>国际区号。</p>
 	CountryCode *string `json:"CountryCode,omitnil,omitempty" name:"CountryCode"`
 
-	// 手机号。
+	// <p>手机号。</p>
 	Phone *string `json:"Phone,omitnil,omitempty" name:"Phone"`
+
+	// <p>是否同步联系手机</p><p>枚举值：</p><ul><li>true： 同步</li><li>false： 不同步</li></ul>
+	IsSyncReceiver *bool `json:"IsSyncReceiver,omitnil,omitempty" name:"IsSyncReceiver"`
 }
 
 type UpdateOrganizationMemberEmailBindRequest struct {
 	*tchttp.BaseRequest
 	
-	// 成员Uin。
+	// <p>成员Uin。</p>
 	MemberUin *int64 `json:"MemberUin,omitnil,omitempty" name:"MemberUin"`
 
-	// 绑定ID。可以通过[DescribeOrganizationMemberEmailBind](https://cloud.tencent.com/document/product/850/93332)获取
+	// <p>绑定ID。可以通过<a href="https://cloud.tencent.com/document/product/850/93332">DescribeOrganizationMemberEmailBind</a>获取</p>
 	BindId *int64 `json:"BindId,omitnil,omitempty" name:"BindId"`
 
-	// 邮箱地址。
+	// <p>邮箱地址。</p>
 	Email *string `json:"Email,omitnil,omitempty" name:"Email"`
 
-	// 国际区号。
+	// <p>国际区号。</p>
 	CountryCode *string `json:"CountryCode,omitnil,omitempty" name:"CountryCode"`
 
-	// 手机号。
+	// <p>手机号。</p>
 	Phone *string `json:"Phone,omitnil,omitempty" name:"Phone"`
+
+	// <p>是否同步联系手机</p><p>枚举值：</p><ul><li>true： 同步</li><li>false： 不同步</li></ul>
+	IsSyncReceiver *bool `json:"IsSyncReceiver,omitnil,omitempty" name:"IsSyncReceiver"`
 }
 
 func (r *UpdateOrganizationMemberEmailBindRequest) ToJsonString() string {
@@ -10316,6 +10865,7 @@ func (r *UpdateOrganizationMemberEmailBindRequest) FromJsonString(s string) erro
 	delete(f, "Email")
 	delete(f, "CountryCode")
 	delete(f, "Phone")
+	delete(f, "IsSyncReceiver")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "UpdateOrganizationMemberEmailBindRequest has unknown keys!", "")
 	}
@@ -10676,39 +11226,45 @@ func (r *UpdatePolicyResponse) FromJsonString(s string) error {
 
 // Predefined struct for user
 type UpdateRoleConfigurationRequestParams struct {
-	// 空间 ID
+	// <p>空间 ID</p>
 	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
 
-	// 权限配置 ID
+	// <p>权限配置 ID</p>
 	RoleConfigurationId *string `json:"RoleConfigurationId,omitnil,omitempty" name:"RoleConfigurationId"`
 
-	// 新的权限配置描述。  长度：最大 1024 个字符。
+	// <p>新的权限配置描述。  长度：最大 1024 个字符。</p>
 	NewDescription *string `json:"NewDescription,omitnil,omitempty" name:"NewDescription"`
 
-	// 新的会话持续时间。  CIC 用户使用权限配置访问集团账号目标账号时，会话最多保持的时间。  单位：秒。  取值范围：900-43200（15 分钟-12 小时）。
+	// <p>新的会话持续时间。  CIC 用户使用权限配置访问集团账号目标账号时，会话最多保持的时间。  单位：秒。  取值范围：900-43200（15 分钟-12 小时）。</p>
 	NewSessionDuration *int64 `json:"NewSessionDuration,omitnil,omitempty" name:"NewSessionDuration"`
 
-	// 新的初始访问页面。  CIC 用户使用权限配置访问集团账号目标账号时，初始访问的页面地址。  该页面必须是腾讯云控制台页面。
+	// <p>新的初始访问页面。  CIC 用户使用权限配置访问集团账号目标账号时，初始访问的页面地址。  该页面必须是腾讯云控制台页面。</p>
 	NewRelayState *string `json:"NewRelayState,omitnil,omitempty" name:"NewRelayState"`
+
+	// <p>true=保存并应用（立即下发）；false/缺省=仅保存</p>
+	IsApply *bool `json:"IsApply,omitnil,omitempty" name:"IsApply"`
 }
 
 type UpdateRoleConfigurationRequest struct {
 	*tchttp.BaseRequest
 	
-	// 空间 ID
+	// <p>空间 ID</p>
 	ZoneId *string `json:"ZoneId,omitnil,omitempty" name:"ZoneId"`
 
-	// 权限配置 ID
+	// <p>权限配置 ID</p>
 	RoleConfigurationId *string `json:"RoleConfigurationId,omitnil,omitempty" name:"RoleConfigurationId"`
 
-	// 新的权限配置描述。  长度：最大 1024 个字符。
+	// <p>新的权限配置描述。  长度：最大 1024 个字符。</p>
 	NewDescription *string `json:"NewDescription,omitnil,omitempty" name:"NewDescription"`
 
-	// 新的会话持续时间。  CIC 用户使用权限配置访问集团账号目标账号时，会话最多保持的时间。  单位：秒。  取值范围：900-43200（15 分钟-12 小时）。
+	// <p>新的会话持续时间。  CIC 用户使用权限配置访问集团账号目标账号时，会话最多保持的时间。  单位：秒。  取值范围：900-43200（15 分钟-12 小时）。</p>
 	NewSessionDuration *int64 `json:"NewSessionDuration,omitnil,omitempty" name:"NewSessionDuration"`
 
-	// 新的初始访问页面。  CIC 用户使用权限配置访问集团账号目标账号时，初始访问的页面地址。  该页面必须是腾讯云控制台页面。
+	// <p>新的初始访问页面。  CIC 用户使用权限配置访问集团账号目标账号时，初始访问的页面地址。  该页面必须是腾讯云控制台页面。</p>
 	NewRelayState *string `json:"NewRelayState,omitnil,omitempty" name:"NewRelayState"`
+
+	// <p>true=保存并应用（立即下发）；false/缺省=仅保存</p>
+	IsApply *bool `json:"IsApply,omitnil,omitempty" name:"IsApply"`
 }
 
 func (r *UpdateRoleConfigurationRequest) ToJsonString() string {
@@ -10728,6 +11284,7 @@ func (r *UpdateRoleConfigurationRequest) FromJsonString(s string) error {
 	delete(f, "NewDescription")
 	delete(f, "NewSessionDuration")
 	delete(f, "NewRelayState")
+	delete(f, "IsApply")
 	if len(f) > 0 {
 		return tcerr.NewTencentCloudSDKError("ClientError.BuildRequestError", "UpdateRoleConfigurationRequest has unknown keys!", "")
 	}
@@ -10736,7 +11293,7 @@ func (r *UpdateRoleConfigurationRequest) FromJsonString(s string) error {
 
 // Predefined struct for user
 type UpdateRoleConfigurationResponseParams struct {
-	// 权限配置详情
+	// <p>权限配置详情</p>
 	RoleConfigurationInfo *RoleConfiguration `json:"RoleConfigurationInfo,omitnil,omitempty" name:"RoleConfigurationInfo"`
 
 	// 唯一请求 ID，由服务端生成，每次请求都会返回（若请求因其他原因未能抵达服务端，则该次请求不会获得 RequestId）。定位问题时需要提供该次请求的 RequestId。

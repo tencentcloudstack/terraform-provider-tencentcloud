@@ -3023,6 +3023,78 @@ func (me *OrganizationService) GetOrganizationTaskStatusById(ctx context.Context
 	return
 }
 
+// ListTargetsForPolicy queries the list of targets associated with a policy
+// (the caller builds the filter request from the data source config). The
+// request struct carries the Page/Rp pagination fields, so this method loops
+// internally with a fixed page size and returns the full list; TotalNum is an
+// internal paging detail and is never part of the return value.
+func (me *OrganizationService) ListTargetsForPolicy(ctx context.Context, request *organization.ListTargetsForPolicyRequest) (targets []*organization.ListTargetsForPolicyNode, errRet error) {
+	var (
+		logId     = tccommon.GetLogId(ctx)
+		response  *organization.ListTargetsForPolicyResponse
+		page      = uint64(1)
+		rp        = uint64(200) // the maximum page size documented by the API (Rp must be > 0 and <= 200)
+		maxPage   = uint64(200) // the maximum page number documented by the API (Page must be <= 200)
+		collected uint64
+	)
+
+	// The named result is initialised here (NOT in the var block above): a
+	// named result and a body-level var of the same name do not compile.
+	targets = make([]*organization.ListTargetsForPolicyNode, 0)
+
+	for {
+		request.Page = &page
+		request.Rp = &rp
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseOrganizationClient().ListTargetsForPolicy(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("list targets for policy failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s list targets for policy failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.List) < 1 {
+			break
+		}
+
+		targets = append(targets, response.Response.List...)
+		collected += uint64(len(response.Response.List))
+
+		if len(response.Response.List) < int(rp) {
+			break
+		}
+
+		// Stop as soon as everything reported by TotalNum has been fetched.
+		if response.Response.TotalNum != nil && collected >= *response.Response.TotalNum {
+			break
+		}
+
+		// Guard against the documented Page <= 200 upper bound: never issue
+		// an out-of-range page request.
+		if page >= maxPage {
+			return nil, fmt.Errorf("list targets for policy failed: result count exceeds the paging limit of %d pages", maxPage)
+		}
+
+		page++
+	}
+
+	return
+}
+
 // DescribePolicyConfig queries the policy type configuration of an
 // organization. It is a singleton-shaped describe: when the queried policy
 // type is not enabled the shared fwHelper.ErrNotFound sentinel is returned.
