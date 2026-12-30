@@ -39,6 +39,8 @@ In addition to all arguments above, the following attributes are exported:
   * `grafana_dashboard_url` - Dashboard URL.
   * `instance_desc` - Instance description.
   * `kind` - Type.
+  * `monitor_name` - Target name.
+  * `monitor_type` - Monitor type. Valid values: `PodMonitor`, `ServiceMonitor`, `Probe`, `RawJob`.
   * `name` - Name.
   * `status` - Status.
 * `id` - ID of the data source, a random token.

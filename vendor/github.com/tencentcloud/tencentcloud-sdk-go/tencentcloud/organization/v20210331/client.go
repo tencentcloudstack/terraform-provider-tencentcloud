@@ -338,6 +338,7 @@ func NewAddPermissionPolicyToRoleConfigurationResponse() (response *AddPermissio
 // 可能返回的错误码:
 //  FAILEDOPERATION_CUSTOMPOLICYOVERUPPERLIMIT = "FailedOperation.CustomPolicyOverUpperLimit"
 //  FAILEDOPERATION_DBOPERATIONERROR = "FailedOperation.DBOperationError"
+//  FAILEDOPERATION_DELEGATEDADMINCANNOTMODIFYPOLICY = "FailedOperation.DelegatedAdminCannotModifyPolicy"
 //  FAILEDOPERATION_IDENTITYCENTERNOTOPEN = "FailedOperation.IdentityCenterNotOpen"
 //  FAILEDOPERATION_SYSTEMPOLICYOVERUPPERLIMIT = "FailedOperation.SystemPolicyOverUpperLimit"
 //  FAILEDOPERATION_ZONEIDNOTEXIST = "FailedOperation.ZoneIdNotExist"
@@ -357,6 +358,7 @@ func (c *Client) AddPermissionPolicyToRoleConfiguration(request *AddPermissionPo
 // 可能返回的错误码:
 //  FAILEDOPERATION_CUSTOMPOLICYOVERUPPERLIMIT = "FailedOperation.CustomPolicyOverUpperLimit"
 //  FAILEDOPERATION_DBOPERATIONERROR = "FailedOperation.DBOperationError"
+//  FAILEDOPERATION_DELEGATEDADMINCANNOTMODIFYPOLICY = "FailedOperation.DelegatedAdminCannotModifyPolicy"
 //  FAILEDOPERATION_IDENTITYCENTERNOTOPEN = "FailedOperation.IdentityCenterNotOpen"
 //  FAILEDOPERATION_SYSTEMPOLICYOVERUPPERLIMIT = "FailedOperation.SystemPolicyOverUpperLimit"
 //  FAILEDOPERATION_ZONEIDNOTEXIST = "FailedOperation.ZoneIdNotExist"
@@ -803,6 +805,60 @@ func (c *Client) AttachPolicyWithContext(ctx context.Context, request *AttachPol
     request.SetContext(ctx)
     
     response = NewAttachPolicyResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewAuditPermissionApplyOrderRequest() (request *AuditPermissionApplyOrderRequest) {
+    request = &AuditPermissionApplyOrderRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("organization", APIVersion, "AuditPermissionApplyOrder")
+    
+    
+    return
+}
+
+func NewAuditPermissionApplyOrderResponse() (response *AuditPermissionApplyOrderResponse) {
+    response = &AuditPermissionApplyOrderResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// AuditPermissionApplyOrder
+// 审批用户权限申请
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_DBOPERATIONERROR = "FailedOperation.DBOperationError"
+//  FAILEDOPERATION_PERMISSIONAPPLYORDERSTATUSINVALID = "FailedOperation.PermissionApplyOrderStatusInvalid"
+//  RESOURCENOTFOUND_PERMISSIONAPPLYORDERNOTFOUND = "ResourceNotFound.PermissionApplyOrderNotFound"
+func (c *Client) AuditPermissionApplyOrder(request *AuditPermissionApplyOrderRequest) (response *AuditPermissionApplyOrderResponse, err error) {
+    return c.AuditPermissionApplyOrderWithContext(context.Background(), request)
+}
+
+// AuditPermissionApplyOrder
+// 审批用户权限申请
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_DBOPERATIONERROR = "FailedOperation.DBOperationError"
+//  FAILEDOPERATION_PERMISSIONAPPLYORDERSTATUSINVALID = "FailedOperation.PermissionApplyOrderStatusInvalid"
+//  RESOURCENOTFOUND_PERMISSIONAPPLYORDERNOTFOUND = "ResourceNotFound.PermissionApplyOrderNotFound"
+func (c *Client) AuditPermissionApplyOrderWithContext(ctx context.Context, request *AuditPermissionApplyOrderRequest) (response *AuditPermissionApplyOrderResponse, err error) {
+    if request == nil {
+        request = NewAuditPermissionApplyOrderRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "organization", APIVersion, "AuditPermissionApplyOrder")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("AuditPermissionApplyOrder require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewAuditPermissionApplyOrderResponse()
     err = c.Send(request, response)
     return
 }
@@ -1320,6 +1376,7 @@ func NewCreateOrganizationResponse() (response *CreateOrganizationResponse) {
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
 //  UNSUPPORTEDOPERATION_CREATEMEMBERNOTALLOWCREATEORGANIZATION = "UnsupportedOperation.CreateMemberNotAllowCreateOrganization"
 //  UNSUPPORTEDOPERATION_OPERATIONFORBIDDEN = "UnsupportedOperation.OperationForbidden"
+//  UNSUPPORTEDOPERATION_SUBCLIENTHASVOUCHERNOTALLOWCREATEORGANIZATION = "UnsupportedOperation.SubClientHasVoucherNotAllowCreateOrganization"
 func (c *Client) CreateOrganization(request *CreateOrganizationRequest) (response *CreateOrganizationResponse, err error) {
     return c.CreateOrganizationWithContext(context.Background(), request)
 }
@@ -1336,6 +1393,7 @@ func (c *Client) CreateOrganization(request *CreateOrganizationRequest) (respons
 //  UNSUPPORTEDOPERATION = "UnsupportedOperation"
 //  UNSUPPORTEDOPERATION_CREATEMEMBERNOTALLOWCREATEORGANIZATION = "UnsupportedOperation.CreateMemberNotAllowCreateOrganization"
 //  UNSUPPORTEDOPERATION_OPERATIONFORBIDDEN = "UnsupportedOperation.OperationForbidden"
+//  UNSUPPORTEDOPERATION_SUBCLIENTHASVOUCHERNOTALLOWCREATEORGANIZATION = "UnsupportedOperation.SubClientHasVoucherNotAllowCreateOrganization"
 func (c *Client) CreateOrganizationWithContext(ctx context.Context, request *CreateOrganizationRequest) (response *CreateOrganizationResponse, err error) {
     if request == nil {
         request = NewCreateOrganizationRequest()
@@ -1962,6 +2020,7 @@ func NewCreateRoleConfigurationResponse() (response *CreateRoleConfigurationResp
 //  FAILEDOPERATION_ZONEIDNOTEXIST = "FailedOperation.ZoneIdNotExist"
 //  INVALIDPARAMETER_CONFIGURATIONNAMEALREADYEXISTS = "InvalidParameter.ConfigurationNameAlreadyExists"
 //  INVALIDPARAMETER_CONFIGURATIONNAMEFORMATERROR = "InvalidParameter.ConfigurationNameFormatError"
+//  INVALIDPARAMETER_RELAYSTATEFORMATERROR = "InvalidParameter.RelayStateFormatError"
 func (c *Client) CreateRoleConfiguration(request *CreateRoleConfigurationRequest) (response *CreateRoleConfigurationResponse, err error) {
     return c.CreateRoleConfigurationWithContext(context.Background(), request)
 }
@@ -1976,6 +2035,7 @@ func (c *Client) CreateRoleConfiguration(request *CreateRoleConfigurationRequest
 //  FAILEDOPERATION_ZONEIDNOTEXIST = "FailedOperation.ZoneIdNotExist"
 //  INVALIDPARAMETER_CONFIGURATIONNAMEALREADYEXISTS = "InvalidParameter.ConfigurationNameAlreadyExists"
 //  INVALIDPARAMETER_CONFIGURATIONNAMEFORMATERROR = "InvalidParameter.ConfigurationNameFormatError"
+//  INVALIDPARAMETER_RELAYSTATEFORMATERROR = "InvalidParameter.RelayStateFormatError"
 func (c *Client) CreateRoleConfigurationWithContext(ctx context.Context, request *CreateRoleConfigurationRequest) (response *CreateRoleConfigurationResponse, err error) {
     if request == nil {
         request = NewCreateRoleConfigurationRequest()
@@ -1989,6 +2049,64 @@ func (c *Client) CreateRoleConfigurationWithContext(ctx context.Context, request
     request.SetContext(ctx)
     
     response = NewCreateRoleConfigurationResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewCreateRoleConfigurationApplyScopeRequest() (request *CreateRoleConfigurationApplyScopeRequest) {
+    request = &CreateRoleConfigurationApplyScopeRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("organization", APIVersion, "CreateRoleConfigurationApplyScope")
+    
+    
+    return
+}
+
+func NewCreateRoleConfigurationApplyScopeResponse() (response *CreateRoleConfigurationApplyScopeResponse) {
+    response = &CreateRoleConfigurationApplyScopeResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// CreateRoleConfigurationApplyScope
+// 创建权限申请范围，支持批量upsert
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_DBOPERATIONERROR = "FailedOperation.DBOperationError"
+//  FAILEDOPERATION_ORGANIZATIONMEMBERNOTEXIST = "FailedOperation.OrganizationMemberNotExist"
+//  INVALIDPARAMETER_GROUPNOTEXIST = "InvalidParameter.GroupNotExist"
+//  INVALIDPARAMETER_ROLECONFIGURATIONNOTEXIST = "InvalidParameter.RoleConfigurationNotExist"
+//  RESOURCENOTFOUND_USERNOTEXIST = "ResourceNotFound.UserNotExist"
+func (c *Client) CreateRoleConfigurationApplyScope(request *CreateRoleConfigurationApplyScopeRequest) (response *CreateRoleConfigurationApplyScopeResponse, err error) {
+    return c.CreateRoleConfigurationApplyScopeWithContext(context.Background(), request)
+}
+
+// CreateRoleConfigurationApplyScope
+// 创建权限申请范围，支持批量upsert
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_DBOPERATIONERROR = "FailedOperation.DBOperationError"
+//  FAILEDOPERATION_ORGANIZATIONMEMBERNOTEXIST = "FailedOperation.OrganizationMemberNotExist"
+//  INVALIDPARAMETER_GROUPNOTEXIST = "InvalidParameter.GroupNotExist"
+//  INVALIDPARAMETER_ROLECONFIGURATIONNOTEXIST = "InvalidParameter.RoleConfigurationNotExist"
+//  RESOURCENOTFOUND_USERNOTEXIST = "ResourceNotFound.UserNotExist"
+func (c *Client) CreateRoleConfigurationApplyScopeWithContext(ctx context.Context, request *CreateRoleConfigurationApplyScopeRequest) (response *CreateRoleConfigurationApplyScopeResponse, err error) {
+    if request == nil {
+        request = NewCreateRoleConfigurationApplyScopeRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "organization", APIVersion, "CreateRoleConfigurationApplyScope")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("CreateRoleConfigurationApplyScope require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewCreateRoleConfigurationApplyScopeResponse()
     err = c.Send(request, response)
     return
 }
@@ -2132,7 +2250,10 @@ func NewCreateUserSyncProvisioningResponse() (response *CreateUserSyncProvisioni
 // 创建子用户同步任务
 //
 // 可能返回的错误码:
+//  FAILEDOPERATION_DELEGATEDADMINCANNOTOPERATEORGMANAGER = "FailedOperation.DelegatedAdminCannotOperateOrgManager"
 //  FAILEDOPERATION_ORGANIZATIONMEMBERNOTEXIST = "FailedOperation.OrganizationMemberNotExist"
+//  FAILEDOPERATION_REMOTECALLERROR = "FailedOperation.RemoteCallError"
+//  FAILEDOPERATION_TAKEOVERUNSUPPORTEDUSERTYPE = "FailedOperation.TakeOverUnsupportedUserType"
 //  FAILEDOPERATION_USERPROVISIONINGALREADYEXISTS = "FailedOperation.UserProvisioningAlreadyExists"
 //  FAILEDOPERATION_USERPROVISIONINGOVERLIMIT = "FailedOperation.UserProvisioningOverLimit"
 //  INVALIDPARAMETER_GROUPNOTEXIST = "InvalidParameter.GroupNotExist"
@@ -2146,7 +2267,10 @@ func (c *Client) CreateUserSyncProvisioning(request *CreateUserSyncProvisioningR
 // 创建子用户同步任务
 //
 // 可能返回的错误码:
+//  FAILEDOPERATION_DELEGATEDADMINCANNOTOPERATEORGMANAGER = "FailedOperation.DelegatedAdminCannotOperateOrgManager"
 //  FAILEDOPERATION_ORGANIZATIONMEMBERNOTEXIST = "FailedOperation.OrganizationMemberNotExist"
+//  FAILEDOPERATION_REMOTECALLERROR = "FailedOperation.RemoteCallError"
+//  FAILEDOPERATION_TAKEOVERUNSUPPORTEDUSERTYPE = "FailedOperation.TakeOverUnsupportedUserType"
 //  FAILEDOPERATION_USERPROVISIONINGALREADYEXISTS = "FailedOperation.UserProvisioningAlreadyExists"
 //  FAILEDOPERATION_USERPROVISIONINGOVERLIMIT = "FailedOperation.UserProvisioningOverLimit"
 //  INVALIDPARAMETER_GROUPNOTEXIST = "InvalidParameter.GroupNotExist"
@@ -2201,6 +2325,8 @@ func NewDeleteAccountResponse() (response *DeleteAccountResponse) {
 //  RESOURCENOTFOUND_ORGANIZATIONNOTEXIST = "ResourceNotFound.OrganizationNotExist"
 //  UNSUPPORTEDOPERATION_DELETEACCOUNTDISABLED = "UnsupportedOperation.DeleteAccountDisabled"
 //  UNSUPPORTEDOPERATION_INVITEACCOUNTNOTALLOWDELETE = "UnsupportedOperation.InviteAccountNotAllowDelete"
+//  UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTCICROLECONFIG = "UnsupportedOperation.MemberAccountExistCICRoleConfig"
+//  UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTCICUSERCONFIG = "UnsupportedOperation.MemberAccountExistCICUserConfig"
 //  UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTRESOURCE = "UnsupportedOperation.MemberAccountExistResource"
 //  UNSUPPORTEDOPERATION_MEMBEREXISTSERVICENOTALLOWDELETE = "UnsupportedOperation.MemberExistServiceNotAllowDelete"
 func (c *Client) DeleteAccount(request *DeleteAccountRequest) (response *DeleteAccountResponse, err error) {
@@ -2220,6 +2346,8 @@ func (c *Client) DeleteAccount(request *DeleteAccountRequest) (response *DeleteA
 //  RESOURCENOTFOUND_ORGANIZATIONNOTEXIST = "ResourceNotFound.OrganizationNotExist"
 //  UNSUPPORTEDOPERATION_DELETEACCOUNTDISABLED = "UnsupportedOperation.DeleteAccountDisabled"
 //  UNSUPPORTEDOPERATION_INVITEACCOUNTNOTALLOWDELETE = "UnsupportedOperation.InviteAccountNotAllowDelete"
+//  UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTCICROLECONFIG = "UnsupportedOperation.MemberAccountExistCICRoleConfig"
+//  UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTCICUSERCONFIG = "UnsupportedOperation.MemberAccountExistCICUserConfig"
 //  UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTRESOURCE = "UnsupportedOperation.MemberAccountExistResource"
 //  UNSUPPORTEDOPERATION_MEMBEREXISTSERVICENOTALLOWDELETE = "UnsupportedOperation.MemberExistServiceNotAllowDelete"
 func (c *Client) DeleteAccountWithContext(ctx context.Context, request *DeleteAccountRequest) (response *DeleteAccountResponse, err error) {
@@ -2399,6 +2527,8 @@ func NewDeleteOrganizationResponse() (response *DeleteOrganizationResponse) {
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETER = "InvalidParameter"
 //  RESOURCENOTFOUND_ORGANIZATIONNOTEXIST = "ResourceNotFound.OrganizationNotExist"
+//  UNSUPPORTEDOPERATION_ADMINACCOUNTEXISTCICROLECONFIG = "UnsupportedOperation.AdminAccountExistCICRoleConfig"
+//  UNSUPPORTEDOPERATION_ADMINACCOUNTEXISTCICUSERCONFIG = "UnsupportedOperation.AdminAccountExistCICUserConfig"
 func (c *Client) DeleteOrganization(request *DeleteOrganizationRequest) (response *DeleteOrganizationResponse, err error) {
     return c.DeleteOrganizationWithContext(context.Background(), request)
 }
@@ -2418,6 +2548,8 @@ func (c *Client) DeleteOrganization(request *DeleteOrganizationRequest) (respons
 //  INTERNALERROR = "InternalError"
 //  INVALIDPARAMETER = "InvalidParameter"
 //  RESOURCENOTFOUND_ORGANIZATIONNOTEXIST = "ResourceNotFound.OrganizationNotExist"
+//  UNSUPPORTEDOPERATION_ADMINACCOUNTEXISTCICROLECONFIG = "UnsupportedOperation.AdminAccountExistCICRoleConfig"
+//  UNSUPPORTEDOPERATION_ADMINACCOUNTEXISTCICUSERCONFIG = "UnsupportedOperation.AdminAccountExistCICUserConfig"
 func (c *Client) DeleteOrganizationWithContext(ctx context.Context, request *DeleteOrganizationRequest) (response *DeleteOrganizationResponse, err error) {
     if request == nil {
         request = NewDeleteOrganizationRequest()
@@ -2588,6 +2720,8 @@ func NewDeleteOrganizationMembersResponse() (response *DeleteOrganizationMembers
 //  INVALIDPARAMETER = "InvalidParameter"
 //  RESOURCENOTFOUND_ORGANIZATIONNOTEXIST = "ResourceNotFound.OrganizationNotExist"
 //  UNSUPPORTEDOPERATION_CREATEMEMBERNOTALLOWDELETE = "UnsupportedOperation.CreateMemberNotAllowDelete"
+//  UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTCICROLECONFIG = "UnsupportedOperation.MemberAccountExistCICRoleConfig"
+//  UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTCICUSERCONFIG = "UnsupportedOperation.MemberAccountExistCICUserConfig"
 //  UNSUPPORTEDOPERATION_MEMBEREXISTOPERATEPROCESSNOTALLOWDELETE = "UnsupportedOperation.MemberExistOperateProcessNotAllowDelete"
 //  UNSUPPORTEDOPERATION_MEMBEREXISTSERVICENOTALLOWDELETE = "UnsupportedOperation.MemberExistServiceNotAllowDelete"
 //  UNSUPPORTEDOPERATION_MEMBERNOPAYMENT = "UnsupportedOperation.MemberNoPayment"
@@ -2611,6 +2745,8 @@ func (c *Client) DeleteOrganizationMembers(request *DeleteOrganizationMembersReq
 //  INVALIDPARAMETER = "InvalidParameter"
 //  RESOURCENOTFOUND_ORGANIZATIONNOTEXIST = "ResourceNotFound.OrganizationNotExist"
 //  UNSUPPORTEDOPERATION_CREATEMEMBERNOTALLOWDELETE = "UnsupportedOperation.CreateMemberNotAllowDelete"
+//  UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTCICROLECONFIG = "UnsupportedOperation.MemberAccountExistCICRoleConfig"
+//  UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTCICUSERCONFIG = "UnsupportedOperation.MemberAccountExistCICUserConfig"
 //  UNSUPPORTEDOPERATION_MEMBEREXISTOPERATEPROCESSNOTALLOWDELETE = "UnsupportedOperation.MemberExistOperateProcessNotAllowDelete"
 //  UNSUPPORTEDOPERATION_MEMBEREXISTSERVICENOTALLOWDELETE = "UnsupportedOperation.MemberExistServiceNotAllowDelete"
 //  UNSUPPORTEDOPERATION_MEMBERNOPAYMENT = "UnsupportedOperation.MemberNoPayment"
@@ -2931,6 +3067,58 @@ func (c *Client) DeleteRoleConfigurationWithContext(ctx context.Context, request
     request.SetContext(ctx)
     
     response = NewDeleteRoleConfigurationResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewDeleteRoleConfigurationApplyScopeRequest() (request *DeleteRoleConfigurationApplyScopeRequest) {
+    request = &DeleteRoleConfigurationApplyScopeRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("organization", APIVersion, "DeleteRoleConfigurationApplyScope")
+    
+    
+    return
+}
+
+func NewDeleteRoleConfigurationApplyScopeResponse() (response *DeleteRoleConfigurationApplyScopeResponse) {
+    response = &DeleteRoleConfigurationApplyScopeResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// DeleteRoleConfigurationApplyScope
+// 删除权限申请范围
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_DBOPERATIONERROR = "FailedOperation.DBOperationError"
+//  RESOURCENOTFOUND_PERMISSIONAPPLYSCOPENOTFOUND = "ResourceNotFound.PermissionApplyScopeNotFound"
+func (c *Client) DeleteRoleConfigurationApplyScope(request *DeleteRoleConfigurationApplyScopeRequest) (response *DeleteRoleConfigurationApplyScopeResponse, err error) {
+    return c.DeleteRoleConfigurationApplyScopeWithContext(context.Background(), request)
+}
+
+// DeleteRoleConfigurationApplyScope
+// 删除权限申请范围
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_DBOPERATIONERROR = "FailedOperation.DBOperationError"
+//  RESOURCENOTFOUND_PERMISSIONAPPLYSCOPENOTFOUND = "ResourceNotFound.PermissionApplyScopeNotFound"
+func (c *Client) DeleteRoleConfigurationApplyScopeWithContext(ctx context.Context, request *DeleteRoleConfigurationApplyScopeRequest) (response *DeleteRoleConfigurationApplyScopeResponse, err error) {
+    if request == nil {
+        request = NewDeleteRoleConfigurationApplyScopeRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "organization", APIVersion, "DeleteRoleConfigurationApplyScope")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("DeleteRoleConfigurationApplyScope require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewDeleteRoleConfigurationApplyScopeResponse()
     err = c.Send(request, response)
     return
 }
@@ -3354,7 +3542,10 @@ func NewDeleteUserSyncProvisioningResponse() (response *DeleteUserSyncProvisioni
 // 删除子用户同步任务
 //
 // 可能返回的错误码:
+//  FAILEDOPERATION_DELEGATEDADMINCANNOTOPERATEORGMANAGER = "FailedOperation.DelegatedAdminCannotOperateOrgManager"
 //  FAILEDOPERATION_IDENTITYCENTERNOTOPEN = "FailedOperation.IdentityCenterNotOpen"
+//  FAILEDOPERATION_REMOTECALLERROR = "FailedOperation.RemoteCallError"
+//  FAILEDOPERATION_SYNCUSERHASACCESSKEY = "FailedOperation.SyncUserHasAccessKey"
 //  FAILEDOPERATION_USERPROVISIONINGFAILED = "FailedOperation.UserProvisioningFailed"
 //  FAILEDOPERATION_ZONEIDNOTEXIST = "FailedOperation.ZoneIdNotExist"
 //  RESOURCENOTFOUND_USERPROVISIONINGNOTFOUND = "ResourceNotFound.UserProvisioningNotFound"
@@ -3366,7 +3557,10 @@ func (c *Client) DeleteUserSyncProvisioning(request *DeleteUserSyncProvisioningR
 // 删除子用户同步任务
 //
 // 可能返回的错误码:
+//  FAILEDOPERATION_DELEGATEDADMINCANNOTOPERATEORGMANAGER = "FailedOperation.DelegatedAdminCannotOperateOrgManager"
 //  FAILEDOPERATION_IDENTITYCENTERNOTOPEN = "FailedOperation.IdentityCenterNotOpen"
+//  FAILEDOPERATION_REMOTECALLERROR = "FailedOperation.RemoteCallError"
+//  FAILEDOPERATION_SYNCUSERHASACCESSKEY = "FailedOperation.SyncUserHasAccessKey"
 //  FAILEDOPERATION_USERPROVISIONINGFAILED = "FailedOperation.UserProvisioningFailed"
 //  FAILEDOPERATION_ZONEIDNOTEXIST = "FailedOperation.ZoneIdNotExist"
 //  RESOURCENOTFOUND_USERPROVISIONINGNOTFOUND = "ResourceNotFound.UserProvisioningNotFound"
@@ -6141,6 +6335,58 @@ func (c *Client) ListOrganizationServiceWithContext(ctx context.Context, request
     return
 }
 
+func NewListPermissionApplyOrdersRequest() (request *ListPermissionApplyOrdersRequest) {
+    request = &ListPermissionApplyOrdersRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("organization", APIVersion, "ListPermissionApplyOrders")
+    
+    
+    return
+}
+
+func NewListPermissionApplyOrdersResponse() (response *ListPermissionApplyOrdersResponse) {
+    response = &ListPermissionApplyOrdersResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// ListPermissionApplyOrders
+// 管理员审批列表
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_DBOPERATIONERROR = "FailedOperation.DBOperationError"
+//  INVALIDPARAMETER_NEXTTOKENINVALID = "InvalidParameter.NextTokenInvalid"
+func (c *Client) ListPermissionApplyOrders(request *ListPermissionApplyOrdersRequest) (response *ListPermissionApplyOrdersResponse, err error) {
+    return c.ListPermissionApplyOrdersWithContext(context.Background(), request)
+}
+
+// ListPermissionApplyOrders
+// 管理员审批列表
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_DBOPERATIONERROR = "FailedOperation.DBOperationError"
+//  INVALIDPARAMETER_NEXTTOKENINVALID = "InvalidParameter.NextTokenInvalid"
+func (c *Client) ListPermissionApplyOrdersWithContext(ctx context.Context, request *ListPermissionApplyOrdersRequest) (response *ListPermissionApplyOrdersResponse, err error) {
+    if request == nil {
+        request = NewListPermissionApplyOrdersRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "organization", APIVersion, "ListPermissionApplyOrders")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("ListPermissionApplyOrders require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewListPermissionApplyOrdersResponse()
+    err = c.Send(request, response)
+    return
+}
+
 func NewListPermissionPoliciesInRoleConfigurationRequest() (request *ListPermissionPoliciesInRoleConfigurationRequest) {
     request = &ListPermissionPoliciesInRoleConfigurationRequest{
         BaseRequest: &tchttp.BaseRequest{},
@@ -6473,6 +6719,60 @@ func (c *Client) ListRoleAssignmentsWithContext(ctx context.Context, request *Li
     request.SetContext(ctx)
     
     response = NewListRoleAssignmentsResponse()
+    err = c.Send(request, response)
+    return
+}
+
+func NewListRoleConfigurationApplyScopesRequest() (request *ListRoleConfigurationApplyScopesRequest) {
+    request = &ListRoleConfigurationApplyScopesRequest{
+        BaseRequest: &tchttp.BaseRequest{},
+    }
+    
+    request.Init().WithApiInfo("organization", APIVersion, "ListRoleConfigurationApplyScopes")
+    
+    
+    return
+}
+
+func NewListRoleConfigurationApplyScopesResponse() (response *ListRoleConfigurationApplyScopesResponse) {
+    response = &ListRoleConfigurationApplyScopesResponse{
+        BaseResponse: &tchttp.BaseResponse{},
+    } 
+    return
+
+}
+
+// ListRoleConfigurationApplyScopes
+// 权限申请范围列表
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_DBOPERATIONERROR = "FailedOperation.DBOperationError"
+//  FAILEDOPERATION_ORGANIZATIONMEMBERNOTEXIST = "FailedOperation.OrganizationMemberNotExist"
+//  INVALIDPARAMETER_NEXTTOKENINVALID = "InvalidParameter.NextTokenInvalid"
+func (c *Client) ListRoleConfigurationApplyScopes(request *ListRoleConfigurationApplyScopesRequest) (response *ListRoleConfigurationApplyScopesResponse, err error) {
+    return c.ListRoleConfigurationApplyScopesWithContext(context.Background(), request)
+}
+
+// ListRoleConfigurationApplyScopes
+// 权限申请范围列表
+//
+// 可能返回的错误码:
+//  FAILEDOPERATION_DBOPERATIONERROR = "FailedOperation.DBOperationError"
+//  FAILEDOPERATION_ORGANIZATIONMEMBERNOTEXIST = "FailedOperation.OrganizationMemberNotExist"
+//  INVALIDPARAMETER_NEXTTOKENINVALID = "InvalidParameter.NextTokenInvalid"
+func (c *Client) ListRoleConfigurationApplyScopesWithContext(ctx context.Context, request *ListRoleConfigurationApplyScopesRequest) (response *ListRoleConfigurationApplyScopesResponse, err error) {
+    if request == nil {
+        request = NewListRoleConfigurationApplyScopesRequest()
+    }
+    c.InitBaseRequest(&request.BaseRequest, "organization", APIVersion, "ListRoleConfigurationApplyScopes")
+    
+    if c.GetCredential() == nil {
+        return nil, errors.New("ListRoleConfigurationApplyScopes require credential")
+    }
+
+    request.SetContext(ctx)
+    
+    response = NewListRoleConfigurationApplyScopesResponse()
     err = c.Send(request, response)
     return
 }
@@ -7139,6 +7439,8 @@ func NewQuitOrganizationResponse() (response *QuitOrganizationResponse) {
 //  RESOURCENOTFOUND_ORGANIZATIONMEMBERNOTEXIST = "ResourceNotFound.OrganizationMemberNotExist"
 //  RESOURCENOTFOUND_ORGANIZATIONNOTEXIST = "ResourceNotFound.OrganizationNotExist"
 //  UNSUPPORTEDOPERATION_CREATEMEMBERNOTALLOWQUIT = "UnsupportedOperation.CreateMemberNotAllowQuit"
+//  UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTCICROLECONFIG = "UnsupportedOperation.MemberAccountExistCICRoleConfig"
+//  UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTCICUSERCONFIG = "UnsupportedOperation.MemberAccountExistCICUserConfig"
 //  UNSUPPORTEDOPERATION_MEMBEREXISTOPERATEPROCESSNOTALLOWDELETE = "UnsupportedOperation.MemberExistOperateProcessNotAllowDelete"
 //  UNSUPPORTEDOPERATION_MEMBEREXISTSERVICENOTALLOWDELETE = "UnsupportedOperation.MemberExistServiceNotAllowDelete"
 //  UNSUPPORTEDOPERATION_MEMBERNOPAYMENT = "UnsupportedOperation.MemberNoPayment"
@@ -7164,6 +7466,8 @@ func (c *Client) QuitOrganization(request *QuitOrganizationRequest) (response *Q
 //  RESOURCENOTFOUND_ORGANIZATIONMEMBERNOTEXIST = "ResourceNotFound.OrganizationMemberNotExist"
 //  RESOURCENOTFOUND_ORGANIZATIONNOTEXIST = "ResourceNotFound.OrganizationNotExist"
 //  UNSUPPORTEDOPERATION_CREATEMEMBERNOTALLOWQUIT = "UnsupportedOperation.CreateMemberNotAllowQuit"
+//  UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTCICROLECONFIG = "UnsupportedOperation.MemberAccountExistCICRoleConfig"
+//  UNSUPPORTEDOPERATION_MEMBERACCOUNTEXISTCICUSERCONFIG = "UnsupportedOperation.MemberAccountExistCICUserConfig"
 //  UNSUPPORTEDOPERATION_MEMBEREXISTOPERATEPROCESSNOTALLOWDELETE = "UnsupportedOperation.MemberExistOperateProcessNotAllowDelete"
 //  UNSUPPORTEDOPERATION_MEMBEREXISTSERVICENOTALLOWDELETE = "UnsupportedOperation.MemberExistServiceNotAllowDelete"
 //  UNSUPPORTEDOPERATION_MEMBERNOPAYMENT = "UnsupportedOperation.MemberNoPayment"
@@ -8241,8 +8545,10 @@ func NewUpdateRoleConfigurationResponse() (response *UpdateRoleConfigurationResp
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION_DBOPERATIONERROR = "FailedOperation.DBOperationError"
+//  FAILEDOPERATION_DELEGATEDADMINCANNOTMODIFYDEPLOYEDCONFIG = "FailedOperation.DelegatedAdminCannotModifyDeployedConfig"
 //  FAILEDOPERATION_IDENTITYCENTERNOTOPEN = "FailedOperation.IdentityCenterNotOpen"
 //  FAILEDOPERATION_ZONEIDNOTEXIST = "FailedOperation.ZoneIdNotExist"
+//  INVALIDPARAMETER_RELAYSTATEFORMATERROR = "InvalidParameter.RelayStateFormatError"
 //  INVALIDPARAMETER_ROLECONFIGURATIONNOTEXIST = "InvalidParameter.RoleConfigurationNotExist"
 func (c *Client) UpdateRoleConfiguration(request *UpdateRoleConfigurationRequest) (response *UpdateRoleConfigurationResponse, err error) {
     return c.UpdateRoleConfigurationWithContext(context.Background(), request)
@@ -8253,8 +8559,10 @@ func (c *Client) UpdateRoleConfiguration(request *UpdateRoleConfigurationRequest
 //
 // 可能返回的错误码:
 //  FAILEDOPERATION_DBOPERATIONERROR = "FailedOperation.DBOperationError"
+//  FAILEDOPERATION_DELEGATEDADMINCANNOTMODIFYDEPLOYEDCONFIG = "FailedOperation.DelegatedAdminCannotModifyDeployedConfig"
 //  FAILEDOPERATION_IDENTITYCENTERNOTOPEN = "FailedOperation.IdentityCenterNotOpen"
 //  FAILEDOPERATION_ZONEIDNOTEXIST = "FailedOperation.ZoneIdNotExist"
+//  INVALIDPARAMETER_RELAYSTATEFORMATERROR = "InvalidParameter.RelayStateFormatError"
 //  INVALIDPARAMETER_ROLECONFIGURATIONNOTEXIST = "InvalidParameter.RoleConfigurationNotExist"
 func (c *Client) UpdateRoleConfigurationWithContext(ctx context.Context, request *UpdateRoleConfigurationRequest) (response *UpdateRoleConfigurationResponse, err error) {
     if request == nil {
