@@ -216,18 +216,43 @@ func (r *CbsDiskSecurityConfigurationResource) ImportState(ctx context.Context, 
 // known when the state is saved. Known planned values are kept verbatim;
 // unknown values adopt the cloud-reported value.
 func (r *CbsDiskSecurityConfigurationResource) applyDiskSecurityConfiguration(ctx context.Context, service CbsService, plan *CbsDiskSecurityConfigurationResourceModel, diags *diag.Diagnostics) {
+	bindEmpty := !plan.BindAutoSnapshotPolicy.IsNull() && !plan.BindAutoSnapshotPolicy.IsUnknown() && len(plan.BindAutoSnapshotPolicy.Elements()) == 0
+	backupEmpty := !plan.BackupDeleteDisk.IsNull() && !plan.BackupDeleteDisk.IsUnknown() && len(plan.BackupDeleteDisk.Elements()) == 0
+
 	bindAutoSnapshotPolicy := fwHelper.PointersFromSet[string](ctx, plan.BindAutoSnapshotPolicy, diags)
 	backupDeleteDisk := fwHelper.PointersFromSet[string](ctx, plan.BackupDeleteDisk, diags)
 	if diags.HasError() {
 		return
 	}
+	if bindEmpty {
+		bindAutoSnapshotPolicy = nil
+	}
+	if backupEmpty {
+		backupDeleteDisk = nil
+	}
 
-	modifyDiskSecurityConfigurationsRequest := cbsv20170312.NewModifyDiskSecurityConfigurationsRequest()
-	modifyDiskSecurityConfigurationsRequest.BindAutoSnapshotPolicy = bindAutoSnapshotPolicy
-	modifyDiskSecurityConfigurationsRequest.BackupDeleteDisk = backupDeleteDisk
-	if err := service.ModifyDiskSecurityConfigurations(ctx, modifyDiskSecurityConfigurationsRequest); err != nil {
-		diags.AddError("Error updating CBS disk security configurations", err.Error())
-		return
+	if bindAutoSnapshotPolicy != nil || backupDeleteDisk != nil {
+		modifyDiskSecurityConfigurationsRequest := cbsv20170312.NewModifyDiskSecurityConfigurationsRequest()
+		modifyDiskSecurityConfigurationsRequest.BindAutoSnapshotPolicy = bindAutoSnapshotPolicy
+		modifyDiskSecurityConfigurationsRequest.BackupDeleteDisk = backupDeleteDisk
+		if err := service.ModifyDiskSecurityConfigurations(ctx, modifyDiskSecurityConfigurationsRequest); err != nil {
+			diags.AddError("Error updating CBS disk security configurations", err.Error())
+			return
+		}
+	}
+
+	if bindEmpty || backupEmpty {
+		deleteDiskSecurityConfigurationsRequest := cbsv20170312.NewDeleteDiskSecurityConfigurationsRequest()
+		if bindEmpty {
+			deleteDiskSecurityConfigurationsRequest.BindAutoSnapshotPolicy = fwHelper.Bool(true)
+		}
+		if backupEmpty {
+			deleteDiskSecurityConfigurationsRequest.BackupDeleteDisk = fwHelper.Bool(true)
+		}
+		if err := service.DeleteDiskSecurityConfigurations(ctx, deleteDiskSecurityConfigurationsRequest); err != nil {
+			diags.AddError("Error deleting CBS disk security configurations", err.Error())
+			return
+		}
 	}
 
 	describeDiskSecurityConfigurationsRequest := cbsv20170312.NewDescribeDiskSecurityConfigurationsRequest()

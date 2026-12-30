@@ -545,6 +545,116 @@ func TestCbsDiskSecurityConfigurationUpdateKeepsOmittedNull(t *testing.T) {
 	}
 }
 
+// TestCbsDiskSecurityConfigurationUpdateEmptyFieldCallsDelete verifies an
+// Update whose planned set is empty calls DeleteDiskSecurityConfigurations with
+// that field set to true and keeps the emptied field out of the modify request.
+func TestCbsDiskSecurityConfigurationUpdateEmptyFieldCallsDelete(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCbsDiskSecurityConfigurationTestContext(t)
+	cbsClient := patchCbsDiskSecurityConfigurationSdkClient(patches, ctx.client)
+
+	var capturedModify *cbsv20170312.ModifyDiskSecurityConfigurationsRequest
+	stubCbsDiskSecurityConfigurationModify(patches, cbsClient, &capturedModify)
+
+	var capturedDelete *cbsv20170312.DeleteDiskSecurityConfigurationsRequest
+	patches.ApplyMethodFunc(cbsClient, "DeleteDiskSecurityConfigurations", func(request *cbsv20170312.DeleteDiskSecurityConfigurationsRequest) (*cbsv20170312.DeleteDiskSecurityConfigurationsResponse, error) {
+		capturedDelete = request
+
+		return &cbsv20170312.DeleteDiskSecurityConfigurationsResponse{Response: &cbsv20170312.DeleteDiskSecurityConfigurationsResponseParams{
+			RequestId: cbsDiskSecurityConfigurationTestStr("fake-request-id"),
+		}}, nil
+	})
+	stubCbsDiskSecurityConfigurationDescribe(patches, cbsClient,
+		nil,
+		[]*string{cbsDiskSecurityConfigurationTestStr(cbsDiskSecurityConfigurationTestAzB)})
+
+	planned := cbsDiskSecurityConfigurationTestModel()
+	planned.BindAutoSnapshotPolicy = cbsDiskSecurityConfigurationTestSet()
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, cbsDiskSecurityConfigurationTestModel())
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:  ctx.plan(t, planned),
+		State: ctx.state(t, cbsDiskSecurityConfigurationTestModel()),
+	}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if capturedDelete == nil {
+		t.Fatal("DeleteDiskSecurityConfigurations request is nil")
+	}
+	if capturedDelete.BindAutoSnapshotPolicy == nil || !*capturedDelete.BindAutoSnapshotPolicy {
+		t.Errorf("delete request bind_auto_snapshot_policy = %v, want true", capturedDelete.BindAutoSnapshotPolicy)
+	}
+	if capturedDelete.BackupDeleteDisk != nil {
+		t.Errorf("delete request backup_delete_disk = %v, want nil", capturedDelete.BackupDeleteDisk)
+	}
+	if capturedModify == nil {
+		t.Fatal("ModifyDiskSecurityConfigurations request is nil")
+	}
+	if capturedModify.BindAutoSnapshotPolicy != nil {
+		t.Errorf("modify request bind_auto_snapshot_policy = %v, want nil (emptied field)", capturedModify.BindAutoSnapshotPolicy)
+	}
+	if len(capturedModify.BackupDeleteDisk) != 1 || capturedModify.BackupDeleteDisk[0] == nil || *capturedModify.BackupDeleteDisk[0] != cbsDiskSecurityConfigurationTestAzB {
+		t.Errorf("modify request backup_delete_disk = %v, want [%q]", capturedModify.BackupDeleteDisk, cbsDiskSecurityConfigurationTestAzB)
+	}
+}
+
+// TestCbsDiskSecurityConfigurationUpdateBothEmptyCallsDelete verifies an
+// Update whose two planned sets are empty calls
+// DeleteDiskSecurityConfigurations with both fields true and skips the modify
+// request.
+func TestCbsDiskSecurityConfigurationUpdateBothEmptyCallsDelete(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newCbsDiskSecurityConfigurationTestContext(t)
+	cbsClient := patchCbsDiskSecurityConfigurationSdkClient(patches, ctx.client)
+
+	var capturedModify *cbsv20170312.ModifyDiskSecurityConfigurationsRequest
+	stubCbsDiskSecurityConfigurationModify(patches, cbsClient, &capturedModify)
+
+	var capturedDelete *cbsv20170312.DeleteDiskSecurityConfigurationsRequest
+	patches.ApplyMethodFunc(cbsClient, "DeleteDiskSecurityConfigurations", func(request *cbsv20170312.DeleteDiskSecurityConfigurationsRequest) (*cbsv20170312.DeleteDiskSecurityConfigurationsResponse, error) {
+		capturedDelete = request
+
+		return &cbsv20170312.DeleteDiskSecurityConfigurationsResponse{Response: &cbsv20170312.DeleteDiskSecurityConfigurationsResponseParams{
+			RequestId: cbsDiskSecurityConfigurationTestStr("fake-request-id"),
+		}}, nil
+	})
+	stubCbsDiskSecurityConfigurationDescribe(patches, cbsClient, []*string{}, []*string{})
+
+	planned := cbsDiskSecurityConfigurationTestModel()
+	planned.BindAutoSnapshotPolicy = cbsDiskSecurityConfigurationTestSet()
+	planned.BackupDeleteDisk = cbsDiskSecurityConfigurationTestSet()
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, cbsDiskSecurityConfigurationTestModel())
+	ctx.resource.Update(context.Background(), resource.UpdateRequest{
+		Plan:  ctx.plan(t, planned),
+		State: ctx.state(t, cbsDiskSecurityConfigurationTestModel()),
+	}, &updateResp)
+	if updateResp.Diagnostics.HasError() {
+		t.Fatalf("Update failed: %v", updateResp.Diagnostics.Errors())
+	}
+
+	if capturedModify != nil {
+		t.Error("ModifyDiskSecurityConfigurations must not be called when both sets are emptied")
+	}
+	if capturedDelete == nil {
+		t.Fatal("DeleteDiskSecurityConfigurations request is nil")
+	}
+	if capturedDelete.BindAutoSnapshotPolicy == nil || !*capturedDelete.BindAutoSnapshotPolicy {
+		t.Errorf("delete request bind_auto_snapshot_policy = %v, want true", capturedDelete.BindAutoSnapshotPolicy)
+	}
+	if capturedDelete.BackupDeleteDisk == nil || !*capturedDelete.BackupDeleteDisk {
+		t.Errorf("delete request backup_delete_disk = %v, want true", capturedDelete.BackupDeleteDisk)
+	}
+}
+
 // TestCbsDiskSecurityConfigurationDeleteCallsApi verifies Delete calls
 // DeleteDiskSecurityConfigurations and deletes both configuration items.
 func TestCbsDiskSecurityConfigurationDeleteCallsApi(t *testing.T) {

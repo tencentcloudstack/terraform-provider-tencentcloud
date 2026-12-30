@@ -38,10 +38,12 @@ In addition to all arguments above, the following attributes are exported:
 This resource interacts with the following TencentCloud APIs:
 
 * Create:
+  - [DeleteDiskSecurityConfigurations](https://www.tencentcloud.com/search/?wd=DeleteDiskSecurityConfigurations&type=document&lang=en)
   - [DescribeDiskSecurityConfigurations](https://www.tencentcloud.com/search/?wd=DescribeDiskSecurityConfigurations&type=document&lang=en)
   - [ModifyDiskSecurityConfigurations](https://www.tencentcloud.com/search/?wd=ModifyDiskSecurityConfigurations&type=document&lang=en)
 * Read: [DescribeDiskSecurityConfigurations](https://www.tencentcloud.com/search/?wd=DescribeDiskSecurityConfigurations&type=document&lang=en)
 * Update:
+  - [DeleteDiskSecurityConfigurations](https://www.tencentcloud.com/search/?wd=DeleteDiskSecurityConfigurations&type=document&lang=en)
   - [DescribeDiskSecurityConfigurations](https://www.tencentcloud.com/search/?wd=DescribeDiskSecurityConfigurations&type=document&lang=en)
   - [ModifyDiskSecurityConfigurations](https://www.tencentcloud.com/search/?wd=ModifyDiskSecurityConfigurations&type=document&lang=en)
 * Delete: [DeleteDiskSecurityConfigurations](https://www.tencentcloud.com/search/?wd=DeleteDiskSecurityConfigurations&type=document&lang=en)
