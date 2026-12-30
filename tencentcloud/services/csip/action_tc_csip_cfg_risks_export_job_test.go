@@ -155,8 +155,9 @@ func stubCsipCfgRisksExportJobCreate(patches *gomonkey.Patches, csipClient *csip
 // csipCfgRisksExportJobStatusProbe records how the async status API was
 // polled.
 type csipCfgRisksExportJobStatusProbe struct {
-	calls     int
-	lastJobId string
+	calls        int
+	lastJobId    string
+	lastMemberId []*string
 }
 
 // stubCsipCfgRisksExportJobStatus stubs the async status API with a fixed
@@ -169,6 +170,7 @@ func stubCsipCfgRisksExportJobStatus(patches *gomonkey.Patches, csipClient *csip
 		if request.JobID != nil {
 			probe.lastJobId = *request.JobID
 		}
+		probe.lastMemberId = request.MemberId
 
 		return &csipv20221121.DescribeExportJobDownloadURLResponse{Response: &csipv20221121.DescribeExportJobDownloadURLResponseParams{
 			DownloadURL:  csipCfgRisksExportJobStr("https://example.com/export"),
@@ -340,6 +342,12 @@ func TestCsipCfgRisksExportJobInvokeSuccess(t *testing.T) {
 	}
 	if probe.lastJobId != testJobId {
 		t.Errorf("status poll job_id = %q, want %q", probe.lastJobId, testJobId)
+	}
+	// The polling call must address the job the same way the creation call
+	// did: the member ids of the creation request have to be passed through,
+	// otherwise the job cannot be found in a multi-member organization.
+	if len(probe.lastMemberId) != 1 || probe.lastMemberId[0] == nil || *probe.lastMemberId[0] != "mem-68x8x7x65x6x00x" {
+		t.Errorf("status poll member_id = %v, want the member ids of the creation call", probe.lastMemberId)
 	}
 }
 

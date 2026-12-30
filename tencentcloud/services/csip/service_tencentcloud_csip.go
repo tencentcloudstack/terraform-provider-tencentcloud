@@ -253,11 +253,14 @@ func (me *CsipService) CreateCFGRisksExportJob(ctx context.Context, request *csi
 // state; FAILURE (and USER_CANCELED, reported through the Status filter of
 // the same API) are failure terminal states; the DownloadURL field is
 // cloud-side housekeeping for the exported file and is irrelevant here.
-func (me *CsipService) WaitCFGRisksExportJobResult(ctx context.Context, jobId string, timeout time.Duration) (errRet error) {
+// The export job id and the member ids of the creation call address the job
+// on the polling API.
+func (me *CsipService) WaitCFGRisksExportJobResult(ctx context.Context, jobId string, memberIds []*string, timeout time.Duration) (errRet error) {
 	logId := tccommon.GetLogId(ctx)
 
 	request := csip.NewDescribeExportJobDownloadURLRequest()
 	request.JobID = &jobId
+	request.MemberId = memberIds
 
 	err := resource.Retry(timeout, func() *resource.RetryError {
 		ratelimit.Check(request.GetAction())

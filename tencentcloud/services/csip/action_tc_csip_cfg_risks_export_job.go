@@ -239,7 +239,7 @@ func (a *CsipCfgRisksExportJob) Invoke(ctx context.Context, req action.InvokeReq
 		return
 	}
 
-	if err := service.WaitCFGRisksExportJobResult(ctx, jobId, timeout); err != nil {
+	if err := service.WaitCFGRisksExportJobResult(ctx, jobId, createCfgRisksExportJobRequest.MemberId, timeout); err != nil {
 		resp.Diagnostics.AddError(
 			"Error waiting for CSIP CFG risks export job",
 			fmt.Sprintf("export job %s wait failed: %v", jobId, err),
