@@ -52,6 +52,8 @@ type OrganizationEnablePolicyTypeResourceModel struct {
 	Id             types.String `tfsdk:"id"`
 	OrganizationId types.Int64  `tfsdk:"organization_id"`
 	PolicyType     types.String `tfsdk:"policy_type"`
+	Status         types.Int64  `tfsdk:"status"`
+	Type           types.String `tfsdk:"type"`
 }
 
 // Metadata reports the Terraform type name.
@@ -67,7 +69,8 @@ func (r *OrganizationEnablePolicyTypeResource) Schema(_ context.Context, _ resou
 	resp.Schema = schema.Schema{
 		Description: "Provides a resource to manage the enabled policy type of a Tencent Cloud Organization. " +
 			"Create and update both call the EnablePolicyType API, read calls DescribePolicyConfig. " +
-			"Destroying this resource only removes it from state; the cloud-side policy type enablement remains.",
+			"Destroying this resource only removes it from state; the cloud-side policy type enablement remains " +
+			"and must be disabled manually (for example with the DisablePolicyType API) if it should no longer stay enabled.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
@@ -96,6 +99,17 @@ func (r *OrganizationEnablePolicyTypeResource) Schema(_ context.Context, _ resou
 					stringplanmodifier.RequiresReplace(),
 				},
 			},
+			// Read-only cloud-reported fields of DescribePolicyConfig. Both are
+			// Computed-only and deliberately carry NO UseStateForUnknown: Read
+			// must refresh the truthful cloud value on every refresh.
+			"status": schema.Int64Attribute{
+				Computed:    true,
+				Description: "Status. Valid values: 0 (not enabled) and 1 (enabled).",
+			},
+			"type": schema.StringAttribute{
+				Computed:    true,
+				Description: "Policy type. Valid values: SERVICE_CONTROL_POLICY (service control policy) and TAG_POLICY (Tag policy).",
+			},
 		},
 	}
 }
@@ -121,9 +135,16 @@ func (r *OrganizationEnablePolicyTypeResource) Create(ctx context.Context, req r
 	// Warn instead of error when the policy type looks like it is already
 	// enabled outside of Terraform: two resource blocks with the same locator
 	// would silently fight over the same enablement.
+	typeCode, err := organizationEnablePolicyTypeCode(policyType)
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid organization policy type", err.Error())
+
+		return
+	}
+
 	describePolicyConfigRequest := organizationv20210331.NewDescribePolicyConfigRequest()
 	describePolicyConfigRequest.OrganizationId = fwHelper.Uint64PointerFromValue(plan.OrganizationId)
-	describePolicyConfigRequest.Type = organizationEnablePolicyTypeCode(policyType)
+	describePolicyConfigRequest.Type = typeCode
 	current, err := service.DescribePolicyConfig(ctx, describePolicyConfigRequest)
 	if err != nil && !errors.Is(err, fwHelper.ErrNotFound) {
 		resp.Diagnostics.AddError("Error reading organization policy config before create", err.Error())
@@ -164,12 +185,19 @@ func (r *OrganizationEnablePolicyTypeResource) Read(ctx context.Context, req res
 		return
 	}
 
+	typeCode, err := organizationEnablePolicyTypeCode(policyType)
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid organization policy type", err.Error())
+
+		return
+	}
+
 	service := NewOrganizationService(r.Client())
 
 	describePolicyConfigRequest := organizationv20210331.NewDescribePolicyConfigRequest()
 	describePolicyConfigRequest.OrganizationId = fwHelper.Uint64(organizationId)
-	describePolicyConfigRequest.Type = organizationEnablePolicyTypeCode(policyType)
-	_, err = service.DescribePolicyConfig(ctx, describePolicyConfigRequest)
+	describePolicyConfigRequest.Type = typeCode
+	params, err := service.DescribePolicyConfig(ctx, describePolicyConfigRequest)
 	if err != nil {
 		// "Policy type not enabled" => drop from state so Terraform plans a
 		// recreation; transport errors still surface as errors.
@@ -190,6 +218,10 @@ func (r *OrganizationEnablePolicyTypeResource) Read(ctx context.Context, req res
 
 	state.OrganizationId = types.Int64Value(int64(organizationId))
 	state.PolicyType = types.StringValue(policyType)
+	// Refresh semantics: the Computed-only fields record the truthful cloud
+	// values reported by DescribePolicyConfig.
+	state.Status = fwHelper.Int64ValueFromUint(params.Status)
+	state.Type = fwHelper.StringPointerValueOrNull(params.Type)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -251,6 +283,13 @@ func (r *OrganizationEnablePolicyTypeResource) ImportState(ctx context.Context, 
 // plan, so the read-back only confirms the cloud-side enablement and the
 // planned values are kept verbatim (plan-equality).
 func (r *OrganizationEnablePolicyTypeResource) applyOrganizationEnablePolicyType(ctx context.Context, service *OrganizationService, plan *OrganizationEnablePolicyTypeResourceModel, diags *diag.Diagnostics) {
+	typeCode, err := organizationEnablePolicyTypeCode(plan.PolicyType.ValueString())
+	if err != nil {
+		diags.AddError("Invalid organization policy type", err.Error())
+
+		return
+	}
+
 	enablePolicyTypeRequest := organizationv20210331.NewEnablePolicyTypeRequest()
 	enablePolicyTypeRequest.OrganizationId = fwHelper.Uint64PointerFromValue(plan.OrganizationId)
 	enablePolicyTypeRequest.PolicyType = fwHelper.StringPointerFromValue(plan.PolicyType)
@@ -262,8 +301,9 @@ func (r *OrganizationEnablePolicyTypeResource) applyOrganizationEnablePolicyType
 
 	describePolicyConfigRequest := organizationv20210331.NewDescribePolicyConfigRequest()
 	describePolicyConfigRequest.OrganizationId = fwHelper.Uint64PointerFromValue(plan.OrganizationId)
-	describePolicyConfigRequest.Type = organizationEnablePolicyTypeCode(plan.PolicyType.ValueString())
-	if _, err := service.DescribePolicyConfig(ctx, describePolicyConfigRequest); err != nil {
+	describePolicyConfigRequest.Type = typeCode
+	params, err := service.DescribePolicyConfig(ctx, describePolicyConfigRequest)
+	if err != nil {
 		if errors.Is(err, fwHelper.ErrNotFound) {
 			diags.AddError(
 				"Organization policy type not enabled after update",
@@ -278,18 +318,30 @@ func (r *OrganizationEnablePolicyTypeResource) applyOrganizationEnablePolicyType
 
 		return
 	}
+
+	// Apply read-back merge (plan-equality): a planned UNKNOWN Computed value
+	// adopts the cloud-reported one; a known planned value stays verbatim.
+	if plan.Status.IsUnknown() {
+		plan.Status = fwHelper.Int64ValueFromUint(params.Status)
+	}
+	if plan.Type.IsUnknown() {
+		plan.Type = fwHelper.StringPointerValueOrNull(params.Type)
+	}
 }
 
 // organizationEnablePolicyTypeCode maps the policy_type name to the numeric
 // Type parameter expected by DescribePolicyConfig (0: service control policy,
-// 1: tag policy).
-func organizationEnablePolicyTypeCode(policyType string) *uint64 {
-	code := uint64(ServiceControlPolicyCode)
-	if policyType == TagPolicyType {
-		code = uint64(TagPolicyCode)
+// 1: tag policy). Unknown values are rejected instead of being silently mapped
+// to the service control policy code.
+func organizationEnablePolicyTypeCode(policyType string) (*uint64, error) {
+	switch policyType {
+	case ServiceControlPolicyType:
+		return fwHelper.Uint64(uint64(ServiceControlPolicyCode)), nil
+	case TagPolicyType:
+		return fwHelper.Uint64(uint64(TagPolicyCode)), nil
 	}
 
-	return &code
+	return nil, fmt.Errorf("unsupported policy_type %q: valid values are %q and %q", policyType, ServiceControlPolicyType, TagPolicyType)
 }
 
 // organizationEnablePolicyTypeParseId splits the composite id

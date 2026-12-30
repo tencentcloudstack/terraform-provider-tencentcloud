@@ -4,12 +4,12 @@ layout: "tencentcloud"
 page_title: "TencentCloud: tencentcloud_organization_enable_policy_type"
 sidebar_current: "docs-tencentcloud-resource-organization_enable_policy_type"
 description: |-
-  Provides a resource to manage the enabled policy type of a Tencent Cloud Organization. Create and update both call the EnablePolicyType API, read calls DescribePolicyConfig. Destroying this resource only removes it from state; the cloud-side policy type enablement remains.
+  Provides a resource to manage the enabled policy type of a Tencent Cloud Organization. Create and update both call the EnablePolicyType API, read calls DescribePolicyConfig. Destroying this resource only removes it from state; the cloud-side policy type enablement remains and must be disabled manually (for example with the DisablePolicyType API) if it should no longer stay enabled.
 ---
 
 # tencentcloud_organization_enable_policy_type
 
-Provides a resource to manage the enabled policy type of a Tencent Cloud Organization. Create and update both call the EnablePolicyType API, read calls DescribePolicyConfig. Destroying this resource only removes it from state; the cloud-side policy type enablement remains.
+Provides a resource to manage the enabled policy type of a Tencent Cloud Organization. Create and update both call the EnablePolicyType API, read calls DescribePolicyConfig. Destroying this resource only removes it from state; the cloud-side policy type enablement remains and must be disabled manually (for example with the DisablePolicyType API) if it should no longer stay enabled.
 
 ## Example Usage
 
@@ -32,6 +32,8 @@ The following arguments are supported:
 In addition to all arguments above, the following attributes are exported:
 
 * `id` - ID of the organization policy type enablement, in the format `organization_id#policy_type`.
+* `status` - Status. Valid values: 0 (not enabled) and 1 (enabled).
+* `type` - Policy type. Valid values: SERVICE_CONTROL_POLICY (service control policy) and TAG_POLICY (Tag policy).
 
 ## API Reference
 

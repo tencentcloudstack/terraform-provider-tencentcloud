@@ -3040,7 +3040,7 @@ func (me *OrganizationService) DescribePolicyConfig(ctx context.Context, request
 
 	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
 		ratelimit.Check(request.GetAction())
-		result, e := me.client.UseOrganizationV20210331Client().DescribePolicyConfig(request)
+		result, e := me.client.UseOrganizationClient().DescribePolicyConfig(request)
 		if e != nil {
 			return tccommon.RetryError(e)
 		}
@@ -3084,7 +3084,7 @@ func (me *OrganizationService) EnablePolicyType(ctx context.Context, request *or
 
 	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
 		ratelimit.Check(request.GetAction())
-		result, e := me.client.UseOrganizationV20210331Client().EnablePolicyType(request)
+		result, e := me.client.UseOrganizationClient().EnablePolicyType(request)
 		if e != nil {
 			return tccommon.RetryError(e)
 		}

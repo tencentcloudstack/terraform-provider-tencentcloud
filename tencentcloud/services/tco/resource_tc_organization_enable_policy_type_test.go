@@ -29,20 +29,25 @@ func organizationEnablePolicyTypeTestStr(v string) *string { return &v }
 func organizationEnablePolicyTypeTestUint64(v uint64) *uint64 { return &v }
 
 // organizationEnablePolicyTypeTestModel builds the terraform model used for
-// plan/state.
+// plan/state. The Computed-only cloud-reported fields start as explicit typed
+// null values.
 func organizationEnablePolicyTypeTestModel() svtco.OrganizationEnablePolicyTypeResourceModel {
 	return svtco.OrganizationEnablePolicyTypeResourceModel{
 		Id:             types.StringValue(organizationEnablePolicyTypeTestId),
 		OrganizationId: types.Int64Value(organizationEnablePolicyTypeTestOrganizationId),
 		PolicyType:     types.StringValue(organizationEnablePolicyTypeTestPolicyType),
+		Status:         types.Int64Null(),
+		Type:           types.StringNull(),
 	}
 }
 
 // organizationEnablePolicyTypeTestCreatePlan is the plan of a real CREATE:
-// the Computed `id` is UNKNOWN there.
+// every Computed attribute (`id`, `status`, `type`) is UNKNOWN there.
 func organizationEnablePolicyTypeTestCreatePlan() svtco.OrganizationEnablePolicyTypeResourceModel {
 	m := organizationEnablePolicyTypeTestModel()
 	m.Id = types.StringUnknown()
+	m.Status = types.Int64Unknown()
+	m.Type = types.StringUnknown()
 
 	return m
 }
@@ -107,11 +112,11 @@ func (c *organizationEnablePolicyTypeTestContext) state(t *testing.T, m svtco.Or
 	return state
 }
 
-// patchOrganizationEnablePolicyTypeSdkClient stubs the versioned client
+// patchOrganizationEnablePolicyTypeSdkClient stubs the organization client
 // accessor and returns the mock SDK client.
 func patchOrganizationEnablePolicyTypeSdkClient(patches *gomonkey.Patches, client *connectivity.TencentCloudClient) *organization.Client {
 	organizationClient := &organization.Client{}
-	patches.ApplyMethodReturn(client, "UseOrganizationV20210331Client", organizationClient)
+	patches.ApplyMethodReturn(client, "UseOrganizationClient", organizationClient)
 
 	return organizationClient
 }
@@ -192,6 +197,12 @@ func TestOrganizationEnablePolicyTypeCreateSuccess(t *testing.T) {
 	}
 	if got.PolicyType.ValueString() != organizationEnablePolicyTypeTestPolicyType {
 		t.Errorf("policy_type = %q, want %q", got.PolicyType.ValueString(), organizationEnablePolicyTypeTestPolicyType)
+	}
+	if got.Status.ValueInt64() != 1 {
+		t.Errorf("status = %d, want the cloud-reported value 1", got.Status.ValueInt64())
+	}
+	if got.Type.ValueString() != organizationEnablePolicyTypeTestPolicyType {
+		t.Errorf("type = %q, want the cloud-reported value %q", got.Type.ValueString(), organizationEnablePolicyTypeTestPolicyType)
 	}
 }
 
@@ -295,6 +306,12 @@ func TestOrganizationEnablePolicyTypeReadSuccess(t *testing.T) {
 	if got.PolicyType.ValueString() != organizationEnablePolicyTypeTestPolicyType {
 		t.Errorf("policy_type = %q, want %q", got.PolicyType.ValueString(), organizationEnablePolicyTypeTestPolicyType)
 	}
+	if got.Status.ValueInt64() != 1 {
+		t.Errorf("status = %d, want the cloud-reported value 1", got.Status.ValueInt64())
+	}
+	if got.Type.ValueString() != organizationEnablePolicyTypeTestPolicyType {
+		t.Errorf("type = %q, want the cloud-reported value %q", got.Type.ValueString(), organizationEnablePolicyTypeTestPolicyType)
+	}
 }
 
 // TestOrganizationEnablePolicyTypeReadTagPolicyType verifies the policy_type
@@ -393,11 +410,14 @@ func TestOrganizationEnablePolicyTypeUpdateSuccess(t *testing.T) {
 		}}, nil
 	})
 
+	updatePlan := organizationEnablePolicyTypeTestModel()
+	updatePlan.Status = types.Int64Unknown()
+	updatePlan.Type = types.StringUnknown()
 	var updateResp resource.UpdateResponse
 	updateResp.State = ctx.state(t, organizationEnablePolicyTypeTestModel())
 	ctx.resource.Update(context.Background(),
 		resource.UpdateRequest{
-			Plan:  ctx.plan(t, organizationEnablePolicyTypeTestModel()),
+			Plan:  ctx.plan(t, updatePlan),
 			State: ctx.state(t, organizationEnablePolicyTypeTestModel()),
 		}, &updateResp)
 	if updateResp.Diagnostics.HasError() {
@@ -414,6 +434,12 @@ func TestOrganizationEnablePolicyTypeUpdateSuccess(t *testing.T) {
 	}
 	if got.Id.ValueString() != organizationEnablePolicyTypeTestId {
 		t.Errorf("id = %q, want %q", got.Id.ValueString(), organizationEnablePolicyTypeTestId)
+	}
+	if got.Status.ValueInt64() != 1 {
+		t.Errorf("status = %d, want the cloud-reported value 1", got.Status.ValueInt64())
+	}
+	if got.Type.ValueString() != organizationEnablePolicyTypeTestPolicyType {
+		t.Errorf("type = %q, want the cloud-reported value %q", got.Type.ValueString(), organizationEnablePolicyTypeTestPolicyType)
 	}
 }
 
@@ -443,6 +469,8 @@ func TestOrganizationEnablePolicyTypeImportState(t *testing.T) {
 		Id:             types.StringNull(),
 		OrganizationId: types.Int64Null(),
 		PolicyType:     types.StringNull(),
+		Status:         types.Int64Null(),
+		Type:           types.StringNull(),
 	}
 	var importResp resource.ImportStateResponse
 	importResp.State = ctx.state(t, empty)
@@ -470,5 +498,35 @@ func TestOrganizationEnablePolicyTypeImportState(t *testing.T) {
 	importer.ImportState(context.Background(), resource.ImportStateRequest{ID: "only-one-segment"}, &badResp)
 	if !badResp.Diagnostics.HasError() {
 		t.Fatal("ImportState should reject an invalid composite id")
+	}
+}
+
+// TestOrganizationEnablePolicyTypeUnknownPolicyType verifies an unsupported
+// policy_type is rejected instead of being silently mapped to the service
+// control policy code.
+func TestOrganizationEnablePolicyTypeUnknownPolicyType(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newOrganizationEnablePolicyTypeTestContext(t)
+	_ = patchOrganizationEnablePolicyTypeSdkClient(patches, ctx.client)
+
+	model := organizationEnablePolicyTypeTestCreatePlan()
+	model.PolicyType = types.StringValue("UNKNOWN_POLICY")
+	var createResp resource.CreateResponse
+	createResp.State = ctx.state(t, organizationEnablePolicyTypeTestModel())
+	ctx.resource.Create(context.Background(), resource.CreateRequest{Plan: ctx.plan(t, model)}, &createResp)
+	if !createResp.Diagnostics.HasError() {
+		t.Fatal("Create should reject an unsupported policy_type")
+	}
+
+	readModel := organizationEnablePolicyTypeTestModel()
+	readModel.Id = types.StringValue("12345#UNKNOWN_POLICY")
+	readModel.PolicyType = types.StringValue("UNKNOWN_POLICY")
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, readModel)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, readModel)}, &readResp)
+	if !readResp.Diagnostics.HasError() {
+		t.Fatal("Read should reject an unsupported policy_type")
 	}
 }
