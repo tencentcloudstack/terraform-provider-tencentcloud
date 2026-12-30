@@ -52,6 +52,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/mongodb"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/monitor"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/oceanus"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/organization"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ssl"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ssm"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tco"
@@ -148,6 +149,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_monitor_ext_metric":                                       monitor.NewMonitorExtMetricDataSource,
 	"tencentcloud_monitor_ext_namespace":                                    monitor.NewMonitorExtNamespaceDataSource,
 	"tencentcloud_monitor_prometheus_targets_tmp":                           monitor.NewMonitorPrometheusTargetsTmpDataSource,
+	"tencentcloud_organization_list_policies_for_target":                    organization.NewOrganizationListPoliciesForTargetDataSource,
 	"tencentcloud_tdmysql_db_engines":                                       tdmysql.NewTdmysqlDbEnginesDataSource,
 	"tencentcloud_tdmysql_sale_info":                                        tdmysql.NewTdmysqlSaleInfoDataSource,
 	"tencentcloud_tdmysql_specs":                                            tdmysql.NewTdmysqlSpecsDataSource,
