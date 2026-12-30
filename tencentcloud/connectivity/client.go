@@ -97,6 +97,7 @@ import (
 	mqtt "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/mqtt/v20240516"
 	oceanus "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/oceanus/v20190422"
 	organization "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/organization/v20210331"
+	organizationv20210331 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/organization/v20210331"
 	postgre "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/postgres/v20170312"
 	privatedns "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/privatedns/v20201028"
 	pts "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/pts/v20210728"
@@ -221,7 +222,7 @@ type TencentCloudClient struct {
 	ptsConn               *pts.Client
 	tatConn               *tat.Client
 	organizationConn      *organization.Client
-	orgV20210331Conn      *organization.Client
+	orgV20210331Conn      *organizationv20210331.Client
 	tdcpgConn             *tdcpg.Client
 	dbbrainConn           *dbbrain.Client
 	dtsConn               *dts.Client
@@ -1526,14 +1527,15 @@ func (me *TencentCloudClient) UseOrganizationClient() *organization.Client {
 	return me.organizationConn
 }
 
-// UseOrganizationV20210331Client returns the versioned organization client for service
-func (me *TencentCloudClient) UseOrganizationV20210331Client() *organization.Client {
+// UseOrganizationV20210331Client returns the versioned organization client for
+// service.
+func (me *TencentCloudClient) UseOrganizationV20210331Client() *organizationv20210331.Client {
 	if me.orgV20210331Conn != nil {
 		return me.orgV20210331Conn
 	}
 
 	cpf := me.NewClientProfile(300)
-	me.orgV20210331Conn, _ = organization.NewClient(me.Credential, me.Region, cpf)
+	me.orgV20210331Conn, _ = organizationv20210331.NewClient(me.Credential, me.Region, cpf)
 	me.orgV20210331Conn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.orgV20210331Conn
