@@ -15,6 +15,7 @@ import (
 
 	resourcetimeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	albv20251030 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
+	sdkErrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
@@ -577,5 +578,38 @@ func TestAlbListenerAdditionalCertificateAttachmentModifyPlanImportedStateNoTime
 		if value.ValueString() != "20m" {
 			t.Errorf("planned timeouts.%s = %q, want the configured %q (imported state unchanged)", stage, value.ValueString(), "20m")
 		}
+	}
+}
+
+// TestAlbListenerAdditionalCertificateAttachmentDeleteNotBound verifies that
+// deleting an already-detached attachment succeeds idempotently. The cloud
+// reports the already-absent binding as UnsupportedOperation.CertificateNotBound
+// (verified on the real cloud), which the service layer translates to the
+// shared not-found sentinel.
+func TestAlbListenerAdditionalCertificateAttachmentDeleteNotBound(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbListenerCertAttachmentTestContext(t)
+	albClient := patchAlbListenerCertAttachmentSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(albClient, "DisassociateListenerAdditionalCertificatesWithContext", func(_ context.Context, req *albv20251030.DisassociateListenerAdditionalCertificatesRequest) (*albv20251030.DisassociateListenerAdditionalCertificatesResponse, error) {
+		return nil, sdkErrors.NewTencentCloudSDKError("UnsupportedOperation.CertificateNotBound", "Certificate `cert-12345678` is not bound to listener.", albListenerCertAttachmentTestRequestId)
+	})
+
+	jobCalls := 0
+	patches.ApplyMethodFunc(albClient, "DescribeAsyncJobsWithContext", func(_ context.Context, req *albv20251030.DescribeAsyncJobsRequest) (*albv20251030.DescribeAsyncJobsResponse, error) {
+		jobCalls++
+		return &albv20251030.DescribeAsyncJobsResponse{Response: &albv20251030.DescribeAsyncJobsResponseParams{
+			RequestId: albListenerCertAttachmentStr("fake-request-id"),
+		}}, nil
+	})
+
+	var deleteResp resource.DeleteResponse
+	ctx.resource.Delete(context.Background(), resource.DeleteRequest{State: ctx.state(t, albListenerCertAttachmentTestModel())}, &deleteResp)
+	if deleteResp.Diagnostics.HasError() {
+		t.Fatalf("Delete should succeed when the certificate is already detached: %v", deleteResp.Diagnostics.Errors())
+	}
+	if jobCalls != 0 {
+		t.Errorf("DescribeAsyncJobs was called %d time(s) for a not-bound delete, want 0", jobCalls)
 	}
 }
