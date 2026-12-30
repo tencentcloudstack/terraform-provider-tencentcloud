@@ -106,6 +106,7 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_monitor_dispense_external_rule":                 monitor.NewMonitorDispenseExternalRuleResource,
 	"tencentcloud_oceanus_cluster":                                oceanus.NewOceanusClusterResource,
 	"tencentcloud_organization_enable_policy_type":                tco.NewOrganizationEnablePolicyTypeResource,
+	"tencentcloud_organization_policy":                            organization.NewOrganizationPolicyResource,
 	"tencentcloud_ssm_secret_version_v2":                          ssm.NewSsmSecretVersionV2Resource,
 	"tencentcloud_tdmysql_clone_instance":                         tdmysql.NewTdmysqlCloneInstanceResource,
 	"tencentcloud_tdmysql_dbs_backup":                             tdmysql.NewTdmysqlDbsBackupResource,
