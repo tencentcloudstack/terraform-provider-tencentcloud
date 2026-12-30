@@ -94,6 +94,7 @@ This resource interacts with the following TencentCloud APIs:
 * Delete:
   - [DeleteTargetGroups](https://www.tencentcloud.com/document/api/1311/84232)
   - [DescribeAsyncJobs](https://www.tencentcloud.com/document/api/1311/84253)
+  - [DescribeTargetGroups](https://www.tencentcloud.com/document/api/1311/84230)
 
 ## Import
 

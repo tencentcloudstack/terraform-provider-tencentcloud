@@ -216,6 +216,24 @@ func isAlbResourceNotFoundError(err error) bool {
 		strings.HasPrefix(sdkErr.GetCode(), albv20251030.RESOURCENOTFOUND+".")
 }
 
+// isAlbCertificateNotBoundError reports whether the SDK error means "the
+// certificate is not bound to the listener". The disassociate API reports
+// an already-absent binding as UnsupportedOperation.CertificateNotBound
+// (instead of a ResourceNotFound family code), so the idempotent detach
+// path has to recognize it explicitly.
+func isAlbCertificateNotBoundError(err error) bool {
+	if err == nil {
+		return false
+	}
+
+	var sdkErr *sdkErrors.TencentCloudSDKError
+	if !errors.As(err, &sdkErr) {
+		return false
+	}
+
+	return sdkErr.GetCode() == "UnsupportedOperation.CertificateNotBound"
+}
+
 // ModifyLoadBalancerAttributes updates the instance name and the deletion
 // protection configuration. The API is asynchronous and returns no task id.
 func (me *AlbService) ModifyLoadBalancerAttributes(ctx context.Context, request *albv20251030.ModifyLoadBalancerAttributesRequest) (errRet error) {
@@ -475,6 +493,13 @@ func (me *AlbService) DeleteTargetGroups(ctx context.Context, request *albv20251
 		ratelimit.Check(request.GetAction())
 		result, e := me.client.UseAlbV20251030Client().DeleteTargetGroupsWithContext(ctx, request)
 		if e != nil {
+			// Deleting an already-absent target group (ResourceNotFound or
+			// ResourceNotFound.TargetGroup*) translates to the shared sentinel
+			// so Delete succeeds idempotently, like DeleteRules.
+			if isAlbResourceNotFoundError(e) {
+				return resource.NonRetryableError(fwHelper.ErrNotFound)
+			}
+
 			return tccommon.RetryError(e)
 		}
 
@@ -510,7 +535,19 @@ func (me *AlbService) DeleteTargetGroups(ctx context.Context, request *albv20251
 // job started by a target group write API reaches a terminal state. The
 // task id is the RequestId of the write call, which is the only input the
 // polling API needs.
-func (me *AlbService) WaitTargetGroupJobResult(ctx context.Context, requestId string, timeout time.Duration) (errRet error) {
+//
+// A Failed job is not taken at face value: the cloud job state machine
+// frequently reports Failed for a change that actually took effect (the
+// same unreliability WaitAlbAsyncJobResult documents for target writes).
+// When the caller passes a `check`, the expected effect is verified against
+// DescribeTargetGroups and an applied change is treated as success despite
+// the Failed job status.
+func (me *AlbService) WaitTargetGroupJobResult(ctx context.Context, requestId string, timeout time.Duration, checks ...*albTargetGroupWriteCheck) (errRet error) {
+	var check *albTargetGroupWriteCheck
+	if len(checks) > 0 {
+		check = checks[0]
+	}
+
 	logId := tccommon.GetLogId(ctx)
 	request := albv20251030.NewDescribeAsyncJobsRequest()
 	request.RequestIds = []*string{fwHelper.String(requestId)}
@@ -546,6 +583,17 @@ func (me *AlbService) WaitTargetGroupJobResult(ctx context.Context, requestId st
 		case albTargetGroupJobStatusSucceeded:
 			return nil
 		case albTargetGroupJobStatusFailed:
+			if check != nil {
+				applied, verifyErr := me.checkAlbTargetGroupWriteApplied(ctx, check)
+				if verifyErr != nil {
+					log.Printf("[WARN]%s api[%s] job %s failed, describe-side verification failed: %s\n", logId, request.GetAction(), requestId, verifyErr.Error())
+				} else if applied {
+					log.Printf("[WARN]%s api[%s] job %s reported Failed but the target group change is already applied on the cloud side, treating as success\n", logId, request.GetAction(), requestId)
+
+					return nil
+				}
+			}
+
 			return resource.NonRetryableError(fmt.Errorf("async job for request %s failed", requestId))
 		default:
 			return resource.RetryableError(fmt.Errorf("async job for request %s status is %s", requestId, *job.Status))
@@ -765,6 +813,13 @@ func (me *AlbService) DeleteListener(ctx context.Context, request *albv20251030.
 		ratelimit.Check(request.GetAction())
 		result, e := me.client.UseAlbV20251030Client().DeleteListenerWithContext(ctx, request)
 		if e != nil {
+			// Deleting an already-absent listener (ResourceNotFound or
+			// ResourceNotFound.Listener) translates to the shared sentinel
+			// so Delete succeeds idempotently, like DeleteRules.
+			if isAlbResourceNotFoundError(e) {
+				return resource.NonRetryableError(fwHelper.ErrNotFound)
+			}
+
 			return tccommon.RetryError(e)
 		}
 
@@ -1359,6 +1414,60 @@ func (me *AlbService) DescribeTargetGroupTargets(ctx context.Context, request *a
 	return
 }
 
+// albTargetGroupWriteCheck describes the whole-resource effect a target
+// group write call (create / modify attributes / delete) must have produced
+// on the cloud side, verified through DescribeTargetGroups when the
+// asynchronous job reports Failed.
+type albTargetGroupWriteCheck struct {
+	TargetGroupId string
+	// ExpectExists is true for Create/Modify (the group must be present with
+	// the given name) and false for Delete (the group must be gone).
+	ExpectExists bool
+	// ExpectName, when set, additionally requires the described group to
+	// carry exactly this name (the effect of a Create or a rename Modify).
+	ExpectName string
+}
+
+// checkAlbTargetGroupWriteApplied reads back the target group and reports
+// whether the expected effect of the asynchronous write is visible.
+func (me *AlbService) checkAlbTargetGroupWriteApplied(ctx context.Context, check *albTargetGroupWriteCheck) (bool, error) {
+	request := albv20251030.NewDescribeTargetGroupsRequest()
+	request.TargetGroupIds = []*string{fwHelper.String(check.TargetGroupId)}
+
+	groups, err := me.DescribeTargetGroups(ctx, request)
+	if err != nil {
+		return false, err
+	}
+
+	found := false
+	for _, g := range groups {
+		if g != nil && g.TargetGroupId != nil && *g.TargetGroupId == check.TargetGroupId {
+			found = true
+			break
+		}
+	}
+
+	if !check.ExpectExists {
+		return !found, nil
+	}
+
+	if !found {
+		return false, nil
+	}
+
+	if check.ExpectName == "" {
+		return true, nil
+	}
+
+	for _, g := range groups {
+		if g != nil && g.TargetGroupId != nil && *g.TargetGroupId == check.TargetGroupId {
+			return g.TargetGroupName != nil && *g.TargetGroupName == check.ExpectName, nil
+		}
+	}
+
+	return false, nil
+}
+
 // albTargetGroupTargetJobCheck describes the effect a target group target
 // write call must have produced on the cloud side. It is used when
 // DescribeAsyncJobs reports the asynchronous job as Failed: the cloud job
@@ -1555,6 +1664,15 @@ func (me *AlbService) DisassociateListenerAdditionalCertificates(ctx context.Con
 		ratelimit.Check(request.GetAction())
 		result, e := me.client.UseAlbV20251030Client().DisassociateListenerAdditionalCertificatesWithContext(ctx, request)
 		if e != nil {
+			// Detaching an already-absent binding is reported by the cloud either
+			// as ResourceNotFound or as UnsupportedOperation.CertificateNotBound
+			// (verified on the real cloud: re-detaching says the certificate is
+			// not bound to the listener). Both mean the binding is gone; translate
+			// both to the shared sentinel so Delete succeeds idempotently.
+			if isAlbResourceNotFoundError(e) || isAlbCertificateNotBoundError(e) {
+				return resource.NonRetryableError(fwHelper.ErrNotFound)
+			}
+
 			return tccommon.RetryError(e)
 		}
 

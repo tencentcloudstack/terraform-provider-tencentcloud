@@ -49,6 +49,8 @@ type MonitorExporterIntegrationItemModel struct {
 	Category            types.String `tfsdk:"category"`
 	InstanceDesc        types.String `tfsdk:"instance_desc"`
 	GrafanaDashboardURL types.String `tfsdk:"grafana_dashboard_url"`
+	MonitorName         types.String `tfsdk:"monitor_name"`
+	MonitorType         types.String `tfsdk:"monitor_type"`
 }
 
 // MonitorExporterIntegrationItemAttrTypes is the object type of the
@@ -61,6 +63,8 @@ var MonitorExporterIntegrationItemAttrTypes = map[string]attr.Type{
 	"category":              types.StringType,
 	"instance_desc":         types.StringType,
 	"grafana_dashboard_url": types.StringType,
+	"monitor_name":          types.StringType,
+	"monitor_type":          types.StringType,
 }
 
 func (d *MonitorExporterIntegrationsDataSource) Metadata(_ context.Context, _ datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -132,6 +136,14 @@ func (d *MonitorExporterIntegrationsDataSource) Schema(_ context.Context, _ data
 							Computed:    true,
 							Description: "Dashboard URL.",
 						},
+						"monitor_name": schema.StringAttribute{
+							Computed:    true,
+							Description: "Target name.",
+						},
+						"monitor_type": schema.StringAttribute{
+							Computed:    true,
+							Description: "Monitor type. Valid values: `PodMonitor`, `ServiceMonitor`, `Probe`, `RawJob`.",
+						},
 					},
 				},
 			},
@@ -181,6 +193,8 @@ func (d *MonitorExporterIntegrationsDataSource) Read(ctx context.Context, req da
 			Category:            fwHelper.StringPointerValueOrNull(item.Category),
 			InstanceDesc:        fwHelper.StringPointerValueOrNull(item.InstanceDesc),
 			GrafanaDashboardURL: fwHelper.StringPointerValueOrNull(item.GrafanaDashboardURL),
+			MonitorName:         fwHelper.StringPointerValueOrNull(item.MonitorName),
+			MonitorType:         fwHelper.StringPointerValueOrNull(item.MonitorType),
 		})
 	}
 
